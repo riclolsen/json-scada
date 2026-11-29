@@ -173,17 +173,19 @@ RUN cd src/cs_data_processor && npm install \
     && cd ../mcp-json-scada-db && npm install && npm run build \
     && cd ../AdminUI && npm install && npm run build && rm -rf node_modules \
     && cd ../svgedit && npm install && npm run build \
-    && test -f dist/editor/index.html && rm -rf node_modules \
-    && cd ../custom-developments/basic_bargraph \
-    && npm install \
-    && npx astro telemetry disable \
-    && npm run build && test -f dist/index.html && rm -rf node_modules \
-    && cd ../advanced_dashboard \
-    && npm install \
-    && npm run build && test -f dist/index.html && rm -rf node_modules \
-    && cd ../transformer_with_command \
-    && npm install \
-    && npm run build && test -f dist/index.html && rm -rf node_modules
+    && test -f dist/editor/index.html && rm -rf node_modules
+
+# Astro static builds of the custom-development apps. Under QEMU (arm64 image
+# built on an x86-64 host) astro can hang for good after Vite finishes, so each
+# build runs with one libuv thread and is retried once after a 10-minute timeout.
+RUN export UV_THREADPOOL_SIZE=1 ASTRO_TELEMETRY_DISABLED=1 \
+    && for app in basic_bargraph advanced_dashboard transformer_with_command; do \
+         cd /app/json-scada/src/custom-developments/$app \
+         && npm install \
+         && { timeout -k 30 600 npm run build || timeout -k 30 600 npm run build; } \
+         && test -f dist/index.html && rm -rf node_modules \
+         || exit 1; \
+       done
 
 # ==============================================================================
 # NODE-RED RUNTIME (optional)
