@@ -447,7 +447,7 @@ COPY ./platform-ubuntu/json_scada_https.conf /etc/nginx/conf.d/json_scada_https.
 # Create necessary directories
 RUN mkdir -p /docker-entrypoint-initdb.d/mongo \
     && mkdir -p /docker-entrypoint-initdb.d/postgres \
-    && mkdir -p /app/json-scada/conf \
+    && mkdir -p /app/json-scada/conf/supervisor.d \
     && mkdir -p /app/json-scada/log \
     && mkdir -p /app/json-scada/files \
     && mkdir -p /app/json-scada/sql

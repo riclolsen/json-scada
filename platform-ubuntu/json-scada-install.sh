@@ -206,10 +206,15 @@ sudo systemctl enable telegraf
 # Install supervisor
 sudo apt -y install supervisor
 js_install_config supervisord.conf /etc/supervisor/supervisord.conf
+JS_SUPCONF_RC=$?
 js_install_inis . /etc/supervisor/conf.d
-# JSON-SCADA process manager: dir for driver services created from the AdminUI
-# (owned by jsonscada, included by the copied supervisord.conf).
+# JSON-SCADA process manager: dir for driver services created from the AdminUI.
+# Owned by jsonscada so services can be managed without root; scanned by supervisord.
 sudo -u $JS_USERNAME mkdir -p "$JS_ROOT/conf/supervisor.d"
+if ! grep -q "$JS_ROOT/conf/supervisor.d" /etc/supervisor/supervisord.conf; then
+  sudo sed -i "s#^files *= */etc/supervisor/conf.d/\*.ini#files = /etc/supervisor/conf.d/*.ini $JS_ROOT/conf/supervisor.d/*.ini#" /etc/supervisor/supervisord.conf
+fi
+[ "$JS_SUPCONF_RC" != 0 ] || js_record /etc/supervisor/supervisord.conf
 sudo systemctl enable supervisor
 
 # Install Grafana
