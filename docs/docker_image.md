@@ -55,3 +55,5 @@ Go to the json-scada folder to create the image.
     cd json-scada
     sudo docker build --pull --no-cache -t json-scada:latest -f Dockerfile .
 
+The build compiles the drivers in a separate builder stage, so the image carries the runtimes (Node.js, Java, Python) but no compilers or Go toolchain. To change a driver, rebuild the image or use [compile-docker](../compile-docker/README.md).
+
