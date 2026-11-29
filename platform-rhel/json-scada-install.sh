@@ -200,11 +200,11 @@ JS_SUPCONF_RC=$?
 # JSON-SCADA process manager: dir for driver services created from the AdminUI.
 # Owned by jsonscada so services can be managed without root; scanned by supervisord.
 sudo -u $JS_USERNAME mkdir -p "$JS_ROOT/conf/supervisor.d"
-if ! grep -q 'json-scada/conf/supervisor.d' /etc/supervisord.conf; then
-  sudo sed -i "s#^files *= *supervisord.d/\*.ini#files = supervisord.d/*.ini $JS_ROOT/conf/supervisor.d/*.ini#" /etc/supervisord.conf
-fi
 # installers before 0.72 could point the include at /root
 [ "$JS_ROOT" = /root/json-scada ] || sudo sed -i "s#/root/json-scada/conf/supervisor.d#$JS_ROOT/conf/supervisor.d#" /etc/supervisord.conf
+if ! grep -q "$JS_ROOT/conf/supervisor.d" /etc/supervisord.conf; then
+  sudo sed -i "s#^files *= *supervisord.d/\*.ini#files = supervisord.d/*.ini $JS_ROOT/conf/supervisor.d/*.ini#" /etc/supervisord.conf
+fi
 [ "$JS_SUPCONF_RC" != 0 ] || js_record /etc/supervisord.conf
 sudo systemctl enable supervisord
 
