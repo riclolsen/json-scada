@@ -19,11 +19,6 @@ Recommended minimum hardware: 16GB RAM, 200GB SSD, 4 cores x64 CPU.
     winget install Microsoft.DotNet.SDK.8
     winget install Microsoft.NuGet
 
-    rem git clone https://github.com/microsoft/vcpkg C:\vcpkg
-    rem C:\vcpkg\bootstrap-vcpkg.bat
-    rem setx VCPKG_ROOT C:\vcpkg
-    rem setx PATH "C:\vcpkg;%PATH%"
-
 If msbuild.exe is not on the PATH, find it and add it:
 
     "%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -requires Microsoft.Component.MSBuild -find MSBuild\**\Bin\MSBuild.exe
@@ -33,10 +28,6 @@ If msbuild.exe is not on the PATH, find it and add it:
 ### Install Python
 
     winget install Python.Python.3.14
-
-### Install CMake 
-
-    winget install Kitware.CMake
 
 ## Install NSISBI 3.12 
 
@@ -50,6 +41,8 @@ Install Access Control plugin for NSIS
 ### Install GO 
 
     winget install GoLang.Go
+
+Go 1.27 or later is required (`src/go.work` declares `go 1.27`).
 
 ### Install JDK
 
@@ -82,6 +75,7 @@ Open "x64 Native Tools Command Prompt for VS".
 Create and fill up the "platform-windows" folders
 
     cd \json-scada\platform-windows
+    mkdir dbx-runtime
     mkdir grafana-runtime
     mkdir inkscape-runtime
     mkdir jdk-runtime

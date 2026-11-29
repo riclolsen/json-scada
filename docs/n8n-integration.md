@@ -46,7 +46,8 @@ This guide covers the bidirectional integration between JSON-SCADA and the
    - **Filters** (`topics`) — outbound filter grammar (see the
      [driver README](../src/n8n-client/README.md)); empty = all value changes, no SOE.
    - **Auto Create Tags**, **giInterval**, **deadBand**, **maxQueueSize**, **timeoutMs**,
-     **options** (JSON) — see the driver README.
+     **options** (JSON) — see the driver README, which also lists the driver's environment
+     variables (for example `JS_N8N_BIND_PORT`, default `51930`).
 
 ## 2. Run the driver
 
@@ -64,7 +65,7 @@ Or manage it from the AdminUI process-management UI (driver `N8N`, service `n8nc
 
 ### Windows (WinSW)
 
-`create_services.bat` installs `JSON_SCADA_n8nclient` (demand-start). Start it:
+`create_services.bat` runs `winsw-services.ps1`, which installs `JSON_SCADA_n8nclient` from `platform-windows/service-templates/JSON_SCADA_n8nclient.xml` (`<startmode>Manual</startmode>`). `start_protocols.bat` has its `net start JSON_SCADA_n8nclient` line commented out, so the service is started by hand or from the AdminUI. Start it:
 
 ```bat
 net start JSON_SCADA_n8nclient
@@ -80,7 +81,7 @@ Air-gapped:
 
 ```bash
 cd ~/.n8n/nodes                       # Windows: %USERPROFILE%\.n8n\nodes
-npm install /path/to/json-scada/src/n8n-nodes-jsonscada
+npm install /path/to/n8n-nodes-jsonscada   # a checkout or `npm pack` of the separate n8n-nodes-jsonscada repository (not part of this tree)
 ```
 
 Create credentials in n8n:
