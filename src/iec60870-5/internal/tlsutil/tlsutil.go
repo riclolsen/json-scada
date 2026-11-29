@@ -4,7 +4,7 @@
  * This file is part of the JSON-SCADA distribution (https://github.com/riclolsen/json-scada).
  *
  * Builds *tls.Config from the protocolConnections certificate fields
- * (localCertFilePath/passphrase/peerCertFilesPaths/rootCertFilePath/
+ * (localCertFilePath/passphrase/peerCertFilePath/peerCertFilesPaths/rootCertFilePath/
  * chainValidation/allowOnlySpecificCertificates), accepting PFX (as the
  * C# drivers) and PEM certificate files.
  *
@@ -136,7 +136,11 @@ func BuildTLSConfig(cfg *model.ConnCfg, isServer bool) (*tls.Config, error) {
 		}
 	}
 
-	allowedDER, err := loadPeerCertsDER(cfg.PeerCertFilesPaths)
+	peerPaths := cfg.PeerCertFilesPaths
+	if cfg.PeerCertFilePath != "" {
+		peerPaths = append([]string{cfg.PeerCertFilePath}, peerPaths...)
+	}
+	allowedDER, err := loadPeerCertsDER(peerPaths)
 	if err != nil {
 		return nil, fmt.Errorf("error loading peer certificates: %v", err)
 	}

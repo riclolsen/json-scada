@@ -21,6 +21,7 @@ ICCP (IEC 60870-6 / TASE.2) client and server protocol drivers for JSON-SCADA, w
   - `tase2/` — TASE.2 communication library (closed source, 100% native Go)
 - Configuration via the central `json-scada.json` or environment variables
 - Uses MongoDB Go driver for database access, and `src/go-common` only for `jssecevents` (security events; `replace ... => ../../go-common`, so the drivers build only inside the repository)
+- The prebuilt binaries (`iccp-client.exe`, `iccp-client-linux-amd64`/`-arm64` and the server equivalents) are committed on purpose: `tase2/` is closed source and not part of this repository, so these binaries are what installers ship (`go-check.sh` builds with `-o /dev/null` so it never overwrites them). Rebuild and commit them after a driver or `tase2` change
 - `iccp-client` and `iccp-server` are intentionally commented out of `src/go.work`; build and test them standalone with `GOWORK=off`
 - Each module resolves the library through `replace github.com/riclolsen/tase2 => ../tase2`, so `tase2/` must be checked out at a compatible revision (currently `v0.5.3`+, `origin/main`; the `require` line names that version)
 - **Connection stats:** `stats.isConnected` — client: written true on association and every stats tick, false on connect failure and after disconnect (`updateConnectionStats`); server: at least one association open (`statsDocument`)

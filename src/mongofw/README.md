@@ -71,11 +71,17 @@ Runtime parameters are constants in `app-defs.js`:
 |---|---|---|
 | `IP_DESTINATION` | `255.255.255.255` | Destination IP or broadcast address |
 | `UDP_PORT` | `12345` | Destination UDP port |
+| `PACKETS_INTERVAL` | `1` ms | Minimal interval between UDP packets |
 | `MAX_LENGTH_JSON` | `60000` | Maximum serialized entry size in bytes, including Base64 for security events |
 | `PACKET_SIZE_THRESHOLD` | `7000` | Size at which an array is split into another packet |
+| `INTERVAL_AFTER_EMPTY_QUEUE` | `250` ms | Pause after the queue of changes was emptied |
+| `MAX_SEQUENCE_OF_UDPMSGS` | `50` | Maximum packets in one fast sequence |
+| `INTERVAL_AFTER_UDPMSGS_SEQ` | `100` ms | Minimal pause after a fast sequence reached the maximum |
+| `PACKET_SIZE_BREAK_SEQ` | `6000` | A packet larger than this ends a fast sequence |
 | `INTERVAL_INTEGRITY` | `3600` s | Full point-list sync interval |
 | `BACKFILL_EXPIRATION` | `7` days | Retention of `backfillData` |
 | `BACKFILL_REPLAY_INTERVAL` | `3` days | Lookback window for archived point changes and security events |
+| `BACKFILL_DOCS_PER_SEC` | `500` | Maximum documents per second replayed from `backfillData` |
 
 `customized_module.js` is the user-editable part; `index.js`, `load-config.js`
 and `redundancy.js` are the shared framework (MongoDB connection, redundancy and

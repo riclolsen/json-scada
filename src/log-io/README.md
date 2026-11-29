@@ -26,6 +26,11 @@ While originally designed to represent backend service logs spread across multip
 
 ## Install & run server
 
+This directory is the copy of log.io shipped with JSON-SCADA: the server is built from
+`server/` and `ui/` and the file input from `inputs/file/` (`npm install && npm run build` in
+each). The `npm install -g` commands below install the upstream packages from the npm registry
+instead of this code.
+
 Install via npm
 
 ```

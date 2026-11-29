@@ -76,6 +76,14 @@ Parameters for communication with IEC61850 servers.
 - _**giInterval**_ [Double] - Scan interval in seconds for data not in reports. **Mandatory parameter**.
 - _**class0ScanInterval**_ [Double] - Integrity interval in seconds for data in reports. **Mandatory parameter**.
 - _**useSecurity**_ [Boolean] - Use (true) or not (false) secure encrypted connection. **Mandatory parameter**.
+- _**localCertFilePath**_ [String], _**privateKeyFilePath**_ [String] - Client certificate and its private key (PEM or DER), presented to the IED when _useSecurity_ is true. **Optional parameter**.
+- _**password**_ [String] - MMS authentication password sent to the server in the association request (not a private key passphrase). **Optional parameter**.
+- _**rootCertFilePath**_ [String] - CA certificate file used to verify the IED certificate. **Optional parameter**.
+- _**peerCertFilesPaths**_ [Array of Strings], _**chainValidation**_ [Boolean], _**allowOnlySpecificCertificates**_ [Boolean] - Certificate pinning and chain verification, see the TLS notes below. **Optional parameters**.
+- _**allowTLSv10**_, _**allowTLSv11**_, _**allowTLSv12**_, _**allowTLSv13**_ [Boolean] - TLS versions allowed (defaults false, false, true, true). **Optional parameters**.
+- _**cipherList**_ [String] - TLS cipher suite list (OpenSSL style names; unknown names are ignored, empty uses the Go defaults). **Optional parameter**.
+- _**useBrcb**_, _**useUrcb**_ [Boolean] - Discover and use buffered (BRCB) and unbuffered (URCB) report control blocks. Default true for both. **Optional parameters**.
+- _**lastReportIds**_ [Binary map] - Maintained by the driver: the last entry ID seen per buffered report control block, kept so a restart resumes the report buffer. Do not edit. **Maintained by the driver**.
 - _**peerIdentification**_ [Boolean] - Identify the IED on every association and report changes of its identity as security events (see [Security events](#security-events)). Off, the driver sends no identification request (MMS Identify, nameplate reads). Default true. **Optional parameter**.
 
 TLS notes: certificates may be PEM or DER. `chainValidation: false` skips chain verification;

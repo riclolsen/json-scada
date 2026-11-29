@@ -22,7 +22,10 @@ collection once per second:
   equivalent document with `_id = -1`.
 
 On Windows the sound is played by
-`platform-windows\sounder.exe` using WAV files from `C:\Windows\Media`. On other
+`platform-windows\sounder.exe` (resolved relative to the installation, not in the
+source repository; it ships with the installed Windows build) using WAV files from
+`C:\Windows\Media`. A failure to start it is logged. The process also plays one test
+beep (third WAV file on Windows) at startup, before it reads any alarm state. On other
 platforms the process calls `aplay` (install `alsa-utils` on Debian/Ubuntu) and
 plays `/usr/share/sounds/linuxmint-gdm.wav`. Edit the `WavFilesWin` /
 `WavFilesNonWin` arrays in `alarm_beep.js` to use other files.

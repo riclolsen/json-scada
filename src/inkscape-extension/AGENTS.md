@@ -10,7 +10,7 @@ Python extension for Inkscape that enables SVG synoptic display editing with SCA
 
 ## Local Contracts
 
-- **Language:** Python (Inkscape extension API)
+- **Language:** Python (Inkscape extension API `inkex`; the dialogs use `tkinter`, so Inkscape's Python needs Tk)
 - **Files:**
   - `scada.inx` — Inkscape extension definition (XML)
   - `scada.py` — extension implementation

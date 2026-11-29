@@ -19,7 +19,7 @@ Node.js service that reads the state of the reserved `realtimeData` point `_id =
 
 - Polls `realtimeData` for `_id = -1` once per second; `value != 0` means alarms are present
 - Plays a WAV every 3 s (every 1 s when `beepType >= 2`); `beepType` is a 1-based index into the WAV list
-- Windows: `platform-windows/sounder.exe`; other platforms: `aplay` and a WAV path configured in `alarm_beep.js`
+- Windows: `platform-windows/sounder.exe` (shipped with installed builds, not tracked; found relative to `src/alarm_beep`; a start failure is logged; one test beep (third WAV) plays at startup); other platforms: `aplay` and a WAV path configured in `alarm_beep.js`
 - The sound device is on the operator workstation, so run it there, not on the database server
 - Does not use change streams; a standalone MongoDB server is sufficient
 

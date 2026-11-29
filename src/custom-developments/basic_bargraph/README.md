@@ -1,54 +1,23 @@
-# Astro React Tailwind Example Project 
+# Basic Bar Graph
 
-```sh
-npm create astro@latest -- --template basics
-```
+Template of the [custom developments](../README.md). A minimal custom development: a card with a real-time bar graph (`RealTimeBarGraph.tsx` in `GraphCard.tsx`) of a fixed list of tags, read with `getRealTimeData`. Start here for a read-only display.
 
-[![Open in StackBlitz](https://developer.stackblitz.com/img/open_in_stackblitz.svg)](https://stackblitz.com/github/withastro/astro/tree/latest/examples/basics)
-[![Open with CodeSandbox](https://assets.codesandbox.io/github/button-edit-lime.svg)](https://codesandbox.io/p/sandbox/github/withastro/astro/tree/latest/examples/basics)
-[![Open in GitHub Codespaces](https://github.com/codespaces/badge.svg)](https://codespaces.new/withastro/astro?devcontainer_path=.devcontainer/basics/devcontainer.json)
+## Run and build
 
-> 🧑‍🚀 **Seasoned astronaut?** Delete this file. Have fun!
+- Needs Node.js 22.23.4 or newer; run `npm ci` once.
+- `npm run dev` starts the Astro dev server under `/custom-developments/basic_bargraph/` (the site `base`
+  comes from the folder name, `http://localhost:4321/custom-developments/basic_bargraph/`). The app reads
+  data with same-origin `fetch('/Invoke/')` calls that need the sign-in cookie of
+  `server_realtime_auth`, so the dev server only shows data when it is reached through the same
+  origin (for example a reverse proxy in front of both). Without that, the API calls fail.
+- `npm run build` runs `astro check` (a TypeScript or Astro error fails the build) and then
+  `astro build`; the result in `dist/` is served by the realtime server. A new app needs one restart
+  of the realtime server to create its route; see the [folder README](../README.md).
 
-![just-the-basics](https://github.com/withastro/astro/assets/2244813/a0a5533c-a856-4198-8470-2d67b1d7c554)
+## Layout
 
-## 🚀 Project Structure
-
-Inside of your Astro project, you'll see the following folders and files:
-
-```text
-/
-├── public/
-│   └── favicon.svg
-├── src/
-│   ├── components/
-│   │   └── Card.astro
-│   ├── layouts/
-│   │   └── Layout.astro
-│   └── pages/
-│       └── index.astro
-└── package.json
-```
-
-Astro looks for `.astro` or `.md` files in the `src/pages/` directory. Each page is exposed as a route based on its file name.
-
-There's nothing special about `src/components/`, but that's where we like to put any Astro/React/Vue/Svelte/Preact components.
-
-Any static assets, like images, can be placed in the `public/` directory.
-
-## 🧞 Commands
-
-All commands are run from the root of the project, from a terminal:
-
-| Command                   | Action                                           |
-| :------------------------ | :----------------------------------------------- |
-| `npm install`             | Installs dependencies                            |
-| `npm run dev`             | Starts local dev server at `localhost:4321`      |
-| `npm run build`           | Build your production site to `./dist/`          |
-| `npm run preview`         | Preview your build locally, before deploying     |
-| `npm run astro ...`       | Run CLI commands like `astro add`, `astro check` |
-| `npm run astro -- --help` | Get help using the Astro CLI                     |
-
-## 👀 Want to learn more?
-
-Feel free to check [our documentation](https://docs.astro.build) or jump into our [Discord server](https://astro.build/chat).
+- `src/pages/index.astro`, `src/layouts/Layout.astro`: the page shell.
+- `src/lib/scadaOpcApi.ts`: the only data access (identical in every template; do not edit it in
+  one template only).
+- `src/components/`: React components (`.tsx`); `src/components/ui/` holds shadcn/ui primitives.
+- `src/styles/globals.css`: Tailwind styles.

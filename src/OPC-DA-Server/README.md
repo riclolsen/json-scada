@@ -92,7 +92,7 @@ OPC-DA clients browse and subscribe using these item IDs.
 | .NET Framework 4.8 | Installed on all modern Windows |
 | Visual Studio 2022 | For building the plugin DLL |
 | MongoDB 8.0+ (replica set) | Change streams require a replica set |
-| Technosoftware OpcNetDaServer.exe | From the ClassicServerSolutions distribution |
+| Technosoftware OpcNetDaServer.exe | From the Technosoftware ClassicServerSolutions distribution, obtained separately (not included in this repository) |
 
 ## Directory Layout
 
@@ -126,7 +126,7 @@ Or open `OPC-DA-Server.sln` in Visual Studio 2022 and let NuGet auto-restore.
 
 ### 2. Build the generic server executable
 
-`OpcNetDaServer.exe` is the Technosoftware generic C++/CLI server (`OpcNetDaAeServer.vcxproj`) from `src\ClassicServerSolutions`. It is not part of `OPC-DA-Server.sln`, so build it first (use `/p:Platform=Win32` for x86):
+`OpcNetDaServer.exe` is the Technosoftware generic C++/CLI server (`OpcNetDaAeServer.vcxproj`) from the Technosoftware ClassicServerSolutions distribution. That distribution is not in this repository: obtain it from Technosoftware and unpack it as `src\ClassicServerSolutions`. The executable is not part of `OPC-DA-Server.sln`, so build it first (use `/p:Platform=Win32` for x86):
 
 ```bat
 msbuild ..\ClassicServerSolutions\src\Technosoftware\Server\ClassicServer\OpcNetDaAeServer.vcxproj /p:Configuration=Release /p:Platform=x64 /p:SolutionDir=%CD%\..\ClassicServerSolutions\

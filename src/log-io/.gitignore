@@ -22,3 +22,7 @@ lib/
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
+
+# Launchers of the npm "bin" entries (the repository-wide bin/ rule would hide them)
+!server/bin/
+!inputs/file/bin/

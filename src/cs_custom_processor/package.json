@@ -12,7 +12,7 @@
     "start": "node dist/cs_custom_processor.js",
     "dev": "tsx src/cs_custom_processor.ts",
     "test": "echo \"Error: no test specified\" && exit 1",
-    "clean": "rm -rf dist"
+    "clean": "node -e \"require('fs').rmSync('dist',{recursive:true,force:true})\""
   },
   "author": "Ricardo Lastra Olsen",
   "license": "GPL-3.0-or-later",

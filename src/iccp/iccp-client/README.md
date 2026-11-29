@@ -140,6 +140,14 @@ db.protocolConnections.insert({
 - **peerIdentification** [Boolean] - Identify the server on every association into `stats.peerIdentity` and report a change of its identity (see [Security Events](#security-events)). When false, no identification request (MMS Identify or the VMD and TASE.2 objects) is sent. Default: true. **Optional**.
 - **stats** [Object] - Protocol statistics (updated by driver): `nodeName`, `timeTag`, `isConnected` and, with `peerIdentification`, `peerIdentity`. **Mandatory**.
 
+### Tuning (`json-scada.json` or environment)
+
+| `json-scada.json` key | Environment variable | Default | Meaning |
+|---|---|---|---|
+| `iccpMaxTPDUSizeParam` | `JS_ICCPCLIENT_MAX_TPDU_SIZE_PARAM` | `16` | ISO transport TPDU size exponent offered to the server (7..16; anything else becomes 16) |
+
+The environment variable wins over the configuration file.
+
 ## Tag Configuration
 
 Each tag to be updated by this connection must have its

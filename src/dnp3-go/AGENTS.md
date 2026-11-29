@@ -72,9 +72,9 @@ mongo-cxx-driver, OpenSSL, vcpkg or CMake.
     `outstation.Stats.RepeatedRequests`/`IncompleteRequests`, `master.Stats.FragmentsDiscarded`.
   - Before the next bump, diff the API of the packages this module imports rather than trusting
     the version number: pre-1.0 minors may break.
-- **Binaries:** `dnp3-client(.exe)` and `dnp3-server(.exe)`. They must **not** collide
-  case-insensitively with `Dnp3ClientCpp.exe` / `Dnp3Server.exe`, so both implementations can
-  live in `bin/` during migration. Do not rename them to `dnp3client` / `dnp3server`.
+- **Binaries:** `dnp3-client(.exe)` and `dnp3-server(.exe)`, the names the platform service files
+  and the process manager use. The C++ drivers (`Dnp3ClientCpp.exe`, `Dnp3Server.exe`) were
+  removed in `e0227836`; do not rename the binaries to `dnp3client` / `dnp3server`.
 - **Packages:**
   - `cmd/dnp3client`, `cmd/dnp3server` — entry points, banner, CLI, config file
   - `src/go-common` (via a `replace` directive) — configuration (`jsconfig`), the levelled logger

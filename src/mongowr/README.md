@@ -91,6 +91,6 @@ Command line args take precedence over environment variables.
     node index.js 1 1 ../../conf/json-scada.json
 
 The process must run on the destination (receiving) side. The MongoDB user needs
-read/write access to `realtimeData`, `secEvents`, `replicationPointRevisions` and
-`processInstances`, and index creation access to `realtimeData` and
-`processInstances`. The HA takeover timeout is 30 seconds.
+read/write access to `realtimeData`, `secEvents`, `replicationPointRevisions`,
+`replicationUdpReceipts` and `processInstances`, and index creation access to
+`realtimeData`, `processInstances` and `replicationUdpReceipts` (a TTL index). The HA takeover timeout is 30 seconds.

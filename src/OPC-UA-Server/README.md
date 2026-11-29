@@ -150,6 +150,7 @@ A session that moves to another secure channel (the client reconnected) takes th
 | `proto.bad_request` | warning | A request refused as malformed or too large |
 | `proto.service_fault` | notice | Any other refused request (Publish and Republish faults, timeouts and shutdowns are routine and not reported) |
 | `resource.max_sessions` | warning | A session refused because the server has as many as it accepts |
+| `meta.events_dropped` | warning | Security events lost because the writer's queue overflowed (reported by the writer itself, with the count) |
 
 Each event has `fields` with what the request carried: `service`, `status`, and per kind `attribute`, `method`, `methodId`, `objectId`, `objectType`, `arguments` (a count), `value` (numeric commands), `protocolSourceASDU`, `securityPolicy`, `securityMode`, `expectedSeq`, `sequenceNumber`, `secureChannelId` (the channel the message came in on), `receivedChannelId` (the channel id its header claimed), `requestId`, `bytesRead`.
 

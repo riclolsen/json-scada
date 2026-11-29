@@ -8,6 +8,8 @@ Model Context Protocol (MCP) server that gives AI assistants (Claude, Cline, Cur
 
 - mcp-json-scada-db owns the MCP server implementation and its AI-assistant skill docs and seed data (`.skills/`)
 - `.skills/` holds reference material for AI tools (schema, `SKILL-mcp.md`, demo seed JSON); the server does not load it at runtime
+- `.skills/schema.md` is a copy of `docs/schema.md` with the relative links rewritten for its location (`](../` becomes `](../../../`): refresh it whenever `docs/schema.md` changes
+- `.skills/SKILL-mcp.md` is the generic third-party `mcp-builder` guidance for writing MCP servers (its `LICENSE.txt` is not included); it does not describe this server, whose contracts are in this file and the README
 
 ## Local Contracts
 

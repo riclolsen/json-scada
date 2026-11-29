@@ -70,6 +70,7 @@ type ConnCfg struct {
 	MaxQueueSize                  float64       `bson:"maxQueueSize"`
 	LocalCertFilePath             string        `bson:"localCertFilePath"`
 	Passphrase                    string        `bson:"passphrase"`
+	PeerCertFilePath              string        `bson:"peerCertFilePath"` // one certificate; added to peerCertFilesPaths
 	PeerCertFilesPaths            []string      `bson:"peerCertFilesPaths"`
 	RootCertFilePath              string        `bson:"rootCertFilePath"`
 	AllowOnlySpecificCertificates bool          `bson:"allowOnlySpecificCertificates"`

@@ -152,3 +152,26 @@ func TestAllowOnlySpecificCertificates(t *testing.T) {
 		t.Error("unlisted certificate accepted")
 	}
 }
+
+// The single-certificate setting documented in the READMEs (peerCertFilePath)
+// pins a peer like the list setting does.
+func TestPeerCertFilePathPinsPeer(t *testing.T) {
+	ca := newCert(t, "ca", nil, true, nil)
+	own := newCert(t, "own", ca, false, nil)
+	allowed := newCert(t, "allowed", ca, false, nil)
+	denied := newCert(t, "denied", ca, false, nil)
+	tc, err := BuildTLSConfig(&model.ConnCfg{
+		LocalCertFilePath:             writePEM(t, own, true),
+		PeerCertFilePath:              writePEM(t, allowed, false),
+		AllowOnlySpecificCertificates: true,
+	}, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := tc.VerifyPeerCertificate([][]byte{allowed.der}, nil); err != nil {
+		t.Errorf("certificate of peerCertFilePath rejected: %v", err)
+	}
+	if err := tc.VerifyPeerCertificate([][]byte{denied.der}, nil); err == nil {
+		t.Error("unlisted certificate accepted")
+	}
+}

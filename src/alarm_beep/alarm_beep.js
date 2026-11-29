@@ -26,6 +26,10 @@ const LoadConfig = require('./load-config')
 const { MongoClient } = require('mongodb')
 const { setInterval } = require('timers')
 const sys = require('child_process')
+const path = require('path')
+
+// sounder.exe is part of installed Windows builds, two levels above this folder
+const SOUNDER_PATH = path.join(__dirname, '..', '..', 'platform-windows', 'sounder.exe')
 
 process.on('uncaughtException', err => Log.log('Uncaught Exception:' + JSON.stringify(err)))
 
@@ -43,9 +47,13 @@ function Beep(beepType) {
   if (process.platform === 'win32') {
     // sys.exec(`rundll32 user32.dll,MessageBeep`) // this won't work for windows services
     Log.log('Beep! ' + WavFilesWin[beepType % WavFilesWin.length])
-    sys.execFile('c:\\json-scada\\platform-windows\\sounder.exe', [
-      WavFilesWin[beepType % WavFilesWin.length],
-    ])
+    sys.execFile(
+      SOUNDER_PATH,
+      [WavFilesWin[beepType % WavFilesWin.length]],
+      err => {
+        if (err) Log.log('Cannot play sound with ' + SOUNDER_PATH + ': ' + err.message)
+      }
+    )
   } else {
     // Other platforms
     Log.log('Beep! ' + WavFilesNonWin[beepType % WavFilesNonWin.length])
@@ -57,7 +65,7 @@ function Beep(beepType) {
 }
 
 //Beep(0)
-Beep(2)
+Beep(2) // startup test beep (third WAV file on Windows)
 
 const beepPointKey = -1
 const jsConfig = LoadConfig()

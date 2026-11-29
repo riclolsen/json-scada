@@ -46,6 +46,7 @@ All source code for the JSON-SCADA platform: protocol drivers, web UI, data proc
 - [AdminUI](AdminUI/AGENTS.md) — Vue.js web admin interface (SPA)
 - [iccp](iccp/AGENTS.md) — ICCP TASE2 client/server protocol drivers (Go)
 - [mcp-json-scada-db](mcp-json-scada-db/AGENTS.md) — MCP server for AI access to data, commands, configuration, operation, health/log diagnosis, displays, calculated and system tags, custom developments and CIM-EMS control (TypeScript)
+- [iec60870-5](iec60870-5/AGENTS.md) — IEC 60870-5-101/103/104 client and server drivers on go-iecp5 (Go)
 - [dnp3-go](dnp3-go/AGENTS.md) — DNP3 client/server on go-dnp3 (Go, drop-in replacement; the C++ drivers are removed)
 - [modbus-go](modbus-go/AGENTS.md) — SunSpec client and Modbus client/server on go-modbus (Go, drop-in replacement; the services run it)
 - [mqtt-sparkplug](mqtt-sparkplug/AGENTS.md) — MQTT/Sparkplug-B pub/sub client (Node.js)
@@ -57,7 +58,7 @@ All source code for the JSON-SCADA platform: protocol drivers, web UI, data proc
 - [cs_data_processor](cs_data_processor/AGENTS.md) — Change stream data processor (Node.js)
 - [cs_data_processor-go](cs_data_processor-go/AGENTS.md) — Change stream data processor (Go, drop-in alternative)
 - [process_pg_sql](process_pg_sql/AGENTS.md) — Loads the SQL files queued in `sql/` into PostgreSQL (Node.js; `process_pg_hist`/`process_pg_rtdata` services)
-- [OPC-UA-Client-Go](OPC-UA-Client-Go/AGENTS.md) — OPC UA client driver (Go, drop-in alternative, no .NET runtime)
+- [OPC-UA-Client-Go](OPC-UA-Client-Go/AGENTS.md) — OPC UA client driver (Go; the only OPC UA client, no .NET runtime)
 - [OPC-UA-Server](OPC-UA-Server/AGENTS.md) — OPC UA server driver (Node.js)
 - [OPC-DA-Client](OPC-DA-Client/AGENTS.md) — OPC DA client driver (.NET Core, Windows)
 - [OPC-DA-Server](OPC-DA-Server/AGENTS.md) — OPC DA server plugin (.NET Framework, Windows)
@@ -74,7 +75,6 @@ All source code for the JSON-SCADA platform: protocol drivers, web UI, data proc
 
 | Component | Language | Purpose |
 |---|---|---|
-| iec60870-5 | Go | IEC 60870-5-101/103/104 client and server drivers |
 | node-red-driver | Node.js | Node-RED protocol driver |
 
 ### Core Services (no AGENTS.md, use parent doc)
@@ -88,6 +88,7 @@ All source code for the JSON-SCADA platform: protocol drivers, web UI, data proc
 | [oshmi2json](oshmi2json/AGENTS.md) | Node.js | OSHMI point list to JSON-SCADA import converter |
 | [config_server_for_excel](config_server_for_excel/AGENTS.md) | Node.js | HTTP server feeding the Excel configuration workbook |
 | [oshmi_sync](oshmi_sync/AGENTS.md) | PHP | OSHMI settings sync |
+| [go-common](go-common/README.md) | Go | Shared library of the Go drivers (configuration, logging, MongoDB helpers, redundancy, statistics, security events); no AGENTS.md, its README is the contract |
 | [inkscape-extension](inkscape-extension/AGENTS.md) | Python | Inkscape SVG SCADA editor extension |
 | svg-display-editor | — | SVG display editor (docs) |
 | svgedit | JS | Web-based SVG editor (submodule) |

@@ -4,8 +4,10 @@ Go implementation of [`src/cs_data_processor`](../cs_data_processor) (Node.js).
 
 This process watches the MongoDB change stream on `realtimeData` for raw
 protocol updates (`sourceDataUpdate`), converts them into analog/status
-values, and writes the results to realtime data, the SOE log and the
-historians (MongoDB `hist` plus SQL files for PostgreSQL).
+values, and writes the results to realtime data, the SOE log, the alarm list
+(`alarmsData`) and the historians (MongoDB `hist` plus SQL files for PostgreSQL).
+Once a day it also **deletes** old `soeData`, `alarmsData` and `secEvents`
+documents and sets the `hist` expiry (see Data retention below).
 
 It is a **drop-in replacement**: same process name (`CS_DATA_PROCESSOR`), same
 command line (`instance loglevel [configFile]`), same environment variable
@@ -68,8 +70,8 @@ Everything the Node.js version does is reproduced: the change stream pipeline
 and its `DIVIDE_EXP` sharding, redundancy arbitration, the frozen-analog and
 invalid-point timers, the stopped-driver detection that invalidates whole
 connections, the two reserved system points, the beep and digital-update
-counters, alarm limits with hysteresis, SOE generation, historian dead band,
-and both PostgreSQL SQL file formats.
+counters, alarm limits with hysteresis, the alarm list, data retention, SOE
+generation, historian dead band, and both PostgreSQL SQL file formats.
 
 The JavaScript semantics the original depends on are reproduced explicitly in
 `jsutil.go`: `Number::toString`, `parseFloat(v.toFixed(n))`,
@@ -88,6 +90,20 @@ Both write SQL files to a temporary name and rename them into place, so
 One deliberate difference: a `sourceDataUpdate` without a `timeTag` is
 processed instead of throwing and being dropped (the Node.js version raises a
 `TypeError` on `timeTag.getTime()` and swallows the whole event).
+
+The alarm list and the retention job are implemented in both as well (`alarmlist.go`/`alarmlist.js`,
+`retention.go`/`retention.js`) with the same field order and BSON types:
+
+- **Alarm list** (`alarmlist.go`, `limits.go`). Each alarm occurrence is one `alarmsData` document:
+  the point's earlier active alarms are deactivated, then the new one is inserted, in order, through a
+  single `alarmWriter` goroutine. `limits.go` computes `alarmRange` (-3..3 levels, with hysteresis and
+  escalation). The contract is in [docs/schema.md](../../docs/schema.md).
+- **Data retention** (`retention.go`). Instance 1, while active, once a day deletes `soeData`,
+  acknowledged inactive `alarmsData` and `secEvents` older than their retention, and sets the `hist`
+  expiry. The days come from the `systemSettings` `{ "key": "global" }` document
+  (`soeRetentionDays`, `alarmsRetentionDays`, `secEventsRetentionDays`, `histRetentionDays`; default 60).
+  It also creates the `alarmsData` and `secEvents` indexes and converts a capped `soeData`
+  collection of an upgraded database once.
 
 Communication status tags are implemented in both (`commstatus.go` here,
 `commstatus.js` in the Node.js version) with identical tag documents:
@@ -233,7 +249,13 @@ with the offered rate; the win is latency, not throughput.
 | --- | --- |
 | `main.go` | Startup, change stream connection lifecycle, resume tokens |
 | `process.go` | The conversion, port of the change handler; channels and worker pool |
-| `writers.go` | Batching writers for realtimeData, historian/SQL files and SOE |
+| `writers.go` | Batching writers for realtimeData, historian/SQL files, SOE and the alarm list |
+| `alarmlist.go` | Alarm list (`alarmsData`) writes through one ordered writer |
+| `limits.go` | Out-of-range alarm levels (`alarmRange`) with hysteresis and escalation |
+| `retention.go` | Daily retention of `soeData`, `alarmsData`, `secEvents` and `hist` expiry |
+| `appdefs.go` | Default constants (names, timings, batch sizes) |
+| `log.go` | Levelled logger setup |
+| `mongo.go` | MongoDB client and collection helpers |
 | `metrics.go` | Histogram, counters, HTTP endpoint, reporting |
 | `hrtime*.go` | High resolution monotonic clock |
 | `redundancy.go` | Active/standby arbitration, publishes stats |

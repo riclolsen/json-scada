@@ -2,9 +2,9 @@
 
 ## Purpose
 
-Pure-Go OPC UA client driver for JSON-SCADA. Drop-in alternative to the C# driver in
-`src/OPC-UA-Client`: same `protocolDriver` name (`OPC-UA`), same configuration documents, same
-MongoDB semantics, no .NET runtime dependency. The C# driver has been removed from the repository.
+Pure-Go OPC UA client driver for JSON-SCADA, and its only OPC UA client. It replaced the former
+C# driver (`src/OPC-UA-Client`, removed from the repository): same `protocolDriver` name
+(`OPC-UA`), same configuration documents, same MongoDB semantics, no .NET runtime dependency.
 
 ## Ownership
 
@@ -25,8 +25,8 @@ MongoDB semantics, no .NET runtime dependency. The C# driver has been removed fr
   bump it with `go mod edit -replace github.com/gopcua/opcua=github.com/riclolsen/opcua@<commit>`
   and `go mod tidy`, and keep `LibraryVersion` (`config.go`) naming it. Plus `software.sslmate.com/src/go-pkcs12` for `.pfx` files, and the local
   `src/go-common` module (a `replace` in `go.mod`, so the driver builds only inside the repository).
-- **Binary:** `opcua-client(.exe)` — must differ from the C# `OPC-UA-Client(.exe)` so both can
-  live in `bin/`. Do not rename it to anything that collides case-insensitively on Windows.
+- **Binary:** `opcua-client(.exe)` — the name the platform service files and the process manager
+  use; do not rename it.
 - **Files** (one per C# file where possible, to keep them diffable):
   - `main.go` — startup, instance and connection loading, tag preload (← `Program.cs`)
   - `startup.go` — banner, command line and configuration-file policy
@@ -54,9 +54,9 @@ MongoDB semantics, no .NET runtime dependency. The C# driver has been removed fr
   `go test -run TestGoldenTagDoc -update`, then review the diff.
 - **Build:** `go build -ldflags="-s -w" -o ../../bin/opcua-client`
 - **Config:** `conf/json-scada.json` plus MongoDB documents; CLI `<instance> <logLevel> <configFile>`
-- **Platform integration:** `opcua_goclient.ini` supervisor units (`platform-rhel`,
-  `platform-ubuntu`), the `JSON_SCADA_opcuagoclient` WinSW service (`platform-windows`), and the
-  `opcuago` variant of the `OPC-UA` entry in
+- **Platform integration:** `opcua_client.ini` supervisor units (`platform-rhel`,
+  `platform-ubuntu`), the `JSON_SCADA_opcuaclient` WinSW service (`platform-windows`), and the
+  single `OPC-UA` entry (no variants) in
   `src/server_realtime_auth/app/services/process-manager/driver-catalog.js`
 - **Connection stats:** `updateConnectionStats` (`redundancy.go`) writes `stats.isConnected` = session state `opcua.Connected` for every connection, and `stats.peerIdentity` when the connection has one; the C# parity heartbeat (`nodeName`, `timeTag`) is otherwise unchanged
 
