@@ -10,8 +10,38 @@ The JSON-SCADA MongoDB database is comprised of the following collections.
 * _alarmsData_ - Alarm list: one document per alarm occurrence, acknowledged by the operators. See [_alarmsData_ collection](#alarmsdata-collection).
 * _secEvents_ - Cyber-security events reported by the protocol drivers. See [_secEvents_ collection](#secevents-collection).
 * _processInstances_ - Configuration and information about JSON-SCADA instances of processes.
+* _hist_ - MongoDB time series historian (secondary to the PostgreSQL historian). See [_hist_ collection](#hist-collection).
+* _users_ - User accounts. See [_users_ collection](#users-collection).
+* _roles_ - RBAC roles (rights and group filters). See [_roles_ collection](#roles-collection).
+* _userActions_ - Audit log of user actions. See [_userActions_ collection](#useractions-collection).
+* _cimModels_, _cimMeasurementBindings_, _cimRuns_, _cimContingencyLists_, _cimStudyRequests_ and the GridFS bucket _cimArtifacts_ - CIM-EMS network model revisions, binding revisions, study runs, contingency lists, Admin UI study requests and stored packages/results. Written by the _CIM-EMS_ driver; see the [CIM-EMS README](../../../src/cim-ems/README.md). Model packages and study results are confidential: _cimArtifacts_ is not served by `/GetFile`. Contingency result files (`kind: "contingency-result"`) are deleted by the driver after the _cimRuns_ retention (7 days); element catalogs (`kind: "element-catalog"`, binding review) are kept for the 5 newest per model; the state estimation residual report (`kind: "se-residuals"`) keeps only the latest one per connection.
+* _systemSettings_ - Single document (`key: "global"`) with runtime toggles (`autoManageServices`, `autoRestartOnConnectionChange`) and the data retentions in days (`soeRetentionDays`, `alarmsRetentionDays`, `secEventsRetentionDays`, `histRetentionDays`; whole numbers 1 to 36500, 60 when absent; edited in the Admin UI, Admin / System), created on demand by _server_realtime_auth_; not created by the seed script. See [Data retention](#data-retention).
 
-Please notice that all numeric fields from the schema is recorded as BSON Doubles (64 bit floating point). However, some numeric fields are expected to contain only integer values. When numbers are updated by the Mongo Shell manually, all numeric data is converted to BSON Doubles by default. Some languages like Node.js can cause values to be stored as integers or doubles depending on the current value. It is important that values are always stored as BSON Doubles as otherwise problems may be encountered by protocol drivers, specially those programmed in C#/DotNet Core.
+Collections, validation and indexes are created by [mongo_seed/b_create-db.js](../../../mongo_seed/b_create-db.js), which is the authoritative definition when this document and the script differ:
+
+| Collection | Type / retention | Validation | Indexes |
+|---|---|---|---|
+| realtimeData | normal | none | `tag` (unique, `tagIndex`); `protocolSourceConnectionNumber + protocolSourceCommonAddress + protocolSourceObjectAddress`; `group1 + group2`; `invalid + alarmed` |
+| protocolDriverInstances | normal | `$jsonSchema`, `validationLevel: strict`, `validationAction: error` | `protocolDriver + protocolDriverInstanceNumber` (unique) |
+| protocolConnections | normal | `$jsonSchema`, strict / error | `protocolConnectionNumber` (unique) |
+| processInstances | normal | `$jsonSchema`, strict / error | `processName + processInstanceNumber` (unique) |
+| commandsQueue | normal, no automatic expiry | none | none (watched by change streams) |
+| soeData | normal, `soeRetentionDays` (60) | none | `timeTag`; `timeTagAtSource`; `group1`; `ack` |
+| alarmsData | normal, `alarmsRetentionDays` (60), acknowledged and inactive alarms only | none | `timeTag` (`alarmsTimeTagIndex`); `pointKey + active` (`alarmsPointActiveIndex`); `ack + timeTag` (`alarmsAckIndex`); `active + timeTag` (`alarmsActiveIndex`); `group1` (`alarmsGroup1Index`) |
+| secEvents | normal, `secEventsRetentionDays` (60) | none | `timeTag` (`secEventsTimeTagIndex`); `severityLevel + timeTag` (`secEventsSeverityIndex`); `kind + timeTag` (`secEventsKindIndex`); `protocolConnectionNumber + timeTag` (`secEventsConnectionIndex`) |
+| hist | time series (`timeField: timeTag`, `metaField: tag`, 1 h buckets), `expireAfterSeconds` = `histRetentionDays` (60) | none | none created by the seed |
+| users | normal | none (mongoose model in _server_realtime_auth_) | `username` (unique, `userNameIndex`) |
+| roles | normal | none (mongoose model) | `name` (unique, `roleNameIndex`) |
+| userActions | normal, no automatic expiry | none (mongoose model) | `timeTag` (`actionsTimeTagIndex`); for expiry replace it with a TTL index, e.g. `{ timeTag: 1 }, { expireAfterSeconds: 2592000 }` |
+| cimModels | normal | none | `modelId + revision` (unique, `cimModelsIndex`); `modelId` unique for `status: "active"` (`cimModelsActiveIndex`) |
+| cimMeasurementBindings | normal | none | `modelId + bindingRevision + cimMeasurementMrid` (`cimBindingsIndex`) |
+| cimRuns | normal, TTL 7 days on `createdAt` (`cimRunsTtl`) | none | `connectionNumber + kind + runId` (`cimRunsIndex`) |
+| cimContingencyLists | normal | none | `listId` (unique) |
+| cimStudyRequests | normal, no automatic expiry | none | `status + createdAt` (`cimStudyRequestsIndex`) |
+
+Writes that violate a validator on the strict/error collections are rejected by MongoDB, so new required fields must also be added to the validators in `b_create-db.js`.
+
+Please notice that all numeric fields in the schema are recorded as BSON Doubles (64-bit floating point). However, some numeric fields are expected to contain only integer values. When numbers are updated manually by the Mongo Shell, all numeric data is converted to BSON Doubles by default. Some languages like Node.js can cause values to be stored as integers or doubles depending on the current value. It is important that values are always stored as BSON Doubles, otherwise problems may be encountered by protocol drivers, especially those programmed in C#/.NET Core.
 
 All string parameters are UTF-8 encoded.
 
@@ -73,6 +103,7 @@ Example document.
         "protocolSourceSamplingInterval": 5.0,
         "protocolSourceQueueSize": 5.0,
         "protocolSourceDiscardOldest": true,
+        "protocolSourceAccessLevel": 0.0,
         "sourceDataUpdate": {
             "valueAtSource": 2.9959075450897217,
             "valueStringAtSource": "2.9959075450897217",
@@ -129,7 +160,7 @@ Example document.
 ### Configuration fields
 
 * _**_id_**_ [Double] - Numeric key for the point. This is stored as a BSON Double but should only contain integer values. Must be unique for the collection. **Mandatory parameter**.
-* _**_tag_**_ [String] - String key for the point. It must begin with a letter char (A-Z or a-z) or underscore. Allowed symbols are underscore, dash and dot. Do not use spaces or symbols like #/|*!^~%$. Tags beginning with "_System." are reserved for internal system data. There is no enforced limit for the size but we recommend to keep it below 30 characters to make displays more readable. Must be unique for the collection. **Mandatory parameter**.
+* _**_tag_**_ [String] - String key for the point. Must be unique in the collection. See [Tag names](#tag-names) for enforced constraints, recommended conventions, driver-generated names and how displays interpret tag references. **Mandatory parameter**.
 * _**_type_**_ [String] - Data type. Can be "digital", "analog", "string" or "json". **Mandatory parameter**.
 * _**_origin_**_ [String] - How the value is obtained. Can be "supervised", "calculated", "manual", or "command". **Mandatory parameter**.
 * _**_description_**_ [String] - Complete textual description of the tag information. **Mandatory parameter**.
@@ -146,14 +177,14 @@ Example document.
 * _**_commandOfSupervised_**_ [Double] - Key (\_id) pointing to the command point related to a supervised point. Only meaningful for _origin=supervised_ points (put zero here for other origins). Put value zero for this parameter when the supervised point does not have a related command. **Mandatory parameter**.
 * _**_supervisedOfCommand_**_ [Double] - Key (\_id) pointing to a supervised point related to a command point (tag where the command feedback manifests). Only meaningful for _origin=command_ points (put zero here for other origins). Put value zero for this parameter when the command point does not have a related supervised (not recommended as this is a blind command with no feedback for the user). **Mandatory parameter**.
 * _**_location_**_ [GeoJSON] - Reserved for location coordinates. Currently not in use. Can be null. **Mandatory parameter**.
-* _**_isEvent_**_ [Boolean] - Flag meaning that only transitions OFF->ON for _type=digital_ matters for alarms and SOE (commonly used for electrical protection events). For _type=analog_ values it means that all valid changes of values should be recorded as SOE (future use). **Mandatory parameter**.
+* _**_isEvent_**_ [Boolean] - Flag meaning that only transitions OFF->ON for _type=digital_ matters for alarms and SOE (commonly used for electrical protection events). For _type=analog_ values it means that every valid (not invalid) value change is recorded as an SOE event by _cs_data_processor_ (event text is the value plus unit and an ↑/↓ trend arrow; source timestamp is used when available); not recorded when _alarmDisabled=true_. **Mandatory parameter**.
 * _**_unit_**_ [String] - Unit of measurement when _type=analog_. **Mandatory parameter**.
 * _**_alarmState_**_ [Double] - Considered state for alarm (0=off=false, 1=on=true, 2=both states, 3=state OFF->ON transition, -1=no state produces alarms but alarms can be signaled by other means) when _type=digital_. **Mandatory parameter**.
 * _**_stateTextTrue_**_ [String] - Text for state true (numeric value not zero) when _type=digital_. Normally expressed as present tense (e.g. "ON"). **Mandatory parameter**.
 * _**_stateTextFalse_**_ [String] - Text for state false (numeric value zero) when _type=digital_. Normally expressed as present tense (e.g. "OFF").  **Mandatory parameter**.
 * _**_eventTextTrue_**_ [String] - Text for state change false to true when _type=digital_. Normally expressed as past tense (e.g. "Switched ON"). **Mandatory parameter**.
-* _**_eventTextFalse_**_ [String] - Text for state change true to false when _type=digital_. Normally expressed as present tense (e.g. "Switched ON").  **Mandatory parameter**.
-* _**_formula_**_ [Double] - A formula code for calculation of value. See the [Calculations](../../calculations/README.md) section for documentation. Only meaningful when _origin=calculated_. Can be null for other origins. **Mandatory parameter**.
+* _**_eventTextFalse_**_ [String] - Text for state change true to false when _type=digital_. Normally expressed as past tense (e.g. "Switched OFF").  **Mandatory parameter**.
+* _**_formula_**_ [Double] - A formula code for calculation of value. See the [Calculations](../../../src/calculations/README.md) section for documentation. Only meaningful when _origin=calculated_. Can be null for other origins. **Mandatory parameter**.
 * _**_parcels_**_ [Array of Double] - Numeric key references to parcel points for calculations. Only meaningful when _origin=calculated_. Can be null for other origins. **Mandatory parameter**.
 * _**_kconv1_**_ [Double] - Conversion factor 1 (multiplier). Applied when _origin=supervised_, _origin=command_ or _origin=calculated_. Use -1 to invert states of digital values and commands. **Mandatory parameter**.
 * _**_kconv2_**_ [Double] - Conversion factor 2 (adder). Applied when _origin=supervised_ or _origin=calculated_. **Mandatory parameter**.
@@ -168,7 +199,8 @@ Example document.
 * _**_protocolSourceSamplingInterval_**_ [Double] - Sampling interval. See protocol documentation. **Optional parameter**.
 * _**_protocolSourcePublishingInterval_**_ [Double] - Publishing interval. See protocol documentation. **Optional parameter**.
 * _**_protocolSourceDiscardOldest_**_ [Boolean] - Discard oldest data when queue is full. See protocol documentation. **Optional parameter**.
-* _**_protocolDestinations_**_ [Array of Objects] - List of protocol destinations for server protocol connections. Can be null or empty array when not point is not to be distributed. See protocol documentation. **Mandatory parameter**.
+* _**_protocolSourceAccessLevel_**_ [Double] - Access level. See protocol documentation. **Optional parameter**.
+* _**_protocolDestinations_**_ [Array of Objects] - List of protocol destinations for server protocol connections. Can be null or an empty array when the point is not distributed. See protocol documentation. **Mandatory parameter**.
 * _**_protocolDestinationConnectionNumber_**_ [Double] - Indicates the protocol connection that will monitor updates to the point. Should contain only integer values. **Mandatory parameter**.
 * _**_protocolDestinationCommonAddress_**_ [Double or String] - Protocol common address (device address). See protocol documentation. **Mandatory parameter**.
 * _**_protocolDestinationObjectAddress_**_ [Double or String] -  Protocol object address. See protocol documentation. **Mandatory parameter**.
@@ -179,6 +211,59 @@ Example document.
 * _**_protocolDestinationKConv2_**_ [Double] - Conversion factor 2 (adder). **Mandatory parameter**.
 * _**_protocolDestinationGroup_**_ [Double or String] - Group number or dataset id of points. See protocol documentation. **Mandatory parameter**.
 * _**_protocolDestinationHoursShift_**_ [Double] - Number of hours to add to timestamps. **Mandatory parameter**.
+
+### Tag names
+
+The rules below are deliberately separated: only the first group is enforced; the others are recommendations or describe how specific components treat names.
+
+**Enforced constraints**
+
+* Non-empty string, unique in _realtimeData_ (unique index `tagIndex`). Case sensitive.
+* A tag name must not begin with a number, nor with a sign followed by a number (`1abc`, `42`, `-5` are invalid): APIs that take a point id (`/Invoke/` `NodeId.Id`, GraphQL `tagOrId`) read a number or a digit string as the point key (_\_id_). _server_realtime_auth_ (`createTag`/`updateTag`, used by the AdminUI and the MCP server) refuses such names.
+* When created via the AdminUI/_server_realtime_auth_, leading/trailing spaces are trimmed and an empty name becomes `new_tag_<_id>`.
+* No other character set or length rule is validated by MongoDB, the AdminUI or the server.
+* Names beginning with `_System.` are reserved for internal system tags created by the seed and processes.
+
+**Recommended conventions for new user-defined tags**
+
+* Begin with a letter (A-Z, a-z). A leading underscore is accepted but should be left to system tags; a leading digit is not allowed (see above).
+* Use letters, digits, `_`, `-` and `.`; avoid spaces and symbols such as `#/|*!^~%$;:`.
+* Keep names short (below about 30 characters) so displays stay readable.
+
+These are conventions for tags you name yourself, chosen so a name works unchanged in every component (displays, scripts, SQL, URLs). Valid names outside them are not errors.
+
+**Names generated by drivers (`autoCreateTags`)**
+
+Drivers that create tags automatically build names from the connection and the protocol address, and these intentionally use characters outside the recommended set. They are valid tags and must not be "fixed" by renaming.
+
+| Driver | Generated tag name |
+|---|---|
+| IEC 60870-5-101/104 clients, DNP3 client | `<connectionName>;<commonAddress>;<objectAddress>` |
+| OPC UA client | `<connectionName>;<NodeId>` (NodeId like `ns=2;s=Demo.Value`) |
+| OPC DA client | `<connectionName>.<itemId>` (item ids can contain spaces) |
+| MQTT/Sparkplug B | `MQTT:<connectionNumber>:<topic path>` (contains `/`) |
+| Telegraf listener | group parts and field joined by `~` |
+
+Other drivers use names supplied in their configuration or payloads; see each driver README.
+
+**Protocol source addresses are not tag names**
+
+`protocolSourceObjectAddress`, `protocolSourceCommonAddress` and the `protocolDestinations` addresses hold values in the protocol's native syntax (numeric IOAs/indexes, OPC UA NodeIds, OPC DA item ids, MQTT topics, PLC addresses, ...). The tag naming conventions do not apply to them; their format is defined by each driver.
+
+**How the SVG display renderer interprets tag references**
+
+In SVG displays (Display Viewer and the Synoptic Editor markup) the text in a tag field is parsed before lookup:
+
+* If it starts with a number (JavaScript `parseInt` succeeds, e.g. `21xyz` → 21) it is treated as a point key (`_id`), not as a tag name.
+* A leading `!` selects a special code (`!ALM`, `!SLIM`, `!TAG`, `!EVAL ... !END`, ...), see [Special Codes](../../../src/svg-display-editor/README.md#special-codes).
+* A leading `#` in the Set tab selects a renderer command (`#exec`, `#exec_once`, `#exec_on_update`, `#set_filter`, `#arc`, `#radar`, `#camera`, `#foreign_object`, `#copy_xsac_from`), see [Set Tab](../../../src/svg-display-editor/README.md#set-tab).
+* `%n`, `%m`, ... anywhere in the text are faceplate indirections replaced by the group variables, see [Faceplate Tab](../../../src/svg-display-editor/README.md#faceplate-tab).
+
+So a tag whose name starts with a digit, `!` or `#`, or contains `%`, cannot be referenced by name in a display; reference it by its numeric point key (`_id`) instead. Driver-generated names such as `IEC1;1;100` or `MQTT:1:group/node/metric` reference fine by name.
+
+**Existing installations**
+
+Do not rename existing tags to fit the conventions. Tag names are referenced by displays, scripts, dashboards and server-side mappings, and history (PostgreSQL `hist.tag`, MongoDB `hist` metaField) is stored by name, so a rename splits the history and breaks references. Apply the conventions to new tags; where a display conflict exists, use the point key.
 
 ### Fields that can be configured and altered by the operators.
 
@@ -193,7 +278,7 @@ Example document.
 * _**_substituted_**_ [Boolean] - When true, indicates that the value is substituted locally by the operator. **Mandatory parameter**.
 * _**_alarmDisabled_**_ [Boolean] - When true, indicates that alarms are disabled for the point. **Mandatory parameter**.
 * _**_annotation_**_ [String] - Blocking annotation text (reason command for blocking). **Mandatory parameter**.
-* _**_commandBlocked_**_ [Boolean] - When true, the command is disabled by the operator. **Mandatory parameter**.
+* _**_commandBlocked_**_ [Boolean] - When true, the command is disabled by the operator. **Mandatory parameter**. _server_realtime_auth_ (`/Invoke/` and GraphQL) refuses a command while the command point, or the supervised point it acts on (_supervisedOfCommand_), has _commandBlocked_ true or a non-empty blocking _annotation_; only points with _origin_ `command` accept commands.
 * _**_notes_**_ [String] - Documental notes text about the point. **Mandatory parameter**.
 * _**_commissioningRemarks_**_ [String] - Remarks about the point commissioning. **Mandatory parameter**.
 
@@ -215,7 +300,7 @@ Example document.
 * _**_timeTagAlarm_**_ [Date] - Last alarm time (when alarmed). **Mandatory parameter**.
 * _**_timeTagAlertState_**_ [Date] - Time of last Grafana alert state update. **Optional parameter**.
 * _**_timeTagAtSource_**_ [Date] - Timestamp from the source. **Mandatory parameter**.
-* _**_timeTagAtSourceOk_**_ [Boolean] - When true, the source timestamp is * considered ok. **Mandatory parameter**.
+* _**_timeTagAtSourceOk_**_ [Boolean] - When true, the source timestamp is considered ok. **Mandatory parameter**.
 * _**_updatesCnt_**_ [Double] - Count of updates. **Mandatory parameter**.
 * _**_sourceDataUpdate_**_ [Object] - Information updated by protocol driver or calculation process.
 
@@ -242,6 +327,18 @@ Example document.
 
 * _**_beepType_**_ [Double] - Beep type. **Mandatory parameter**.
 * _**_beepGroup1List_**_ [Array of String] - List of group1 alarmed. **Mandatory parameter**.
+
+### Communication status tags
+
+The _CS_DATA_PROCESSOR_ (both the Node.js and Go implementations; instance 1, active node) maintains tags with the health of every protocol driver instance and protocol connection, so displays, viewers, alarms and the historian can monitor communications like any other point. They have _origin="system"_, keys allocated below -1000, and a `commStatus` field identifying the source. They are created, renamed (when a connection is renamed) and removed (when the instance or connection is removed) automatically. The admin API (`/Invoke/auth/createTag`, `updateTag`, `deleteTag`) refuses to create tags under these name spaces, to delete them, or to change their `tag`, `type`, `origin`, `commStatus`, groups and descriptions; other fields (priority, limits, alarm settings) stay editable. Turn them off with `commStatusTags: false` in the [processInstances entry](#processinstances-entry-for-the-_cs_data_processor_-module).
+
+Tag names (characters outside `A-Z a-z 0-9 _ -` in a name become `_`):
+
+* `_System.Driver.<protocolDriver>.<protocolDriverInstanceNumber>.<Point>` - _group2_ "Drivers". Points: `Alive` (digital Running/Stopped: false after more than 4 consecutive 5 s readings of an unchanged _activeNodeKeepAliveTimeTag_, alarmed), `Enabled` (digital), `ActiveNode` and `Version` (string), `KeepAliveAge` (analog, s, not historized).
+* `_System.Conn.<name>.<Point>` (the connection's `name`) - _group2_ "Connections", _group3_ the connection name. Points: `Status` (digital Online/Offline, alarmed, priority 1: on when the connection and its driver instance are enabled, the instance is alive, `stats.isConnected` is not false and not every tag of the connection is invalid), `Enabled` (digital), `LinkUp` (digital, `stats.isConnected`; invalid when the driver does not report it). Driver contract: every connection-oriented driver writes `protocolConnections.stats.isConnected` [Boolean] — clients: a protocol session to at least one endpoint is up; servers: at least one peer attached; listeners (Telegraf): data received in the last 60 s; n8n: last webhook POST succeeded, `StatsAge` (analog, s, not historized), `ActiveNode` (string), `TagCount`, `InvalidTags` (analog, supervised tags of the connection) and `Health` (analog, % of valid tags). With `commStatusMirrorStats: true`, also `Stats.<field>` for each numeric field of the connection's `stats`.
+* `_System.Comm.DriversDown`, `_System.Comm.ConnectionsDown`, `_System.Comm.ConnectionsTotal` - analog summaries.
+
+* _**_commStatus_**_ [Object] - `{ kind: "driver" | "conn" | "summary", ref: <protocolDriverInstances or protocolConnections _id as hex string>, point: <Point> }`. Only on communication status tags.
 
 ## _commandsQueue_ collection
 
@@ -341,7 +438,7 @@ Normal collection: events older than `soeRetentionDays` (see [Data retention](#d
 
 ## _alarmsData_ collection
 
-The alarm list. _cs_data_processor_ (and _cs_data_processor-go_) insert one document per alarm occurrence: an analog point entering a more severe or different limit range (`alarmRange`), or a digital point changing to an alarm state. A new condition of a point first ends (`active: false`, `timeTagNormal`) the point's earlier active alarms, then inserts the new alarm. Points with `alarmDisabled: true` raise no alarm. _server_realtime_auth_ acknowledges alarms (`ack: 1`, `timeTagAck`, `ackUser`): one alarm, all the alarms of a point, or all alarms (restricted to the user's _group1_ list). The Alarms Viewer (Admin UI `/alarms-viewer`) lists the alarms not acknowledged or still active (realtime) and every alarm raised in a period (historical).
+The alarm list. _cs_data_processor_ (and _cs_data_processor-go_) insert one document per alarm occurrence: an analog point entering a more severe or different limit range (`alarmRange`), or a digital point changing to an alarm state. A new condition of a point first ends (`active: false`, `timeTagNormal`) the point's earlier active alarms, then inserts the new alarm. Points with `alarmDisabled: true` raise no alarm. _server_realtime_auth_ acknowledges alarms (`ack: 1`, `timeTagAck`, `ackUser`): one alarm, all the alarms of a point, or all alarms (restricted to the user's _group1_ list). The Alarms Viewer (Admin UI `/alarms-viewer`) shows unacknowledged or active alarms for current tags in Normal mode. Aggregated mode keeps the latest occurrence per tag from the same realtime feed before applying the grid filters. A row stays unacknowledged while any occurrence of that point in the feed is unacknowledged. Acknowledging the row acknowledges all unacknowledged occurrences for the point on the server. Historical mode shows alarms raised in a selected period, including alarms for deleted tags.
 
     {
         "_id": { "$oid": "6740c1f05afe8a451246eb4e" },
@@ -483,7 +580,7 @@ Example document for the _CS_DATA_PROCESSOR_ module. Currently, this process sup
 
 * _**__id_**_ [ObjectId] - MongoDB document id.
 * _**_processName_**_ [String] - Process name ("CS_DATA_PROCESSOR" or "CALCULATIONS")
-* _**_instanceNumber_**_ [Double] - Process instance number.
+* _**_processInstanceNumber_**_ [Double] - Process instance number.
 * _**_enabled_**_ [Boolean] - When true, this instance is enabled.
 * _**_logLevel_**_ [Double] - Log level (0=min, 3=max).
 * _**_nodeNames_**_ [Array of String] - Names of allowed nodes. If null or empty any node is allowed.
@@ -493,6 +590,8 @@ Example document for the _CS_DATA_PROCESSOR_ module. Currently, this process sup
 * _**_latencyAvg_**_ [Double] - Average latency in ms (only for CS_DATA_PROCESSOR).
 * _**_latencyAvgMinute_**_ [Double] - Average latency on a minute in ms (only for CS_DATA_PROCESSOR).
 * _**_latencyPeak_**_ [Double] - Peak latency (only for CS_DATA_PROCESSOR).
+* _**_commStatusTags_**_ [Boolean] - Optional, default true. False stops maintaining the [communication status tags](#communication-status-tags) and invalidates them (instance 1 only, both CS_DATA_PROCESSOR implementations).
+* _**_commStatusMirrorStats_**_ [Boolean] - Optional, default false. True also mirrors every numeric `stats` field of each protocol connection as a `_System.Conn.<name>.Stats.<field>` tag.
 
 ### _processInstances_ entry for the _CALCULATIONS_ module
 
@@ -515,7 +614,7 @@ Example document for the _CALCULATIONS_ module. Currently, this process supports
 
 * _**__id_**_ [ObjectId] - MongoDB document id.
 * _**_processName_**_ [String] - Process name ("CS_DATA_PROCESSOR" or "CALCULATIONS")
-* _**_instanceNumber_**_ [Double] - Process instance number.
+* _**_processInstanceNumber_**_ [Double] - Process instance number.
 * _**_enabled_**_ [Boolean] - When true, this instance is enabled.
 * _**_logLevel_**_ [Double] - Log level (0=min, 3=max).
 * _**_nodeNames_**_ [Array of String] - Names of allowed nodes. If null or empty any node is allowed.
@@ -524,6 +623,93 @@ Example document for the _CALCULATIONS_ module. Currently, this process supports
 * _**_softwareVersion_**_ [String] - Software version of the process.
 * _**_periodOfCalculation_**_ [Double] - Period in seconds to run the calculation cycle.
 
+## _hist_ collection
+
+MongoDB time series collection written by _cs_data_processor_ (and the Go _cs_data_processor-go_) with the same records and filters (`historianPeriod`, `historianDeadBand`, `isNotForHistorical`) as the PostgreSQL historian. Inserts are unacknowledged (`w: 0`) bulk writes, so this historian is best-effort. Records older than `expireAfterSeconds` are removed automatically; the data processor keeps it equal to `histRetentionDays` (see [Data retention](#data-retention)), so set the retention in the Admin UI rather than with `collMod`.
+
+    {
+        tag: "KAW2AL-21MTWT",
+        timeTag: ISODate("2026-10-03T12:00:00.123Z"),
+        value: 123.4,
+        invalid: false,
+        timeTagAtSource: ISODate("2026-10-03T12:00:00.100Z"),
+        timeTagAtSourceOk: true,
+        cot: 3
+    }
+
+* _**_tag_**_ [String] - Tag name (time series _metaField_).
+* _**_timeTag_**_ [Date] - Time the value was processed by the server (time series _timeField_).
+* _**_value_**_ [Double | String | Object] - Value: Double for analog/digital, the string for _type=string_, the JSON value for _type=json_.
+* _**_invalid_**_ [Boolean] - Value invalid flag.
+* _**_timeTagAtSource_**_ [Date] - Field timestamp. Omitted when not available.
+* _**_timeTagAtSourceOk_**_ [Boolean] - Field timestamp quality. Omitted when not available.
+* _**_cot_**_ [Any] - Cause of transmission at source, as sent by the driver. Omitted when not available.
+
+### MongoDB _hist_ versus PostgreSQL _hist_
+
+| | MongoDB `hist` collection | PostgreSQL/TimescaleDB `hist` table |
+|---|---|---|
+| Role | Secondary historian, needs no extra database | Primary historian |
+| Written by | _cs_data_processor_ directly (`insertMany`, `w: 0`) | _cs_data_processor_ writes SQL files, `src/process_pg_sql` (`process_pg_hist` service) loads them |
+| Retention | `expireAfterSeconds` = `histRetentionDays` (60 days by default) | TimescaleDB `add_retention_policy('hist', INTERVAL '45 days')` in `sql/create_tables.sql` (`sql/delete_old.sql` for manual pruning) |
+| Quality fields | `invalid`, `timeTagAtSource`, `timeTagAtSourceOk`, `cot` | `time_tag_at_source`, `flags` bit mask |
+| Read by | _OPC-UA-Server_ HistoryRead (default backend, `historian: "mongodb"`) | _server_realtime_auth_ `/Invoke` HistoryRead and GraphQL, Grafana, Metabase, _OPC-UA-Server_ with `historian: "postgresql"` |
+
+## _users_ collection
+
+User accounts used by _server_realtime_auth_ (model `app/models/user.model.js`). Managed from the AdminUI; the seed creates `admin` (see `mongo_seed/users.json`).
+
+* _**__id_**_ [ObjectId] - Document id.
+* _**_username_**_ [String] - Login name. Unique (`userNameIndex`).
+* _**_email_**_ [String] - E-mail address.
+* _**_password_**_ [String] - bcrypt hash (cost 10; older hashes of cost 8 stay valid and are rehashed at the next successful sign-in), never plain text. Passwords set through _server_realtime_auth_ need at least 8 characters. Not used for LDAP users, who authenticate against the directory.
+* _**_roles_**_ [Array of ObjectId] - References to _roles_ documents. Effective rights combine all roles (see below).
+* _**_isLDAPUser_**_ [Boolean] - User is authenticated and synchronized via LDAP.
+* _**_ldapDN_**_ [String] - LDAP distinguished name.
+* _**_lastLDAPSync_**_ [Date] - Last LDAP synchronization, null when never.
+* _**_tokenVersion_**_ [Integer] - Incremented by a password change (own or by an admin): session tokens issued before it are refused. Default 0. Not changed by user updates.
+
+Authentication: `POST /Invoke/auth/signin` with `{username, password}` returns the JWT in the httpOnly `x-access-token` cookie (also accepted as an `x-access-token` header on later requests) plus a readable `json-scada-user` cookie with the user's rights. The JWT only identifies the user (`id`, `username`, `tv` = _tokenVersion_, `jti` = token id) and expires after the largest `maxSessionDays` of the user's roles (at least one hour; LDAP users at most `JS_LDAP_MAX_SESSION_HOURS`, default 12). Rights are read from the database on every request (cached for 10 seconds), so role changes, deleted users, password changes and sign-outs take effect at once. The `json-scada-user` cookie carries the rights for the client scripts, without the station lists (`group1List`, `group1CommandList`); a `displayList` too long for a cookie is left out (`displayListTruncated: true`) and read from `GET /Invoke/auth/userDisplays`.
+
+## _roles_ collection
+
+RBAC roles (model `app/models/role.model.js`); seed in `mongo_seed/roles.json`. When a user has several roles, boolean rights are OR-ed, list fields are concatenated and `maxSessionDays` is the maximum. For `group1List`, an empty list in any role means no restriction.
+
+* _**__id_**_ [ObjectId] - Document id.
+* _**_name_**_ [String] - Role name. Unique (`roleNameIndex`).
+* _**_isAdmin_**_ [Boolean] - Administration access (configuration, users, roles).
+* _**_changePassword_**_ [Boolean] - May change own password.
+* _**_sendCommands_**_ [Boolean] - May send commands.
+* _**_enterAnnotations_**_, _**_enterNotes_**_, _**_enterManuals_**_, _**_enterLimits_**_ [Boolean] - May edit annotations, notes, manual values and alarm limits.
+* _**_substituteValues_**_ [Boolean] - May substitute values.
+* _**_ackEvents_**_, _**_ackAlarms_**_, _**_disableAlarms_**_ [Boolean] - May acknowledge events, acknowledge alarms, disable alarms.
+* _**_group1List_**_ [Array of String] - _group1_ values the role can see. Empty = all.
+* _**_group1CommandList_**_ [Array of String] - _group1_ values the role can command. Empty = all the stations the user can see: a user restricted by _group1List_ can only command those stations (when both lists are given, a station must be in both). Special `$$` commands (no point) are allowed to a user restricted by either list only when _group1CommandList_ contains `$$`.
+* _**_displayList_**_ [Array of String] - Display files (e.g. `kaw2.svg`) the role can open; enforced for the `.svg` files under `/svg` and for the display editing routes of a non-admin _editDisplays_ role. Empty = all; admins open any display.
+* _**_cimEngineering_**_ [Boolean] - CIM-EMS engineering: upload and activate network models, approve binding revisions, download CIM-EMS artifacts. Checked in addition to _isAdmin_. Default false.
+* _**_viewSecEvents_**_ [Boolean] - May open the Security Events viewer (_secEvents_). Not implied by _isAdmin_. Default false; the seeded `admin` and `security` roles grant it.
+* _**_editDisplays_**_ [Boolean] - May list, open and save the SVG displays (SVG Editor, `auth/listDisplays`, `auth/openDisplay`, `auth/saveDisplay`); limited to the _displayList_ when it is not empty. _isAdmin_ also allows it. Default false; the seeded `admin` role grants it.
+* _**_maxSessionDays_**_ [Double] - Session (JWT) lifetime in days. Default 3.
+
+## _userActions_ collection
+
+Audit log written by _server_realtime_auth_ through a queue (model `app/models/userAction.model.js`): sign-in, user/role/configuration changes, commands, acknowledgements, blocks, substitutions, limits, notes and similar operator actions. Passwords are removed from logged request bodies. No automatic expiry; see the index table above for a TTL option.
+
+* _**__id_**_ [ObjectId] - Document id.
+* _**_username_**_ [String] - User who performed the action (the login name supplied, for sign-in attempts).
+* _**_action_**_ [String] - Action name (e.g. `signin`, `Remove All Events`).
+* _**_pointKey_**_ [Double] - Affected point key, when the action targets a tag.
+* _**_tag_**_ [String] - Affected tag name, when the action targets a tag.
+* _**_properties_**_ [Object] - Action details (e.g. the request body without password, the command value).
+* _**_timeTag_**_ [Date] - When the action happened. Indexed (`actionsTimeTagIndex`).
+
+## _revokedTokens_ collection
+
+Session tokens ended by a sign-out before their expiry, written by _server_realtime_auth_ and read back every 10 seconds (so all server instances refuse them). A TTL index on _expireAt_ removes each entry when the token would have expired anyway.
+
+* _**__id_**_ [String] - Token id (`jti` claim).
+* _**_expireAt_**_ [Date] - Expiry of the token.
+
 ## Extending the Database Schema
 
 MongoDB schemas can be extended without affecting the JSON-SCADA standard processes. New properties and collections can be added to the standard schema. However, care should be taken to avoid naming collisions with future properties of the system.
@@ -531,7 +717,7 @@ MongoDB schemas can be extended without affecting the JSON-SCADA standard proces
 All JSON-SCADA collections and fields are named with an initial lower case letter.
 So, extended collections and properties should avoid this reserved convention.
 
-Is is recommended that custom collections and extended fields/properties be named with an initial upper case letter and also should be used a prefix that can identify the company and/or application.
+It is recommended that custom collections and extended fields/properties be named with an initial upper case letter and also should be used a prefix that can identify the company and/or application.
 
 # PostgreSQL/TimescaleDB Schema
 
@@ -560,10 +746,14 @@ In this table historical data is written. Local and source timestamps are record
 
     -- timescaledb hypertable, partitioned by day
     SELECT create_hypertable('hist', 'time_tag', chunk_time_interval=>86400000000);
+    -- data retention policy (older data will be deleted)
+    SELECT add_retention_policy('hist', INTERVAL '45 days');
+
+Rows are queued by _cs_data_processor_ as SQL files and loaded by [src/process_pg_sql](../../../src/process_pg_sql/README.md) (`process_pg_hist` service). See [MongoDB _hist_ versus PostgreSQL _hist_](#mongodb-hist-versus-postgresql-hist) for the differences from the MongoDB time series collection. Authoritative DDL: [sql/create_tables.sql](../../../sql/create_tables.sql).
 
 ## Realtime Data Table
 
-This table is updated with all fields and values changed from the realtimeData collection from the MongoDB database. It is a helper for apps that can use only the PostgreSQL historian. The internal structure of the realtimeData collection is reflected in the _json_data_ field that has _bson_ type, so when this internal schema change it will be automatically updated here without changing the PostgreSQL table schema. The application should select the the data fields it needs from this JSON object structure. This table only has the latest snapshots for tags, it does not grow with time, so it does not need to be converted to be managed by TimescaleDB.
+This table is updated with all fields and values changed from the realtimeData collection from the MongoDB database. It is a helper for apps that can use only the PostgreSQL historian. The internal structure of the realtimeData collection is reflected in the _json_data_ field that has _jsonb_ type (PostgreSQL binary JSON), so when this internal schema changes it is automatically updated here without changing the PostgreSQL table schema. The application should select the data fields it needs from this JSON object structure. This table only has the latest snapshots for tags, it does not grow with time, so it does not need to be converted to be managed by TimescaleDB.
 
     CREATE TABLE realtime_data (
         tag text not null,

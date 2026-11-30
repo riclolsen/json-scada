@@ -104,15 +104,12 @@ All protocol drivers, web UI, data processors, and tools. Contains its own child
 - [src/OPC-UA-Server/](src/OPC-UA-Server/AGENTS.md) — OPC UA server (Node.js)
 - [src/OPC-DA-Client/](src/OPC-DA-Client/AGENTS.md) — OPC DA client (.NET Core)
 - [src/OPC-DA-Server/](src/OPC-DA-Server/AGENTS.md) — OPC DA server (.NET Framework)
-- [src/iec60870-5/cmd/iec101client] — IEC 101 client (Go)
-- [src/iec60870-5/cmd/iec101server] — IEC 101 server (Go)
-- [src/iec60870-5/cmd/iec103client] — IEC 103 client (Go)
-- [src/iec60870-5/cmd/iec104client] — IEC 104 client (Go)
-- [src/iec60870-5/cmd/iec104server] — IEC 104 server (Go)
+- [src/iec60870-5/](src/iec60870-5/AGENTS.md) — IEC 60870-5-101/103/104 clients and servers (Go)
 - [src/iec61850/iec61850_client/](src/iec61850/iec61850_client/AGENTS.md) — IEC 61850 MMS client (Go)
 - [src/iec61850/iec61850_server/](src/iec61850/iec61850_server/AGENTS.md) — IEC 61850 MMS server (Go)
 - [src/iccp/](src/iccp/AGENTS.md) — ICCP TASE.2 client/server drivers (Go)
 - [src/telegraf-listener/](src/telegraf-listener/AGENTS.md) — Telegraf listener (Node.js)
+- [src/n8n-client/](src/n8n-client/AGENTS.md) — n8n workflow-automation driver (Node.js)
 - [src/plc4j-client/](src/plc4j-client/AGENTS.md) — Various PLC protocols client via PLC4X (Java)
 - [src/camera-onvif/](src/camera-onvif/AGENTS.md) — ONVIF camera (Node.js)
 - [src/cim-ems/](src/cim-ems/AGENTS.md) — CIM/CGMES EMS driver (Python)
@@ -152,8 +149,36 @@ Docker Compose setup for full JSON-SCADA demo stack.
 
 - `compile-docker/` — Docker Compose build of the demo binaries (Go drivers, PLC4J) and Node.js modules into `demo-docker/bin` and `src/`; keep its service set in step with the root `Dockerfile` build stages and `demo-docker/docker-compose.yaml` (see [compile-docker/README.md](compile-docker/README.md))
 - `README.md` — authoritative project front page; `index.md` is generated from it by `node docs/sync-index.mjs` (never edit `index.md` by hand). After changing either file or any heading they link to, run `node docs/sync-index.mjs --check` (fails on a stale `index.md` or a broken link/anchor)
-- `Dockerfile` — Main Docker image build
-- `supervisord.conf` — Process manager config
+- `Dockerfile` — Main Docker image build in two stages: `builder` (Go, JDK/Maven, build tools) compiles the Go/Java/Node.js components and the CIM-EMS venv at their final paths; the final image copies `src/`, `bin/` and `nodered-runtime/` from it and installs runtimes only (Node.js, Java JRE, python3), no compilers, Go, .NET or kernel packages. Both stages must use the same base image (native modules, venv). `.dockerignore` keeps host build output (`node_modules`, `dist`, `target`, `.venv`) out of the context. The OPC UA server uses the writable `/app/json-scada/conf` volume as its XDG config directory for the generated certificate store.
+- `supervisord.conf` — Process manager config of the Docker image; its `[include]` must keep `/app/json-scada/conf/supervisor.d/*.ini`, where the AdminUI creates driver instance programs
 - `.idx/` — IDX development environment config
 - `.agents/skills/` — agent skills; `svg-scada` has an identical copy under `svg/.agents/skills/` (see [svg/AGENTS.md](svg/AGENTS.md))
 - `.github/` — GitHub CI templates
+
+<!-- gortex:communities:start -->
+## Community Skills
+
+| Area | Description | Explore |
+|------|-------------|---------|
+| Opc Ua Client Go 50 Dirs | 2969 symbols | `analyze(operation:"communities", id:"community-377")` |
+| Svgcanvas Core 73 Dirs | 1795 symbols | `analyze(operation:"communities", id:"community-695")` |
+| Internal Serverapp 30 Dirs | 1624 symbols | `analyze(operation:"communities", id:"community-356")` |
+| Src Tools 29 Dirs | 1623 symbols | `analyze(operation:"communities", id:"community-465")` |
+| Daaehdaclient Hda 10 Dirs | 1598 symbols | `analyze(operation:"communities", id:"community-528")` |
+| Daaehdaclient Da 10 Dirs | 1202 symbols | `analyze(operation:"communities", id:"community-524")` |
+| Internal Srvapp 30 Dirs | 1175 symbols | `analyze(operation:"communities", id:"community-412")` |
+| Cs Data Processor Go 24 Dirs | 1060 symbols | `analyze(operation:"communities", id:"community-266")` |
+| Cs Data Processor Go 23 Dirs | 1017 symbols | `analyze(operation:"communities", id:"community-401")` |
+| Opc Ua Client Go 24 Dirs | 979 symbols | `analyze(operation:"communities", id:"community-425")` |
+| 10 Dirs | 969 symbols | `analyze(operation:"communities", id:"community-288")` |
+| Opc Ua Client Go 17 Dirs | 701 symbols | `analyze(operation:"communities", id:"community-262")` |
+| Internal Serverapp 6 Dirs | 595 symbols | `analyze(operation:"communities", id:"community-369")` |
+| Iec61850 Iec61850 Client 4 Dirs | 594 symbols | `analyze(operation:"communities", id:"community-418")` |
+| Internal Sunspecapp 3 Dirs | 502 symbols | `analyze(operation:"communities", id:"community-494")` |
+| Iec61850 Iec61850 Server 1 Dirs | 502 symbols | `analyze(operation:"communities", id:"community-434")` |
+| Cs Data Processor Go 3 Dirs | 436 symbols | `analyze(operation:"communities", id:"community-310")` |
+| Cs Data Processor Go 1 Dirs Handlechange | 426 symbols | `analyze(operation:"communities", id:"community-312")` |
+| Technosoftware Daaehdaclient 12 Dirs | 422 symbols | `analyze(operation:"communities", id:"community-251")` |
+| Iccp Iccp Client 2 Dirs | 406 symbols | `analyze(operation:"communities", id:"community-389")` |
+
+<!-- gortex:communities:end -->

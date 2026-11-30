@@ -83,13 +83,12 @@ go build -ldflags="-s -w" -o ../../bin/opcua-client
 
 | Platform | How |
 |---|---|
-| Linux (supervisor) | Enable `opcua_goclient.ini` from the platform folder (`platform-ubuntu`, `platform-rhel`). It is installed with `autostart=false`. |
-| Windows | `platform-windows/create_services.bat` installs the `JSON_SCADA_opcuagoclient` service with manual start. |
-| AdminUI process manager | Put `processExecutableVariant: "opcuago"` in the driver instance document and the process manager starts this binary for the `OPC-UA` driver. |
+| Linux (supervisor) | `opcua_client.ini` (program `opcuaclient`, runs `bin/opcua-client`) from the platform folder (`platform-ubuntu`, `platform-rhel`). It is installed with `autostart=false`. |
+| Windows | The `JSON_SCADA_opcuaclient` service (`platform-windows/service-templates/JSON_SCADA_opcuaclient.xml`, runs `opcua-client.exe`), installed with manual start. |
+| AdminUI process manager | The `OPC-UA` driver entry starts `bin/opcua-client`. There is no executable variant to choose: this is the only OPC UA client. |
 
-> **Run only one OPC-UA client per instance number.** If the .NET driver (`OPC-UA-Client`) is also
-> installed, enable one or the other for a given instance, never both: both would connect to the
-> same servers and write the same tags.
+> **Run only one OPC-UA client per instance number.** Two clients for the same instance would
+> connect to the same servers and write the same tags.
 
 ## Quick start
 
@@ -187,7 +186,7 @@ Collection `protocolDriverInstances`.
 | `nodeNames` | array of strings | Names of the nodes allowed to run this instance. Use two for [redundancy](#redundancy). Empty allows any node. |
 | `activeNodeName` | string | The node currently active. Maintained by the drivers; set it to your node name when you first create the instance. |
 | `activeNodeKeepAliveTimeTag` | date | Refreshed by the active node every 5 s. Maintained by the drivers. |
-| `processExecutableVariant` | string | Read by the AdminUI process manager only: `"opcuago"` selects this binary. |
+| `processExecutableVariant` | string | Ignored for the `OPC-UA` driver: the process manager has a single executable for it. |
 
 `logLevel` and `keepProtocolRunningWhileInactive` may be present in the document but this driver
 does not read them. Changes to the instance document take effect after a restart.
@@ -292,7 +291,7 @@ application instance certificate with its private key:
   `js_opcua_client_go_cert.pem` and `js_opcua_client_go_key.pem` (valid for 10 years) and reused
   on every start.
 
-`platform-windows/create_client_cert.ps1` creates a suitable pair if you prefer your own.
+To use your own pair, create it with any tool (for example OpenSSL) and set the file paths in the connection.
 
 The certificate's URI becomes the session's `ApplicationUri`. A certificate without a URI in its
 Subject Alternative Name makes the driver fall back to the `ApplicationUri` from
@@ -735,7 +734,7 @@ UTC offset. A service definition sends them to a log file.
 | Symptom | Likely cause and remedy |
 |---|---|
 | `error creating session! ... connection refused` or `no such host` | Wrong URL or port, a firewall, or the server is down. The driver keeps retrying. |
-| `BadServerTooBusy` | The server is out of resources, often a limit on concurrent sessions. Close other clients; the driver waits and retries by itself. |
+| `BadTooManySessions` | The server is out of sessions (a limit on concurrent sessions). Close other clients; the driver waits and retries by itself. |
 | `BadSecurityChecksFailed`, `BadCertificateUntrusted` | The server does not trust the client certificate. Add it to the server's trust list. |
 | `BadCertificateUriInvalid` | The certificate has no application URI. Use the generated certificate or add a URI to yours. |
 | `BadIdentityTokenRejected`, `BadUserAccessDenied` | Wrong user name, password or user certificate, or the server does not allow that kind of login on this endpoint. |
@@ -790,8 +789,9 @@ public servers this driver was tried against.
 The documents are the same, so a connection configured for the .NET driver (`OPC-UA-Client`) works
 unchanged and existing tags keep updating. To switch:
 
-1. Stop and disable the .NET instance (`opcua_client` / `JSON_SCADA_opcuaclient`) and enable this
-   one (`opcua_goclient` / `JSON_SCADA_opcuagoclient`, or `processExecutableVariant: "opcuago"`).
+1. Stop and disable any old .NET instance (older installations ran it as `opcua_client` /
+   `JSON_SCADA_opcuaclient` with a .NET executable). The services of the same names now run this
+   driver (`bin/opcua-client`), so after updating the binaries just start the service.
 2. If the connection uses security, supply the certificate as a file (see
    [Security and certificates](#security-and-certificates)): this driver does not use the OPC
    Foundation certificate stores. The server must trust it.

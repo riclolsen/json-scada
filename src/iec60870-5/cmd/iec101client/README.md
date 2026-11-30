@@ -79,6 +79,8 @@ Each instance for this driver can have many client connection defined that must 
 - _**handshake**_ [String] - Comm port handshake option None|Xon|Rts|RtsXon. **Mandatory parameter**.
 - _**timeoutForACK**_ [Double] - Comm port timeout for ACK of the link layer message (ms). **Mandatory parameter**.
 - _**timeoutRepeat**_ [Double] - Comm port timeout for repeated transmission of link layer messages (ms). **Mandatory parameter**.
+- _**timeoutMessage**_ [Double] - Pacing between link layer messages (ms); when greater than 0 it sets the library's send-message timeout. **Optional parameter**.
+- _**timeoutCharacter**_ [Double] - Accepted for compatibility with older configurations; it has no effect. **Optional parameter**.
 - _**useSingleCharACK**_ [Boolean] - Indicates if the secondary link layer will use single char ACK (E5). **Mandatory parameter**.
 - _**sizeOfLinkAddress**_ [Double] - Size of the link layer address field of the LPCI. Can be 0, 1, or 2. **Mandatory parameter**.
 - _**localLinkAddress**_ [Double] - Local link address for the connection (originator address). **Mandatory parameter**.

@@ -1,0 +1,13 @@
+# Build context of the root Dockerfile. The image builds these itself, so host
+# copies only bloat the context and the COPY ./src/ layer (a later rm in the
+# image does not shrink an earlier layer).
+**/.git
+**/node_modules
+**/dist
+**/target
+**/.venv
+**/__pycache__
+
+# Not used by the Dockerfile
+demo-docker/bin
+log

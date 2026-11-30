@@ -2,7 +2,7 @@ Log.io - Real-time log monitoring in your browser
 =================================================
 
 [![License](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](https://opensource.org/licenses/Apache2.0)
-[![Version](https://img.shields.io/badge/node-%3E%3D%2012-brightgreen)](https://nodejs.org/)
+[![Version](https://img.shields.io/badge/node-%3E%3D%2018-brightgreen)](https://nodejs.org/)
 [![Node](https://img.shields.io/npm/v/log.io)](https://www.npmjs.com/package/log.io)
 
 Powered by [node.js](http://nodejs.org) + [socket.io](http://socket.io)
@@ -22,6 +22,10 @@ A **file input** watches log files for changes, sends new messages to the **serv
 While originally designed to represent backend service logs spread across multiple servers, the stream/source abstraction is intentionally open-ended to allow users to define a system topology for their specific use case.
 
 ## Install & run server
+
+This is the copy shipped with JSON-SCADA: run `npm install && npm run build` here (the UI
+build needs the Node.js version given in the repository's log-io README). `npm install -g
+log.io` installs the upstream package from the npm registry, not this code.
 
 Install via npm
 

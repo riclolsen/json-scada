@@ -25,8 +25,9 @@ The development server starts with hot-reload and is accessible at
 [http://localhost:3000](http://localhost:3000). The app calls the API with
 same-origin relative URLs (`/Invoke/...`), so to use live data either put the dev
 server behind the same reverse proxy as the realtime server or add a Vite
-`server.proxy` entry that forwards `/Invoke` and the WebSocket endpoint to
-`server_realtime_auth`.
+`server.proxy` entry that forwards `/Invoke` (and the other paths the realtime server
+serves, such as `/svg`) to `server_realtime_auth`. The data is polled over HTTP; there is no
+WebSocket data endpoint.
 
 The `dev` script is plain `vite`. If Vuetify's JSON import mapping prints
 warnings during development, add `NODE_OPTIONS='--no-warnings'` to the `dev`
@@ -45,7 +46,7 @@ directory at the site root, so no separate web server or process is needed.
 ### Layout
 
 - `src/components/` — reusable Vue components
-- `src/pages/` — route-level pages
+- `src/pages/` — unused: the route pages are the `*Page.vue` components in `src/components/`, wired by hand in `src/router/index.js`
 - `src/plugins/` — Vuetify, router, i18n and other plugin setup
 - `src/styles/` — global and shared styles
 - `public/` — static files served at the site root: images, alarm sounds,

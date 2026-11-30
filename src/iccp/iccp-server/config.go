@@ -89,7 +89,6 @@ type protocolConnection struct {
 	UseSecurity                  bool          `bson:"useSecurity"`
 	LocalCertFilePath            string        `bson:"localCertFilePath"`
 	PrivateKeyFilePath           string        `bson:"privateKeyFilePath"`
-	PeerCertFilePath             string        `bson:"peerCertFilePath"`
 	RootCertFilePath             string        `bson:"rootCertFilePath"`
 	ChainValidation              bool          `bson:"chainValidation"`
 	Password                     string        `bson:"password"`

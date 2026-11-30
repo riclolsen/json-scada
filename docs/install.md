@@ -40,7 +40,7 @@ The Windows Installer has everything needed to run the system (MongoDB, PostgreS
 
 * Windows 10/11 64 bits or Server >=2019, Windows PowerShell. At least 15GB of free space in the "C:" drive.
 * Administrative rights. corporate Windows policies may cause problems with the creation of services and the opening of TCP ports.
-* Free TCP ports 6688, 6689, 27017, 5432, 80, 8080, 3000, 3001, 9000. Other ports may be required for optional services and protocols.
+* Free TCP ports 6688, 6689, 27017, 5432, 80, 443, 8080, 3000, 3001, 9000, 20000. Other ports may be required for optional services and protocols.
 * If the server already has MongoDB, PostgreSQL, Grafana, Nginx or another webserver, please uninstall, disable or watch out for possible conflicts.
 * To upgrade, run the new installer over the existing installation (do not uninstall first: the uninstaller removes the databases). See [Upgrading on Windows](#upgrading-on-windows).
 
@@ -208,12 +208,12 @@ If certificates are configured for PostgreSQL connections to the server, it must
 
 ### 5. Golang
 
-* Golang version 1.26.x or later. Previous versions may work, but are not tested or supported.
+* Golang version 1.27.x or later. Previous versions may work, but are not tested or supported.
 * https://golang.org/dl/
 
 ### 6. DotNet
 
-* DotNet version 8.0.x. Previous versions are not tested or supported.
+* DotNet version 8.0.x (the drivers and the installer also use the 10.0 runtime). Previous versions are not tested or supported.
 * https://dotnet.microsoft.com/download
 
 ### 7. Other recommended software tools

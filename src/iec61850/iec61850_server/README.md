@@ -84,8 +84,9 @@ iec61850_server selftest [port [bulkPoints]]
 | `ipAddresses` | optional allow-list of client IPs (others are disconnected) |
 | `serverModeMultiActive` / `maxClientConnections` | max simultaneous MMS clients, and the number of report control block instances per data set |
 | `maxQueueSize` | buffered-report depth, in **reports** per buffered control block |
-| `useSecurity` + `localCertFilePath` / `privateKeyFilePath` / `rootCertFilePath` / `peerCertFilesPaths` / `chainValidation` / `allowOnlySpecificCertificates` / `allowTLSv1x` / `cipherList` | IEC 62351-3 TLS; `allowOnlySpecificCertificates` needs at least one certificate in `peerCertFilesPaths` |
+| `useSecurity` + `localCertFilePath` / `privateKeyFilePath` / `rootCertFilePath` / `peerCertFilesPaths` / `chainValidation` / `allowOnlySpecificCertificates` / `allowTLSv10` / `allowTLSv11` / `allowTLSv12` / `allowTLSv13` / `cipherList` | IEC 62351-3 TLS; `allowOnlySpecificCertificates` needs at least one certificate in `peerCertFilesPaths` |
 | `password` | passphrase of an encrypted `privateKeyFilePath` (PKCS#8 or legacy PEM encryption), as in the C# driver |
+| `username` | read from the connection document for compatibility with the C# driver; not used |
 | `peerIdentification` | identify every client association (default `true`), see [Security events](#security-events) |
 
 Example:

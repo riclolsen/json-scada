@@ -91,6 +91,16 @@ function managedDir() {
   return paths.managedSupervisorDir(cfg)
 }
 
+// UNIX account the driver programs run as (supervisord runs as root): the
+// installers' service user, as in the shipped platform-*/*.ini files.
+function programUser() {
+  const u =
+    pm().supervisorProgramUser ||
+    process.env.JS_SUPERVISOR_PROGRAM_USER ||
+    'jsonscada'
+  return String(u).replace(/[\r\n]/g, '').trim()
+}
+
 function iniPath(spec) {
   return path.join(managedDir(), spec.programName + '.ini')
 }
@@ -121,6 +131,7 @@ function renderIni(spec, startMode) {
     `[program:${spec.programName}]\n` +
     `command=${cmdLine}\n` +
     `directory=${spec.cwd}\n` +
+    `user=${programUser()}\n` +
     `autostart=${autostart}\n` +
     `autorestart=true\n` +
     `startretries=1000\n` +
@@ -194,6 +205,16 @@ function readIniHash(spec) {
   }
 }
 
+function readIniUser(spec) {
+  try {
+    const txt = fs.readFileSync(iniPath(spec), 'utf8')
+    const m = txt.match(/^user\s*=\s*(\S+)/m)
+    return m ? m[1] : null
+  } catch (e) {
+    return null
+  }
+}
+
 function errText(r) {
   return (r.stderr || r.stdout || '').replace(/\s+/g, ' ').trim() || 'exit ' + r.code
 }
@@ -211,7 +232,12 @@ async function ensureService(spec, opts = {}) {
         ' is defined by a legacy supervisor config; run platform-linux/migrate_supervisor_inis.sh to manage it here'
     )
 
-  if (st.installed && readIniHash(spec) === spec.specHash && st.startMode === startMode)
+  if (
+    st.installed &&
+    readIniHash(spec) === spec.specHash &&
+    readIniUser(spec) === programUser() &&
+    st.startMode === startMode
+  )
     return { action: 'unchanged', serviceName: spec.programName }
 
   fs.mkdirSync(managedDir(), { recursive: true })

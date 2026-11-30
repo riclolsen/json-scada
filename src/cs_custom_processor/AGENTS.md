@@ -17,12 +17,12 @@ TypeScript application providing a user-extensible change stream data processor.
   - `src/jsonscada/` — JSON-SCADA type definitions and utilities
 - **Build output:** `dist/` directory (compiled JS)
 - **Build:** `npm run build` (TypeScript compilation)
-- **Config:** INI file via Supervisor
+- **Config:** `json-scada.json` (or `JS_CONFIG_FILE`) and environment variables with the `JS_CSCUSTOMPROC_` prefix (`package.json` `config.envPrefix`); Supervisor (`platform-*/cs_custom_processor.ini`) or the Windows service only launches the process
 - **Pattern:** Prettier (`.prettierrc.json`)
 
 ## Work Guidance
 
-- The framework subscribes to MongoDB Change Streams and dispatches events to user modules
+- The framework only connects to MongoDB (`ConnectionManager`) and calls `CustomProcessor(mgr)`; `customized_module.ts` opens its own change streams (`.watch(...)`) and timers, there is no dispatch layer
 - Users modify `customized_module.ts` to implement custom logic
 - TypeScript types in `src/jsonscada/` provide IDE autocompletion for JSON-SCADA data structures
 - The `dist/` output is what Node.js actually runs in production

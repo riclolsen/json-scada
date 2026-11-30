@@ -14,7 +14,7 @@ and document shapes; same CLI contract; same log line format; same failover sema
 remains a drop-in replacement for the C#/C++ original it was ported from.
 
 When two drivers disagreed about something, the disagreement is preserved as an explicit,
-documented option — it is never flattened to whichever behaviour was more convenient. Three places
+documented option — it is never flattened to whichever behaviour was more convenient. Two places
 where that matters:
 
 - **Statistics.** The error wording, log level and update timeout differ per driver, so
@@ -59,14 +59,14 @@ The OPC-UA and both IEC 61850 drivers already emitted this. **dnp3-go** moved fr
 digits and **iec60870-5** from `RFC3339Nano`, which stripped trailing zeros so its field width varied
 line to line. Anything that parsed those two drivers' logs by column position needs updating;
 anything parsing the bracketed timestamp as RFC 3339 does not. `cs_data_processor-go` and the `iccp`
-pair still have their own loggers and are unaffected until Phase 5.
+pair still have their own loggers and are unaffected.
 
 Drivers must not call `jslog.SetTimeFormat` — it exists for tests.
 
 ### What deliberately stayed in the drivers
 
 The drain loops, the change-stream loops and the protocol-specific halves of every document. They are
-tuned and shaped differently on purpose — see §5.13 of the plan. Two consequences worth knowing:
+tuned and shaped differently on purpose. Two consequences worth knowing:
 
 - `jsrtdata.SourceDataUpdate` has twelve typed fields and an `Extra` map. The four drivers disagree
   about which other fields exist (`carryAtSource`, `transientAtSource`, `valueBsonAtSource`,
@@ -141,14 +141,14 @@ from its own connection loop; a commands-only driver supplies neither.
 
 | Driver | Gates commands | Gates sessions | Source |
 |---|---|---|---|
-| `dnp3-go` client | yes | yes (callbacks) | `clientapp/commands.go:103`, `clientapp/engine.go:123` |
+| `dnp3-go` client | yes | yes (callbacks) | `clientapp/commands.go` (`executeCommand`), `clientapp/engine.go` (`observeLink`) |
 | `dnp3-go` server | — | — | no arbitration |
 | `modbus-go` client | yes | yes (callbacks) | `clientapp/commands.go`, `clientapp/app.go` |
 | `modbus-go` server | — | yes (callbacks) | `serverapp/app.go`; the only server that arbitrates, as its Node.js original did |
-| `iec60870-5` clients | yes | yes (polled in `supervise`) | `cliapp/engine.go:386`, `cmd/iec104client/main.go:226` |
+| `iec60870-5` clients | yes | yes (polled in `supervise`) | `cliapp/engine.go` (`RunCommandsStream`), `cmd/iec104client/main.go` (`supervise`) |
 | `iec60870-5` servers | — | — | no arbitration |
-| `OPC-UA-Client-Go` | yes | **no** (deviation D9) | `mongo_commands.go:97`, `redundancy.go` |
-| `iec61850_client` | yes | yes (polled in `connectionLoop`) | `mongo_commands.go:96`, `connection.go:51`, `connection.go:179` |
+| `OPC-UA-Client-Go` | yes | **no** (deviation D9) | `mongo_commands.go` (`watchCommands`), `redundancy.go` |
+| `iec61850_client` | yes | yes (polled in `connectionLoop`) | `mongo_commands.go` (`watchCommands`), `connection.go` (`connectionLoop`, `pollLoop`) |
 
 Only OPC-UA keeps acquiring and writing to MongoDB on the standby node. That is deliberate and
 matches its C# original — deviation D9.
@@ -164,5 +164,7 @@ cd src && ./go-check.sh
 ```
 
 `src/` is not a module, so `go test ./...` from the workspace root does not work; the script loops
-over the modules in `go.work`. It builds with `-o /dev/null` on purpose — a plain `go build ./...` in
+over the modules in `go.work`. The workspace declares `go 1.27` (the modules themselves declare
+Go 1.26.x), so the script needs a Go 1.27 toolchain; a module built alone with `GOWORK=off` needs only
+its own `go` line. It builds with `-o /dev/null` on purpose — a plain `go build ./...` in
 a `package main` module would overwrite the prebuilt `iccp-*` binaries that `build.sh` ships.

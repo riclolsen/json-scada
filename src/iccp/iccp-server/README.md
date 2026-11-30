@@ -114,6 +114,18 @@ db.protocolConnections.insert({
 - **peerIdentification** [Boolean] - Keep the identity of the connected clients in `stats.peerIdentity` and report a change of it for the same address (see [Security Events](#security-events)). Default: true. **Optional**.
 - **stats** [Object] - Protocol statistics, written by the driver every 10 s (see [Statistics](#statistics)). **Mandatory**.
 
+### Tuning (`json-scada.json` or environment)
+
+| `json-scada.json` key | Environment variable | Default | Meaning |
+|---|---|---|---|
+| `iccpGetNameListMaxPerResponse` | `JS_ICCPSERVER_GETNAMELIST_MAX_PER_RESPONSE` | `1000` | Maximum names in one GetNameList response |
+| `iccpGetNameListMaxBytes` | `JS_ICCPSERVER_GETNAMELIST_MAX_BYTES` | `60000` | Maximum size of one GetNameList response |
+| `iccpMaxTPDUSizeParam` | `JS_ICCPSERVER_MAX_TPDU_SIZE_PARAM` | `16` | ISO transport TPDU size exponent (7..16; anything else becomes 16) |
+| `iccpDatasetChunkSize` | `JS_ICCPSERVER_DATASET_CHUNK_SIZE` | `0` | Data set values per chunk (0: no chunking) |
+| `iccpMaxNVLAttrsItems` | `JS_ICCPSERVER_MAX_NVL_ATTRS_ITEMS` | `1750` | Maximum items in the attributes of a named variable list (negative: unlimited) |
+
+The environment variable wins over the configuration file.
+
 ## Logging
 
 Library messages (the `iso`, `mms` and `tase2` layers) go through the driver

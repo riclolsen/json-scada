@@ -1,3 +1,4 @@
 # Plugins
 
-Plugins are a way to extend the functionality of your Vue application. Use this folder for registering plugins that you want to use globally.
+- `index.js` (`registerPlugins`) installs Vuetify and the router on the Vue app.
+- `vuetify.js` creates the Vuetify instance (icon font, base styles, default theme `dark`). Locales are handled by the app's own `src/locales/*.json` files, not by a plugin here.

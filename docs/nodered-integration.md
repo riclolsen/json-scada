@@ -95,6 +95,8 @@ For an **existing** Node-RED, just install the palette from Manage Palette → I
 
 Import ready-made flows from Node-RED → Import → Examples → node-red-contrib-jsonscada.
 
+The settings file `conf/node-red-settings.js` serves the editor under `/nodered/` (`httpAdminRoot`) and HTTP-in flows under `/nodered-api/` (`httpNodeRoot`); `server_realtime_auth` proxies the editor, so it is reached through the JSON-SCADA web server at `/nodered/`.
+
 ### Security checklist
 
 - Bind the driver to `127.0.0.1` when Node-RED is on the same host.
@@ -102,8 +104,8 @@ Import ready-made flows from Node-RED → Import → Examples → node-red-contr
 - Use TLS (`wss://`) for off-host links (set the cert/key fields on the connection).
 - Keep `commandsEnabled: false` unless flows must issue or receive commands.
 - Enable Node-RED `adminAuth` before any network exposure of the editor.
-- Keep the credential secret out of the repository default: the supervisor program
-  starts Node-RED through `platform-*/start_nodered_runtime.sh`, which generates a
+- Keep the credential secret out of the repository default (`conf-templates/node-red-settings.js` falls back to the literal `CHANGE_ME_json_scada_nodered` when `JS_NODERED_CRED_SECRET` is unset, so do not start Node-RED with that settings file without the launcher or the variable): the supervisor program
+  starts Node-RED through `platform-ubuntu/start_nodered_runtime.sh` or `platform-rhel/start_nodered_runtime.sh`, which generates a
   random `JS_NODERED_CRED_SECRET` into `conf/nodered.secret` on first start (set the
   environment variable to override it). Changing it invalidates the credentials
   already stored in flows.

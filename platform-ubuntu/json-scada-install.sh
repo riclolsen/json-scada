@@ -206,10 +206,15 @@ sudo systemctl enable telegraf
 # Install supervisor
 sudo apt -y install supervisor
 js_install_config supervisord.conf /etc/supervisor/supervisord.conf
+JS_SUPCONF_RC=$?
 js_install_inis . /etc/supervisor/conf.d
-# JSON-SCADA process manager: dir for driver services created from the AdminUI
-# (owned by jsonscada, included by the copied supervisord.conf).
+# JSON-SCADA process manager: dir for driver services created from the AdminUI.
+# Owned by jsonscada so services can be managed without root; scanned by supervisord.
 sudo -u $JS_USERNAME mkdir -p "$JS_ROOT/conf/supervisor.d"
+if ! grep -q "$JS_ROOT/conf/supervisor.d" /etc/supervisor/supervisord.conf; then
+  sudo sed -i "s#^files *= */etc/supervisor/conf.d/\*.ini#files = /etc/supervisor/conf.d/*.ini $JS_ROOT/conf/supervisor.d/*.ini#" /etc/supervisor/supervisord.conf
+fi
+[ "$JS_SUPCONF_RC" != 0 ] || js_record /etc/supervisor/supervisord.conf
 sudo systemctl enable supervisor
 
 # Install Grafana
@@ -277,7 +282,7 @@ sudo systemctl restart grafana-server
 
 # Install a local Node-RED runtime for the NODE-RED driver.
 # The driver also works with a remote or containerized Node-RED.
-sudo -u $JS_USERNAME bash -c 'cd ~/json-scada && mkdir -p nodered-runtime && npm install --prefix nodered-runtime node-red node-red-contrib-jsonscada'
+sudo -u $JS_USERNAME bash -c 'cd ~/json-scada && mkdir -p nodered-runtime && npm install --prefix nodered-runtime node-red@4 node-red-contrib-jsonscada'
 sudo -u $JS_USERNAME bash -c '[ -f ~/json-scada/conf/node-red-settings.js ] || cp ~/json-scada/conf-templates/node-red-settings.js ~/json-scada/conf/node-red-settings.js'
 sudo -u $JS_USERNAME bash -c 'mkdir -p ~/json-scada/conf/node-red'
 # Then enable the nodered_driver (and optionally nodered_runtime) supervisor programs.

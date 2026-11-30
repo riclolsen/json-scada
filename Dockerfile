@@ -2,13 +2,20 @@
 # Build context should be the PROJECT ROOT (one level up from demo-docker)
 # Build command: sudo docker build --pull --no-cache -t json-scada:latest -f Dockerfile .
 # Run command: sudo docker run -p 80:80 -p 9000:9000 -p 4840:4840 -p 2404:2404 -p 20000:20000 -i -t json-scada:latest
+#
+# Two stages: "builder" compiles the Go, Java and Node.js components and the
+# CIM-EMS Python environment with the full toolchains; the final image copies
+# only their results (src/, bin/, nodered-runtime/) and carries runtimes only.
+# Both stages use the same base image, so native modules and the CIM-EMS venv
+# (built at its final path) run unchanged. .dockerignore keeps host build
+# output (node_modules, dist, .venv, ...) out of the build context.
 # ==============================================================================
-FROM ubuntu:24.04
 
-LABEL maintainer="JSON-SCADA"
-LABEL description="Multi-service container with Node.js, .NET, Go, PostgreSQL/TimescaleDB, MongoDB, Grafana, Telegraf, Nginx"
+# ==============================================================================
+# BUILDER STAGE
+# ==============================================================================
+FROM ubuntu:24.04 AS builder
 
-# Prevent interactive prompts during package installation
 ENV DEBIAN_FRONTEND=noninteractive
 ENV TZ=UTC
 
@@ -16,22 +23,215 @@ ENV TZ=UTC
 # Falls back to the build host architecture on the legacy builder.
 ARG TARGETARCH
 
-# ==============================================================================
-# BASE SYSTEM PACKAGES AND BUILD TOOLS
-# ==============================================================================
-RUN apt update && apt -y install linux-generic linux-image-generic linux-headers-generic && \
-    apt -y remove linux-generic-hwe-24.04 linux-image-generic-hwe-24.04 linux-headers-generic-hwe-24.04 && \
-    apt install -y \
+RUN apt update && apt install -y \
     build-essential \
-    openjdk-21-jdk \
+    openjdk-21-jdk-headless \
     maven \
     cmake \
-    sasl2-bin \
     libsasl2-dev \
     libssl-dev \
     libzstd-dev \
     libsnappy-dev \
     libsqlite3-dev \
+    libpcap-dev \
+    python3 \
+    python3-venv \
+    curl \
+    wget \
+    gnupg \
+    ca-certificates \
+    git \
+    unzip \
+    && rm -rf /var/lib/apt/lists/*
+
+# Node.js 24
+RUN curl -fsSL https://deb.nodesource.com/setup_24.x | bash - \
+    && apt install -y nodejs \
+    && npm install -g npm@latest \
+    && rm -rf /var/lib/apt/lists/*
+
+# Go
+ENV GO_VERSION=1.27.1
+RUN ARCH=${TARGETARCH:-$(dpkg --print-architecture)} \
+    && wget https://go.dev/dl/go${GO_VERSION}.linux-${ARCH}.tar.gz \
+    && tar -C /usr/local -xzf go${GO_VERSION}.linux-${ARCH}.tar.gz \
+    && rm go${GO_VERSION}.linux-${ARCH}.tar.gz
+
+ENV PATH=$PATH:/usr/local/go/bin
+ENV GOPATH=/go
+ENV PATH=$PATH:$GOPATH/bin
+
+# Set environment for builds
+ENV NODE_OPTIONS=--max-old-space-size=10000
+ENV GO111MODULE=auto
+ENV CGO_ENABLED=1
+
+WORKDIR /app/json-scada
+COPY ./src/ /app/json-scada/src/
+
+# src/svgedit is a git submodule: a checkout made without --recursive leaves it
+# empty and its build below would only fail late, so refuse the build here with
+# an actionable message instead of shipping an image without the SVG editor.
+RUN test -f /app/json-scada/src/svgedit/package.json || ( \
+      echo "ERROR: src/svgedit is empty (git submodule not initialized)." >&2; \
+      echo "       Run 'git submodule update --init --recursive' and build again." >&2; \
+      exit 1 )
+
+RUN mkdir -p /app/json-scada/bin
+
+# ==============================================================================
+# BUILD GO PROJECTS
+# ==============================================================================
+# Build calculations
+RUN cd src/calculations/ && \
+    go mod tidy && \
+    go build -ldflags="-s -w" -o /app/json-scada/bin/calculations
+
+# Build cs_data_processor in Go
+RUN cd src/cs_data_processor-go/ && \
+    go mod tidy && \
+    go build -ldflags="-s -w" -o /app/json-scada/bin/cs_data_processor
+
+# Build IEC 60870-5 drivers
+RUN cd src/iec60870-5 && \
+    go mod tidy && \
+    go build -ldflags="-s -w" -o /app/json-scada/bin/iec104client ./cmd/iec104client && \
+    go build -ldflags="-s -w" -o /app/json-scada/bin/iec104server ./cmd/iec104server && \
+    go build -ldflags="-s -w" -o /app/json-scada/bin/iec101client ./cmd/iec101client && \
+    go build -ldflags="-s -w" -o /app/json-scada/bin/iec101server ./cmd/iec101server && \
+    go build -ldflags="-s -w" -o /app/json-scada/bin/iec103client ./cmd/iec103client
+
+# Build the IEC61850 client in Go
+RUN cd src/iec61850/iec61850_client/ && \
+    go mod tidy && \
+    go build -ldflags="-s -w" -o /app/json-scada/bin/iec61850_client
+
+# Build the IEC61850 server in Go
+RUN cd src/iec61850/iec61850_server/ && \
+    go mod tidy && \
+    go build -ldflags="-s -w" -o /app/json-scada/bin/iec61850_server
+
+# Build OPC-UA client in Go
+RUN cd src/OPC-UA-Client-Go/ && \
+    go mod tidy && \
+    go build -ldflags="-s -w" -o /app/json-scada/bin/opcua-client
+
+# Build DNP3 client and server in Go
+RUN cd src/dnp3-go && \
+    go mod tidy && \
+    go build -ldflags="-s -w" -o /app/json-scada/bin/dnp3-client ./cmd/dnp3client && \
+    go build -ldflags="-s -w" -o /app/json-scada/bin/dnp3-server ./cmd/dnp3server
+
+# Build Modbus client and server in Go (services modbusclient/modbusserver)
+RUN cd src/modbus-go && \
+    go mod tidy && \
+    go build -ldflags="-s -w" -o /app/json-scada/bin/modbus-client ./cmd/modbusclient && \
+    go build -ldflags="-s -w" -o /app/json-scada/bin/sunspec-client ./cmd/sunspecclient && \
+    go build -ldflags="-s -w" -o /app/json-scada/bin/modbus-server ./cmd/modbusserver
+
+# Copy ICCP client and server to bin
+RUN ARCH=${TARGETARCH:-$(dpkg --print-architecture)} && \
+    cd src/iccp/iccp-server && \
+    cp iccp-server-linux-${ARCH} /app/json-scada/bin/iccp-server && \
+    chmod +x /app/json-scada/bin/iccp-server
+
+RUN ARCH=${TARGETARCH:-$(dpkg --print-architecture)} && \
+    cd src/iccp/iccp-client && \
+    cp iccp-client-linux-${ARCH} /app/json-scada/bin/iccp-client && \
+    chmod +x /app/json-scada/bin/iccp-client
+
+# PLC4J client (Java)
+RUN cd src/plc4j-client && \
+    mvn -B -ntp -DskipTests package && \
+    cp target/plc4j-client.jar ../../bin/ && \
+    cp plc4j-client.sh ../../bin/ && \
+    chmod +x ../../bin/plc4j-client.sh
+
+# ==============================================================================
+# BUILD NODE.JS PROJECTS
+# ==============================================================================
+RUN cd src/cs_data_processor && npm install \
+    && cd ../cs_custom_processor && npm install && npm run build \
+    && cd ../config_server_for_excel && npm install \
+    && cd ../grafana_alert2event && npm install \
+    && cd ../demo_simul && npm install \
+    && cd ../updateUser && npm install \
+    && cd ../alarm_beep && npm install \
+    && cd ../node-red-driver && npm install && npm run build \
+    && cd ../n8n-client && npm install \
+    && cd ../carbone-reports && npm install \
+    && cd ../backup-mongo && npm install \
+    && cd ../mongofw && npm install \
+    && cd ../mongowr && npm install \
+    && cd ../server_realtime_auth && npm install \
+    && cd ../camera-onvif && npm install \
+    && cd ../oshmi2json && npm install \
+    && cd ../telegraf-listener && npm install \
+    && cd ../process_pg_sql && npm install \
+    && cd ../OPC-UA-Server && npm install \
+    && cd ../mqtt-sparkplug && npm install \
+    && cd ../mcp-json-scada-db && npm install && npm run build \
+    && cd ../AdminUI && npm install && npm run build && rm -rf node_modules \
+    && cd ../svgedit && npm install && npm run build \
+    && test -f dist/editor/index.html && rm -rf node_modules
+
+# Astro static builds of the custom-development apps. Under QEMU (arm64 image
+# built on an x86-64 host) astro can hang for good after Vite finishes, so each
+# build runs with one libuv thread and is retried once after a 10-minute timeout.
+RUN export UV_THREADPOOL_SIZE=1 ASTRO_TELEMETRY_DISABLED=1 \
+    && for app in basic_bargraph advanced_dashboard transformer_with_command; do \
+         cd /app/json-scada/src/custom-developments/$app \
+         && npm install \
+         && { timeout -k 30 600 npm run build || timeout -k 30 600 npm run build; } \
+         && test -f dist/index.html && rm -rf node_modules \
+         || exit 1; \
+       done
+
+# ==============================================================================
+# NODE-RED RUNTIME (optional)
+# ==============================================================================
+# Local Node-RED plus the JSON-SCADA palette, installed where the nodered_runtime
+# supervisor program expects them. The program is autostart=false: start it from
+# supervisorctl when the container should host its own Node-RED. The NODE-RED
+# protocol driver (nodered_driver) works against a remote Node-RED as well.
+RUN mkdir -p /app/json-scada/nodered-runtime \
+    && npm install --prefix /app/json-scada/nodered-runtime \
+       node-red node-red-contrib-jsonscada \
+    && test -f /app/json-scada/nodered-runtime/node_modules/node-red/red.js
+
+# ==============================================================================
+# CIM-EMS DRIVER (Python)
+# ==============================================================================
+# Virtual environment in src/cim-ems/.venv with the pinned pypowsybl and
+# pandapower, built at its final path: it runs on the python3 of the final
+# image (same base). amd64 only: pypowsybl publishes no Linux ARM64 wheel, so
+# arm64 images ship without the driver (its supervisor program stays stopped).
+RUN if [ "${TARGETARCH:-$(dpkg --print-architecture)}" = "amd64" ]; then \
+         src/cim-ems/install.sh && test -x src/cim-ems/.venv/bin/python; \
+       else echo "CIM-EMS skipped: no pypowsybl wheel for ${TARGETARCH}"; fi
+
+# ==============================================================================
+# FINAL IMAGE
+# ==============================================================================
+FROM ubuntu:24.04
+
+LABEL maintainer="JSON-SCADA"
+LABEL description="Multi-service container with Node.js, Java, Python, PostgreSQL/TimescaleDB, MongoDB, Grafana, Telegraf, Nginx"
+
+# Prevent interactive prompts during package installation
+ENV DEBIAN_FRONTEND=noninteractive
+ENV TZ=UTC
+
+ARG TARGETARCH
+
+# ==============================================================================
+# BASE SYSTEM PACKAGES AND RUNTIMES
+# ==============================================================================
+# Java runs Metabase and the PLC4J client; python3 runs the CIM-EMS venv.
+RUN apt update && apt install -y \
+    openjdk-21-jre-headless \
+    python3 \
+    sasl2-bin \
     ffmpeg \
     curl \
     wget \
@@ -42,7 +242,6 @@ RUN apt update && apt -y install linux-generic linux-image-generic linux-headers
     software-properties-common \
     supervisor \
     unzip \
-    git \
     nano \
     && rm -rf /var/lib/apt/lists/*
 
@@ -52,30 +251,8 @@ RUN apt update && apt -y install linux-generic linux-image-generic linux-headers
 RUN curl -fsSL https://deb.nodesource.com/setup_24.x | bash - \
     && apt install -y nodejs \
     && npm install -g npm@latest \
+    && npm cache clean --force \
     && rm -rf /var/lib/apt/lists/*
-
-# ==============================================================================
-# .NET SDK 8
-# ==============================================================================
-RUN wget https://packages.microsoft.com/config/ubuntu/24.04/packages-microsoft-prod.deb -O packages-microsoft-prod.deb \
-    && dpkg -i packages-microsoft-prod.deb \
-    && rm packages-microsoft-prod.deb \
-    && apt update \
-    && apt install -y dotnet-sdk-8.0 \
-    && rm -rf /var/lib/apt/lists/*
-
-# ==============================================================================
-# GOLANG
-# ==============================================================================
-ENV GO_VERSION=1.27.1
-RUN ARCH=${TARGETARCH:-$(dpkg --print-architecture)} \
-    && wget https://go.dev/dl/go${GO_VERSION}.linux-${ARCH}.tar.gz \
-    && tar -C /usr/local -xzf go${GO_VERSION}.linux-${ARCH}.tar.gz \
-    && rm go${GO_VERSION}.linux-${ARCH}.tar.gz
-
-ENV PATH=$PATH:/usr/local/go/bin
-ENV GOPATH=/go
-ENV PATH=$PATH:$GOPATH/bin
 
 # ==============================================================================
 # POSTGRESQL (Latest Stable/18) with TIMESCALEDB
@@ -159,221 +336,24 @@ RUN mkdir -p /var/log/supervisor \
     && mkdir -p /var/log/telegraf
 
 # ==============================================================================
-# COPY PROJECT SOURCE AND DATA (Build context must be project root)
+# PROJECT FILES (built in the builder stage) AND DATA
 # ==============================================================================
-# Copy the entire project into /app/json-scada
-# We assume the context is the project root (one level up from demo-docker)
-COPY ./src/ /app/json-scada/src/
-COPY ./svg/ /app/json-scada/svg/
-RUN chmod o+w -R /app/json-scada/svg
-
-# src/svgedit is a git submodule: a checkout made without --recursive leaves it
-# empty and its build below would only fail late, so refuse the build here with
-# an actionable message instead of shipping an image without the SVG editor.
-RUN test -f /app/json-scada/src/svgedit/package.json || ( \
-      echo "ERROR: src/svgedit is empty (git submodule not initialized)." >&2; \
-      echo "       Run 'git submodule update --init --recursive' and build again." >&2; \
-      exit 1 )
-
-# Set environment for builds
-ENV DOTNET_CLI_TELEMETRY_OPTOUT=1
+# Kept for the node processes, as in images built before the two stages.
 ENV NODE_OPTIONS=--max-old-space-size=10000
-ENV GO111MODULE=auto
-ENV CGO_ENABLED=1
 
-# Create publish directory
-RUN mkdir -p /app/json-scada/bin
-RUN mkdir -p /app/json-scada/log
-RUN ln -s /app /home/jsonscada
-RUN useradd nginx
-RUN useradd jsonscada
+RUN ln -s /app /home/jsonscada \
+    && useradd nginx \
+    && useradd jsonscada
 
-# ==============================================================================
-# BUILD .NET PROJECTS
-# ==============================================================================
 WORKDIR /app/json-scada
 
-## Build lib60870
-#RUN cd src/lib60870.netcore/ && dotnet publish --self-contained -p:IsPackable=false -p:GeneratePackageOnBuild=false -p:PublishReadyToRun=true -c Release -o /app/json-scada/bin/
-#
-## Cleanup lib60870
-#RUN cd src/lib60870.netcore/iec101client/ && rm -rf obj bin
-#RUN cd src/lib60870.netcore/iec101server/ && rm -rf obj bin
-#RUN cd src/lib60870.netcore/iec104client/ && rm -rf obj bin
-#RUN cd src/lib60870.netcore/iec104server/ && rm -rf obj bin
-#RUN cd src/lib60870.netcore/lib60870.netcore/ && rm -rf obj bin
-
-## Build OPC-UA Client
-#RUN cd src/OPC-UA-Client/ && \
-#    rm -rf obj bin && dotnet clean && \
-#    dotnet publish --self-contained -p:PublishReadyToRun=true -c Release -o /app/json-scada/bin/ && \
-#    rm -rf obj bin
-
-## Build libiec61850 (C library)
-#RUN cd src/libiec61850 && \
-#    rm -rf build && \
-#    mkdir -p build && \
-#    cd build && \
-#    cmake .. && \
-#    make && \
-#    cp src/libiec61850.so src/libiec61850.so.* /app/json-scada/bin/ || true
-#
-## Build IEC61850.NET.core
-#RUN cd src/libiec61850/dotnet/core/2.0/IEC61850.NET.core.2.0 && \
-#    dotnet publish --self-contained -c Release || true
-#
-## Build IEC 61850 Client
-#RUN cd src/iec61850_client && \
-#    dotnet publish --self-contained -p:PublishReadyToRun=true -c Release -o /app/json-scada/bin/ && \
-#    rm -rf obj bin || true
-
-## Cleanup libiec61850
-#RUN cd src/libiec61850/dotnet/core/2.0/IEC61850.NET.core.2.0/ && rm -rf obj bin || true
-#RUN cd src/libiec61850 && rm -rf .install || true
-
-# ==============================================================================
-# BUILD GO PROJECTS
-# ==============================================================================
-# Install libpcap for Go builds
-RUN apt update && apt install -y libpcap-dev && rm -rf /var/lib/apt/lists/*
-
-# Build calculations
-RUN cd src/calculations/ && \
-    go mod tidy && \
-    go build -ldflags="-s -w" -o /app/json-scada/bin/calculations
-
-# Build cs_data_processor in Go
-RUN cd src/cs_data_processor-go/ && \
-    go mod tidy && \
-    go build -ldflags="-s -w" -o /app/json-scada/bin/cs_data_processor
-
-## Build i104m
-#RUN cd src/i104m/ && \
-#    go mod tidy && \
-#    go build -ldflags="-s -w" && \
-#    cp i104m /app/json-scada/bin/
-
-## Build plc4x-client
-#RUN cd src/plc4x-client/ && \
-#    go mod tidy && \
-#    CGO_ENABLED=1 go build -ldflags="-s -w" && \
-#    cp plc4x-client /app/json-scada/bin/ || true
-
-# Build IEC 60870-5 drivers
-RUN cd src/iec60870-5 && \
-    go mod tidy && \
-    go build -ldflags="-s -w" -o /app/json-scada/bin/iec104client ./cmd/iec104client && \
-    go build -ldflags="-s -w" -o /app/json-scada/bin/iec104server ./cmd/iec104server && \
-    go build -ldflags="-s -w" -o /app/json-scada/bin/iec101client ./cmd/iec101client && \
-    go build -ldflags="-s -w" -o /app/json-scada/bin/iec101server ./cmd/iec101server && \
-    go build -ldflags="-s -w" -o /app/json-scada/bin/iec103client ./cmd/iec103client
-
-# Build the IEC61850 client in Go
-RUN cd src/iec61850/iec61850_client/ && \
-    go mod tidy && \
-    go build -ldflags="-s -w" -o /app/json-scada/bin/iec61850_client
-
-# Build the IEC61850 server in Go
-RUN cd src/iec61850/iec61850_server/ && \
-    go mod tidy && \
-    go build -ldflags="-s -w" -o /app/json-scada/bin/iec61850_server
-
-# Build OPC-UA client in Go
-RUN cd src/OPC-UA-Client-Go/ && \
-    go mod tidy && \
-    go build -ldflags="-s -w" -o /app/json-scada/bin/opcua-client
-
-# Build DNP3 client and server in Go
-RUN cd src/dnp3-go && \
-    go mod tidy && \
-    go build -ldflags="-s -w" -o /app/json-scada/bin/dnp3-client ./cmd/dnp3client && \
-    go build -ldflags="-s -w" -o /app/json-scada/bin/dnp3-server ./cmd/dnp3server
-
-# Build Modbus client and server in Go (services modbusclient/modbusserver)
-RUN cd src/modbus-go && \
-    go mod tidy && \
-    go build -ldflags="-s -w" -o /app/json-scada/bin/modbus-client ./cmd/modbusclient && \
-    go build -ldflags="-s -w" -o /app/json-scada/bin/sunspec-client ./cmd/sunspecclient && \
-    go build -ldflags="-s -w" -o /app/json-scada/bin/modbus-server ./cmd/modbusserver
-
-# Copy ICCP client and server to bin
-RUN ARCH=${TARGETARCH:-$(dpkg --print-architecture)} && \
-    cd src/iccp/iccp-server && \
-    cp iccp-server-linux-${ARCH} /app/json-scada/bin/iccp-server && \
-    chmod +x /app/json-scada/bin/iccp-server
-
-RUN ARCH=${TARGETARCH:-$(dpkg --print-architecture)} && \
-    cd src/iccp/iccp-client && \
-    cp iccp-client-linux-${ARCH} /app/json-scada/bin/iccp-client && \
-    chmod +x /app/json-scada/bin/iccp-client
-
-# PLC4J client (Java)
-RUN cd src/plc4j-client && \
-    mvn -B -ntp -DskipTests package && \
-    cp target/plc4j-client.jar ../../bin/ && \
-    cp plc4j-client.sh ../../bin/ && \
-    chmod +x ../../bin/plc4j-client.sh
-
-# ==============================================================================
-# BUILD NODE.JS PROJECTS
-# ==============================================================================
-RUN cd src/cs_data_processor && npm install \
-    && cd ../cs_custom_processor && npm install && npm run build \
-    && cd ../config_server_for_excel && npm install \
-    && cd ../grafana_alert2event && npm install \
-    && cd ../demo_simul && npm install \
-    && cd ../updateUser && npm install \
-    && cd ../alarm_beep && npm install \
-    && cd ../node-red-driver && npm install && npm run build \
-    && cd ../n8n-client && npm install \
-    && cd ../carbone-reports && npm install \
-    && cd ../backup-mongo && npm install \
-    && cd ../mongofw && npm install \
-    && cd ../mongowr && npm install \
-    && cd ../server_realtime_auth && npm install \
-    && cd ../camera-onvif && npm install \
-    && cd ../oshmi2json && npm install \
-    && cd ../telegraf-listener && npm install \
-    && cd ../process_pg_sql && npm install \
-    && cd ../OPC-UA-Server && npm install \
-    && cd ../mqtt-sparkplug && npm install \
-    && cd ../mcp-json-scada-db && npm install && npm run build \
-    && cd ../AdminUI && npm install && npm run build && rm -rf node_modules \
-    && cd ../svgedit && npm install && npm run build \
-    && test -f dist/editor/index.html && rm -rf node_modules \
-    && cd ../custom-developments/basic_bargraph \
-    && npm install \
-    && npx astro telemetry disable \
-    && npm run build && test -f dist/index.html && rm -rf node_modules \
-    && cd ../advanced_dashboard \
-    && npm install \
-    && npm run build && test -f dist/index.html && rm -rf node_modules \
-    && cd ../transformer_with_command \
-    && npm install \
-    && npm run build && test -f dist/index.html && rm -rf node_modules
-
-# ==============================================================================
-# NODE-RED RUNTIME (optional)
-# ==============================================================================
-# Local Node-RED plus the JSON-SCADA palette, installed where the nodered_runtime
-# supervisor program expects them. The program is autostart=false: start it from
-# supervisorctl when the container should host its own Node-RED. The NODE-RED
-# protocol driver (nodered_driver) works against a remote Node-RED as well.
-RUN mkdir -p /app/json-scada/nodered-runtime \
-    && npm install --prefix /app/json-scada/nodered-runtime \
-       node-red node-red-contrib-jsonscada \
-    && test -f /app/json-scada/nodered-runtime/node_modules/node-red/red.js
-
-# ==============================================================================
-# CIM-EMS DRIVER (Python)
-# ==============================================================================
-# Virtual environment in src/cim-ems/.venv with the pinned pypowsybl and
-# pandapower. amd64 only: pypowsybl publishes no Linux ARM64 wheel, so arm64
-# images ship without the driver (its supervisor program stays stopped).
-RUN apt update && apt install -y python3-venv && rm -rf /var/lib/apt/lists/* \
-    && if [ "${TARGETARCH:-$(dpkg --print-architecture)}" = "amd64" ]; then \
-         src/cim-ems/install.sh && test -x src/cim-ems/.venv/bin/python && rm -rf /root/.cache/pip; \
-       else echo "CIM-EMS skipped: no pypowsybl wheel for ${TARGETARCH}"; fi
+COPY --from=builder /app/json-scada/src/ /app/json-scada/src/
+COPY --from=builder /app/json-scada/bin/ /app/json-scada/bin/
+COPY --from=builder /app/json-scada/nodered-runtime/ /app/json-scada/nodered-runtime/
+COPY ./svg/ /app/json-scada/svg/
+RUN chmod o+w -R /app/json-scada/svg
+COPY ./.agents/skills/ /app/json-scada/.agents/skills/
+RUN mkdir -p /app/json-scada/log
 
 # ==============================================================================
 # DATABASE INITIALIZATION AND CONFIGURATION
@@ -446,7 +426,7 @@ COPY ./platform-ubuntu/json_scada_https.conf /etc/nginx/conf.d/json_scada_https.
 # Create necessary directories
 RUN mkdir -p /docker-entrypoint-initdb.d/mongo \
     && mkdir -p /docker-entrypoint-initdb.d/postgres \
-    && mkdir -p /app/json-scada/conf \
+    && mkdir -p /app/json-scada/conf/supervisor.d \
     && mkdir -p /app/json-scada/log \
     && mkdir -p /app/json-scada/files \
     && mkdir -p /app/json-scada/sql
@@ -478,6 +458,10 @@ RUN chmod +x /docker-entrypoint-initdb.d/mongo/*.sh \
 # The JWT secret and the Node-RED credential secret are generated at first start
 # inside conf/, so the service user must be able to write there.
 RUN chown -R jsonscada /app/json-scada/conf
+
+# Supervisor switches user without changing HOME. Give the OPC UA server a
+# writable XDG config directory for node-opcua's certificate store.
+RUN printf '\nenvironment=XDG_CONFIG_HOME="/app/json-scada/conf"\n' >> /etc/supervisor/conf.d/opcua_server.ini
 
 # Create a master database initialization script
 RUN echo '#!/bin/bash\n\

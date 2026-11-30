@@ -26,6 +26,11 @@ While originally designed to represent backend service logs spread across multip
 
 ## Install & run server
 
+This directory is the copy of log.io shipped with JSON-SCADA: the server is built from
+`server/` and `ui/` and the file input from `inputs/file/` (`npm install && npm run build` in
+each). The `npm install -g` commands below install the upstream packages from the npm registry
+instead of this code.
+
 Install via npm
 
 ```
@@ -45,6 +50,12 @@ log.io-server
 ```
 
 Browse to http://localhost:6688
+
+## Build the bundled UI
+
+The UI build and tests require Node.js 22.22.2+ on the 22.x line, 24.15.0+ on the 24.x line, or 26 and newer.
+From `ui/`, run `npm ci`, `npm test`, and `npm run build`. The build writes static assets to `ui/build/`.
+From `server/`, `npm run build:ui` builds the UI and copies the assets into `server/lib/ui/`.
 
 ## Install & run file input
 

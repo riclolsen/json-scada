@@ -8,6 +8,8 @@ Upcoming data triggers
 - Update of the main document "value", "valueString", "timeTag\*", quality flags.
 - Verification of digital (transition) and analog (limits violation) alarms, signalling on "alarmed" field.
 - Update of the "soeData" collection when there is a source time tag for digital points.
+- Alarm list: one "alarmsData" document per alarm occurrence (`alarmlist.js`, `limits.js`).
+- Daily data retention (`retention.js`): deletes old "soeData", acknowledged inactive "alarmsData" and "secEvents" documents and sets the "hist" expiry.
 - Data forward to PostgreSQL database historian.
 
 This single process handles all upcoming realtime data and can be a bottleneck for the system. It is important to observe the latency and throughput on systems with high volume of upcoming data. Large delays on change stream processing may require a faster server or sharding.
@@ -113,6 +115,28 @@ documents as `../cs_data_processor-go/commstatus.go`). Turn it off with
 `commStatusTags: false` in the _processInstances_ entry. Tag names and points:
 [Schema Documentation](../../docs/schema.md#communication-status-tags).
 Unit tests: `npm test`.
+
+## Alarm List
+
+A new alarm condition of a point (analog `alarmRange` change, digital state change or alarm) first
+ends the point's earlier active alarms (`active: false`, `timeTagNormal`), then inserts the new one
+in `alarmsData`, in order, through one writer (`alarmlist.js`). The contract is in the
+[Schema Documentation](../../docs/schema.md). The Go implementation does the same
+(`../cs_data_processor-go/alarmlist.go`).
+
+## Data Retention
+
+Instance 1, while active, runs once a day (`retention.js`) and **deletes data**:
+
+- `soeData` older than `soeRetentionDays`;
+- acknowledged inactive `alarmsData` older than `alarmsRetentionDays`;
+- `secEvents` older than `secEventsRetentionDays`;
+- it sets the `hist` `expireAfterSeconds` to `histRetentionDays`.
+
+The days come from the `systemSettings` document `{ "key": "global" }` (whole days, default 60;
+change them in Admin > System > Data retention). It also creates the `alarmsData` and `secEvents`
+indexes and, once, converts a capped `soeData` collection of an upgraded database to a normal one by
+rename, copy and drop. Unit tests: `npm test`.
 
 ## Process Instance Collection
 

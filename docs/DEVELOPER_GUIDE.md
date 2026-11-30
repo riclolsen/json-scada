@@ -30,7 +30,7 @@ While individual driver configurations are stored in MongoDB, there's a primary 
 *   **MongoDB Database Name:** The specific database within MongoDB that JSON SCADA uses.
 *   **Current Node Name:** An identifier for the machine or container the driver is running on. This is important for redundancy management.
 
-The path to this file is usually passed as a command-line argument to the driver. If not provided, drivers often default to a relative path like `../conf/json-scada.json`.
+The path to this file is usually passed as a command-line argument to the driver. If not provided, drivers default to `../conf/json-scada.json`. The `JS_CONFIG_FILE` environment variable overrides the path when it names a readable file, and the Go and C# drivers fall back to `c:/json-scada/conf/json-scada.json` on Windows (`jsconfig.DefaultConfigFilePath`, `ConfigFileEnvVar` and `WindowsFallbackPath` in `src/go-common/jsconfig`).
 
 ### `protocolDriverInstances` Collection
 
@@ -107,7 +107,7 @@ Key fields in a `commandsQueue` document that your driver will use:
 *   `valueString` (String): String representation of the value.
 *   `_id` (ObjectId): The unique ID of the command.
 
-After processing a command, your driver should update the command document in `commandsQueue` to indicate its status (e.g., by setting `delivered: true`, `ack: true`, or adding error information).
+After processing a command, your driver should update the command document in `commandsQueue` to indicate its status: `delivered`, `ack` and `ackTimeTag` when the command reached the device (with `resultDescription` when the protocol provides a result text), or `cancelReason` when the command was refused before reaching the device. The Go drivers write these through `jscommands.Ack` and `jscommands.Cancel`.
 
 ## Implementing a New Protocol Driver
 
@@ -135,6 +135,7 @@ Regardless of the programming language, most protocol drivers will follow a simi
     *   **Check Active Node:** Read the `activeNodeName` and `activeNodeKeepAliveTimeTag` from its instance document.
     *   **Become Active:** If `activeNodeName` is empty, or if `activeNodeName` is different from the current `nodeName` and `activeNodeKeepAliveTimeTag` is older than a defined timeout (e.g., 30-60 seconds), the current instance should attempt to become active. It does this by updating its instance document, setting `activeNodeName` to its own `nodeName` and `activeNodeKeepAliveTimeTag` to the current time.
     *   **Maintain Active Status:** If the current instance is already the `activeNodeName`, it should periodically update `activeNodeKeepAliveTimeTag` to the current time to signal it's still alive.
+    *   **Reference rule (Go drivers):** the shared library `src/go-common/jsredundancy` does not compare the keep-alive with the local clock. Every `TickPeriod` (5 s) a standby node reads the active node's `activeNodeKeepAliveTimeTag` and counts the consecutive readings that come back unchanged; after more than `KeepAliveCountLimit` of them it takes over, and the counter resets whenever the keep-alive advances. This makes the arbitration immune to clock skew between nodes, at the cost of a takeover latency of about 25-30 s. The wall-clock timeouts in the snippets below are a simplified illustration; prefer the counter rule for new drivers so that mixed pairs behave alike.
     *   **Remain Inactive:** If another node is active and its `activeNodeKeepAliveTimeTag` is recent, the current instance remains inactive. Depending on the `keepProtocolRunningWhileInactive` flag (usually false), it might close its protocol connections.
     *   **Drivers without redundancy** (servers that serve on every node) must still update `activeNodeKeepAliveTimeTag` every few seconds: the data processor judges a driver stopped when its keep-alive stops advancing.
     *   **Connection stats:** in the same cycle, on the active node only (so a standby never reports a link as down), update each connection's `stats.nodeName`, `stats.timeTag` and `stats.isConnected`. Use dotted `$set` paths (`stats.isConnected`) when other code also writes into `stats`. Go drivers get this from `go-common/jsstats` (`Entry.IsConnected`).
@@ -174,7 +175,7 @@ When developing a protocol driver in C#, you'll typically use the official Mongo
 
 *   A typical C# driver is a console application.
 *   Solution file (`.sln`)
-*   Project file (`.csproj`) targeting a .NET version compatible with other JSON SCADA components (currently .NET 8, `net8.0`).
+*   Project file (`.csproj`) targeting a .NET version compatible with other JSON SCADA components (currently .NET 8: `net8.0`, or `net8.0-windows` for Windows-only drivers such as the OPC DA client; the installers also carry the .NET 10.0 runtime).
 *   `Program.cs`: Main entry point.
 *   Separate `.cs` files for different concerns (e.g., `MongoLogic.cs`, `ProtocolHandler.cs`, `ConfigClasses.cs`).
 
@@ -343,6 +344,8 @@ When developing a protocol driver in C#, you'll typically use the official Mongo
 
 Go is well-suited for protocol driver development due to its concurrency features (goroutines and channels) and performance.
 
+**Shared library:** the Go drivers share `src/go-common` (see its [README](../src/go-common/README.md)): `jsconfig` (command line and `json-scada.json`), `jslog`, `jsmongo`, `jsredundancy` (active/standby arbitration), `jscommands` (insert-only change-stream pipeline, `Ack`/`Cancel`), `jstags` (`BaseDoc` defaults and the per-connection `_id` `KeyAllocator` for auto-created tags), `jsstats` (connection statistics), `jssecevents` (security events), `jstls`, `jsrtdata` and `jsmodel`. A new Go driver should use these packages instead of the hand-written snippets below, which only illustrate the underlying MongoDB operations. Drivers inside `src/` reach it through `src/go.work` and `replace` directives.
+
 **Project Structure:**
 
 *   Typically a single main directory for the driver.
@@ -352,9 +355,9 @@ Go is well-suited for protocol driver development due to its concurrency feature
 
 **Recommended Libraries:**
 
-*   `go.mongodb.org/mongo-driver/mongo`: The official MongoDB Go driver.
-*   `go.mongodb.org/mongo-driver/mongo/options`: For MongoDB client and operation options.
-*   `go.mongodb.org/mongo-driver/bson`: For working with BSON data.
+*   `go.mongodb.org/mongo-driver/v2/mongo`: The official MongoDB Go driver.
+*   `go.mongodb.org/mongo-driver/v2/mongo/options`: For MongoDB client and operation options.
+*   `go.mongodb.org/mongo-driver/v2/bson`: For working with BSON data.
 *   `encoding/json`: For deserializing `json-scada.json`.
 *   Standard library packages like `os`, `log`, `time`, `context`, `sync`.
 
@@ -385,12 +388,12 @@ Go is well-suited for protocol driver development due to its concurrency feature
 
 *   **Connecting to MongoDB:**
     ```go
-    // import "go.mongodb.org/mongo-driver/mongo"
-    // import "go.mongodb.org/mongo-driver/mongo/options"
+    // import "go.mongodb.org/mongo-driver/v2/mongo"
+    // import "go.mongodb.org/mongo-driver/v2/mongo/options"
     // import "context"
 
     // clientOptions := options.Client().ApplyURI(mainConfig.MongoConnectionString)
-    // client, err := mongo.Connect(context.TODO(), clientOptions)
+    // client, err := mongo.Connect(clientOptions)
     // if err != nil { log.Fatal(err) }
     // err = client.Ping(context.TODO(), nil)
     // if err != nil { log.Fatal(err) }
@@ -405,7 +408,7 @@ Go is well-suited for protocol driver development due to its concurrency feature
     ```go
     // Define structs to represent your MongoDB documents
     type ProtocolDriverInstance struct { // Simplified
-        ID                      primitive.ObjectID `bson:"_id,omitempty"`
+        ID                      bson.ObjectID `bson:"_id,omitempty"`
         ProtocolDriver          string             `bson:"protocolDriver"`
         ProtocolDriverInstanceNumber int          `bson:"protocolDriverInstanceNumber"`
         Enabled                 bool               `bson:"enabled"`
@@ -416,7 +419,7 @@ Go is well-suited for protocol driver development due to its concurrency feature
     }
 
     type MyProtocolConnection struct { // Simplified, add protocol-specific fields
-        ID                      primitive.ObjectID `bson:"_id,omitempty"`
+        ID                      bson.ObjectID `bson:"_id,omitempty"`
         ProtocolDriver          string             `bson:"protocolDriver"`
         ProtocolDriverInstanceNumber int          `bson:"protocolDriverInstanceNumber"`
         ProtocolConnectionNumber int             `bson:"protocolConnectionNumber"`
@@ -500,7 +503,7 @@ Go is well-suited for protocol driver development due to its concurrency feature
 
 *   **Watching `commandsQueue` (Change Stream Example):**
     ```go
-    // import "go.mongodb.org/mongo-driver/mongo/options"
+    // import "go.mongodb.org/mongo-driver/v2/mongo/options"
     // cmdPipeline := mongo.Pipeline{
     //     {{"$match", bson.D{{"operationType", "insert"}}}},
     //     // Optionally, add more stages to filter by protocolSourceConnectionNumber
@@ -546,6 +549,7 @@ Go is well-suited for protocol driver development due to its concurrency feature
 *   **Structs for Configuration:** Define Go structs with `bson` tags to easily marshal and unmarshal data to/from MongoDB.
 *   **Logging:** Use the standard `log` package or a more structured logging library. Ensure log output respects the `logLevel` from configuration.
 *   **Dependency Management:** Use Go modules (`go.mod`, `go.sum`).
+*   **Security events:** the Go client and server drivers report suspicious protocol conditions to the `secEvents` collection through `go-common/jssecevents` (see [schema.md](schema.md#secevents-collection)). Drivers in other languages can write to the collection directly, as the OPC UA server does.
 
 ### Node.js Driver Implementation
 
@@ -556,7 +560,7 @@ Node.js is suitable for I/O-bound protocol drivers due to its asynchronous, even
 *   A main project directory.
 *   `package.json`: Defines dependencies and scripts.
 *   Main `.js` file (e.g., `index.js`, `app.js`).
-*   Helper modules in separate `.js` files (e.g., `configLoader.js`, `mongoHelper.js`, `protocolClient.js`). JSON SCADA often uses `load-config.js` and `simple-logger.js` for these purposes.
+*   Helper modules in separate `.js` files (e.g., `configLoader.js`, `mongoHelper.js`, `protocolClient.js`). The Node.js drivers each carry their own copies of such helpers (for example `load-config.js` and `simple-logger.js` in `src/OPC-UA-Server`).
 
 **Recommended Libraries:**
 
@@ -715,6 +719,7 @@ When auto-tag creation is enabled for a specific connection (usually via a boole
 
 When creating a new tag document, the driver should populate it with as much relevant information as possible:
 
+*   `_id` (Double): The unique numeric key of the point (mandatory). The Go drivers allocate it inside a range reserved for the connection, `[protocolConnectionNumber * Multiplier, (protocolConnectionNumber + 1) * Multiplier)`, continuing from the highest key already used in the range so that tags created by an earlier run or by the other node of a redundant pair are not overwritten (`jstags.KeyAllocator`).
 *   `tag` (String): A unique tag name. This can be derived from the discovered point name or address. It might need sanitization or a prefix/suffix to ensure uniqueness within JSON SCADA. Some systems use the `protocolSourceObjectAddress` itself or a variation of it as the tag name if a human-friendly name isn't readily available.
 *   `protocolSourceConnectionNumber` (Double): The `protocolConnectionNumber` of the current connection being processed. Write it as a BSON Double (Node.js: `new Double(n)`, C#: `new BsonDouble(n)`, Go: `float64(n)`); a plain integer JS number is stored as Int32 by the Node.js driver.
 *   `protocolSourceObjectAddress` (String): The address of the point as discovered from the protocol.
@@ -726,6 +731,7 @@ When creating a new tag document, the driver should populate it with as much rel
 *   **Default Configuration for Acquisition:**
     *   `kconv1`: 1.0
     *   `kconv2`: 0.0
+    *   The remaining configuration fields of `realtimeData` (alarm limits, `historianDeadBand`, `protocolDestinations`, `updatesCnt`, ...) need defaults too; the Go drivers take them from `jstags.BaseDoc()` (see [schema.md](schema.md#realtimedata-collection) for the full list).
     *   Any protocol-specific fields needed for data acquisition for this tag (e.g., default polling interval, subscription settings) can be taken from `autoCreateTag...` parameters in the `protocolConnections` document (e.g., `autoCreateTagPublishingInterval`, `autoCreateTagSamplingInterval` as seen in the OPC-UA client).
 
 **Implementation Notes:**

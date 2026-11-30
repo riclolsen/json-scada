@@ -2,6 +2,8 @@
 
 Use the example templates to create your own custom developments.
 
+Building a template requires Node.js 22.23.4 or newer. Run `npm ci` in the template folder to install its locked dependencies.
+
 The apps are served by the realtime server under `/custom-developments/<folder>/` to signed-in users only (a browser without a session is sent to the login page); the data they read is limited by the rights of the user.
 
 1.  Duplicate the template folder and rename it to your own development name.
@@ -73,6 +75,13 @@ The apps are served by the realtime server under `/custom-developments/<folder>/
     ): Promise<boolean>
     ```
 
+    The same file exports the constants an app needs to read results (values in `src/lib/scadaOpcApi.ts`):
+
+    - `OpcStatusCodes`: `Good` 0, `GoodNoData` 0x00A50000, `GoodMoreData` 0x00A60000, `Uncertain` 0x40000000, `Bad` 0x80000000, and the specific `Bad*` codes (`BadTimeout`, `BadUserAccessDenied`, `BadServerNotConnected`, ...).
+    - `OpcAcknowledge` bit mask: `AckOneEvent` 0x1, `RemoveOneEvent` 0x2, `AckPointEvents` 0x4, `RemovePointEvents` 0x8, `AckAllEvents` 0x40, `RemoveAllEvents` 0x80, `AckOneAlarm` 0x100, `AckAllAlarms` 0x400, `SilenceBeep` 0x1000.
+    - `OpcValueTypes` (`Boolean` 1, `Int32` 6, `Double` 11, `String` 12, `DateTime` 13, ...) and `TimestampsToReturn` (`Source` 0, `Server` 1, `Both` 2, `Neither` 3).
+    - Also exported: `OpcNamespaces`, `OpcKeyType`, `OpcServiceCode`, `OpcOperand`, `OpcAttributeId`, `OpcFilterOperator`, `OpcDiagnosticInfoMask`.
+
 6. Build the project and run it.
 
     ```bash
@@ -97,7 +106,7 @@ AI assistants connected to the [MCP server](../mcp-json-scada-db/README.md) get 
 
 ## Example 1: Basic Bar Graph
 
-This example shows how to create a bar graph with fixed data points. It uses the scadaOpcApi.readRealTimeData() API to retrieve data from the SCADA.
+This example shows how to create a bar graph with fixed data points. It uses the scadaOpcApi.getRealTimeData() API to retrieve data from the SCADA.
 
 It has been built with Astro and React, with help from the WindSurf editor.
 

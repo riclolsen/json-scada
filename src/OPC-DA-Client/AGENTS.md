@@ -21,7 +21,7 @@
   - `TagsCreation.cs` — tag auto-creation from OPC DA server
   - `Redundancy.cs` — connection failover support
 - **Dependency:** OPC COM libraries via Technosoftware.DaAeHdaClient
-- **Config:** INI file via Supervisor or environment variables
+- **Config:** `json-scada.json` plus environment variables; the driver is Windows-only (`net8.0-windows`) and runs as a Windows service, not under Supervisor
 - **Build:** `dotnet build`
 - **Commands (`rtCommand`/`rtCommandNoAck`):** `protocolSourceCommonAddress` is a `BsonValue` (string branch name from `server_realtime_auth`, or double for numeric addressing); a strict `BsonDouble` serializer throws on strings and kills the command change stream. Commands older than 10 s (`TotalSeconds` vs UTC now) or without `timeTag` are marked `cancelReason: "expired"`
 - **Connection stats:** `Redundancy.cs` writes `stats.isConnected` = DA server session `IsConnected` for every connection (false while there is no session object)
@@ -32,7 +32,7 @@
 - Connects to local or remote OPC DA servers via DCOM
 - Browses OPC DA server tag hierarchy for tag discovery
 - Auto-creates JSON-SCADA tags from discovered OPC DA items
-- Handles reconnection with exponential backoff
+- Reconnects with fixed retry sleeps (not exponential) and rotates through the connection's `endpointURLs`
 - Follows the standard JSON-SCADA .NET driver pattern
 
 ## Verification

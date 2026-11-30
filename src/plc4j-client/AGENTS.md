@@ -21,6 +21,11 @@ Java-based generic PLC client driver using Apache PLC4X/PLC4J. This is the shipp
   - `RedundancyManager.java` — active/inactive node state machine
   - `ConfigLoader.java` / `MongoConnector.java` — args/env/config file, Mongo client settings
   - `MongoTls.java` — SSLContext from CA PEM, client PEM or PKCS#12 material
+  - `SourceDataUpdater.java` — builds the `sourceDataUpdate` writes; keep their established shape (see Work Guidance)
+  - `TopicParser.java` — parses the topic/address strings of connections and tags
+  - `ProtocolConnection.java` / `ConfigData.java` — connection document and process configuration models
+  - `ExtractedValue.java` — value tuple returned by `ValueExtractor`
+  - `Log.java` — levelled logger
 - **PLC4X version:** 1.0.0 release, pinned in `pom.xml` property `plc4x.version`. The `plc4x-dev` profile (`mvn -Pplc4x-dev package`) builds against the PLC4X development line (1.1.0-SNAPSHOT from the ASF snapshot repository); the default stays on the release so builds are reproducible. BACnet/C-Bus drivers exist nowhere in the 1.x line (last published at 0.13.1) and the transport artifacts are `plc4j-transports-*`, not the old singular `plc4j-transport-*`.
 - **Dependency management:** Maven (`pom.xml`), fat jar via maven-shade-plugin
 - **Build:** `mvn package` → `target/plc4j-client.jar` (copied to `bin/` with launcher scripts)

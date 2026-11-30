@@ -46,6 +46,7 @@ All source code for the JSON-SCADA platform: protocol drivers, web UI, data proc
 - [AdminUI](AdminUI/AGENTS.md) — Vue.js web admin interface (SPA)
 - [iccp](iccp/AGENTS.md) — ICCP TASE2 client/server protocol drivers (Go)
 - [mcp-json-scada-db](mcp-json-scada-db/AGENTS.md) — MCP server for AI access to data, commands, configuration, operation, health/log diagnosis, displays, calculated and system tags, custom developments and CIM-EMS control (TypeScript)
+- [iec60870-5](iec60870-5/AGENTS.md) — IEC 60870-5-101/103/104 client and server drivers on go-iecp5 (Go)
 - [dnp3-go](dnp3-go/AGENTS.md) — DNP3 client/server on go-dnp3 (Go, drop-in replacement; the C++ drivers are removed)
 - [modbus-go](modbus-go/AGENTS.md) — SunSpec client and Modbus client/server on go-modbus (Go, drop-in replacement; the services run it)
 - [mqtt-sparkplug](mqtt-sparkplug/AGENTS.md) — MQTT/Sparkplug-B pub/sub client (Node.js)
@@ -55,14 +56,16 @@ All source code for the JSON-SCADA platform: protocol drivers, web UI, data proc
 - [mongofw](mongofw/AGENTS.md) — MongoDB forwarder/firewall for one-way air-gap replication (Node.js)
 - [cs_custom_processor](cs_custom_processor/AGENTS.md) — Customizable change stream data processor (TypeScript)
 - [cs_data_processor](cs_data_processor/AGENTS.md) — Change stream data processor (Node.js)
+- [cs_data_processor-go](cs_data_processor-go/AGENTS.md) — Change stream data processor (Go, drop-in alternative)
 - [process_pg_sql](process_pg_sql/AGENTS.md) — Loads the SQL files queued in `sql/` into PostgreSQL (Node.js; `process_pg_hist`/`process_pg_rtdata` services)
-- [OPC-UA-Client-Go](OPC-UA-Client-Go/AGENTS.md) — OPC UA client driver (Go, drop-in alternative, no .NET runtime)
+- [OPC-UA-Client-Go](OPC-UA-Client-Go/AGENTS.md) — OPC UA client driver (Go; the only OPC UA client, no .NET runtime)
 - [OPC-UA-Server](OPC-UA-Server/AGENTS.md) — OPC UA server driver (Node.js)
 - [OPC-DA-Client](OPC-DA-Client/AGENTS.md) — OPC DA client driver (.NET Core, Windows)
 - [OPC-DA-Server](OPC-DA-Server/AGENTS.md) — OPC DA server plugin (.NET Framework, Windows)
 - [iec61850/iec61850_client](iec61850/iec61850_client/AGENTS.md) — IEC 61850 MMS client driver (Go, drop-in alternative, no native library)
 - [iec61850/iec61850_server](iec61850/iec61850_server/AGENTS.md) — IEC 61850 MMS server driver (Go, drop-in alternative, no native library)
 - [telegraf-listener](telegraf-listener/AGENTS.md) — Telegraf UDP JSON listener (Node.js)
+- [n8n-client](n8n-client/AGENTS.md) — n8n workflow-automation driver (Node.js)
 - [plc4j-client](plc4j-client/AGENTS.md) — Multi-protocol PLC client on Apache PLC4X/PLC4J: Modbus, S7, ADS, OPC UA, KNXnet/IP, EtherNet/IP (Java)
 - [camera-onvif](camera-onvif/AGENTS.md) — ONVIF camera control and streaming (Node.js)
 - [custom-developments](custom-developments/AGENTS.md) — Custom web apps served under /custom-developments and their Astro + React templates
@@ -72,8 +75,7 @@ All source code for the JSON-SCADA platform: protocol drivers, web UI, data proc
 
 | Component | Language | Purpose |
 |---|---|---|
-| libiec61850 | C | libiec61850 C library (submodule) |
-| libiec61850-1.6.0 | C | libiec61850 v1.6.0 (submodule) |
+| node-red-driver | Node.js | Node-RED protocol driver |
 
 ### Core Services (no AGENTS.md, use parent doc)
 
@@ -86,19 +88,19 @@ All source code for the JSON-SCADA platform: protocol drivers, web UI, data proc
 | [oshmi2json](oshmi2json/AGENTS.md) | Node.js | OSHMI point list to JSON-SCADA import converter |
 | [config_server_for_excel](config_server_for_excel/AGENTS.md) | Node.js | HTTP server feeding the Excel configuration workbook |
 | [oshmi_sync](oshmi_sync/AGENTS.md) | PHP | OSHMI settings sync |
+| [go-common](go-common/README.md) | Go | Shared library of the Go drivers (configuration, logging, MongoDB helpers, redundancy, statistics, security events); no AGENTS.md, its README is the contract |
 | [inkscape-extension](inkscape-extension/AGENTS.md) | Python | Inkscape SVG SCADA editor extension |
 | svg-display-editor | — | SVG display editor (docs) |
 | svgedit | JS | Web-based SVG editor (submodule) |
-| log-io | Node.js | Log streaming UI |
+| log-io | Node.js | Log streaming server, file input and UI. The UI build and tests require Node.js 22.22.2+ on 22.x, 24.15.0+ on 24.x, or 26+ |
 | [carbone-reports](carbone-reports/AGENTS.md) | Node.js | Carbone report generation example |
 | [backup-mongo](backup-mongo/AGENTS.md) | Node.js | Configuration collection export to mongo shell scripts |
+| `jscli` (`jscli/AGENTS.md`) | Python | Authenticated HTTPS client for the JSON-SCADA APIs and data exchange |
 | [updateUser](updateUser/AGENTS.md) | Node.js | User creation and password reset utility |
 | [alarm_beep](alarm_beep/AGENTS.md) | Node.js | Alarm audio notification |
 | [demo_simul](demo_simul/AGENTS.md) | Node.js | Demo data simulator |
 | [grafana_alert2event](grafana_alert2event/AGENTS.md) | Node.js | Grafana alert to SCADA event bridge |
 | certificate-creator | Bash | TLS cert creation scripts |
-| ClassicClientSolutions | C# .NET | OPC Classic client libraries (submodule) |
-| ClassicServerSolutions | C# .NET | OPC Classic server libraries (submodule) |
 | opcdaaehda-client-solution-net | C# .NET | OPC DA/AE/HDA client .NET Standard |
 
 ### Dependencies (no AGENTS.md, use parent doc)

@@ -1,5 +1,7 @@
 # CIM-EMS Driver: Implementation Plan
 
+> **Historical.** The component now has its own README and AGENTS.md, which are authoritative. This plan's connection settings, binding and run documents, `SYS` point names, `bin/cim-ems.*` wrappers, `tools/compare_engines.py` and `cim-ems.ini` differ from the implementation (the code reads, for example, `badDataThreshold`, `switchHoldSeconds` and the `contingency*` keys, publishes `STATUS`/`CONVERGED`/`ITER`/`DURATION`/`UNCERTAIN` and uses `cim_ems.ini`). Do not build from it; delete it when its remaining design notes are no longer needed.
+
 Status: phase 0 done (section 20); phase 1 code done, exit gate waits for the user model; phase 2 and phase 3 cores done on public data (sections 21 to 23); branch `cim-ems`. This file is the single source of truth for the implementation until the component has its own README and AGENTS.md. It is working material: do not link it from committed docs, and delete it (as was done for the IEC 61850 server plan) once its content has moved into the component docs.
 
 ## 1. Goal

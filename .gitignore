@@ -120,3 +120,6 @@ src/log-io/ui/build/
 /conf
 old/
 platform-windows/services/
+
+# Working plans (local only; see AGENTS.md)
+*_PLAN.md

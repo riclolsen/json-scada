@@ -81,6 +81,8 @@ A instance for this driver can have many server ports defined that must be descr
 - _**handshake**_ [String] - Comm port handshake option None|Xon|Rts|RtsXon. **Mandatory parameter**.
 - _**timeoutForACK**_ [Double] - Comm port timeout for ACK of the link layer message (ms). **Mandatory parameter**.
 - _**timeoutRepeat**_ [Double] - Comm port timeout for repeated transmission of link layer messages (ms). **Mandatory parameter**.
+- _**timeoutMessage**_ [Double] - Pacing between link layer messages (ms); when greater than 0 it sets the library's send-message timeout. **Optional parameter**.
+- _**timeoutCharacter**_ [Double] - Accepted for compatibility with older configurations; it has no effect. **Optional parameter**.
 - _**useSingleCharACK**_ [Boolean] - Indicates if the secondary link layer will use single char ACK (E5). **Mandatory parameter**.
 - _**sizeOfLinkAddress**_ [Double] - Size of the link layer address field of the LPCI. Can be 0, 1, or 2. **Mandatory parameter**.
 - _**localLinkAddress**_ [Double] - Local link address for the connection (originator address). **Mandatory parameter**.
@@ -143,7 +145,7 @@ Use a command like this below to add a destination without removing others.
 Parameters description for _protocolDestinations_
 
 - _**protocolDestinationConnectionNumber**_ - Number code of the protocol connection (must match the number code of the desired distribution connection defined on _protocolConnections_ collection). **Mandatory parameter**.
-- _**protocolDestinationCommonAddress**_ - Common Address (CA) used for the IEC 101 protocol. **Mandatory parameter**.
+- _**protocolDestinationCommonAddress**_ - Common Address (CA) used for the IEC 101 protocol. **Mandatory parameter**. A station or group interrogation to this CA answers only the points mapped to it (the global CA answers all), so one connection can forward several RTUs, each on its own CA.
 - _**protocolDestinationObjectAddress**_ - Information Object Address (IOA) for the distributed value on protocol (the combination of CA/IOA must not repeat for distinct objects on the same connection). **Mandatory parameter**.
 - _**protocolDestinationASDU**_ - ASDU type number code for data transport. E.g 13 for float, 1 for digital single, 45 for digital command. **Mandatory parameter**.
 - _**protocolDestinationCommandDuration**_ - Command options, IEC-104 QU field: 0=Unspecified, 1=Short Pulse, 2=Long Pulse, 3=Persistent. Just meaningful for commands. **Mandatory parameter**.

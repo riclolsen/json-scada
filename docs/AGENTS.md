@@ -26,6 +26,8 @@ Project documentation: installation guides, architecture descriptions, schema do
   - `JSON-SCADA_Arquitecture.txt` — PlantUML architecture diagram
   - `JSON-SCADA_ARCHITECTURE.drawio` — Draw.io architecture diagram
   - `JSON-SCADA_Connections.drawio` — Connections diagram
+  - `JSON-SCADA_ARCHITECTURE.png`, `JSON-SCADA_Connections.png` — rendered diagrams (regenerate from the `.drawio` files)
+  - `screenshots/` — Admin UI and display screenshots used by the README and guides
   - `sync-index.mjs` — regenerates root `index.md` from `README.md` and validates their links/anchors
   - `check-links.mjs` — checks relative links and `#anchors` in all tracked Markdown against the committed tree
 

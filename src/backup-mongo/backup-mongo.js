@@ -38,7 +38,7 @@ String.prototype.escapeSpecialChars = function () {
 ;(async () => {
   const args = process.argv.slice(2)
 
-  if (args.length > 2) {
+  if (args.length > 1) {
     Log.log(
       'This tool can be used to create JSON-SCADA backup scripts (javascript files for mongo/mongosh tool).'
     )
@@ -116,27 +116,42 @@ String.prototype.escapeSpecialChars = function () {
       Log.log('Collection ' + jsConfig.RealtimeDataCollectionName)
       res.forEach((element) => {
         Log.log(element.tag)
+        // only fields present on the point are restored; absent ones are left untouched
+        const fields = [
+          'hiLimit',
+          'hihiLimit',
+          'hihihiLimit',
+          'loLimit',
+          'loloLimit',
+          'lololoLimit',
+          'hysteresis',
+          'substituted',
+          'alarmDisabled',
+          'annotation',
+          'notes',
+          'commandBlocked',
+        ]
+        const sets = []
+        for (const name of fields) {
+          const v = element?.[name]
+          if (v === undefined || v === null) continue
+          sets.push(
+            name +
+              ':' +
+              (typeof v === 'string' ? JSON.stringify(v) : String(v))
+          )
+        }
+        if (sets.length === 0) return
         fs.writeSync(
           fd,
-          'db.' + jsConfig.RealtimeDataCollectionName + '.updateOne('
+          'db.' +
+            jsConfig.RealtimeDataCollectionName +
+            '.updateOne({tag:' +
+            JSON.stringify(element.tag) +
+            '},{$set:{' +
+            sets.join(',') +
+            '}});\n'
         )
-        fs.writeSync(fd, '{tag:' + JSON.stringify(element.tag) + '},{$set:{')
-        fs.writeSync(fd, 'hiLimit:' + element?.hiLimit + ',')
-        fs.writeSync(fd, 'hihiLimit:' + element?.hihiLimit + ',')
-        fs.writeSync(fd, 'hihihiLimit:' + element?.hihihiLimit + ',')
-        fs.writeSync(fd, 'loLimit:' + element?.loLimit + ',')
-        fs.writeSync(fd, 'loloLimit:' + element?.loloLimit + ',')
-        fs.writeSync(fd, 'lololoLimit:' + element?.lololoLimit + ',')
-        fs.writeSync(fd, 'hysteresis:' + element?.hysteresis + ',')
-        fs.writeSync(fd, 'substituted:' + element?.substituted + ',')
-        fs.writeSync(fd, 'alarmDisabled:' + element?.alarmDisabled + ',')
-        fs.writeSync(
-          fd,
-          'annotation:' + JSON.stringify(element?.annotation) + ','
-        )
-        fs.writeSync(fd, 'notes:' + JSON.stringify(element?.notes) + ',')
-        fs.writeSync(fd, 'commandBlocked:' + element?.commandBlocked)
-        fs.writeSync(fd, '}});\n')
       })
       fs.close(fd)
     }
