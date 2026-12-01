@@ -95,7 +95,7 @@ Open http://127.0.0.1 on a browser (user="admin" and password="jsonscada"). See 
 
 ## Architecture
 
-![architecture](http://www.plantuml.com/plantuml/proxy?cache=no&src=https://raw.githubusercontent.com/riclolsen/json-scada/master/docs/JSON-SCADA_Arquitecture.txt '{json:scada} Architecture')
+![architecture](docs/JSON-SCADA-Architecture.svg '{json:scada} Architecture')
 
 ## Documentation
 
