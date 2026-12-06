@@ -225,7 +225,10 @@ type executable struct {
 
 // Hash identifies the executable content of a project: "sha256:<hex>".
 func (p *Project) Hash() string {
-	b, _ := json.Marshal(executable{p.MainTask, p.Tasks, p.Sources, p.Inputs, p.State, p.CommandOutputs, p.Tags, p.Methods})
+	// empty and missing lists hash the same, so a project read from a
+	// directory (nil) and from MongoDB ([]) has one hash
+	b, _ := json.Marshal(executable{p.MainTask, nonNil(p.Tasks), nonNil(p.Sources), nonNil(p.Inputs),
+		nonNil(p.State), nonNil(p.CommandOutputs), p.Tags, p.Methods})
 	sum := sha256.Sum256(b)
 	return "sha256:" + hex.EncodeToString(sum[:])
 }

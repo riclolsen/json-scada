@@ -102,8 +102,12 @@ A project is a manifest plus its sources:
   failovers (`retain`), or lets operators write it (`operatorWritable`: a setpoint, retained
   with the operator edits).
 - **`commandOutputs`** turn a variable into commands to a command tag of another driver.
+- **`tags`** set the name, description, unit, history and alarms of the tags of variables,
+  members or elements (see [Tag properties and alarms](#tag-properties-and-alarms)).
+- **`methods`** are operations started by a command (see [Methods](#methods)).
 
-Limits: 500 sources, 4 MiB of source text, 16 tasks, 20000 inputs.
+Limits: 500 sources, 4 MiB of source text, 16 tasks, 20000 inputs, 256 methods of up to 32
+arguments.
 
 Values follow the IEC types: integers are rounded half away from zero and clamped to their width
 (a clamp is counted, or refused for a command), BOOL is any non-zero number, a STRING input reads
@@ -166,13 +170,54 @@ With `autoCreateTags`, the driver creates (on the active node, at deploy) tags n
   `$scanMaxMs`, `$readMs`, `$execUs`, `$writeMs`, `$lateScans`, `$overruns`, `$ioErrors`,
   `$logicErrors`, `$divZero`, `$inputsBad`, `$deployedVersion` (written every 5 s).
 
-Existing tags are never changed. Tags can also be created by hand: any tag of the connection
+Existing tags are changed only by the `tags` and `methods` sections. Tags can also be created
+by hand: any tag of the connection
 whose `protocolSourceObjectAddress` is a variable path (`Var`, `Fb.Member`, `Arr[2]`) publishes
 that variable (supervised origin) or commands it (command origin). Bindings are re-read every
 30 s, so renamed, added or deleted tags are picked up without a redeploy.
 
 Outputs are written as `sourceDataUpdate` documents when their value changes (no source
 timestamp, so digital changes are not recorded as SOE).
+
+### Tag properties and alarms
+
+The `tags` section gives the tag of a variable, a structure member (`Tank.Level`) or an array
+element (`Values[2]`) properties owned by the project. At every deploy (active node), the driver
+writes the declared fields to the tag; fields an entry leaves out are not touched. With
+`autoCreateTags`, a tag is created for each member or element named here too.
+
+```json
+{
+  "tags": [
+    {
+      "variable": "Tank.Level", "tag": "TANK1.LEVEL", "group1": "TANK1", "description": "Tank level",
+      "unit": "%", "priority": 2,
+      "alarm": { "hi": 80, "hihi": 95, "lo": 5, "hysteresis": 1 }
+    },
+    {
+      "variable": "HighLevel", "tag": "TANK1.HIGH", "group1": "TANK1", "description": "Tank high level",
+      "stateTextTrue": "HIGH", "stateTextFalse": "NORMAL",
+      "alarm": { "state": "on", "text": "High level", "normalText": "Level normal" }
+    },
+    { "variable": "Cleanings", "tag": "TANK1.CLEANINGS", "historize": false }
+  ]
+}
+```
+
+- `tag` renames the tag (default `<connection name>.<variable>`); the rename is skipped, and
+  logged, when another tag has that name. Tag names must be unique in the project.
+- `group1` (default: the connection name), `group2`, `group3` and `description` make the tag
+  description (`group1~group2~group3~description`) and `ungroupedDescription`; `unit`,
+  `priority` (0 to 9), `stateTextTrue` and `stateTextFalse` are copied as they are.
+- `historize: false` sets `historianPeriod` -1 (no history); `true` sets 0.
+- `alarm` of a BOOL: `state` is when the change alarms: `on` (TRUE, the default), `off`
+  (FALSE), `change` (both), `rising` (an event on TRUE) or `none` (no alarm, `alarmDisabled`
+  TRUE). `text` and `normalText` are the event texts of the alarm and normal states.
+- `alarm` of a number or TIME: the limits `hi`, `hihi`, `hihihi`, `lo`, `lolo`, `lololo`
+  (non-decreasing from `lololo` to `hihihi`; a limit left out is disabled) and `hysteresis`
+  (default 0). The data processor raises the limit alarms.
+- An entry has either a digital `state` or limits, not both. The variable must not be an
+  input or a function block instance.
 
 ## Operator commands
 
@@ -188,6 +233,44 @@ An accepted command is acknowledged after the next scan has run with the new val
 (`resultDescription` `applied at scan N`). A BOOL command with a
 `protocolSourceCommandDuration` is a pulse: the variable returns to FALSE after that duration (at
 least two scans). The writer (`user:<name>@<ip>`) is kept with the retained setpoint.
+
+## Methods
+
+A method is an operation the logic runs on request, with the PLCopen handshake: the driver sets
+an `Execute` BOOL, and the logic reports `Done`, `Busy` and `Error`:
+
+```json
+{
+  "methods": [
+    {
+      "name": "Clean", "description": "Drain the tank for Clean_Seconds",
+      "execute": "Clean_Execute", "args": ["Clean_Seconds", "Clean_Rinse"],
+      "done": "Clean_Done", "busy": "Clean_Busy", "error": "Clean_Error",
+      "errorId": "Clean_ErrorID", "timeoutMs": 120000
+    }
+  ]
+}
+```
+
+- Each method is started by commands to the command tag `<connection name>.<name>` with
+  `protocolSourceObjectAddress` `method:<name>` (created with `autoCreateTags`, linked to the
+  `busy` or `done` tag). The name is a plain identifier and may not be a global variable name.
+- `execute` and `done`, `busy`, `error` are BOOL globals; `errorId` is a scalar. Only `execute`
+  is required. `args` are scalar globals written with `Execute` in the same scan. The command
+  value goes to the first argument; a JSON object in `valueString` (for example
+  `{"Clean_Seconds": 20, "Clean_Rinse": true}`) sets the arguments by name, ignoring case.
+- A command first passes the checks of [operator commands](#operator-commands), then is
+  refused (cancelled) with `unknown method`, `method busy` (started and not finished, or
+  `Execute` or `Busy` TRUE), `method not reset (done or error still TRUE)` or
+  `invalid value: ...` (an unknown argument, a value out of range, or a `valueString` that is
+  not a JSON object).
+- An accepted command is acknowledged when `Done` goes TRUE (`done at scan N`), or negatively
+  when `Error` goes TRUE (`error <errorId>`), on `timeout` (`timeoutMs`, default 30 s, 100 ms
+  to 24 h), `project redeployed` or `PLC stopped`. A method without `done` is acknowledged once
+  a scan has run with `Execute` TRUE (`executed at scan N`). `Execute` is then reset to FALSE,
+  and the logic should clear `Done` and `Error` on its falling edge.
+
+`examples/tank_cleaning` has a method, tag properties and alarms.
 
 ## PLC-issued commands
 

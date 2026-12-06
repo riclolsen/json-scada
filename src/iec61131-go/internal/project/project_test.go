@@ -73,3 +73,12 @@ func TestValidateTagsAndMethods(t *testing.T) {
 		}
 	}
 }
+
+func TestHashEmptyListsEqualMissing(t *testing.T) {
+	a := &Project{Name: "p", MainTask: Task{Program: "main.st"}, Sources: []Source{{Name: "main.st", Text: "x"}}}
+	b := *a
+	b.Tasks, b.Inputs, b.State, b.CommandOutputs = []Task{}, []Input{}, []StateVar{}, []CommandOutput{}
+	if a.Hash() != b.Hash() {
+		t.Fatal("empty and missing lists hash differently")
+	}
+}

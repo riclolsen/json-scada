@@ -193,6 +193,16 @@
                 selected.commandOutputs.length
               }})</v-tab
             >
+            <v-tab value="tags"
+              >{{ $t('admin.iec61131.tagSpecs') }} ({{
+                selected.tags.length
+              }})</v-tab
+            >
+            <v-tab value="methods"
+              >{{ $t('admin.iec61131.methods') }} ({{
+                selected.methods.length
+              }})</v-tab
+            >
             <v-tab value="check">
               {{ $t('admin.iec61131.diagnostics') }}
               <v-badge
@@ -654,6 +664,353 @@
                 }}</div>
               </v-window-item>
 
+              <!-- tag properties and alarms -->
+              <v-window-item value="tags">
+                <v-table density="compact" class="admin-table">
+                  <thead>
+                    <tr>
+                      <th>{{ $t('admin.iec61131.variable') }}</th>
+                      <th>{{ $t('admin.iec61131.tagName') }}</th>
+                      <th>{{ $t('admin.iec61131.description') }}</th>
+                      <th>{{ $t('admin.iec61131.unit') }}</th>
+                      <th>{{ $t('admin.iec61131.alarm') }}</th>
+                      <th></th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr v-for="(r, i) in selected.tags" :key="i">
+                      <td class="admin-mono">{{ r.variable }}</td>
+                      <td class="admin-mono">{{ r.tag }}</td>
+                      <td>{{ r.description }}</td>
+                      <td>{{ r.unit }}</td>
+                      <td>{{ alarmSummary(r.alarm) }}</td>
+                      <td class="text-no-wrap"
+                        ><v-btn
+                          :icon="canEdit ? 'mdi-pencil' : 'mdi-eye'"
+                          size="small"
+                          variant="text"
+                          @click="openEntry('tags', i)"
+                        ></v-btn
+                        ><v-btn
+                          v-if="canEdit"
+                          icon="mdi-delete"
+                          size="small"
+                          variant="text"
+                          @click="removeRow('tags', i)"
+                        ></v-btn
+                      ></td>
+                    </tr>
+                  </tbody>
+                </v-table>
+                <v-btn
+                  v-if="canEdit"
+                  class="mt-2"
+                  size="small"
+                  variant="text"
+                  prepend-icon="mdi-plus"
+                  @click="addEntry('tags')"
+                >
+                  {{ $t('admin.iec61131.addTagSpec') }}
+                </v-btn>
+                <div class="text-body-small text-medium-emphasis mt-1">{{
+                  $t('admin.iec61131.tagsHint')
+                }}</div>
+              </v-window-item>
+
+              <!-- methods started by commands -->
+              <v-window-item value="methods">
+                <v-table density="compact" class="admin-table">
+                  <thead>
+                    <tr>
+                      <th>{{ $t('admin.iec61131.methodName') }}</th>
+                      <th>{{ $t('admin.iec61131.execute') }}</th>
+                      <th>{{ $t('admin.iec61131.args') }}</th>
+                      <th>{{ $t('admin.iec61131.done') }}</th>
+                      <th>{{ $t('admin.iec61131.description') }}</th>
+                      <th></th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr v-for="(r, i) in selected.methods" :key="i">
+                      <td class="admin-mono">{{ r.name }}</td>
+                      <td class="admin-mono">{{ r.execute }}</td>
+                      <td class="admin-mono">{{ r.argsText }}</td>
+                      <td class="admin-mono">{{ r.done }}</td>
+                      <td>{{ r.description }}</td>
+                      <td class="text-no-wrap"
+                        ><v-btn
+                          :icon="canEdit ? 'mdi-pencil' : 'mdi-eye'"
+                          size="small"
+                          variant="text"
+                          @click="openEntry('methods', i)"
+                        ></v-btn
+                        ><v-btn
+                          v-if="canEdit"
+                          icon="mdi-delete"
+                          size="small"
+                          variant="text"
+                          @click="removeRow('methods', i)"
+                        ></v-btn
+                      ></td>
+                    </tr>
+                  </tbody>
+                </v-table>
+                <v-btn
+                  v-if="canEdit"
+                  class="mt-2"
+                  size="small"
+                  variant="text"
+                  prepend-icon="mdi-plus"
+                  @click="addEntry('methods')"
+                >
+                  {{ $t('admin.iec61131.addMethod') }}
+                </v-btn>
+                <div class="text-body-small text-medium-emphasis mt-1">{{
+                  $t('admin.iec61131.methodsHint')
+                }}</div>
+              </v-window-item>
+
+              <!-- a tags or methods entry, edited in place -->
+              <v-dialog v-model="entryDialog" max-width="720" scrollable>
+                <v-card
+                  v-if="entry"
+                  :title="
+                    entryKind === 'tags' ?
+                      $t('admin.iec61131.tagSpec')
+                    : $t('admin.iec61131.method')
+                  "
+                >
+                  <v-card-text>
+                    <v-row dense v-if="entryKind === 'tags'">
+                      <v-col cols="12" sm="6"
+                        ><v-text-field
+                          v-model="entry.variable"
+                          :label="$t('admin.iec61131.variable')"
+                          :hint="$t('admin.iec61131.tagVariableHint')"
+                          class="admin-mono"
+                          density="compact"
+                          @update:model-value="markDirty"
+                        ></v-text-field
+                      ></v-col>
+                      <v-col cols="12" sm="6"
+                        ><v-text-field
+                          v-model="entry.tag"
+                          :label="$t('admin.iec61131.tagName')"
+                          :hint="$t('admin.iec61131.tagNameHint')"
+                          class="admin-mono"
+                          density="compact"
+                          @update:model-value="markDirty"
+                        ></v-text-field
+                      ></v-col>
+                      <v-col cols="12"
+                        ><v-text-field
+                          v-model="entry.description"
+                          :label="$t('admin.iec61131.description')"
+                          density="compact"
+                          hide-details
+                          @update:model-value="markDirty"
+                        ></v-text-field
+                      ></v-col>
+                      <v-col
+                        cols="12"
+                        sm="4"
+                        v-for="g in ['group1', 'group2', 'group3']"
+                        :key="g"
+                        ><v-text-field
+                          v-model="entry[g]"
+                          :label="$t('admin.iec61131.' + g)"
+                          density="compact"
+                          hide-details
+                          @update:model-value="markDirty"
+                        ></v-text-field
+                      ></v-col>
+                      <v-col cols="6" sm="3"
+                        ><v-text-field
+                          v-model="entry.unit"
+                          :label="$t('admin.iec61131.unit')"
+                          density="compact"
+                          hide-details
+                          @update:model-value="markDirty"
+                        ></v-text-field
+                      ></v-col>
+                      <v-col cols="6" sm="3"
+                        ><v-text-field
+                          v-model="entry.priority"
+                          :label="$t('admin.iec61131.priority')"
+                          type="number"
+                          min="0"
+                          max="9"
+                          density="compact"
+                          hide-details
+                          @update:model-value="markDirty"
+                        ></v-text-field
+                      ></v-col>
+                      <v-col cols="12" sm="6"
+                        ><v-select
+                          v-model="entry.historize"
+                          :items="historizeItems"
+                          :label="$t('admin.iec61131.historize')"
+                          density="compact"
+                          hide-details
+                          @update:model-value="markDirty"
+                        ></v-select
+                      ></v-col>
+                      <v-col cols="12" sm="6"
+                        ><v-text-field
+                          v-model="entry.stateTextTrue"
+                          :label="$t('admin.iec61131.stateTextTrue')"
+                          density="compact"
+                          hide-details
+                          @update:model-value="markDirty"
+                        ></v-text-field
+                      ></v-col>
+                      <v-col cols="12" sm="6"
+                        ><v-text-field
+                          v-model="entry.stateTextFalse"
+                          :label="$t('admin.iec61131.stateTextFalse')"
+                          density="compact"
+                          hide-details
+                          @update:model-value="markDirty"
+                        ></v-text-field
+                      ></v-col>
+                      <v-col cols="12" class="text-title-small mt-2">{{
+                        $t('admin.iec61131.alarm')
+                      }}</v-col>
+                      <v-col cols="12" sm="4"
+                        ><v-select
+                          v-model="entry.alarm.state"
+                          :items="alarmStateItems"
+                          :label="$t('admin.iec61131.alarmState')"
+                          density="compact"
+                          hide-details
+                          @update:model-value="markDirty"
+                        ></v-select
+                      ></v-col>
+                      <v-col cols="12" sm="4"
+                        ><v-text-field
+                          v-model="entry.alarm.text"
+                          :label="$t('admin.iec61131.alarmText')"
+                          density="compact"
+                          hide-details
+                          @update:model-value="markDirty"
+                        ></v-text-field
+                      ></v-col>
+                      <v-col cols="12" sm="4"
+                        ><v-text-field
+                          v-model="entry.alarm.normalText"
+                          :label="$t('admin.iec61131.normalText')"
+                          density="compact"
+                          hide-details
+                          @update:model-value="markDirty"
+                        ></v-text-field
+                      ></v-col>
+                      <v-col cols="4" sm="2" v-for="k in alarmLimits" :key="k"
+                        ><v-text-field
+                          v-model="entry.alarm[k]"
+                          :label="k"
+                          type="number"
+                          density="compact"
+                          hide-details
+                          @update:model-value="markDirty"
+                        ></v-text-field
+                      ></v-col>
+                      <v-col cols="8" sm="4"
+                        ><v-text-field
+                          v-model="entry.alarm.hysteresis"
+                          :label="$t('admin.iec61131.hysteresis')"
+                          type="number"
+                          min="0"
+                          density="compact"
+                          hide-details
+                          @update:model-value="markDirty"
+                        ></v-text-field
+                      ></v-col>
+                      <v-col
+                        cols="12"
+                        class="text-body-small text-medium-emphasis"
+                        >{{ $t('admin.iec61131.alarmHint') }}</v-col
+                      >
+                    </v-row>
+                    <v-row dense v-else>
+                      <v-col cols="12" sm="6"
+                        ><v-text-field
+                          v-model="entry.name"
+                          :label="$t('admin.iec61131.methodName')"
+                          :hint="$t('admin.iec61131.methodNameHint')"
+                          class="admin-mono"
+                          density="compact"
+                          @update:model-value="markDirty"
+                        ></v-text-field
+                      ></v-col>
+                      <v-col cols="12" sm="6"
+                        ><v-text-field
+                          v-model="entry.timeoutMs"
+                          :label="$t('admin.iec61131.timeoutMs')"
+                          type="number"
+                          min="100"
+                          density="compact"
+                          @update:model-value="markDirty"
+                        ></v-text-field
+                      ></v-col>
+                      <v-col cols="12"
+                        ><v-text-field
+                          v-model="entry.description"
+                          :label="$t('admin.iec61131.description')"
+                          density="compact"
+                          hide-details
+                          @update:model-value="markDirty"
+                        ></v-text-field
+                      ></v-col>
+                      <v-col cols="12" sm="6"
+                        ><v-text-field
+                          v-model="entry.execute"
+                          :label="$t('admin.iec61131.execute')"
+                          class="admin-mono"
+                          density="compact"
+                          hide-details
+                          @update:model-value="markDirty"
+                        ></v-text-field
+                      ></v-col>
+                      <v-col cols="12" sm="6"
+                        ><v-text-field
+                          v-model="entry.argsText"
+                          :label="$t('admin.iec61131.args')"
+                          :hint="$t('admin.iec61131.argsHint')"
+                          class="admin-mono"
+                          density="compact"
+                          @update:model-value="markDirty"
+                        ></v-text-field
+                      ></v-col>
+                      <v-col
+                        cols="6"
+                        sm="3"
+                        v-for="k in ['done', 'busy', 'error', 'errorId']"
+                        :key="k"
+                        ><v-text-field
+                          v-model="entry[k]"
+                          :label="$t('admin.iec61131.' + k)"
+                          class="admin-mono"
+                          density="compact"
+                          hide-details
+                          @update:model-value="markDirty"
+                        ></v-text-field
+                      ></v-col>
+                      <v-col
+                        cols="12"
+                        class="text-body-small text-medium-emphasis"
+                        >{{ $t('admin.iec61131.methodHint') }}</v-col
+                      >
+                    </v-row>
+                  </v-card-text>
+                  <v-card-actions>
+                    <v-spacer></v-spacer>
+                    <v-btn variant="text" @click="entryDialog = false">{{
+                      $t('common.close')
+                    }}</v-btn>
+                  </v-card-actions>
+                </v-card>
+              </v-dialog>
+
               <!-- diagnostics and variables of the last check -->
               <v-window-item value="check">
                 <div v-if="!checkResult" class="text-body-medium">{{
@@ -966,6 +1323,13 @@
   const snackColor = ref('info')
   const editorRef = ref(null)
   const gutterRef = ref(null)
+  // the tags or methods entry open in the entry dialog
+  const entryDialog = ref(false)
+  const entryKind = ref('tags')
+  const entryIndex = ref(0)
+  const entry = computed(
+    () => selected.value?.[entryKind.value]?.[entryIndex.value] || null
+  )
 
   const languageItems = ['ST', 'LD', 'FBD', 'SFC', 'LIB']
   const fieldItems = [
@@ -976,6 +1340,29 @@
     'transient',
     'alarmed',
   ]
+
+  const alarmLimits = ['hi', 'hihi', 'hihihi', 'lo', 'lolo', 'lololo']
+  const alarmStateItems = computed(() =>
+    ['', 'on', 'off', 'change', 'rising', 'none'].map((v) => ({
+      value: v,
+      title: t('admin.iec61131.alarmStates.' + (v || 'unset')),
+    }))
+  )
+  const historizeItems = computed(() => [
+    { value: '', title: t('admin.iec61131.historizeDefault') },
+    { value: 'yes', title: t('admin.iec61131.historizeYes') },
+    { value: 'no', title: t('admin.iec61131.historizeNo') },
+  ])
+
+  // one-line description of a tags entry's alarm
+  function alarmSummary(a) {
+    if (!a) return ''
+    const lim = alarmLimits
+      .filter((k) => String(a[k] ?? '').trim() !== '')
+      .map((k) => k + ' ' + a[k])
+    if (lim.length) return lim.join(', ')
+    return a.state ? t('admin.iec61131.alarmStates.' + a.state) : ''
+  }
 
   const notify = (text, color = 'info') => {
     snackText.value = text
@@ -1043,14 +1430,107 @@
   function toForm(p) {
     const f = JSON.parse(JSON.stringify(p))
     f.mainTask = f.mainTask || { program: '', scanMs: 100 }
-    for (const k of ['tasks', 'sources', 'inputs', 'state', 'commandOutputs'])
+    for (const k of [
+      'tasks',
+      'sources',
+      'inputs',
+      'state',
+      'commandOutputs',
+      'tags',
+      'methods',
+    ])
       f[k] = f[k] || []
+    const text = (v) => (v === undefined || v === null ? '' : String(v))
+    f.tags = f.tags.map(tagForm)
+    for (const m of f.methods) {
+      m.argsText = (m.args || []).join(', ')
+      delete m.args
+      m.timeoutMs = text(m.timeoutMs)
+      for (const k of ['description', 'done', 'busy', 'error', 'errorId'])
+        m[k] = m[k] || ''
+    }
     for (const s of f.state)
       s.initText = s.init === undefined || s.init === null ? '' : String(s.init)
     for (const c of f.commandOutputs)
       c.value = c.value === undefined || c.value === null ? '' : String(c.value)
     for (const i of f.inputs) i.field = i.field || 'value'
     return f
+  }
+
+  // the editable form of a tags entry: every field present, numbers as text
+  function tagForm(e) {
+    const text = (v) => (v === undefined || v === null ? '' : String(v))
+    const a = e.alarm || {}
+    const f = { variable: e.variable || '' }
+    for (const k of [
+      'tag',
+      'description',
+      'group1',
+      'group2',
+      'group3',
+      'unit',
+      'stateTextTrue',
+      'stateTextFalse',
+    ])
+      f[k] = e[k] || ''
+    f.priority = text(e.priority)
+    f.historize =
+      e.historize === true ? 'yes'
+      : e.historize === false ? 'no'
+      : ''
+    f.alarm = {
+      state: a.state || '',
+      text: a.text || '',
+      normalText: a.normalText || '',
+    }
+    for (const k of [...alarmLimits, 'hysteresis']) f.alarm[k] = text(a[k])
+    return f
+  }
+
+  // a tags entry as stored: only the fields that are set
+  function tagFromForm(f) {
+    const o = { variable: f.variable.trim() }
+    for (const k of [
+      'tag',
+      'description',
+      'group1',
+      'group2',
+      'group3',
+      'unit',
+      'stateTextTrue',
+      'stateTextFalse',
+    ]) {
+      const v = String(f[k] ?? '').trim()
+      if (v) o[k] = v
+    }
+    const isSet = (v) => String(v ?? '').trim() !== ''
+    if (isSet(f.priority)) o.priority = Number(f.priority)
+    if (f.historize === 'yes') o.historize = true
+    if (f.historize === 'no') o.historize = false
+    const al = {}
+    if (f.alarm.state) al.state = f.alarm.state
+    if (f.alarm.text) al.text = f.alarm.text
+    if (f.alarm.normalText) al.normalText = f.alarm.normalText
+    for (const k of [...alarmLimits, 'hysteresis'])
+      if (isSet(f.alarm[k])) al[k] = Number(f.alarm[k])
+    if (Object.keys(al).length) o.alarm = al
+    return o
+  }
+
+  // a methods entry as stored
+  function methodFromForm(m) {
+    const o = { name: m.name.trim(), execute: m.execute.trim() }
+    if (m.description.trim()) o.description = m.description.trim()
+    const args = m.argsText
+      .split(/[\s,]+/)
+      .map((a) => a.trim())
+      .filter((a) => a)
+    if (args.length) o.args = args
+    for (const k of ['done', 'busy', 'error', 'errorId'])
+      if (m[k].trim()) o[k] = m[k].trim()
+    if (String(m.timeoutMs ?? '').trim() !== '')
+      o.timeoutMs = Number(m.timeoutMs)
+    return o
   }
 
   // the project sent to the server
@@ -1093,6 +1573,8 @@
         if (String(c.value ?? '').trim() !== '') o.value = Number(c.value)
         return o
       }),
+      tags: f.tags.map(tagFromForm),
+      methods: f.methods.map(methodFromForm),
     }
   }
 
@@ -1198,6 +1680,27 @@
     selected.value[list].splice(i, 1)
     markDirty()
   }
+  function openEntry(kind, i) {
+    entryKind.value = kind
+    entryIndex.value = i
+    entryDialog.value = true
+  }
+  function addEntry(kind) {
+    if (kind === 'tags') addRow('tags', tagForm({}))
+    else
+      addRow('methods', {
+        name: '',
+        description: '',
+        execute: '',
+        argsText: '',
+        done: '',
+        busy: '',
+        error: '',
+        errorId: '',
+        timeoutMs: '',
+      })
+    openEntry(kind, selected.value[kind].length - 1)
+  }
 
   // a diagnostic with a source and line selects that line in the editor
   function gotoDiagnostic(d) {
@@ -1282,6 +1785,8 @@
       'inputs',
       'state',
       'commandOutputs',
+      'tags',
+      'methods',
     ]) {
       const a = JSON.stringify(
         k === 'mainTask' ? fromForm(p)[k] : fromForm(p)[k] || []

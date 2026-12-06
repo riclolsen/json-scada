@@ -120,6 +120,87 @@ const projectSchema = z
         })
       )
       .optional(),
+    tags: z
+      .array(
+        z.object({
+          variable: z
+            .string()
+            .describe('Variable, member or element path, e.g. Tank.Level'),
+          tag: z
+            .string()
+            .optional()
+            .describe('Tag name (default <connection>.<variable>)'),
+          description: z.string().optional(),
+          group1: z
+            .string()
+            .optional()
+            .describe('Default: the connection name'),
+          group2: z.string().optional(),
+          group3: z.string().optional(),
+          unit: z.string().optional(),
+          priority: z.number().int().min(0).max(9).optional(),
+          stateTextTrue: z.string().optional(),
+          stateTextFalse: z.string().optional(),
+          historize: z
+            .boolean()
+            .optional()
+            .describe('false excludes the tag from the historian'),
+          alarm: z
+            .object({
+              state: z
+                .enum(['on', 'off', 'change', 'rising', 'none'])
+                .optional()
+                .describe(
+                  'BOOL only: alarm when TRUE (on), FALSE (off), on every change, event on TRUE (rising), none'
+                ),
+              text: z.string().optional().describe('Alarm text'),
+              normalText: z.string().optional(),
+              hi: z.number().optional(),
+              hihi: z.number().optional(),
+              hihihi: z.number().optional(),
+              lo: z.number().optional(),
+              lolo: z.number().optional(),
+              lololo: z.number().optional(),
+              hysteresis: z.number().min(0).optional(),
+            })
+            .optional()
+            .describe(
+              'Digital alarm (state) or analog limits (hi..lololo), not both'
+            ),
+        })
+      )
+      .optional()
+      .describe(
+        'Tag properties and alarms written to the auto-created tags at every deploy'
+      ),
+    methods: z
+      .array(
+        z.object({
+          name: z
+            .string()
+            .regex(/^[A-Za-z_][A-Za-z0-9_]{0,63}$/)
+            .describe('Command tag <connection>.<name>, address method:<name>'),
+          description: z.string().optional(),
+          execute: z.string().describe('BOOL global the driver sets to start'),
+          args: z
+            .array(z.string())
+            .max(32)
+            .optional()
+            .describe(
+              'Globals filled from the command value, or by name from a JSON object in valueString'
+            ),
+          done: z
+            .string()
+            .optional()
+            .describe('BOOL: success, acknowledges the command'),
+          busy: z.string().optional().describe('BOOL: running'),
+          error: z.string().optional().describe('BOOL: failure, ack false'),
+          errorId: z.string().optional().describe('Error code reported'),
+          timeoutMs: z.number().min(100).optional().describe('Default 30000'),
+        })
+      )
+      .optional()
+      .describe('PLCopen Execute/Done/Busy/Error methods started by commands'),
   })
   .describe('IEC61131 project, format of src/iec61131-go/README.md')
 
@@ -367,6 +448,8 @@ export function registerIec61131Tools(server: McpServer, api: AdminApiClient) {
             'inputs',
             'state',
             'commandOutputs',
+            'tags',
+            'methods',
           ])
             if (
               stable(norm(k, target?.[k])) !== stable(norm(k, cur.deployed[k]))

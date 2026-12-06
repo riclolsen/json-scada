@@ -142,8 +142,63 @@ function sanitizeProject(p) {
       if (mi !== undefined && mi > 0) o.minIntervalMs = mi
       return o
     }),
+    tags: list(p.tags).map(tagSpec),
+    methods: list(p.methods).slice(0, 256).map(method),
   }
   return out
+}
+
+const ALARM_STATES = ['', 'on', 'off', 'change', 'rising', 'none']
+const ALARM_LIMITS = ['hi', 'hihi', 'hihihi', 'lo', 'lolo', 'lololo', 'hysteresis']
+
+// tagSpec copies a "tags" entry: properties the project sets on a tag
+function tagSpec(t) {
+  const o = { variable: str(t?.variable, 256).trim() }
+  for (const k of ['tag', 'group1', 'group2', 'group3', 'unit', 'stateTextTrue', 'stateTextFalse']) {
+    const v = str(t?.[k], 512).trim()
+    if (v) o[k] = v
+  }
+  const d = str(t?.description, 2000).trim()
+  if (d) o.description = d
+  const prio = num(t?.priority)
+  if (t?.priority !== undefined && t?.priority !== null && t?.priority !== '' && prio !== undefined)
+    o.priority = prio
+  if (typeof t?.historize === 'boolean') o.historize = t.historize
+  const a = t?.alarm
+  if (a && typeof a === 'object') {
+    const al = {}
+    const st = String(a.state || '').toLowerCase()
+    if (ALARM_STATES.includes(st) && st) al.state = st
+    const text = str(a.text, 512)
+    if (text) al.text = text
+    const normal = str(a.normalText, 512)
+    if (normal) al.normalText = normal
+    for (const k of ALARM_LIMITS) {
+      const v = num(a[k])
+      if (a[k] !== undefined && a[k] !== null && a[k] !== '' && v !== undefined) al[k] = v
+    }
+    o.alarm = al
+  }
+  return o
+}
+
+// method copies a "methods" entry: a PLC method started by a command
+function method(m) {
+  const o = { name: str(m?.name, 64).trim(), execute: str(m?.execute, 256).trim() }
+  const d = str(m?.description, 2000).trim()
+  if (d) o.description = d
+  const args = list(m?.args)
+    .slice(0, 32)
+    .map((a) => str(a, 256).trim())
+    .filter((a) => a)
+  if (args.length) o.args = args
+  for (const k of ['done', 'busy', 'error', 'errorId']) {
+    const v = str(m?.[k], 256).trim()
+    if (v) o[k] = v
+  }
+  const t = num(m?.timeoutMs)
+  if (t !== undefined && t > 0) o.timeoutMs = t
+  return o
 }
 
 function problem(p) {
@@ -245,6 +300,8 @@ function executable(doc) {
     inputs: doc.inputs || [],
     state: doc.state || [],
     commandOutputs: doc.commandOutputs || [],
+    tags: doc.tags || [],
+    methods: doc.methods || [],
   }
 }
 
@@ -466,6 +523,8 @@ async function writeDeploy(src, version, hash, by, note) {
       inputs: ex.inputs,
       state: ex.state,
       commandOutputs: ex.commandOutputs,
+      tags: ex.tags,
+      methods: ex.methods,
     })
   const deployed = { ...ex, version, hash, at, by }
   if (note) deployed.comment = note

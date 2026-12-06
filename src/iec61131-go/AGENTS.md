@@ -5,7 +5,8 @@
 `IEC61131` protocol driver: runs IEC 61131-3 projects (ST, LD, FBD, SFC) as PLC resources, one
 per `protocolConnections` document, on the embedded nautilus engine. Inputs are {json:scada}
 tags read every scan; outputs are published as supervised tags; operator commands write
-setpoints; the logic can command other drivers' tags.
+setpoints and start project methods; the logic can command other drivers' tags; the project
+declares tag properties and alarms.
 
 ## Ownership
 
@@ -37,9 +38,10 @@ setpoints; the logic can command other drivers' tags.
   - `internal/retainstore` — `retain.Store` in `iec61131Retain`, sequence-guarded (`ErrConflict`)
   - `internal/commands` — `commandsQueue` change stream (insert-only, per connection) and the
     PLC-issued commands (`Outbound`)
-  - `internal/autotag` — supervised, command and `$` diagnostic tags
+  - `internal/autotag` — supervised, command, method and `$` diagnostic tags; `SpecFields` and
+    `ApplySpecs` write the project `tags` section to the tags
   - `internal/app` — process, redundancy, one `Connection` per document (project poll, deploy,
-    bindings reload, diagnostics, stats, inbound commands)
+    bindings reload, diagnostics, stats, inbound commands; `methods.go`: method commands)
   - `internal/drv` — start-up, config file, instance document, permissive readers
   - `internal/cli` — engineering subcommands; `check --json` output is consumed by other components
   - `internal/itest` — MongoDB integration tests (`JS_TEST_MONGO_URI`)
@@ -53,7 +55,13 @@ setpoints; the logic can command other drivers' tags.
     standby ignores commands
   - A project that fails analysis or binding never replaces the running one
   - MongoDB-mode deploy detection compares the stored `deployed.hash`; file mode applies a
-    directory hash seen on two polls
+    directory hash seen on two polls. `Project.Hash` treats empty and missing lists alike and
+    omits empty `tags`/`methods`, so projects without them keep their hash
+  - Method command tags have the address `method:<name>`; a method command is acknowledged on
+    `Done`, negatively on `Error`, timeout, redeploy or stop, and `Execute` is reset afterwards
+  - Tag properties are written only for the fields a `tags` entry declares; a digital alarm
+    sets `alarmDisabled` (TRUE for `state: none`), because the data processor alarms on every
+    digital change otherwise
 - **Documentation:** every key `config.go` reads is in `README.md` and `ConfigKeys`
   (`TestReadmeDocumentsEveryConfigKey`). A changed default, statistic, cancel reason, tag or
   security event is a README change in the same commit; collections and event kinds also go to
@@ -72,9 +80,10 @@ setpoints; the logic can command other drivers' tags.
 ## Verification
 
 - `go vet ./...` and `gofmt -l .` clean; `go test ./...` and `go test -race ./...` pass
-  (`internal/engine` runs `examples/pump_station`).
+  (`internal/engine` runs `examples/pump_station` and `examples/tank_cleaning`).
 - With a disposable replica set: `JS_TEST_MONGO_URI=... go test ./internal/itest/`.
-- `iec61131-runtime check --dir examples/pump_station` reports OK.
+- `iec61131-runtime check --dir examples/pump_station` and `--dir examples/tank_cleaning`
+  report OK.
 
 ## Child DOX Index
 
