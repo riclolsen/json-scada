@@ -37,7 +37,7 @@ const RIGHTS = {
   ackAlarms: 'may acknowledge alarms and silence the beep',
   disableAlarms: 'may inhibit point alarms',
   cimEngineering: 'may import/activate CIM models and edit measurement bindings (CIM-EMS)',
-  iec61131Deploy: 'may deploy and roll back IEC61131 soft-PLC projects (admin alone is not enough)',
+  iec61131Deploy: 'full rights on IEC61131 soft-PLC projects: edit, save, deploy, roll back (admin alone cannot deploy)',
   viewSecEvents: 'may open the Security Events viewer (secEvents)',
   editDisplays: 'may list, open and save the SVG displays (SVG editor; admins always may; limited to displayList when set)',
 }

@@ -275,8 +275,7 @@
       "systemSettings": "Sistema",
       "logs": "Registri",
       "userActions": "Azioni dell'utente",
-      "tags": "Etichette",
-      "plcPrograms": "Programmi PLC"
+      "tags": "Etichette"
     },
     "userManagement": {
       "title": "Gestione degli utenti",
@@ -375,7 +374,7 @@
       "cimEngineering": "Ingegneria CIM-EMS",
       "cimEngineeringHint": "Può caricare e attivare modelli di rete, approvare collegamenti e scaricare artefatti CIM-EMS (richiede anche Admin).",
       "iec61131Deploy": "Distribuzione PLC IEC 61131",
-      "iec61131DeployHint": "Può distribuire e ripristinare i progetti PLC IEC 61131-3 (modificarli richiede Admin).",
+      "iec61131DeployHint": "Diritti completi sui progetti PLC IEC 61131-3: modificare, salvare, distribuire e ripristinare.",
       "search": "Cerca ruolo",
       "viewList": "Elenco",
       "viewMatrix": "Matrice dei diritti",
@@ -1220,8 +1219,7 @@
       "connections": "Collegamenti di comunicazione dei driver di protocollo",
       "tags": "Database dei punti: configurazione e valori attuali",
       "userActions": "Registro di audit delle azioni di operatori e amministratori",
-      "system": "Esportazione e importazione del progetto, server MCP, servizi CIM-EMS, manutenzione e impostazioni di sistema",
-      "plc": "Progetti soft-PLC IEC 61131-3: modifica, verifica, rilascio e ripristino"
+      "system": "Esportazione e importazione del progetto, server MCP, servizi CIM-EMS, manutenzione e impostazioni di sistema"
     },
     "common": {
       "filters": "Filtri",

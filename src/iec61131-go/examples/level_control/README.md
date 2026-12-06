@@ -30,7 +30,7 @@ The all-in-one Docker image already ships this demo: `init.sh` seeds the instanc
    bin/iec61131-runtime push --dir src/iec61131-go/examples/level_control --deploy --comment "level control demo" --config conf/json-scada.json
    ```
 
-   Or create the project `level_control` in the Admin UI, section **PLC Programs**, with the
+   Or create the project `level_control` in the Admin UI page **PLC Programs** (`/plc-programs`), with the
    files of this directory, then save and deploy it.
 
 3. Start the driver: Supervisor program `iec61131runtime` (Linux), Windows service

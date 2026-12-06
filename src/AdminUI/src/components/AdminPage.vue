@@ -57,9 +57,6 @@
             :connection-filter="tagsConnectionFilter"
           />
         </v-window-item>
-        <v-window-item value="plc">
-          <iec61131-tab ref="plcRef" />
-        </v-window-item>
         <v-window-item value="userActions">
           <user-actions-tab
             ref="userActionsRef"
@@ -87,7 +84,6 @@
   import ProtocolConnectionsTab from './ProtocolConnectionsTab.vue'
   import TagsTab from './TagsTab.vue'
   import UserActionsTab from './UserActions.vue'
-  import Iec61131Tab from './Iec61131Tab.vue'
   import SystemSettingsTab from './SystemSettingsTab.vue'
 
   // Sections of the Admin page; the active one is kept in the URL (?tab=<key>)
@@ -106,7 +102,6 @@
       titleKey: 'admin.tabs.protocolConnections',
     },
     { key: 'tags', icon: 'tag', titleKey: 'admin.tabs.tags' },
-    { key: 'plc', icon: 'plc', titleKey: 'admin.tabs.plcPrograms' },
     { key: 'userActions', icon: 'history', titleKey: 'admin.tabs.userActions' },
     { key: 'system', icon: 'settings', titleKey: 'admin.tabs.systemSettings' },
   ]
@@ -121,7 +116,6 @@
   const connectionsRef = ref(null)
   const tagsRef = ref(null)
   const userActionsRef = ref(null)
-  const plcRef = ref(null)
   const systemRef = ref(null)
   // cross-section links (Roles → Users, Driver Instances → Connections,
   // Connections → Tags): a new object each time, so asking twice for the same
@@ -138,7 +132,6 @@
     drivers: () => driversRef.value?.fetchProtocolDriverInstances?.(),
     connections: () => connectionsRef.value?.fetchProtocolConnections?.(),
     tags: () => tagsRef.value?.fetchTags?.(),
-    plc: () => plcRef.value?.fetchProjects?.(),
     userActions: () => userActionsRef.value?.fetchUserActions?.(),
     system: () => systemRef.value?.refresh?.(),
   }

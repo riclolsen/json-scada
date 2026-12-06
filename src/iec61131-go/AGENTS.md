@@ -16,8 +16,8 @@ declares tag properties and alarms.
 - `examples/` are reference projects; `examples/level_control` is the shipped demo (setup script,
   README) whose tag names `svg/plc_level_control.svg` binds: renaming its tags is a display change
 - Other components use the CLI and collections and own their code: the server endpoints
-  (`server_realtime_auth` `iec61131.controller.js`), the Admin UI PLC Programs section
-  and deployer page (`AdminUI` `Iec61131Tab.vue`, `PlcProgramsPage.vue`) and the MCP tools (`mcp-json-scada-db` `tools/iec61131.ts`);
+  (`server_realtime_auth` `iec61131.controller.js`), the Admin UI PLC Programs page
+  (`AdminUI` `Iec61131Tab.vue` hosted by `PlcProgramsPage.vue`) and the MCP tools (`mcp-json-scada-db` `tools/iec61131.ts`);
   a project-format change is a change to all three
 
 ## Local Contracts

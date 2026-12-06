@@ -275,8 +275,7 @@
       "systemSettings": "System",
       "logs": "Protokolle",
       "userActions": "Benutzeraktionen",
-      "tags": "Schlagwörter",
-      "plcPrograms": "SPS-Programme"
+      "tags": "Schlagwörter"
     },
     "userManagement": {
       "title": "Benutzerverwaltung",
@@ -375,7 +374,7 @@
       "cimEngineering": "CIM-EMS-Engineering",
       "cimEngineeringHint": "Darf Netzmodelle hochladen und aktivieren, Zuordnungen freigeben und CIM-EMS-Artefakte herunterladen (erfordert auch Admin).",
       "iec61131Deploy": "IEC 61131 SPS bereitstellen",
-      "iec61131DeployHint": "Darf IEC 61131-3 Soft-SPS-Projekte bereitstellen und zurücksetzen (Bearbeiten erfordert Admin).",
+      "iec61131DeployHint": "Volle Rechte für IEC 61131-3 Soft-SPS-Projekte: bearbeiten, speichern, bereitstellen und zurücksetzen.",
       "search": "Rolle suchen",
       "viewList": "Liste",
       "viewMatrix": "Rechtematrix",
@@ -1220,8 +1219,7 @@
       "connections": "Kommunikationsverbindungen der Protokolltreiber",
       "tags": "Punktdatenbank: Konfiguration und aktuelle Werte",
       "userActions": "Prüfprotokoll der Aktionen von Bedienern und Administratoren",
-      "system": "Projektexport und -import, MCP-Server, CIM-EMS-Dienste, Wartung und Systemeinstellungen",
-      "plc": "IEC-61131-3-Soft-SPS-Projekte: bearbeiten, prüfen, bereitstellen und zurücksetzen"
+      "system": "Projektexport und -import, MCP-Server, CIM-EMS-Dienste, Wartung und Systemeinstellungen"
     },
     "common": {
       "filters": "Filter",

@@ -275,8 +275,7 @@
       "systemSettings": "Système",
       "logs": "Journaux",
       "userActions": "Actions de l'utilisateur",
-      "tags": "Mots clés",
-      "plcPrograms": "Programmes automate"
+      "tags": "Mots clés"
     },
     "userManagement": {
       "title": "Gestion des utilisateurs",
@@ -375,7 +374,7 @@
       "cimEngineering": "Ingénierie CIM-EMS",
       "cimEngineeringHint": "Peut envoyer et activer des modèles de réseau, approuver les liaisons et télécharger les artefacts CIM-EMS (nécessite aussi Admin).",
       "iec61131Deploy": "Déploiement automate IEC 61131",
-      "iec61131DeployHint": "Peut déployer et restaurer les projets d'automate IEC 61131-3 (les modifier nécessite Admin).",
+      "iec61131DeployHint": "Droits complets sur les projets d'automate IEC 61131-3 : modifier, enregistrer, déployer et restaurer.",
       "search": "Rechercher un rôle",
       "viewList": "Liste",
       "viewMatrix": "Matrice des droits",
@@ -1220,8 +1219,7 @@
       "connections": "Liaisons de communication des drivers de protocole",
       "tags": "Base de points : configuration et valeurs actuelles",
       "userActions": "Journal d’audit des actions des opérateurs et administrateurs",
-      "system": "Export et import du projet, serveur MCP, services CIM-EMS, maintenance et paramètres système",
-      "plc": "Projets d'automate logiciel IEC 61131-3 : éditer, vérifier, déployer et restaurer"
+      "system": "Export et import du projet, serveur MCP, services CIM-EMS, maintenance et paramètres système"
     },
     "common": {
       "filters": "Filtres",

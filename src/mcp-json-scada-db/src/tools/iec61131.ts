@@ -18,8 +18,8 @@
 // IEC61131 soft-PLC projects (src/iec61131-go) through the AdminUI API
 // (server_realtime_auth /Invoke/auth/iec61131/*, iec61131.controller.js).
 // The API compiles with `iec61131-runtime check`, versions, audits and
-// enforces the rights: reads and saves need isAdmin (reads also
-// iec61131Deploy), deploy and rollback need a role with iec61131Deploy. The
+// enforces the rights: a role with iec61131Deploy has full rights (read, edit,
+// save, delete, deploy, rollback); isAdmin alone may all but deploy and roll back. The
 // driver nodes pick a deployment up on their next project poll.
 
 import { z } from 'zod'

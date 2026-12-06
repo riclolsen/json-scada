@@ -21,8 +21,9 @@
 // (internal/project/store.go): keep them in step. Compiling is done by the
 // driver binary (`iec61131-runtime check --stdin --json`), so the server never
 // interprets the programs; the hash it stores is the one the binary computes.
-// Rights (auth.routes.js): reading needs isAdmin or iec61131Deploy, editing and
-// checking isAdmin, deploying and rolling back a role granting iec61131Deploy.
+// Rights (auth.routes.js): a role granting iec61131Deploy has full rights (read,
+// edit, check, save, delete, deploy, roll back); isAdmin alone may all but deploy
+// and roll back.
 // Every change is logged as a user action.
 
 'use strict'
@@ -361,8 +362,9 @@ exports.listProjects = async (req, res) => {
       })),
       fileConnections: conns.filter((c) => c.projectSource === 'file'),
       // what the caller may do (the routes enforce it): edit, check, save and
-      // delete with isAdmin, deploy and roll back with iec61131Deploy
-      canEdit: req.rights?.isAdmin === true,
+      // edit, check, save and delete with iec61131Deploy or isAdmin; deploy and
+      // roll back with iec61131Deploy
+      canEdit: req.rights?.isAdmin === true || req.rights?.iec61131Deploy === true,
       canDeploy: req.rights?.iec61131Deploy === true,
     })
   } catch (err) {

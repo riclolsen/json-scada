@@ -41,7 +41,7 @@ Run `iec61131-runtime check --dir <directory>`. For an MCP project object, inclu
 ## Configure, deploy, and verify
 
 1. Set up an IEC61131 driver instance and an enabled connection assigned to that instance. Use `projectName` and `projectSource: mongodb` for managed deployment, or `projectSource: file` and `projectDir` for a file-backed connection. File mode can apply changes to the live connection after two consistent reads of the directory. Validate edits in a separate directory first.
-2. In MongoDB mode, save the working copy and deploy it separately. Use **PLC Programs**, or `iec61131-runtime push --dir <directory>` followed by `iec61131-runtime deploy --project <name>`. Pass `--config <file>` to select the intended installation. Admin rights control editing and `iec61131Deploy` controls deploy and rollback in the API.
+2. In MongoDB mode, save the working copy and deploy it separately. Use **PLC Programs**, or `iec61131-runtime push --dir <directory>` followed by `iec61131-runtime deploy --project <name>`. Pass `--config <file>` to select the intended installation. The `iec61131Deploy` right gives full rights in the API (edit, save, deploy, rollback); admin alone can edit but not deploy.
 3. After deployment, confirm the expected version or hash on each affected connection. Check `stats.isConnected`, `stats.scanCount`, the active node, and live tag quality. Investigate bad inputs, scan overruns, and the last deploy diagnostics before retrying. Test the behavior in a simulation or on the intended test connection. For a rollback, select a previously deployed version from history and verify that the connections load it.
 
 ## Work through MCP

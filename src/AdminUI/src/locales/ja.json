@@ -275,8 +275,7 @@
       "systemSettings": "システム",
       "logs": "ログ",
       "userActions": "ユーザーアクション",
-      "tags": "タグ",
-      "plcPrograms": "PLC プログラム"
+      "tags": "タグ"
     },
     "userManagement": {
       "title": "ユーザー管理",
@@ -375,7 +374,7 @@
       "cimEngineering": "CIM-EMS エンジニアリング",
       "cimEngineeringHint": "電力系統モデルのアップロードと有効化、バインディングの承認、CIM-EMS ファイルのダウンロードができます（管理者権限も必要）。",
       "iec61131Deploy": "IEC 61131 PLC デプロイ",
-      "iec61131DeployHint": "IEC 61131-3 ソフト PLC プロジェクトをデプロイおよびロールバックできます（編集には管理者権限が必要）。",
+      "iec61131DeployHint": "IEC 61131-3 ソフト PLC プロジェクトの完全な権限：編集、保存、デプロイ、ロールバック。",
       "search": "役割を検索",
       "viewList": "一覧",
       "viewMatrix": "権限マトリクス",
@@ -1220,8 +1219,7 @@
       "connections": "プロトコルドライバーの通信リンク",
       "tags": "ポイントデータベース：設定と現在値",
       "userActions": "オペレーターと管理者の操作の監査記録",
-      "system": "プロジェクトのエクスポート・インポート、MCP サーバー、CIM-EMS サービス、保守、システム設定",
-      "plc": "IEC 61131-3 ソフト PLC プロジェクト：編集、チェック、デプロイ、ロールバック"
+      "system": "プロジェクトのエクスポート・インポート、MCP サーバー、CIM-EMS サービス、保守、システム設定"
     },
     "common": {
       "filters": "フィルター",

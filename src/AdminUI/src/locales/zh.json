@@ -275,8 +275,7 @@
       "systemSettings": "系统",
       "logs": "日志",
       "userActions": "用户操作",
-      "tags": "标签",
-      "plcPrograms": "PLC 程序"
+      "tags": "标签"
     },
     "userManagement": {
       "title": "用户管理",
@@ -375,7 +374,7 @@
       "cimEngineering": "CIM-EMS 工程",
       "cimEngineeringHint": "可以上传和激活电网模型、批准绑定并下载 CIM-EMS 文件（还需要管理员权限）。",
       "iec61131Deploy": "IEC 61131 PLC 部署",
-      "iec61131DeployHint": "可以部署和回滚 IEC 61131-3 软 PLC 项目（编辑需要管理员权限）。",
+      "iec61131DeployHint": "对 IEC 61131-3 软 PLC 项目的完全权限：编辑、保存、部署和回滚。",
       "search": "搜索角色",
       "viewList": "列表",
       "viewMatrix": "权限矩阵",
@@ -1220,8 +1219,7 @@
       "connections": "协议驱动的通信链路",
       "tags": "点数据库：配置和当前值",
       "userActions": "操作员和管理员操作的审计记录",
-      "system": "项目导出与导入、MCP 服务器、CIM-EMS 服务、维护和系统设置",
-      "plc": "IEC 61131-3 软 PLC 项目：编辑、检查、部署和回滚"
+      "system": "项目导出与导入、MCP 服务器、CIM-EMS 服务、维护和系统设置"
     },
     "common": {
       "filters": "筛选",

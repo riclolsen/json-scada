@@ -125,8 +125,9 @@ module.exports = function (app, accessPoint) {
     [authJwt.verifyToken],
     alarmsController.listAlarms
   )
-  // IEC61131 soft-PLC projects: read with isAdmin or iec61131Deploy, edit and
-  // check with isAdmin, deploy and roll back with a role granting iec61131Deploy
+  // IEC61131 soft-PLC projects: a role granting iec61131Deploy has full rights
+  // (read, edit, check, save, delete, deploy, roll back); isAdmin alone may all but
+  // deploy and roll back
   for (const [route, guard, handler] of [
     ['listProjects', authJwt.isIec61131Reader, iec61131Controller.listProjects],
     ['getProject', authJwt.isIec61131Reader, iec61131Controller.getProject],

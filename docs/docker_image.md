@@ -19,7 +19,7 @@ It includes
 - OPC UA Client.
 - MQTT Sparkplug B.
 - Metabase.
-- IEC 61131-3 soft-PLC with the tank level control demo (connection `LEVELDEMO`, project `level_control` listed in the Admin UI PLC Programs tab, display `plc_level_control`).
+- IEC 61131-3 soft-PLC with the tank level control demo (connection `LEVELDEMO`, project `level_control` listed in the Admin UI PLC Programs page, display `plc_level_control`).
 - And more.
 
 ## Run Instructions

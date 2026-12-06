@@ -6,8 +6,8 @@
 
 <script setup>
   // PLC Programs outside the Admin page, for users whose roles grant
-  // iec61131Deploy without isAdmin: the same section, read-only except deploy
-  // and rollback (the auth/iec61131/* routes enforce the rights)
+  // iec61131Deploy without isAdmin: the same section, with full rights
+  // (the auth/iec61131/* routes enforce the rights)
   import Iec61131Tab from './Iec61131Tab.vue'
 </script>
 

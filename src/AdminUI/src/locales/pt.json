@@ -275,8 +275,7 @@
       "systemSettings": "Sistema",
       "logs": "Logs",
       "userActions": "Ações do usuário",
-      "tags": "Tags",
-      "plcPrograms": "Programas CLP"
+      "tags": "Tags"
     },
     "userManagement": {
       "title": "Gerenciamento de usuários",
@@ -375,7 +374,7 @@
       "cimEngineering": "Engenharia CIM-EMS",
       "cimEngineeringHint": "Pode enviar e ativar modelos de rede, aprovar vínculos e baixar artefatos CIM-EMS (também requer Admin).",
       "iec61131Deploy": "Implantar CLP IEC 61131",
-      "iec61131DeployHint": "Pode implantar e reverter projetos de CLP IEC 61131-3 (editá-los exige Admin).",
+      "iec61131DeployHint": "Direitos completos sobre projetos de CLP IEC 61131-3: editar, salvar, implantar e reverter.",
       "search": "Buscar função",
       "viewList": "Lista",
       "viewMatrix": "Matriz de direitos",
@@ -1220,8 +1219,7 @@
       "connections": "Enlaces de comunicação dos drivers de protocolo",
       "tags": "Base de pontos: configuração e valores atuais",
       "userActions": "Trilha de auditoria das ações de operadores e administradores",
-      "system": "Exportação e importação do projeto, servidor MCP, serviços CIM-EMS, manutenção e configurações do sistema",
-      "plc": "Projetos de CLP virtual IEC 61131-3: editar, verificar, implantar e reverter"
+      "system": "Exportação e importação do projeto, servidor MCP, serviços CIM-EMS, manutenção e configurações do sistema"
     },
     "common": {
       "filters": "Filtros",

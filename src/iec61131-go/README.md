@@ -131,12 +131,12 @@ connection records the outcome of its last deploy in the project document (Mongo
 `deployStatus.c<connection number>_<node name>` (`version`, `hash`, `ok`, `diagnostics`, `at`);
 a failure is also a `plc.deploy_failed` security event.
 
-MongoDB projects are edited, checked, saved, deployed and rolled back in the Admin UI, section
-**PLC Programs** (`/admin?tab=plc`), or by AI assistants through the MCP server tools
-`iec61131_*`. Saving keeps a project even when it does not compile; deploying needs a role with
-the `iec61131Deploy` right. Users with that right but without admin rights use the side-panel
-page **PLC Programs** (`/plc-programs`): they can read every project, deploy the saved version
-and roll back, but not edit.
+MongoDB projects are edited, checked, saved, deployed and rolled back in the Admin UI page
+**PLC Programs** (`/plc-programs`, side-panel entry), or by AI assistants through the MCP server
+tools `iec61131_*`. Saving keeps a project even when it does not compile; deploying needs a role
+with the `iec61131Deploy` right. Users with that right but without admin rights use the same
+page; the right gives full rights there: create, edit, check, save, delete, deploy and roll back.
+`isAdmin` alone can do all of it except deploy and roll back.
 
 ### Command-line tools
 

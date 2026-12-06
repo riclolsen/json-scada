@@ -276,9 +276,10 @@ const isCimEngineer = async (req, res, next) => {
   res.status(403).send({ error: 'Require CIM-EMS engineering rights!' })
 }
 
-// IEC61131 soft-PLC projects: isAdmin edits and checks them; a role granting
-// iec61131Deploy deploys and rolls them back (isAdmin alone is not enough);
-// either may read them
+// IEC61131 soft-PLC projects: a role granting iec61131Deploy reads, edits,
+// checks, saves, deletes, deploys and rolls them back; isAdmin may also read,
+// edit, check, save and delete them, but deploying needs iec61131Deploy
+// (isAdmin alone is not enough)
 const iec61131Guard = (allowed, message) => async (req, res, next) => {
   const tok = checkToken(req)
   if (tok === false) {
@@ -303,7 +304,10 @@ const isIec61131Reader = iec61131Guard(
   (r) => r.isAdmin || r.iec61131Deploy,
   'Require admin or the iec61131Deploy right!'
 )
-const isIec61131Editor = iec61131Guard((r) => r.isAdmin, 'Require admin rights!')
+const isIec61131Editor = iec61131Guard(
+  (r) => r.isAdmin || r.iec61131Deploy,
+  'Require admin or the iec61131Deploy right!'
+)
 const isIec61131Deployer = iec61131Guard(
   (r) => r.iec61131Deploy,
   'Require the iec61131Deploy right!'

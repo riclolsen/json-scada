@@ -141,7 +141,7 @@ Inkscape+SAGE:
 Notes for version 0.74:
 
 * IEC 61131-3 soft PLC: the IEC61131 driver runs Structured Text, Ladder Diagram, Function Block Diagram and Sequential Function Chart tasks using the embedded Nautilus engine. Projects can read SCADA inputs with quality, publish variables as tags, define digital and analog alarms, and retain state and operator setpoints across restarts and failover.
-* PLC projects can run from files or be versioned in MongoDB. For MongoDB projects, use PLC Programs, the runtime CLI or MCP to check, save and deploy. PLC Programs and MCP also support rollback from deployment history. The iec61131Deploy role right lets operators deploy or roll back saved programs without editing them.
+* PLC projects can run from files or be versioned in MongoDB. For MongoDB projects, use PLC Programs, the runtime CLI or MCP to check, save and deploy. PLC Programs and MCP also support rollback from deployment history. The iec61131Deploy role right gives full rights on PLC programs: edit, save, deploy and roll back.
 * Operator commands can start PLC methods with arguments and report completion, failure or timeout. The level control demo includes a simulated tank with PID control, an SVG display, alarms, a setpoint ramp and a pump trip reset. See src/iec61131-go/examples/level_control.
 * Skills over MCP are available over stdio and HTTP. Clients can discover guides for IEC 61131-3 programming and deployment, GraphQL integrations, driver development and SVG display authoring, plus a configuration guide for each protocol driver in the catalog.
 * Docker: the image uses a separate build stage so the published image only needs the runtime dependencies. The OPC UA server stores its generated certificates on the writable configuration volume.
