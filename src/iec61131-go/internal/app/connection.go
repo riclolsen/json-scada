@@ -82,7 +82,8 @@ type Connection struct {
 
 	faulted     atomic.Bool // outputs currently published invalid
 	wasRunning  atomic.Bool
-	autotagWait atomic.Bool // tags not created yet: the node was standby at deploy
+	autotagWait atomic.Bool     // tags not created yet: the node was standby at deploy
+	methodBusy  map[string]bool // lower-case method names being run
 	cmdApplied  atomic.Uint64
 	cmdRejected atomic.Uint64
 	rejThrottle jssecevents.Throttle
@@ -289,12 +290,18 @@ func (c *Connection) deploy(ctx context.Context, p *project.Project, version int
 		c.logf(jslog.LevelBasic, "bindings error: %v", err)
 		return // retried on the next poll
 	}
-	c.autotagWait.Store(cfg.AutoCreateTags && !c.env.Active())
-	if cfg.AutoCreateTags && c.env.Active() {
-		n, err := autotag.Create(ctx, c.rt(), autotag.Request{
+	// tags are created and their declared properties written by the active
+	// node only; a standby redeploys once it becomes active
+	tagWork := cfg.AutoCreateTags || len(p.Tags) > 0 || len(p.Methods) > 0
+	c.autotagWait.Store(tagWork && !c.env.Active())
+	req := func() autotag.Request {
+		return autotag.Request{
 			ConnNumber: cfg.Number, ConnName: cfg.Name, Analysis: a, Skip: b.skip, Setpoints: b.writableState,
-			Supervised: b.supervised, Commands: b.commands,
-		}, invalidDetectMs(p, cfg))
+			Specs: p.Tags, Methods: p.Methods, Supervised: b.supervised, Commands: b.commands,
+		}
+	}
+	if cfg.AutoCreateTags && c.env.Active() {
+		n, err := autotag.Create(ctx, c.rt(), req(), invalidDetectMs(p, cfg))
 		if err != nil {
 			c.logf(jslog.LevelBasic, "auto tags: %v", err)
 		}
@@ -304,6 +311,11 @@ func (c *Connection) deploy(ctx context.Context, p *project.Project, version int
 				c.logf(jslog.LevelBasic, "bindings error: %v", err)
 				return
 			}
+		}
+	}
+	if (len(p.Tags) > 0 || len(p.Methods) > 0) && c.env.Active() {
+		if n := autotag.ApplySpecs(ctx, c.rt(), req()); n > 0 {
+			c.logf(jslog.LevelNoLog, "tag properties: %d tags updated", n)
 		}
 	}
 
@@ -607,6 +619,9 @@ func (c *Connection) loadBindings(ctx context.Context, a *engine.Analysis, p *pr
 		}
 	}
 	for _, t := range cmds {
+		if strings.HasPrefix(t.Address, project.MethodAddressPrefix) {
+			continue // starts a method (methods.go), not a setpoint
+		}
 		addSetpoint(project.RootName(t.Address), nil)
 	}
 

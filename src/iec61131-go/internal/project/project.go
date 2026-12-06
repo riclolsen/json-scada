@@ -48,6 +48,28 @@ const (
 	ModeChange     = "change"
 )
 
+// Digital alarm states of a tag (realtimeData alarmState -1, 1, 0, 2, 3).
+const (
+	AlarmNone   = "none"
+	AlarmOn     = "on"
+	AlarmOff    = "off"
+	AlarmChange = "change"
+	AlarmRising = "rising"
+)
+
+// MethodAddressPrefix is the protocolSourceObjectAddress prefix of the
+// command tag that starts a method: "method:<name>".
+const MethodAddressPrefix = "method:"
+
+// Method defaults and limits.
+const (
+	DefaultMethodTimeoutMs = 30000.0
+	MinMethodTimeoutMs     = 100.0
+	MaxMethodTimeoutMs     = 86400000.0
+	MaxMethods             = 256
+	MaxMethodArgs          = 32
+)
+
 // Limits.
 const (
 	MaxSourceBytes  = 4 << 20 // a whole project
@@ -102,6 +124,76 @@ type CommandOutput struct {
 	MinIntervalMs float64  `json:"minIntervalMs,omitempty" bson:"minIntervalMs,omitempty"`
 }
 
+// Alarm is the alarm configuration of a tag, evaluated by the data
+// processor like any other tag's. Digital tags use State and the texts;
+// analog tags use the limit levels and Hysteresis.
+type Alarm struct {
+	State      string   `json:"state,omitempty" bson:"state,omitempty"`
+	Text       string   `json:"text,omitempty" bson:"text,omitempty"`
+	NormalText string   `json:"normalText,omitempty" bson:"normalText,omitempty"`
+	Hi         *float64 `json:"hi,omitempty" bson:"hi,omitempty"`
+	HiHi       *float64 `json:"hihi,omitempty" bson:"hihi,omitempty"`
+	HiHiHi     *float64 `json:"hihihi,omitempty" bson:"hihihi,omitempty"`
+	Lo         *float64 `json:"lo,omitempty" bson:"lo,omitempty"`
+	LoLo       *float64 `json:"lolo,omitempty" bson:"lolo,omitempty"`
+	LoLoLo     *float64 `json:"lololo,omitempty" bson:"lololo,omitempty"`
+	Hysteresis *float64 `json:"hysteresis,omitempty" bson:"hysteresis,omitempty"`
+}
+
+// Analog reports whether the alarm sets limits.
+func (a *Alarm) Analog() bool {
+	return a.Hi != nil || a.HiHi != nil || a.HiHiHi != nil || a.Lo != nil || a.LoLo != nil || a.LoLoLo != nil || a.Hysteresis != nil
+}
+
+// TagSpec gives the tag of a variable its name and properties. The project
+// owns the fields it declares: they are written to the tag at every deploy;
+// the fields it leaves out keep their values (operator edits included).
+type TagSpec struct {
+	Variable       string   `json:"variable" bson:"variable"`
+	Tag            string   `json:"tag,omitempty" bson:"tag,omitempty"`
+	Description    string   `json:"description,omitempty" bson:"description,omitempty"`
+	Group1         string   `json:"group1,omitempty" bson:"group1,omitempty"`
+	Group2         string   `json:"group2,omitempty" bson:"group2,omitempty"`
+	Group3         string   `json:"group3,omitempty" bson:"group3,omitempty"`
+	Unit           string   `json:"unit,omitempty" bson:"unit,omitempty"`
+	Priority       *float64 `json:"priority,omitempty" bson:"priority,omitempty"`
+	StateTextTrue  string   `json:"stateTextTrue,omitempty" bson:"stateTextTrue,omitempty"`
+	StateTextFalse string   `json:"stateTextFalse,omitempty" bson:"stateTextFalse,omitempty"`
+	Historize      *bool    `json:"historize,omitempty" bson:"historize,omitempty"`
+	Alarm          *Alarm   `json:"alarm,omitempty" bson:"alarm,omitempty"`
+}
+
+// Method is a procedure of the logic started by a command to the tag
+// <connection>.<Name>: the driver writes the arguments and sets Execute,
+// then waits for Done or Error (the PLCopen Execute/Done/Busy/Error
+// handshake) and resets Execute.
+type Method struct {
+	Name        string   `json:"name" bson:"name"`
+	Description string   `json:"description,omitempty" bson:"description,omitempty"`
+	Execute     string   `json:"execute" bson:"execute"`
+	Args        []string `json:"args,omitempty" bson:"args,omitempty"`
+	Done        string   `json:"done,omitempty" bson:"done,omitempty"`
+	Busy        string   `json:"busy,omitempty" bson:"busy,omitempty"`
+	Error       string   `json:"error,omitempty" bson:"error,omitempty"`
+	ErrorID     string   `json:"errorId,omitempty" bson:"errorId,omitempty"`
+	TimeoutMs   float64  `json:"timeoutMs,omitempty" bson:"timeoutMs,omitempty"`
+}
+
+// Variables lists the variables of the method with their parts (execute,
+// arg, done, busy, error, errorId), empty ones left out.
+func (m *Method) Variables() [][2]string {
+	out := [][2]string{{"execute", m.Execute}}
+	for _, a := range m.Args {
+		out = append(out, [2]string{"arg", a})
+	}
+	for _, x := range [][2]string{{"done", m.Done}, {"busy", m.Busy}, {"error", m.Error}, {"errorId", m.ErrorID}} {
+		if x[1] != "" {
+			out = append(out, x)
+		}
+	}
+	return out
+}
+
 // Project is what a connection runs.
 type Project struct {
 	Name           string          `json:"name" bson:"name"`
@@ -113,6 +205,8 @@ type Project struct {
 	Inputs         []Input         `json:"inputs,omitempty" bson:"inputs,omitempty"`
 	State          []StateVar      `json:"state,omitempty" bson:"state,omitempty"`
 	CommandOutputs []CommandOutput `json:"commandOutputs,omitempty" bson:"commandOutputs,omitempty"`
+	Tags           []TagSpec       `json:"tags,omitempty" bson:"tags,omitempty"`
+	Methods        []Method        `json:"methods,omitempty" bson:"methods,omitempty"`
 }
 
 // executable is the part of a project that decides what runs; Hash covers
@@ -124,11 +218,14 @@ type executable struct {
 	Inputs         []Input         `json:"inputs"`
 	State          []StateVar      `json:"state"`
 	CommandOutputs []CommandOutput `json:"commandOutputs"`
+	// omitted when empty: the hash of a project without them is unchanged
+	Tags    []TagSpec `json:"tags,omitempty"`
+	Methods []Method  `json:"methods,omitempty"`
 }
 
 // Hash identifies the executable content of a project: "sha256:<hex>".
 func (p *Project) Hash() string {
-	b, _ := json.Marshal(executable{p.MainTask, p.Tasks, p.Sources, p.Inputs, p.State, p.CommandOutputs})
+	b, _ := json.Marshal(executable{p.MainTask, p.Tasks, p.Sources, p.Inputs, p.State, p.CommandOutputs, p.Tags, p.Methods})
 	sum := sha256.Sum256(b)
 	return "sha256:" + hex.EncodeToString(sum[:])
 }
@@ -235,6 +332,28 @@ func (p *Project) Normalize() {
 			p.CommandOutputs[i].Mode = ModeRisingEdge
 		}
 	}
+	for i := range p.Tags {
+		if a := p.Tags[i].Alarm; a != nil {
+			a.State = strings.ToLower(strings.TrimSpace(a.State))
+			if a.State == "" && !a.Analog() {
+				a.State = AlarmOn
+			}
+		}
+	}
+	for i := range p.Methods {
+		if p.Methods[i].TimeoutMs <= 0 {
+			p.Methods[i].TimeoutMs = DefaultMethodTimeoutMs
+		}
+	}
+}
+
+var methodNameRe = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]{0,63}$`)
+
+// ValidMethodName reports whether s can name a method (and its command tag).
+func ValidMethodName(s string) bool { return methodNameRe.MatchString(s) }
+
+func plainIdent(s string) bool {
+	return identRe.MatchString(s) && !strings.ContainsAny(s, ".[") && len(s) <= MaxVariableName
 }
 
 // Validate checks the structure of a normalized project (not the program
@@ -355,6 +474,103 @@ func (p *Project) Validate() []error {
 		}
 		if c.MinIntervalMs < 0 {
 			add("command output %q: negative minIntervalMs", c.Variable)
+		}
+	}
+
+	// inputs are overwritten from their tags every scan: nothing else may write them
+	inputs := map[string]bool{}
+	for _, in := range p.Inputs {
+		inputs[strings.ToLower(in.Variable)] = true
+		if in.QualityVariable != "" {
+			inputs[strings.ToLower(in.QualityVariable)] = true
+		}
+	}
+	specVars, specTags := map[string]bool{}, map[string]bool{}
+	for _, t := range p.Tags {
+		if !ValidVariablePath(t.Variable) {
+			add("tag of %q: invalid variable path", t.Variable)
+		}
+		k := strings.ToLower(t.Variable)
+		if specVars[k] {
+			add("tag of %q: variable listed more than once in tags", t.Variable)
+		}
+		specVars[k] = true
+		if inputs[strings.ToLower(RootName(t.Variable))] {
+			add("tag of %q: the variable is an input (inputs get no tag)", t.Variable)
+		}
+		if n := strings.TrimSpace(t.Tag); n != "" {
+			if specTags[strings.ToLower(n)] {
+				add("tag of %q: tag name %q used more than once", t.Variable, n)
+			}
+			specTags[strings.ToLower(n)] = true
+		} else if t.Tag != "" {
+			add("tag of %q: blank tag name", t.Variable)
+		}
+		if t.Priority != nil && (*t.Priority < 0 || *t.Priority > 9) {
+			add("tag of %q: priority %v out of range [0, 9]", t.Variable, *t.Priority)
+		}
+		if a := t.Alarm; a != nil {
+			switch a.State {
+			case "", AlarmNone, AlarmOn, AlarmOff, AlarmChange, AlarmRising:
+			default:
+				add("tag of %q: unknown alarm state %q (none, on, off, change, rising)", t.Variable, a.State)
+			}
+			if a.State != "" && a.Analog() {
+				add("tag of %q: an alarm has either a digital state or analog limits", t.Variable)
+			}
+			if a.Hysteresis != nil && *a.Hysteresis < 0 {
+				add("tag of %q: negative hysteresis", t.Variable)
+			}
+			lim := []*float64{a.LoLoLo, a.LoLo, a.Lo, a.Hi, a.HiHi, a.HiHiHi}
+			var prev *float64
+			for _, l := range lim {
+				if l == nil {
+					continue
+				}
+				if prev != nil && *l < *prev {
+					add("tag of %q: limits must not decrease from lololo to hihihi", t.Variable)
+					break
+				}
+				prev = l
+			}
+		}
+	}
+
+	if len(p.Methods) > MaxMethods {
+		add("project has %d methods, more than %d", len(p.Methods), MaxMethods)
+	}
+	methodNames := map[string]bool{}
+	for _, m := range p.Methods {
+		if !ValidMethodName(m.Name) {
+			add("method %q: the name must be an identifier of at most 64 characters", m.Name)
+		}
+		if methodNames[strings.ToLower(m.Name)] {
+			add("duplicate method name %q", m.Name)
+		}
+		methodNames[strings.ToLower(m.Name)] = true
+		if m.Execute == "" {
+			add("method %q: no execute variable", m.Name)
+		}
+		if len(m.Args) > MaxMethodArgs {
+			add("method %q: more than %d args", m.Name, MaxMethodArgs)
+		}
+		if m.TimeoutMs < MinMethodTimeoutMs || m.TimeoutMs > MaxMethodTimeoutMs {
+			add("method %q: timeoutMs %v out of range [%v, %v]", m.Name, m.TimeoutMs, MinMethodTimeoutMs, MaxMethodTimeoutMs)
+		}
+		seen := map[string]bool{}
+		for _, part := range m.Variables() {
+			v := part[1]
+			if !plainIdent(v) {
+				add("method %q: %s %q must be a plain identifier", m.Name, part[0], v)
+				continue
+			}
+			if seen[strings.ToLower(v)] {
+				add("method %q: variable %q used twice", m.Name, v)
+			}
+			seen[strings.ToLower(v)] = true
+			if inputs[strings.ToLower(v)] {
+				add("method %q: %s %q is an input", m.Name, part[0], v)
+			}
 		}
 	}
 	return errs

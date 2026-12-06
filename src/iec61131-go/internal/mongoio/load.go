@@ -107,7 +107,9 @@ func LoadConnTags(ctx context.Context, rt *mongo.Collection, connNumber int) (su
 			String:              jsmongo.GetString(doc, "valueString", ""),
 			SupervisedOfCommand: doc["supervisedOfCommand"],
 		}
-		if t.Address == "" || !(project.ValidVariablePath(t.Address) || IsDiagAddress(t.Address)) {
+		method, isMethod := strings.CutPrefix(t.Address, project.MethodAddressPrefix)
+		isMethod = isMethod && t.Origin == "command" && project.ValidMethodName(method)
+		if t.Address == "" || !(project.ValidVariablePath(t.Address) || IsDiagAddress(t.Address) || isMethod) {
 			continue
 		}
 		if t.Origin == "command" {

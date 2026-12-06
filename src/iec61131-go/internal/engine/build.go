@@ -339,6 +339,21 @@ func (r *Resource) Write(path string, value any, by string) error {
 	return nil
 }
 
+// WriteAll sets several variable paths at once (one tag-store update, so a
+// scan sees all of them or none), attributed to by.
+func (r *Resource) WriteAll(paths []string, values []any, by string) error {
+	ops := make([]runtime.WriteOp, len(paths))
+	for i := range paths {
+		ops[i] = runtime.WriteOp{Path: paths[i], Value: values[i]}
+	}
+	for i, e := range r.rt.Tags().WriteAs(ops, by) {
+		if e != nil {
+			return fmt.Errorf("%s: %w", paths[i], e)
+		}
+	}
+	return nil
+}
+
 // OnScan registers fn to run after every main-task scan, with a reader of
 // the committed tag store. fn runs on the scan goroutine: it must not block
 // and must not write. The returned func unregisters it.

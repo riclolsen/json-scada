@@ -62,6 +62,8 @@ type manifest struct {
 	Inputs         []Input         `json:"inputs,omitempty"`
 	State          []StateVar      `json:"state,omitempty"`
 	CommandOutputs []CommandOutput `json:"commandOutputs,omitempty"`
+	Tags           []TagSpec       `json:"tags,omitempty"`
+	Methods        []Method        `json:"methods,omitempty"`
 }
 
 // LoadDir reads a project directory: project.json plus its source files.
@@ -82,7 +84,7 @@ func LoadDir(dir string) (*Project, error) {
 	}
 	p := &Project{
 		Name: m.Name, Description: m.Description, MainTask: m.MainTask, Tasks: m.Tasks,
-		Inputs: m.Inputs, State: m.State, CommandOutputs: m.CommandOutputs,
+		Inputs: m.Inputs, State: m.State, CommandOutputs: m.CommandOutputs, Tags: m.Tags, Methods: m.Methods,
 	}
 	if p.Name == "" {
 		p.Name = filepath.Base(filepath.Clean(dir))
@@ -123,7 +125,7 @@ func SaveDir(p *Project, dir string) error {
 	}
 	m := manifest{
 		Name: p.Name, Description: p.Description, MainTask: p.MainTask, Tasks: p.Tasks,
-		Inputs: p.Inputs, State: p.State, CommandOutputs: p.CommandOutputs,
+		Inputs: p.Inputs, State: p.State, CommandOutputs: p.CommandOutputs, Tags: p.Tags, Methods: p.Methods,
 	}
 	for _, s := range p.Sources {
 		if s.Name == "" || strings.ContainsAny(s.Name, `/\`) {
@@ -214,6 +216,8 @@ func SaveWorking(ctx context.Context, coll *mongo.Collection, p *Project, by str
 		"inputs":         nonNil(p.Inputs),
 		"state":          nonNil(p.State),
 		"commandOutputs": nonNil(p.CommandOutputs),
+		"tags":           nonNil(p.Tags),
+		"methods":        nonNil(p.Methods),
 		"hash":           p.Hash(),
 		"updatedAt":      time.Now(),
 		"updatedBy":      by,
@@ -233,7 +237,7 @@ func Deploy(ctx context.Context, db *mongo.Database, name, by, comment string) (
 		"projectName": name, "version": p.Version, "hash": d.Hash, "deployedAt": d.At, "deployedBy": by,
 		"comment": comment, "description": p.Description, "mainTask": p.MainTask, "tasks": nonNil(p.Tasks),
 		"sources": nonNil(p.Sources), "inputs": nonNil(p.Inputs), "state": nonNil(p.State),
-		"commandOutputs": nonNil(p.CommandOutputs),
+		"commandOutputs": nonNil(p.CommandOutputs), "tags": nonNil(p.Tags), "methods": nonNil(p.Methods),
 	})
 	if err != nil {
 		return nil, err

@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"iec61131-go/internal/engine"
+	"iec61131-go/internal/project"
 
 	"github.com/riclolsen/json-scada/src/go-common/jscommands"
 	"github.com/riclolsen/json-scada/src/go-common/jslog"
@@ -59,20 +60,8 @@ type decision struct {
 // variable, value. It does not look at the redundancy role (the caller
 // ignores commands on the standby node, which must not write cancels).
 func validate(f jscommands.Fields, doc bson.M, cfg Config, res *engine.Resource, setpoints map[string]bool) decision {
-	if f.Expired(jscommands.DefaultExpiry) {
-		return decision{reason: ReasonExpired}
-	}
-	if !cfg.CommandsEnabled {
-		return decision{reason: ReasonDisabled}
-	}
-	if cfg.RunMode != ModeRun {
-		return decision{reason: ReasonStopped}
-	}
-	if res == nil {
-		return decision{reason: ReasonNotRunning}
-	}
-	if f.UseSBO {
-		return decision{reason: ReasonSBO}
+	if r := baseRefusal(f, cfg, res); r != "" {
+		return decision{reason: r}
 	}
 	path := strings.TrimSpace(f.Address)
 	role, v, ok := res.RoleOf(path)
@@ -109,6 +98,24 @@ func validate(f jscommands.Fields, doc bson.M, cfg Config, res *engine.Resource,
 	return d
 }
 
+// baseRefusal checks what every command needs: not expired, commands
+// enabled, PLC in run with a project running, no SBO.
+func baseRefusal(f jscommands.Fields, cfg Config, res *engine.Resource) string {
+	switch {
+	case f.Expired(jscommands.DefaultExpiry):
+		return ReasonExpired
+	case !cfg.CommandsEnabled:
+		return ReasonDisabled
+	case cfg.RunMode != ModeRun:
+		return ReasonStopped
+	case res == nil:
+		return ReasonNotRunning
+	case f.UseSBO:
+		return ReasonSBO
+	}
+	return ""
+}
+
 func kindOfValue(x any) engine.Kind {
 	switch x.(type) {
 	case bool:
@@ -121,6 +128,33 @@ func kindOfValue(x any) engine.Kind {
 		return engine.KindString
 	}
 	return engine.KindOther
+}
+
+// refuse cancels a command with reason, counting it and writing a
+// (throttled) cmd.rejected security event.
+func (c *Connection) refuse(ctx context.Context, doc bson.M, f jscommands.Fields, reason string) {
+	user := jsmongo.GetString(doc, "originatorUserName", "")
+	ip := jsmongo.GetString(doc, "originatorIpAddress", "")
+	c.cmdRejected.Add(1)
+	c.logf(jslog.LevelBasic, "command to %q refused: %s [%s %s]", f.Address, reason, user, ip)
+	if err := jscommands.Cancel(ctx, c.env.DB.Collection(jsmongo.CommandsQueueCollectionName), f.ID, reason); err != nil {
+		c.logf(jslog.LevelBasic, "command cancel write: %v", err)
+	}
+	if ok, n := c.rejThrottle.Allow(f.Address+"|"+reason, time.Now()); ok {
+		c.env.SecEvents.Emit(c.origin, jssecevents.Event{Kind: "cmd.rejected", Category: "control", Severity: "notice",
+			Action: "rejected", Source: "driver", Protocol: "iec61131", Role: "server", ObjectRef: f.Address,
+			Tag: jsmongo.GetString(doc, "tag", ""), Value: fmt.Sprint(f.Value), Detail: reason, Count: n,
+			Fields: bson.M{"originatorUserName": user, "originatorIpAddress": ip}})
+	}
+}
+
+// commandBy is the writer recorded with the values a command sets.
+func commandBy(doc bson.M) string {
+	by := "user:" + jsmongo.GetString(doc, "originatorUserName", "")
+	if ip := jsmongo.GetString(doc, "originatorIpAddress", ""); ip != "" {
+		by += "@" + ip
+	}
+	return by
 }
 
 func (c *Connection) handleCommand(ctx context.Context, doc bson.M) {
@@ -136,27 +170,18 @@ func (c *Connection) handleCommand(ctx context.Context, doc bson.M) {
 	user := jsmongo.GetString(doc, "originatorUserName", "")
 	ip := jsmongo.GetString(doc, "originatorIpAddress", "")
 
+	if strings.HasPrefix(strings.TrimSpace(f.Address), project.MethodAddressPrefix) {
+		c.handleMethod(ctx, doc, f, cfg, res)
+		return
+	}
 	d := validate(f, doc, cfg, res, setpoints)
 	if d.reason != "" {
-		c.cmdRejected.Add(1)
-		c.logf(jslog.LevelBasic, "command to %q refused: %s [%s %s]", f.Address, d.reason, user, ip)
-		if err := jscommands.Cancel(ctx, cmdColl, f.ID, d.reason); err != nil {
-			c.logf(jslog.LevelBasic, "command cancel write: %v", err)
-		}
-		if ok, n := c.rejThrottle.Allow(f.Address+"|"+d.reason, time.Now()); ok {
-			c.env.SecEvents.Emit(c.origin, jssecevents.Event{Kind: "cmd.rejected", Category: "control", Severity: "notice",
-				Action: "rejected", Source: "driver", Protocol: "iec61131", Role: "server", ObjectRef: f.Address,
-				Tag: jsmongo.GetString(doc, "tag", ""), Value: fmt.Sprint(f.Value), Detail: d.reason, Count: n,
-				Fields: bson.M{"originatorUserName": user, "originatorIpAddress": ip}})
-		}
+		c.refuse(ctx, doc, f, d.reason)
 		return
 	}
 
 	before := res.Scans()
-	by := "user:" + user
-	if ip != "" {
-		by += "@" + ip
-	}
+	by := commandBy(doc)
 	if err := res.Write(d.path, d.value, by); err != nil {
 		c.cmdRejected.Add(1)
 		c.logf(jslog.LevelBasic, "command to %q failed: %v [%s %s]", d.path, err, user, ip)
