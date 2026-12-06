@@ -39,6 +39,7 @@ Built on the MCP TypeScript SDK v2 (`@modelcontextprotocol/server`). It implemen
 On both transports, MCP clients using protocol revision **2026-07-28** can discover `io.modelcontextprotocol/skills` in `server/discover`. Use `skills/list` to get the catalog or `skills/get` with a skill's `SKILL.md` URI to get its YAML frontmatter and file manifest. Each manifest carries the SHA-256 digest and byte size of every published file. Fetch files with `resources/read` and list directory children with `resources/directory/read`. [MCP Skills extension specification](https://modelcontextprotocol.io/extensions/skills/overview)
 
 - `skill://graphql-api-apps/SKILL.md` covers integrations with the JSON-SCADA GraphQL API.
+- `skill://iec61131-programming/SKILL.md` covers soft-PLC programming, configuration, deployment, rollback and runtime verification through MCP, the CLI or PLC Programs.
 - `skill://protocol-driver-development/SKILL.md` covers JSON-SCADA communication driver development.
 - `skill://svg-scada/SKILL.md` covers authoring SVG displays with SCADA markup.
 
