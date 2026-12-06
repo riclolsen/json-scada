@@ -147,6 +147,24 @@ Notes for version 0.74:
 * Docker: the image uses a separate build stage so the published image only needs the runtime dependencies. The OPC UA server stores its generated certificates on the writable configuration volume.
 * Driver instances created in the Admin UI get Supervisor program entries on Docker and Ubuntu. The Docker deployment guide also documents timeout settings and failover checks for a three-node Swarm.
 
+To quickly run the system after installed, open the JSON-SCADA desktop folder and:
+
+* On the JSON-SCADA desktop folder: execute "_Start_Services".
+* On the JSON-SCADA desktop folder: execute "_JSON SCADA WEB".
+* Default login credentials: username=admin password=jsonscada.
+* Metabase credentials: username=json@scada.com password=jsonscada123.
+* To access the MCP server: start the service (Admin > System > MCP server) and config your agent to access http://localhost:6001/mcp.
+
+Requirements and recommendations:
+
+* Windows 10/11 64 bits or Server >=2019, Windows PowerShell. At least 12GB RAM and 30GB of free space in the "C:" drive.
+* MongoDB requires AVX instructions on x86 CPU. Use a modern x86 CPU with 6 cores or more.
+* Administrative rights. Corporate Windows policies may cause problems with the creation of services and the opening of TCP ports.
+* Free TCP ports 6688, 6689, 27017, 5432, 80, 443, 8080, 3000, 3001, 9000, 20000. Other ports may be required for optional services and protocols.
+* If the server already has MongoDB, PostgreSQL, Grafana, Metabase, Nginx or another webserver, please uninstall, disable or watch out for possible conflicts.
+* To update previously installed JSON-SCADA, backup your current project before installing a new version.
+* If using VirtualBox configure "paravirtualization interface"=KVM, otherwise Nodejs errors may occur.
+
 -------------------------------------------------------------------
 
 Notes for version 0.73:
@@ -158,6 +176,24 @@ Notes for version 0.73:
 * OPC UA client updated to version 0.3.0 with an updated OPC UA library.
 * Windows service removal now waits for services to stop and terminates leftover processes from the installation before unregistering services.
 * Custom Developments templates updated to Astro 7 and require Node.js 22.23.4 or newer to build. Dependencies updated for the MCP server, log viewer, Grafana alert bridge and Excel configuration server.
+
+To quickly run the system after installed, open the JSON-SCADA desktop folder and:
+
+* On the JSON-SCADA desktop folder: execute "_Start_Services".
+* On the JSON-SCADA desktop folder: execute "_JSON SCADA WEB".
+* Default login credentials: username=admin password=jsonscada.
+* Metabase credentials: username=json@scada.com password=jsonscada123.
+* To access the MCP server: start the service (Admin > System > MCP server) and config your agent to access http://localhost:6001/mcp.
+
+Requirements and recommendations:
+
+* Windows 10/11 64 bits or Server >=2019, Windows PowerShell. At least 12GB RAM and 30GB of free space in the "C:" drive.
+* MongoDB requires AVX instructions on x86 CPU. Use a modern x86 CPU with 6 cores or more.
+* Administrative rights. Corporate Windows policies may cause problems with the creation of services and the opening of TCP ports.
+* Free TCP ports 6688, 6689, 27017, 5432, 80, 443, 8080, 3000, 3001, 9000, 20000. Other ports may be required for optional services and protocols.
+* If the server already has MongoDB, PostgreSQL, Grafana, Metabase, Nginx or another webserver, please uninstall, disable or watch out for possible conflicts.
+* To update previously installed JSON-SCADA, backup your current project before installing a new version.
+* If using VirtualBox configure "paravirtualization interface"=KVM, otherwise Nodejs errors may occur.
 
 -------------------------------------------------------------------
 
