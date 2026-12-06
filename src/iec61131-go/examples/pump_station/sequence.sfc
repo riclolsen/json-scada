@@ -1,0 +1,55 @@
+PROGRAM PumpSequence
+(* Start, supervise and stop the pump; counts the starts *)
+VAR_EXTERNAL
+  PumpPermissive : BOOL;
+  PumpFeedback : BOOL;
+  PumpStartCmd : BOOL;
+  PumpStopCmd : BOOL;
+  PumpFailed : BOOL;
+  PumpStarts : DINT;
+END_VAR
+VAR
+  startTmr : TON;
+END_VAR
+SFC
+
+  INITIAL_STEP Stopped:
+    N  PumpStopCmd;
+  END_STEP
+
+  STEP Starting:
+    N  PumpStartCmd;
+    N  StartTimer;
+  END_STEP
+
+  STEP Running:
+    P  CountStart;
+  END_STEP
+
+  STEP Failed:
+    N  PumpFailed;
+  END_STEP
+
+  TRANSITION t_start FROM Stopped TO Starting := PumpPermissive AND NOT PumpFeedback;
+  END_TRANSITION
+  TRANSITION t_running FROM Starting TO Running := PumpFeedback;
+  END_TRANSITION
+  TRANSITION t_fail FROM Starting TO Failed := startTmr.Q;
+  END_TRANSITION
+  TRANSITION t_stop FROM Running TO Stopped := NOT PumpPermissive;
+  END_TRANSITION
+  TRANSITION t_lost FROM Running TO Failed := NOT PumpFeedback;
+  END_TRANSITION
+  TRANSITION t_reset FROM Failed TO Stopped := NOT PumpPermissive;
+  END_TRANSITION
+
+  ACTION StartTimer:
+    startTmr(IN := Starting.X, PT := T#10S);
+  END_ACTION
+
+  ACTION CountStart:
+    PumpStarts := PumpStarts + 1;
+  END_ACTION
+
+END_SFC
+END_PROGRAM

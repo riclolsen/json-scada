@@ -52,6 +52,7 @@ import { registerHealthTools } from "./tools/health.js";
 import { registerOperatorTools } from "./tools/operator.js";
 import { registerUserTools } from "./tools/users.js";
 import { registerProjectTools } from "./tools/project.js";
+import { registerIec61131Tools } from "./tools/iec61131.js";
 import {
   registerCalculationsAdminTools,
   registerCalculationsReadTools,
@@ -122,6 +123,7 @@ function buildServer(skills: SkillCatalog): McpServer {
     registerUserTools(server, adminApi);
     registerProjectTools(server, adminApi);
     registerCalculationsAdminTools(server, adminApi, mgr);
+    registerIec61131Tools(server, adminApi);
     if (cimEmsAdminTools) registerCimEmsAdminTools(server, adminApi, mgr);
   }
 

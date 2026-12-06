@@ -339,6 +339,8 @@ function maskConnectionString(cs) {
     ...UPLOAD_ROUTES,
     OPCAPI_AP + 'auth/saveDisplay', // svg display
     OPCAPI_AP + 'auth/cimEms/request', // binding sets
+    OPCAPI_AP + 'auth/iec61131/saveProject', // soft-PLC project sources (4 MB, checked by the controller)
+    OPCAPI_AP + 'auth/iec61131/checkProject',
   ]
   const BigBodyLimit = '100mb'
   const SmallBodyLimit = '2mb'

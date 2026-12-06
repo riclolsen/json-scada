@@ -845,9 +845,11 @@ Section "Uninstall"
 
   ExecWait `"${SC}" stop "JSON_SCADA_modbusclient"`
   ExecWait `"${SC}" stop "JSON_SCADA_sunspecclient"`
+  ExecWait `"${SC}" stop "JSON_SCADA_iec61131runtime"`
   Sleep 50
   ExecWait `"${SC}" delete "JSON_SCADA_modbusclient"`
   ExecWait `"${SC}" delete "JSON_SCADA_sunspecclient"`
+  ExecWait `"${SC}" delete "JSON_SCADA_iec61131runtime"`
   ClearErrors
 
   ExecWait `"${SC}" stop "JSON_SCADA_modbusserver"`

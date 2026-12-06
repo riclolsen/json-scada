@@ -18,6 +18,7 @@ var protocolDriverNames = [
   'TELEGRAF-LISTENER',
   'MODBUS',
   'SUNSPEC',
+  'IEC61131',
   'MODBUS_SERVER',
   'MQTT-SPARKPLUG-B',
   'IEC61850-GOOSE',
@@ -734,3 +735,13 @@ db.createCollection('userActions')
 db.userActions.createIndex({ timeTag: 1 }, { name: 'actionsTimeTagIndex' })
 // use this to make records expire after a number of seconds
 // db.userActions.createIndex( { timeTag: 1 }, { expireAfterSeconds: 2592000 } )
+
+// IEC61131 soft-PLC projects (src/iec61131-go, indexes also created by the driver at startup)
+db.createCollection('iec61131Projects')
+db.iec61131Projects.createIndex({ name: 1 }, { name: 'iec61131ProjectsNameIndex', unique: true })
+db.createCollection('iec61131ProjectHistory')
+db.iec61131ProjectHistory.createIndex(
+  { projectName: 1, version: -1 },
+  { name: 'iec61131ProjectHistoryIndex' }
+)
+db.createCollection('iec61131Retain')

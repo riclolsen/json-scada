@@ -45,10 +45,11 @@ All source code for the JSON-SCADA platform: protocol drivers, web UI, data proc
 
 - [AdminUI](AdminUI/AGENTS.md) — Vue.js web admin interface (SPA)
 - [iccp](iccp/AGENTS.md) — ICCP TASE2 client/server protocol drivers (Go)
-- [mcp-json-scada-db](mcp-json-scada-db/AGENTS.md) — MCP server for AI access to data, commands, configuration, operation, health/log diagnosis, displays, calculated and system tags, custom developments and CIM-EMS control (TypeScript)
+- [mcp-json-scada-db](mcp-json-scada-db/AGENTS.md) — MCP server for AI access to data, commands, configuration, operation, health/log diagnosis, displays, calculated and system tags, custom developments, CIM-EMS control and IEC 61131-3 soft-PLC projects (TypeScript)
 - [iec60870-5](iec60870-5/AGENTS.md) — IEC 60870-5-101/103/104 client and server drivers on go-iecp5 (Go)
 - [dnp3-go](dnp3-go/AGENTS.md) — DNP3 client/server on go-dnp3 (Go, drop-in replacement; the C++ drivers are removed)
 - [modbus-go](modbus-go/AGENTS.md) — SunSpec client and Modbus client/server on go-modbus (Go, drop-in replacement; the services run it)
+- [iec61131-go](iec61131-go/AGENTS.md) — IEC 61131-3 soft-PLC driver (ST/LD/FBD/SFC) on the nautilus engine, with its project CLI (Go)
 - [mqtt-sparkplug](mqtt-sparkplug/AGENTS.md) — MQTT/Sparkplug-B pub/sub client (Node.js)
 - [server_realtime_auth](server_realtime_auth/AGENTS.md) — Realtime WebSocket data server with JWT auth (Node.js)
 - [calculations](calculations/AGENTS.md) — Compiled cyclic calculations engine (Go)

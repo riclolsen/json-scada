@@ -108,6 +108,7 @@ const ROLE_UPDATE_FIELDS = [
   'ackAlarms',
   'disableAlarms',
   'cimEngineering',
+  'iec61131Deploy',
   'viewSecEvents',
   'editDisplays',
   'group1List',
@@ -568,6 +569,7 @@ exports.updateProtocolConnection = async (req, res) => {
       'IEC60870-5-101',
       'MODBUS',
       'SUNSPEC',
+      'IEC61131',
     ].includes(req?.body?.protocolDriver)
   ) {
     if (!('autoCreateTags' in req.body)) {
@@ -1320,6 +1322,41 @@ exports.updateProtocolConnection = async (req, res) => {
     }
     if (!('allowWritesToSupervised' in req.body)) {
       req.body.allowWritesToSupervised = false
+    }
+  }
+
+  // IEC61131 soft-PLC: defaults equal what the driver assumes for a missing field
+  if (['IEC61131'].includes(req?.body?.protocolDriver)) {
+    const str = (k, d) => {
+      req.body[k] = typeof req.body[k] === 'string' ? req.body[k].trim() : d
+    }
+    const num = (k, d) => {
+      const v = Number(req.body[k])
+      req.body[k] =
+        k in req.body && req.body[k] !== '' && Number.isFinite(v) && v >= 0
+          ? v
+          : d
+    }
+    str('projectName', '')
+    str('projectDir', '')
+    if (!['mongodb', 'file'].includes(req.body.projectSource)) {
+      req.body.projectSource = 'mongodb'
+    }
+    if (!['run', 'stop'].includes(req.body.runMode)) {
+      req.body.runMode = 'run'
+    }
+    num('scanPeriodMs', 0.0)
+    if (req.body.scanPeriodMs > 0) {
+      req.body.scanPeriodMs = Math.min(3600000, Math.max(10, req.body.scanPeriodMs))
+    }
+    num('inputReadTimeoutMs', 0.0)
+    num('inputMaxAgeMs', 0.0)
+    num('outputMinIntervalMs', 0.0)
+    if (!('invalidateOutputsOnFault' in req.body)) {
+      req.body.invalidateOutputsOnFault = true
+    }
+    if (!('allowPlcCommands' in req.body)) {
+      req.body.allowPlcCommands = false
     }
   }
 

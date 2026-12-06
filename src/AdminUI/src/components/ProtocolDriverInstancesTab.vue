@@ -485,6 +485,7 @@
     'MQTT-SPARKPLUG-B',
     'MODBUS',
     'SUNSPEC',
+    'IEC61131',
     'MODBUS_SERVER',
     'OPC-UA',
     'OPC-UA_SERVER',

@@ -50,6 +50,7 @@ var supervisedDrivers = bson.A{
 	"PLC4X",
 	"MODBUS",
 	"SUNSPEC",
+	"IEC61131",
 	"IEC61850",
 	"ICCP",
 }

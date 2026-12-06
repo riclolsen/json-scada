@@ -61,6 +61,7 @@ function combineRights(roles) {
     ackAlarms: false,
     disableAlarms: false,
     cimEngineering: false,
+    iec61131Deploy: false,
     viewSecEvents: false,
     editDisplays: false,
     group1List: [],
@@ -82,6 +83,7 @@ function combineRights(roles) {
     'ackAlarms',
     'disableAlarms',
     'cimEngineering',
+    'iec61131Deploy',
     'viewSecEvents',
     'editDisplays',
   ]

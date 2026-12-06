@@ -129,6 +129,11 @@ RUN cd src/modbus-go && \
     go build -ldflags="-s -w" -o /app/json-scada/bin/sunspec-client ./cmd/sunspecclient && \
     go build -ldflags="-s -w" -o /app/json-scada/bin/modbus-server ./cmd/modbusserver
 
+# Build the IEC 61131-3 soft-PLC driver in Go (service iec61131runtime)
+RUN cd src/iec61131-go && \
+    go mod tidy && \
+    go build -ldflags="-s -w" -o /app/json-scada/bin/iec61131-runtime ./cmd/iec61131runtime
+
 # Copy ICCP client and server to bin
 RUN ARCH=${TARGETARCH:-$(dpkg --print-architecture)} && \
     cd src/iccp/iccp-server && \
@@ -382,6 +387,7 @@ COPY ./platform-ubuntu/iccp_client.ini /etc/supervisor/conf.d/iccp_client.ini
 COPY ./platform-ubuntu/iccp_server.ini /etc/supervisor/conf.d/iccp_server.ini
 COPY ./platform-ubuntu/iec103client.ini /etc/supervisor/conf.d/iec103client.ini
 COPY ./platform-ubuntu/iec104client.ini /etc/supervisor/conf.d/iec104client.ini
+COPY ./platform-ubuntu/iec61131runtime.ini /etc/supervisor/conf.d/iec61131runtime.ini
 COPY ./platform-ubuntu/iec104server.ini /etc/supervisor/conf.d/iec104server.ini
 COPY ./platform-ubuntu/iec101client.ini /etc/supervisor/conf.d/iec101client.ini
 COPY ./platform-ubuntu/iec101server.ini /etc/supervisor/conf.d/iec101server.ini

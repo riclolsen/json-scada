@@ -14,6 +14,7 @@ export const ROLE_RIGHTS = [
   { key: 'ackAlarms', label: 'ackAlarms', icon: 'mdi-bell-check-outline' },
   { key: 'disableAlarms', label: 'disableAlarms', icon: 'mdi-bell-off-outline' },
   { key: 'cimEngineering', label: 'cimEngineering', icon: 'mdi-transmission-tower' },
+  { key: 'iec61131Deploy', label: 'iec61131Deploy', icon: 'mdi-chip' },
   { key: 'viewSecEvents', label: 'viewSecEvents', icon: 'mdi-shield-alert-outline' },
   { key: 'editDisplays', label: 'editDisplays', icon: 'mdi-vector-square-edit' },
 ]

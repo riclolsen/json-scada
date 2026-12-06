@@ -1,0 +1,24 @@
+{
+  "name": "pump_station",
+  "description": "Duty pump with level hysteresis, interlocks and a start sequence",
+  "mainTask": { "program": "main.st", "scanMs": 200 },
+  "tasks": [
+    { "name": "interlocks", "program": "interlocks.ld", "scanMs": 200 },
+    { "name": "sequence", "program": "sequence.sfc", "scanMs": 500 }
+  ],
+  "inputs": [
+    { "variable": "TankLevel", "tag": "PUMPST.TANK.LEVEL", "qualityVariable": "TankLevel_Bad" },
+    { "variable": "PumpFeedback", "tag": "PUMPST.PUMP1.RUNNING" },
+    { "variable": "EmergencyStop", "tag": "PUMPST.ESD" }
+  ],
+  "state": [
+    { "variable": "StartLevel", "init": 60, "operatorWritable": true },
+    { "variable": "StopLevel", "init": 30, "operatorWritable": true },
+    { "variable": "AutoMode", "init": true, "operatorWritable": true },
+    { "variable": "PumpStarts", "init": 0, "retain": true }
+  ],
+  "commandOutputs": [
+    { "variable": "PumpStartCmd", "commandTag": "PUMPST.PUMP1.START", "mode": "rising-edge", "minIntervalMs": 5000 },
+    { "variable": "PumpStopCmd", "commandTag": "PUMPST.PUMP1.STOP", "mode": "rising-edge", "minIntervalMs": 5000 }
+  ]
+}

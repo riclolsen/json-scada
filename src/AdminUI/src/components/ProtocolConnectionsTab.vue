@@ -305,6 +305,7 @@
             'IEC60870-5-104',
             'N8N',
             'CIM-EMS',
+            'IEC61131',
           ].includes(editedConnection.protocolDriver)
         "
         ></v-switch>
@@ -640,6 +641,82 @@
                   </v-col>
                 </v-row>
               </template>
+            </v-list-item>
+
+            <v-list-item v-if="editedConnection.protocolDriver === 'IEC61131'">
+              <v-card variant="outlined" class="pa-3">
+                <v-card-title class="text-body-large pa-0 mb-2">
+                  {{ $t('admin.protocolConnections.iec61131.title') }}
+                </v-card-title>
+                <v-row dense>
+                  <v-col cols="12" sm="6">
+                    <v-text-field
+                      :label="$t('admin.protocolConnections.iec61131.projectName')"
+                      v-model="editedConnection.projectName"
+                      hide-details="auto"
+                    ></v-text-field>
+                  </v-col>
+                  <v-col cols="6" sm="3">
+                    <v-select
+                      :items="['mongodb', 'file']"
+                      :label="$t('admin.protocolConnections.iec61131.projectSource')"
+                      v-model="editedConnection.projectSource"
+                      hide-details="auto"
+                    ></v-select>
+                  </v-col>
+                  <v-col cols="6" sm="3">
+                    <v-select
+                      :items="['run', 'stop']"
+                      :label="$t('admin.protocolConnections.iec61131.runMode')"
+                      v-model="editedConnection.runMode"
+                      hide-details="auto"
+                    ></v-select>
+                  </v-col>
+                  <v-col cols="12" v-if="editedConnection.projectSource === 'file'">
+                    <v-text-field
+                      :label="$t('admin.protocolConnections.iec61131.projectDir')"
+                      v-model="editedConnection.projectDir"
+                      hide-details="auto"
+                    ></v-text-field>
+                  </v-col>
+                  <v-col
+                    cols="6"
+                    sm="3"
+                    v-for="k in iec61131NumberFields"
+                    :key="k"
+                  >
+                    <v-text-field
+                      type="number"
+                      min="0"
+                      :label="$t('admin.protocolConnections.iec61131.' + k)"
+                      v-model.number="editedConnection[k]"
+                      hide-details="auto"
+                    ></v-text-field>
+                  </v-col>
+                  <v-col cols="12" sm="6">
+                    <v-switch
+                      inset
+                      color="primary"
+                      hide-details
+                      :label="$t('admin.protocolConnections.iec61131.invalidateOutputsOnFault')"
+                      :model-value="editedConnection.invalidateOutputsOnFault !== false"
+                      @update:model-value="(v) => (editedConnection.invalidateOutputsOnFault = !!v)"
+                    ></v-switch>
+                  </v-col>
+                  <v-col cols="12" sm="6">
+                    <v-switch
+                      inset
+                      color="primary"
+                      hide-details
+                      :label="$t('admin.protocolConnections.iec61131.allowPlcCommands')"
+                      v-model="editedConnection.allowPlcCommands"
+                    ></v-switch>
+                  </v-col>
+                </v-row>
+                <div class="text-body-small mt-2">
+                  {{ $t('admin.protocolConnections.iec61131.hint') }}
+                </div>
+              </v-card>
             </v-list-item>
 
             <v-list-item
@@ -5014,6 +5091,7 @@
     'MODBUS',
     'SUNSPEC',
     'MODBUS_SERVER',
+    'IEC61131',
     'MQTT-SPARKPLUG-B',
     'OPC-UA',
     'OPC-UA_SERVER',
@@ -5031,6 +5109,14 @@
     'CIM-EMS',
     'NODE-RED',
     'N8N',
+  ]
+
+  // IEC61131 numeric connection fields (driver: src/iec61131-go, defaults: updateProtocolConnection)
+  const iec61131NumberFields = [
+    'scanPeriodMs',
+    'inputReadTimeoutMs',
+    'inputMaxAgeMs',
+    'outputMinIntervalMs',
   ]
 
   // CIM-EMS connection fields (driver: src/cim-ems, defaults: updateProtocolConnection)

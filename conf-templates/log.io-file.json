@@ -226,6 +226,16 @@
     },
     {
       "source": "node1",
+      "stream": "iec61131runtime",
+      "config": {
+        "path": "/json-scada/log/iec61131runtime.out.log",
+        "watcherOptions": {
+          "usePolling": true
+        }
+      }
+    },
+    {
+      "source": "node1",
       "stream": "modbusserver",
       "config": {
         "path": "/json-scada/log/modbusserver.out.log",

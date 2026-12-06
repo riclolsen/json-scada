@@ -18,6 +18,7 @@ Requires Node.js 20.19.0 or newer.
 - **System Tags**: guide to the `_System.*` tags maintained by the data processor (alarm beep, communication status of every driver and connection) and a check that explains offline connections and finds missing, orphaned or misplaced system tags.
 - **Custom Developments**: guide, `scadaOpcApi` reference and a prompt for building custom web apps from the templates, and a check of the apps (build, route, referenced tags, command targets).
 - **Calculated Tags**: guide and formula catalog of the compiled calculations engine, design checks with a value preview, an audit of all calculated points; with the admin tools, checked creation and changes.
+- **IEC 61131-3 soft-PLC** (admin tools): list, read, compile-check, save and deploy (or roll back) the projects of the `IEC61131` driver, and report which nodes run which version.
 - **CIM-EMS network analysis**: decoded load flow, state estimation and contingency results with limit checks; with the admin tools, model import/activation, binding review and study runs.
 - **Configuration & Process Management** (optional, see below): create/update/delete protocol driver instances, protocol connections and tags; start/stop/restart driver services; change process management settings; users and roles; project export/import.
 
@@ -183,6 +184,15 @@ Always registered:
 With the admin tools:
 
 - `save_calculated_tag`: Creates a calculated tag, or changes the formula, parcels and other fields of an existing one, after the same checks; a design the engine cannot compute is refused. Sets `origin: "calculated"`, stores the parcels as point keys and picks the point type from the formula when none is given. `dryRun` only checks. The engine picks up the change within 30 s; nothing is restarted.
+
+### IEC 61131-3 Soft-PLC Tools
+
+Registered with the admin tools. They use only the `iec61131/*` routes of `server_realtime_auth`, which compile with `iec61131-runtime check`, version, audit and enforce the rights (deploying needs a role with `iec61131Deploy`). The project format is described in [the driver README](../iec61131-go/README.md).
+
+- `iec61131_list_projects`, `iec61131_get_project` (saved project, or a deployed `version` from the history), `iec61131_status` (per connection and node, with findings such as an outdated node or a connection in stop mode).
+- `iec61131_check`: compiles a saved or given project without saving it; returns the diagnostics (source, line) and the global variables.
+- `iec61131_save_project`: saves a new version (`create: true` for a new name), even with errors; it never changes what the PLCs run.
+- `iec61131_deploy`: deploys the saved version, or `rollbackVersion`. A dry run unless `confirm: true`: it reports the changes against the deployed copy, the affected connections and the diagnostics. A project with errors is never deployed.
 
 ### CIM-EMS Tools
 

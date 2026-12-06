@@ -489,6 +489,7 @@
     ackAlarms: true,
     disableAlarms: true,
     cimEngineering: false,
+    iec61131Deploy: false,
     viewSecEvents: false,
     editDisplays: false,
     maxSessionDays: 3,

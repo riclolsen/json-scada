@@ -26,6 +26,7 @@ Acknowledgements:
   Grafana - https://github.com/grafana/grafana, https://grafana.com/
   OT Fabric - https://otfabric.io/ https://github.com/otfabric
   PLC4X - https://github.com/apache/plc4x
+  Nautilus IEC 61131-3 runtime - https://github.com/joyautomation/nautilus
   Go-IEC61850 - https://github.com/dscsystems/go-iec61850
   Node-opcua - https://github.com/node-opcua/node-opcua
   OPC-UA - https://github.com/OPCFoundation/UA-.NETStandard
@@ -139,6 +140,7 @@ Inkscape+SAGE:
 
 Notes for version 0.73:
 
+* IEC 61131-3 soft-PLC driver (IEC61131, Go, service iec61131runtime) on the embedded nautilus engine (Apache-2.0): each connection runs a project of Structured Text, Ladder Diagram, Function Block Diagram and Sequential Function Chart programs in one or more cyclic tasks. Inputs are tags read every scan, with quality; program variables are published as tags (created automatically, with diagnostic tags); operator commands write setpoints, retained with the other retained variables across restarts and redundant node failovers; the logic can command other drivers' tags (allowPlcCommands). Projects live in MongoDB (iec61131Projects, deploy history kept) or in a directory under conf/iec61131; the iec61131-runtime check, pull, push and deploy subcommands compile, move and deploy them.
 * New jscli command line client. Connect to local or remote JSON-SCADA servers over HTTPS with your existing account. Use flags to read and export tags, history, alarms and events, update point properties in batches, and issue commands or check their acknowledgment. The CLI also runs custom GraphQL and HTTP API requests and imports, exports and converts JSON, CSV, XLSX and ODS. Install from the source checkout with python -m pip install ./src/jscli.
 * The JSON-SCADA MCP server now supports Skills over MCP on stdio and HTTP. Compatible clients can discover built-in skills for GraphQL integrations, driver development and SVG display authoring, plus a configuration skill for each of the 29 protocol drivers covering connection settings, point mapping and verification.
 * Alarms Viewer: the Aggregated mode shows the latest alarm occurrence per point and acknowledges all occurrences for that point. Optional columns are saved per user. The realtime list now excludes alarms for points that no longer exist.

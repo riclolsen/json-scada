@@ -107,6 +107,10 @@ go build -ldflags="-s -w" -o %BINPATH%\modbus-client.exe .\cmd\modbusclient
 go build -ldflags="-s -w" -o %BINPATH%\sunspec-client.exe .\cmd\sunspecclient
 go build -ldflags="-s -w" -o %BINPATH%\modbus-server.exe .\cmd\modbusserver
 
+cd %SRCPATH%\iec61131-go
+go mod tidy
+go build -ldflags="-s -w" -o %BINPATH%\iec61131-runtime.exe .\cmd\iec61131runtime
+
 rem cd %SRCPATH%\i104m
 rem go get -u ./...
 rem go mod tidy 

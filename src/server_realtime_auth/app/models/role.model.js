@@ -17,6 +17,8 @@ const Role = mongoose.model(
     ackAlarms: { type: Boolean, default: false },
     disableAlarms: { type: Boolean, default: false },
     cimEngineering: { type: Boolean, default: false },
+    // may deploy and roll back IEC61131 soft-PLC projects
+    iec61131Deploy: { type: Boolean, default: false },
     // may read the security events (secEvents)
     viewSecEvents: { type: Boolean, default: false },
     // may list, open and save the svg displays (SVG editor), as isAdmin does

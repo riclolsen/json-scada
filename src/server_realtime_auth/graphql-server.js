@@ -522,6 +522,7 @@ const typeDefs = `#graphql
     ackAlarms: Boolean
     disableAlarms: Boolean
     cimEngineering: Boolean
+    iec61131Deploy: Boolean
     viewSecEvents: Boolean
     editDisplays: Boolean
     group1List: [String]
@@ -747,6 +748,7 @@ const typeDefs = `#graphql
     ackAlarms: Boolean
     disableAlarms: Boolean
     cimEngineering: Boolean
+    iec61131Deploy: Boolean
     viewSecEvents: Boolean
     editDisplays: Boolean
     group1List: [String]

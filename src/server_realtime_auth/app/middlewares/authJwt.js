@@ -276,6 +276,39 @@ const isCimEngineer = async (req, res, next) => {
   res.status(403).send({ error: 'Require CIM-EMS engineering rights!' })
 }
 
+// IEC61131 soft-PLC projects: isAdmin edits and checks them; a role granting
+// iec61131Deploy deploys and rolls them back (isAdmin alone is not enough);
+// either may read them
+const iec61131Guard = (allowed, message) => async (req, res, next) => {
+  const tok = checkToken(req)
+  if (tok === false) {
+    res.status(403).send({ error: 'Require sign-in!' })
+    return
+  }
+  try {
+    const rights = await UserRights.getCurrentRights(tok, { fresh: true })
+    if (rights && allowed(rights)) {
+      req.userId = tok.id
+      req.token = tok
+      req.rights = rights
+      next()
+      return
+    }
+    res.status(403).send({ error: message })
+  } catch (err) {
+    sendLookupError(res, err)
+  }
+}
+const isIec61131Reader = iec61131Guard(
+  (r) => r.isAdmin || r.iec61131Deploy,
+  'Require admin or the iec61131Deploy right!'
+)
+const isIec61131Editor = iec61131Guard((r) => r.isAdmin, 'Require admin rights!')
+const isIec61131Deployer = iec61131Guard(
+  (r) => r.iec61131Deploy,
+  'Require the iec61131Deploy right!'
+)
+
 const authJwt = {
   verifyToken,
   checkToken,
@@ -287,5 +320,8 @@ const authJwt = {
   isCimEngineer,
   isSecEventsViewer,
   isDisplayEditor,
+  isIec61131Reader,
+  isIec61131Editor,
+  isIec61131Deployer,
 }
 module.exports = authJwt

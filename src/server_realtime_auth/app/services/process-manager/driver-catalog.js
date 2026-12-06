@@ -203,6 +203,13 @@ const CATALOG = {
     passConfPath: true,
     defaultStartMode: 'manual',
   },
+  IEC61131: {
+    key: 'iec61131runtime',
+    type: 'exe',
+    exe: '{bin}/iec61131-runtime',
+    passConfPath: true,
+    defaultStartMode: 'manual',
+  },
   MODBUS_SERVER: {
     key: 'modbusserver',
     type: 'exe',

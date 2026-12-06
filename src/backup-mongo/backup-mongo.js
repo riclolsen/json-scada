@@ -21,6 +21,7 @@
 
 const Log = require('./simple-logger.js')
 const MongoClient = require('mongodb').MongoClient
+const { EJSON } = require('mongodb').BSON
 const { LoadConfig } = require('./load-config')
 const fs = require('fs')
 const OutputDir = 'output'
@@ -177,6 +178,26 @@ String.prototype.escapeSpecialChars = function () {
         )
         fs.writeSync(fd, JSON.stringify(element))
         fs.writeSync(fd, ');\n')
+      })
+      fs.close(fd)
+    }
+
+    // IEC61131 soft-PLC projects and their deploy history (src/iec61131-go);
+    // _id is left out (the restored documents get new ones); Extended JSON keeps
+    // the dates and numeric types the driver reads
+    for (const coll of ['iec61131Projects', 'iec61131ProjectHistory']) {
+      res = await db.collection(coll).find({}).toArray()
+      if (!res || res.length === 0) continue
+      const fd = fs.openSync(OutputDir + '/' + coll + '_insert.js', 'w')
+      Log.log('Collection ' + coll)
+      res.forEach((element) => {
+        const { _id, ...doc } = element
+        fs.writeSync(
+          fd,
+          'db.' + coll + '.insertOne(EJSON.parse(' +
+            JSON.stringify(EJSON.stringify(doc, { relaxed: false })) +
+            '));\n'
+        )
       })
       fs.close(fd)
     }

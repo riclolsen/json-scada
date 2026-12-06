@@ -118,6 +118,13 @@ const SETUP: Record<ProtocolDriverName, DriverSetup> = {
       'Use a model/point reference with the unit ID as the common address. Check the discovered model occurrence and scale factors against a known reading.',
     ],
   },
+  IEC61131: {
+    focus: 'an IEC 61131-3 soft-PLC resource: its project, input tags and published variables',
+    checks: [
+      'Set projectName and projectSource (mongodb: the deployed version in iec61131Projects; file: projectDir under conf/iec61131). Check the project with iec61131-runtime check and confirm runMode is run and the connection stats show scanCount increasing with isConnected true.',
+      'Bind each input variable to an existing tag in the project inputs list. With autoCreateTags, variables publish as <connection name>.<variable> tags and operatorWritable state gets .CMD command tags; enable allowPlcCommands only when the logic must command other drivers.',
+    ],
+  },
   MODBUS_SERVER: {
     focus: 'a Modbus server connection and exported registers',
     checks: [

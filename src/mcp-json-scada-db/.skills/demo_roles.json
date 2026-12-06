@@ -17,6 +17,7 @@
         "disableAlarms": true,
         "viewSecEvents": true,
         "cimEngineering": true,
+        "iec61131Deploy": true,
         "editDisplays": true,
         "group1List": [],
         "displayList": [],
