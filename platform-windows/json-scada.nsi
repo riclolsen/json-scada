@@ -497,6 +497,9 @@ SetRegView 64
   File /a /r "..\src\mcp-json-scada-db\node_modules\*.*"
   SetOutPath $INSTDIR\src\mcp-json-scada-db\examples
   File /a /r "..\src\mcp-json-scada-db\examples\*.*"
+  ; IEC 61131-3 level control demo project (deployed by initial_setup.bat)
+  SetOutPath $INSTDIR\src\iec61131-go\examples\level_control
+  File /a /r "..\src\iec61131-go\examples\level_control\*.*"
 
   SetOutPath $INSTDIR\src\config_server_for_excel
   File /a "..\src\config_server_for_excel\README.md"
@@ -621,6 +624,8 @@ SetRegView 64
   File /a "..\conf-templates\*.svg"
   ; Svedala CIM-EMS demo displays (ReliCapGrid model, CC BY-SA 4.0)
   File /a "..\svg\svedala*.svg"
+  ; IEC 61131-3 level control demo display
+  File /a "..\svg\plc_level_control.svg"
 
   SetOutPath $INSTDIR\conf
   File /a "..\conf-templates\php.ini"

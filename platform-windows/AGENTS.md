@@ -42,6 +42,7 @@ Windows platform packaging, installation, and runtime management for JSON-SCADA.
 - Runtime dependencies are bundled as pre-downloaded archives in `*-runtime/` dirs
 - Keep service scripts idempotent (no double-registration)
 - A script that self-elevates (`if not "%1"=="am_admin" (powershell start -verb runas ...)`) relaunches itself in a new window and returns at once; an already elevated caller (`initial_setup.bat`, the installer) must `call` it with `am_admin` when later steps depend on it, and wait for a database by its port (as `initial_setup.bat` does for MongoDB on 27017), not with a fixed `ping` delay
+- The IEC61131 level control demo is seeded by `initial_setup.bat` (instance and `LEVELDEMO` connection from `demo-docker/mongo_seed/files`, project deployed with `bin\iec61131-runtime.exe push`); the installer must ship `svg\plc_level_control.svg` and `src\iec61131-go\examples\level_control`. Installations that already ran the setup get no project: run the `push` command by hand
 - Protocol batch scripts should respect existing service state
 - OPC-DA and DNP3 are Windows-only — their registration/removal is critical
 - Test installer on clean Windows 10/11 and Server 2019/2022 VMs
