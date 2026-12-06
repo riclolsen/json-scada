@@ -154,6 +154,7 @@ Docker Compose setup for full JSON-SCADA demo stack.
 - `supervisord.conf` — Process manager config of the Docker image; its `[include]` must keep `/app/json-scada/conf/supervisor.d/*.ini`, where the AdminUI creates driver instance programs
 - `.idx/` — IDX development environment config
 - `.agents/skills/` — agent skills; `svg-scada` has an identical copy under `svg/.agents/skills/` (see [svg/AGENTS.md](svg/AGENTS.md))
+- `.agents/skills/json-scada-docker-ha/SKILL.md` — agent workflow for Docker configuration, three-node Swarm redundancy, and failover validation. Deployment commands and templates are owned by the [Docker image guide](docs/docker_image.md) and [configuration templates](conf-templates/AGENTS.md).
 - `.github/` — GitHub CI templates
 
 <!-- gortex:communities:start -->
