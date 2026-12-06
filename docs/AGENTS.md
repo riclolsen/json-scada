@@ -33,8 +33,8 @@ Project documentation: installation guides, architecture descriptions, schema do
 
 ## Work Guidance
 
-- In the three-node Swarm guide, each host owns a `json-scada.conf` with a distinct `nodeName` (`node1`, `node2`, `node3`). Use those identities in processor and driver node lists.
-- In that deployment only the dedicated Patroni services start PostgreSQL. Use `pg-primary:5432` for HMI and SQL loader connections and run one loader per host-local spool.
+- In the three-node Swarm guide, each host owns a `json-scada.conf` with a distinct `nodeName` (`node1`, `node2`, `node3`). Use those identities in processor and driver node lists and retain the replica-set operation timeout for change stream recovery.
+- In that deployment only the dedicated Patroni services start PostgreSQL. Use `pg-primary:5432` for HMI and SQL loader connections, run one loader per host-local spool, and retain the client TCP timeout settings for database and proxy failover.
 - Keep docs in sync with code changes
 - Architecture diagrams should be updated when protocol drivers or major services change
 - Screenshots go in `screenshots/` subdirectory

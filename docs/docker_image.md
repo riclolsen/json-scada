@@ -257,7 +257,7 @@ docker exec "$PG_CID" patronictl -c /etc/scada-patroni list
 
 ### 5. Start the redundant HMI, processors and SQL loaders
 
-For a fresh deployment, run this block **once on each host**. It writes that host's `~/.config/json-scada/json-scada.conf` and creates a Swarm secret from the file. Enter the same `scadaApp` password on all three hosts. Each file names the same MongoDB replica set and gives its host a distinct SCADA identity. Existing Swarm installations can reuse the three files and secrets created during MongoDB setup.
+For a fresh deployment, run this block **once on each host**. It writes that host's `~/.config/json-scada/json-scada.conf` and creates a Swarm secret from the file. Enter the same `scadaApp` password on all three hosts. Each file names the same MongoDB replica set and gives its host a distinct SCADA identity. The 30-second MongoDB client timeout lets the processor restart a stalled change stream after primary loss. The processor can also reopen an idle stream when that timeout expires. [MongoDB Go driver operation timeout](https://www.mongodb.com/docs/drivers/go/current/connect/connection-options/csot/)
 
 ```bash
 (
@@ -279,18 +279,18 @@ For a fresh deployment, run this block **once on each host**. It writes that hos
 {
   "nodeName": "$node_name",
   "mongoDatabaseName": "json_scada",
-  "mongoConnectionString": "mongodb://scadaApp:$APP_PASSWORD@mongo1:27017,mongo2:27017,mongo3:27017/json_scada?authSource=json_scada&replicaSet=rs1&readPreference=primary&w=majority"
+  "mongoConnectionString": "mongodb://scadaApp:$APP_PASSWORD@mongo1:27017,mongo2:27017,mongo3:27017/json_scada?authSource=json_scada&replicaSet=rs1&readPreference=primary&w=majority&timeoutMS=30000"
 }
 EOF
   docker secret create "scada-conf${node_name#node}" "$config_dir/json-scada.conf"
 )
 ```
 
-Back on `scada1`, start the services after `docker secret ls` shows `scada-conf1`, `scada-conf2` and `scada-conf3`. Each HMI, processor and driver reads its host's configuration at `/run/secrets/json-scada.conf`. Swarm secrets are snapshots. To apply a later file edit, create a versioned secret from the updated file and update that host's services to mount it at the same path.
+Back on `scada1`, start the services after `docker secret ls` shows `scada-conf1`, `scada-conf2` and `scada-conf3`. Each HMI, processor and driver reads its host's configuration at `/run/secrets/json-scada.conf`. Swarm secrets are snapshots. For an existing Swarm deployment, add `timeoutMS=30000` to the replica-set URI in each host's file, create a versioned secret from it, and update that host's HMI, processor and drivers to mount the new secret at the same path.
 
 The HMI reads MongoDB configuration from the node's file and SQL connection settings from the environment. Each processor writes to its host's `scada-sqlN` volume. One `process_pg_sql all` loader per volume delivers both queues to `pg-primary` and retries transient connection failures. During an election, an in-flight HMI query can fail. The pool opens its next connection through the same service address. Files on an offline host drain when that host returns. Monitor free space on each spool. [SQL loader behavior](../src/process_pg_sql/README.md)
 
-On `scada1`, define the shared SQL client options in Bash.
+On `scada1`, define the SQL client options and TCP settings in Bash. The TCP settings apply inside each client container. They bound how long a connection can stall when a database or HAProxy host disappears, so a MongoDB change stream or SQL queue can reconnect and resume.
 
 ```bash
 pg_client=(
@@ -299,6 +299,16 @@ pg_client=(
   --env PGPASSFILE=/run/secrets/scada.pgpass
   --secret "source=scada-pgpass,target=scada.pgpass,uid=$SCADA_UID,mode=0400"
 )
+scada_sysctls=(
+  net.ipv4.tcp_keepalive_time=10 net.ipv4.tcp_keepalive_intvl=5
+  net.ipv4.tcp_keepalive_probes=3 net.ipv4.tcp_retries2=6
+)
+scada_tcp=()
+scada_tcp_update=()
+for setting in "${scada_sysctls[@]}"; do
+  scada_tcp+=(--sysctl "$setting")
+  scada_tcp_update+=(--sysctl-add "$setting")
+done
 ```
 
 For a fresh deployment, create the HMI and processors. The explicit HMI launcher and processor commands start only those processes inside their respective containers.
@@ -307,14 +317,14 @@ For a fresh deployment, create the HMI and processors. The explicit HMI launcher
 for i in 1 2 3; do
   config="source=scada-conf$i,target=json-scada.conf,uid=$SCADA_UID,mode=0400"
   docker service create --detach --name "web$i" --constraint "node.hostname==scada$i" \
-    --network scada-net --user jsonscada --secret "$config" "${pg_client[@]}" \
+    --network scada-net --user jsonscada --secret "$config" "${pg_client[@]}" "${scada_tcp[@]}" \
     --env JS_CONFIG_FILE=/run/secrets/json-scada.conf --env JS_IP_BIND=0.0.0.0 \
     --secret "source=scada-jwt,target=/app/json-scada/conf/jwt.secret,uid=$SCADA_UID,mode=0400" \
     --publish published=8080,target=8080,protocol=tcp,mode=host \
     "$SCADA_IMAGE" /app/json-scada/platform-ubuntu/start_server_realtime_auth.sh
 
   docker service create --detach --name "processor$i" --constraint "node.hostname==scada$i" \
-    --network scada-net --user jsonscada --secret "$config" --no-healthcheck \
+    --network scada-net --user jsonscada --secret "$config" --no-healthcheck "${scada_tcp[@]}" \
     --mount "type=volume,source=scada-sql$i,target=/app/json-scada/sql" \
     --env JS_CSDATAPROC_SQL_FILES_PATH=/app/json-scada/sql \
     "$SCADA_IMAGE" /app/json-scada/bin/cs_data_processor 1 1 /run/secrets/json-scada.conf
@@ -322,24 +332,25 @@ done
 docker service ls
 ```
 
-If the HMI and processors already run from the earlier Swarm setup, keep their per-node MongoDB configurations and spool volumes. Apply the SQL options to the existing web services once, after the new historian contains the required data. The update recreates one HMI task at a time.
+If the HMI and processors already run from the earlier Swarm setup, keep their per-node MongoDB configurations and spool volumes. After the historian contains the required data, apply the SQL and TCP options to the existing services. Swarm recreates one task at a time.
 
 ```bash
 for i in 1 2 3; do
-  docker service update --detach=false \
+  docker service update --detach=false "${scada_tcp_update[@]}" \
     --env-add PGHOST=pg-primary --env-add PGPORT=5432 \
     --env-add PGDATABASE=json_scada --env-add PGUSER=json_scada \
     --env-add PGPASSFILE=/run/secrets/scada.pgpass \
     --secret-add "source=scada-pgpass,target=scada.pgpass,uid=$SCADA_UID,mode=0400" "web$i" || break
+  docker service update --detach=false "${scada_tcp_update[@]}" "processor$i" || break
 done
 ```
 
-For both deployments, start one loader per host. If a previous loader already consumes a spool, replace that loader before starting the one below. Concurrent consumers of the same volume can replay the same SQL files.
+Run one loader per host. If `pgloader1`, `pgloader2` and `pgloader3` already use `pg-primary`, update each with `docker service update --detach=false "${scada_tcp_update[@]}" pgloaderN`, using its actual service name. To deploy the loaders for the first time, use the commands below after removing any previous consumers of the same spools.
 
 ```bash
 for i in 1 2 3; do
   docker service create --detach --name "pgloader$i" --constraint "node.hostname==scada$i" \
-    --network scada-net --user jsonscada --no-healthcheck "${pg_client[@]}" \
+    --network scada-net --user jsonscada --no-healthcheck "${pg_client[@]}" "${scada_tcp[@]}" \
     --mount "type=volume,source=scada-sql$i,target=/app/json-scada/sql" \
     --env JS_PGSQL_DIR=/app/json-scada/sql \
     "$SCADA_IMAGE" node /app/json-scada/src/process_pg_sql/index.js all 1
@@ -369,10 +380,12 @@ For each field connection, choose a driver that supports JSON-SCADA active/stand
 
 Launch that same logical instance on all three hosts. Swarm owns the service lifecycle. Adding a database record in AdminUI alone does not deploy a Swarm service.
 
+If these driver services already exist, apply the TCP settings with `docker service update --detach=false "${scada_tcp_update[@]}" iec104clientN` for each service. For a fresh deployment, use the following commands.
+
 ```bash
 for i in 1 2 3; do
   docker service create --detach --name "iec104client$i" --constraint "node.hostname==scada$i" \
-    --network scada-net --user jsonscada --no-healthcheck \
+    --network scada-net --user jsonscada --no-healthcheck "${scada_tcp[@]}" \
     --secret "source=scada-conf$i,target=json-scada.conf,uid=$SCADA_UID,mode=0400" \
     "$SCADA_IMAGE" /app/json-scada/bin/iec104client 1 1 /run/secrets/json-scada.conf
 done
