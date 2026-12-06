@@ -76,3 +76,22 @@ END_PROGRAM`
 		}
 	}
 }
+
+// TestAnalyzeLevelControlExample keeps the examples/level_control demo (its
+// display svg/plc_level_control.svg binds these tags) valid and compiling.
+func TestAnalyzeLevelControlExample(t *testing.T) {
+	p, err := project.LoadDir("../../examples/level_control")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if errs := p.Validate(); len(errs) > 0 {
+		t.Fatalf("example is not valid: %v", errs)
+	}
+	a := Analyze(p)
+	if !a.OK() {
+		t.Fatalf("example does not compile: %v", a.Diagnostics)
+	}
+	if len(p.Tags) == 0 || len(p.Methods) != 2 {
+		t.Fatalf("tags %d, methods %d", len(p.Tags), len(p.Methods))
+	}
+}

@@ -1,0 +1,385 @@
+{
+  "name": "level_control",
+  "description": "LIC-101 tank level PID loop with a simulated tank, pump trip, alarms and setpoint ramp / trip reset methods",
+  "mainTask": {
+    "program": "main.st",
+    "scanMs": 200
+  },
+  "state": [
+    {
+      "variable": "Level",
+      "init": 50
+    },
+    {
+      "variable": "ValvePos",
+      "init": 33.3
+    },
+    {
+      "variable": "SP",
+      "init": 50,
+      "retain": true,
+      "operatorWritable": true
+    },
+    {
+      "variable": "Auto",
+      "init": true,
+      "retain": true,
+      "operatorWritable": true
+    },
+    {
+      "variable": "ManualOut",
+      "init": 33.3,
+      "operatorWritable": true,
+      "retain": true
+    },
+    {
+      "variable": "Kp",
+      "init": 6,
+      "retain": true,
+      "operatorWritable": true
+    },
+    {
+      "variable": "Ti",
+      "init": 45,
+      "retain": true,
+      "operatorWritable": true
+    },
+    {
+      "variable": "Td",
+      "init": 0,
+      "retain": true,
+      "operatorWritable": true
+    },
+    {
+      "variable": "Demand",
+      "init": 40,
+      "retain": true,
+      "operatorWritable": true
+    },
+    {
+      "variable": "Disturbance",
+      "init": false,
+      "operatorWritable": true
+    },
+    {
+      "variable": "PumpEnable",
+      "init": true,
+      "retain": true,
+      "operatorWritable": true
+    },
+    {
+      "variable": "Ramp_Seconds",
+      "init": 30,
+      "retain": true,
+      "operatorWritable": true
+    },
+    {
+      "variable": "Trips",
+      "init": 0,
+      "retain": true
+    }
+  ],
+  "tags": [
+    {
+      "variable": "Level",
+      "tag": "TK101.LEVEL",
+      "group1": "TK-101",
+      "group2": "LIC-101",
+      "description": "Tank level",
+      "unit": "%",
+      "priority": 2,
+      "alarm": {
+        "hi": 85,
+        "hihi": 95,
+        "lo": 20,
+        "lolo": 10,
+        "hysteresis": 1
+      }
+    },
+    {
+      "variable": "SP",
+      "tag": "LIC101.SP",
+      "group1": "TK-101",
+      "group2": "LIC-101",
+      "description": "Level setpoint",
+      "unit": "%"
+    },
+    {
+      "variable": "OUT",
+      "tag": "LIC101.OUT",
+      "group1": "TK-101",
+      "group2": "LIC-101",
+      "description": "Controller output",
+      "unit": "%"
+    },
+    {
+      "variable": "Deviation",
+      "tag": "LIC101.DEV",
+      "group1": "TK-101",
+      "group2": "LIC-101",
+      "description": "Setpoint deviation",
+      "unit": "%"
+    },
+    {
+      "variable": "Auto",
+      "tag": "LIC101.AUTO",
+      "group1": "TK-101",
+      "group2": "LIC-101",
+      "description": "Controller mode",
+      "stateTextTrue": "AUTO",
+      "stateTextFalse": "MAN",
+      "alarm": {
+        "state": "none"
+      }
+    },
+    {
+      "variable": "ManualOut",
+      "tag": "LIC101.MANOUT",
+      "group1": "TK-101",
+      "group2": "LIC-101",
+      "description": "Manual output",
+      "unit": "%"
+    },
+    {
+      "variable": "Kp",
+      "tag": "LIC101.KP",
+      "group1": "TK-101",
+      "group2": "LIC-101",
+      "description": "Proportional gain",
+      "historize": false
+    },
+    {
+      "variable": "Ti",
+      "tag": "LIC101.TI",
+      "group1": "TK-101",
+      "group2": "LIC-101",
+      "description": "Integral time",
+      "unit": "s",
+      "historize": false
+    },
+    {
+      "variable": "Td",
+      "tag": "LIC101.TD",
+      "group1": "TK-101",
+      "group2": "LIC-101",
+      "description": "Derivative time",
+      "unit": "s",
+      "historize": false
+    },
+    {
+      "variable": "DevAlarm",
+      "tag": "LIC101.DEVALM",
+      "group1": "TK-101",
+      "group2": "LIC-101",
+      "description": "Level deviation",
+      "priority": 2,
+      "stateTextTrue": "DEVIATION",
+      "stateTextFalse": "NORMAL",
+      "alarm": {
+        "state": "on",
+        "text": "Level deviation over 10 %",
+        "normalText": "Level deviation normal"
+      }
+    },
+    {
+      "variable": "ValvePos",
+      "tag": "FV101.POS",
+      "group1": "TK-101",
+      "group2": "FV-101",
+      "description": "Inlet valve position",
+      "unit": "%"
+    },
+    {
+      "variable": "InletFlow",
+      "tag": "FI101.FLOW",
+      "group1": "TK-101",
+      "group2": "FI-101",
+      "description": "Inlet flow",
+      "unit": "m3/h"
+    },
+    {
+      "variable": "OutletFlow",
+      "tag": "FI102.FLOW",
+      "group1": "TK-101",
+      "group2": "FI-102",
+      "description": "Outlet flow",
+      "unit": "m3/h"
+    },
+    {
+      "variable": "Demand",
+      "tag": "FI102.DEMAND",
+      "group1": "TK-101",
+      "group2": "FI-102",
+      "description": "Outlet demand",
+      "unit": "m3/h"
+    },
+    {
+      "variable": "Disturbance",
+      "tag": "FI102.DIST",
+      "group1": "TK-101",
+      "group2": "FI-102",
+      "description": "Demand disturbance",
+      "stateTextTrue": "ON",
+      "stateTextFalse": "OFF",
+      "alarm": {
+        "state": "none"
+      }
+    },
+    {
+      "variable": "PumpEnable",
+      "tag": "P102.ENABLE",
+      "group1": "TK-101",
+      "group2": "P-102",
+      "description": "Outlet pump enable",
+      "stateTextTrue": "ENABLED",
+      "stateTextFalse": "DISABLED",
+      "alarm": {
+        "state": "none"
+      }
+    },
+    {
+      "variable": "PumpRunning",
+      "tag": "P102.RUNNING",
+      "group1": "TK-101",
+      "group2": "P-102",
+      "description": "Outlet pump",
+      "stateTextTrue": "RUNNING",
+      "stateTextFalse": "STOPPED",
+      "alarm": {
+        "state": "none"
+      }
+    },
+    {
+      "variable": "PumpTripped",
+      "tag": "P102.TRIP",
+      "group1": "TK-101",
+      "group2": "P-102",
+      "description": "Outlet pump low-level trip",
+      "priority": 1,
+      "stateTextTrue": "TRIPPED",
+      "stateTextFalse": "NORMAL",
+      "alarm": {
+        "state": "on",
+        "text": "Pump tripped on low level",
+        "normalText": "Pump trip reset"
+      }
+    },
+    {
+      "variable": "Trips",
+      "tag": "P102.TRIPS",
+      "group1": "TK-101",
+      "group2": "P-102",
+      "description": "Pump trips",
+      "historize": false
+    },
+    {
+      "variable": "Ramp_Busy",
+      "tag": "LIC101.RAMPING",
+      "group1": "TK-101",
+      "group2": "LIC-101",
+      "description": "Setpoint ramp",
+      "stateTextTrue": "RAMPING",
+      "stateTextFalse": "IDLE",
+      "alarm": {
+        "state": "none"
+      }
+    },
+    {
+      "variable": "Ramp_Target",
+      "tag": "LIC101.RAMP_TARGET",
+      "group1": "TK-101",
+      "group2": "LIC-101",
+      "description": "Ramp target",
+      "unit": "%"
+    },
+    {
+      "variable": "Ramp_Seconds",
+      "tag": "LIC101.RAMP_TIME",
+      "group1": "TK-101",
+      "group2": "LIC-101",
+      "description": "Ramp time",
+      "unit": "s",
+      "historize": false
+    },
+    {
+      "variable": "Ramp_ErrorID",
+      "tag": "LIC101.RAMP_ERROR",
+      "group1": "TK-101",
+      "group2": "LIC-101",
+      "description": "Ramp error code",
+      "historize": false
+    },
+    {
+      "variable": "ResetTrip_Done",
+      "tag": "P102.RESET",
+      "group1": "TK-101",
+      "group2": "P-102",
+      "description": "Pump trip reset",
+      "stateTextTrue": "RESET",
+      "stateTextFalse": "-",
+      "alarm": {
+        "state": "none"
+      }
+    },
+    {
+      "variable": "Ramp_Execute",
+      "historize": false,
+      "alarm": {
+        "state": "none"
+      }
+    },
+    {
+      "variable": "Ramp_Done",
+      "historize": false,
+      "alarm": {
+        "state": "none"
+      }
+    },
+    {
+      "variable": "Ramp_Error",
+      "historize": false,
+      "alarm": {
+        "state": "none"
+      }
+    },
+    {
+      "variable": "ResetTrip_Execute",
+      "historize": false,
+      "alarm": {
+        "state": "none"
+      }
+    },
+    {
+      "variable": "ResetTrip_Error",
+      "historize": false,
+      "alarm": {
+        "state": "none"
+      }
+    }
+  ],
+  "methods": [
+    {
+      "name": "Ramp",
+      "description": "Ramp the level setpoint to the target (%) in Ramp_Seconds",
+      "execute": "Ramp_Execute",
+      "args": [
+        "Ramp_Target",
+        "Ramp_Seconds"
+      ],
+      "done": "Ramp_Done",
+      "busy": "Ramp_Busy",
+      "error": "Ramp_Error",
+      "errorId": "Ramp_ErrorID",
+      "timeoutMs": 660000
+    },
+    {
+      "name": "ResetTrip",
+      "description": "Reset the low-level trip of pump P-102",
+      "execute": "ResetTrip_Execute",
+      "done": "ResetTrip_Done",
+      "error": "ResetTrip_Error",
+      "errorId": "ResetTrip_ErrorID",
+      "timeoutMs": 5000
+    }
+  ]
+}

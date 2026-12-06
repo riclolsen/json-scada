@@ -2927,10 +2927,11 @@ exports.restartProcesses = async (req, res) => {
   }
 }
 
-// Displays shipped with the distribution (KAW2/KIK3/KNH2/KOR1 examples and the
-// generated Svedala CIM-EMS demo); user displays never match
+// Displays shipped with the distribution (KAW2/KIK3/KNH2/KOR1 examples, the
+// generated Svedala CIM-EMS demo and the IEC61131 level control demo); user
+// displays never match
 const DEMO_DISPLAY_RE =
-  /^(kaw2|kik3|knh2|kor1|kor1-PergolaGrid|svedala-overview|svedala_[A-Za-z0-9_-]+)\.svg$/i
+  /^(kaw2|kik3|knh2|kor1|kor1-PergolaGrid|plc_level_control|svedala-overview|svedala_[A-Za-z0-9_-]+)\.svg$/i
 // CIM-EMS collections (models, bindings, runs, lists, requests) and artifacts bucket
 const CIM_COLLECTIONS = [
   'cimModels',

@@ -13,6 +13,8 @@ declares tag properties and alarms.
 - iec61131-go owns the driver, its CLI (`check`, `pull`, `push`, `deploy`), the project format
   and the collections `iec61131Projects`, `iec61131ProjectHistory`, `iec61131Retain`
 - `README.md` is the operator reference (configuration, projects, tags, commands, statistics)
+- `examples/` are reference projects; `examples/level_control` is the shipped demo (setup script,
+  README) whose tag names `svg/plc_level_control.svg` binds: renaming its tags is a display change
 - Other components use the CLI and collections and own their code: the server endpoints
   (`server_realtime_auth` `iec61131.controller.js`), the Admin UI PLC Programs section
   and deployer page (`AdminUI` `Iec61131Tab.vue`, `PlcProgramsPage.vue`) and the MCP tools (`mcp-json-scada-db` `tools/iec61131.ts`);
@@ -80,10 +82,10 @@ declares tag properties and alarms.
 ## Verification
 
 - `go vet ./...` and `gofmt -l .` clean; `go test ./...` and `go test -race ./...` pass
-  (`internal/engine` runs `examples/pump_station` and `examples/tank_cleaning`).
+  (`internal/engine` runs `examples/pump_station` and compiles `examples/tank_cleaning` and
+  `examples/level_control`).
 - With a disposable replica set: `JS_TEST_MONGO_URI=... go test ./internal/itest/`.
-- `iec61131-runtime check --dir examples/pump_station` and `--dir examples/tank_cleaning`
-  report OK.
+- `iec61131-runtime check --dir examples/<name>` reports OK for every example.
 
 ## Child DOX Index
 

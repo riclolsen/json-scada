@@ -270,7 +270,9 @@ an `Execute` BOOL, and the logic reports `Done`, `Busy` and `Error`:
   a scan has run with `Execute` TRUE (`executed at scan N`). `Execute` is then reset to FALSE,
   and the logic should clear `Done` and `Error` on its falling edge.
 
-`examples/tank_cleaning` has a method, tag properties and alarms.
+`examples/tank_cleaning` has a method, tag properties and alarms. `examples/level_control` is a
+complete demo (PID loop, simulated tank, alarms, two methods, setup script and the display
+`svg/plc_level_control.svg`); see its [README](examples/level_control/README.md).
 
 ## PLC-issued commands
 
