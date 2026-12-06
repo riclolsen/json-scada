@@ -29,6 +29,7 @@ declares tag properties and alarms.
   API and run every test before bumping.
 - **Binary:** `bin/iec61131-runtime(.exe)`; Supervisor program `iec61131runtime`, Windows
   service `JSON_SCADA_iec61131runtime`, environment prefix `JS_IEC61131_`
+- **Docker image demo:** `demo-docker/mongo_seed/files/` seeds the IEC61131 instance (process-managed, auto start) and the `LEVELDEMO` connection (61131), and its `init.sh` deploys `examples/level_control` with `iec61131-runtime push`; keep these in step with `examples/level_control/setup-demo.js`
 - **Packages:**
   - `cmd/iec61131runtime` — entry point: a subcommand (`cli.Dispatch`) or the driver (`app.Run`)
   - `internal/project` — project model, `Normalize`/`Validate`, `Hash`, directory and MongoDB stores

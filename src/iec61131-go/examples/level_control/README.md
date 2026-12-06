@@ -15,6 +15,8 @@ by commands, and a display.
 
 ## Install
 
+The all-in-one Docker image already ships this demo: `init.sh` seeds the instance and the connection and deploys the project, and the process manager starts the driver. Skip the steps below there.
+
 1. Create the driver instance and the connection (run again safely; edit `CONNECTION_NUMBER` in
    the script if 61131 is taken):
 
