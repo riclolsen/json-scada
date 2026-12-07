@@ -1,0 +1,19 @@
+<service>
+  <id>JSON_SCADA_iec61131runtime</id>
+  <name>JSON_SCADA_iec61131runtime</name>
+  <description>JSON-SCADA iec61131runtime</description>
+  <executable>{root}\bin\iec61131-runtime.exe</executable>
+  <arguments>1 1 "{root}\conf\json-scada.json"</arguments>
+  <workingdirectory>{root}\bin</workingdirectory>
+  <startmode>Manual</startmode>
+  <logpath>{root}\log</logpath>
+  <logname>iec61131runtime</logname>
+  <log mode="roll-by-size">
+    <sizeThreshold>10240</sizeThreshold>
+    <keepFiles>1</keepFiles>
+  </log>
+  <onfailure action="restart" delay="2 sec"/>
+  <resetfailure>1 hour</resetfailure>
+  <stoptimeout>15 sec</stoptimeout>
+  <stopparentprocessfirst>true</stopparentprocessfirst>
+</service>

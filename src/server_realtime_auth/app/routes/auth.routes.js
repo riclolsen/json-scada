@@ -4,6 +4,7 @@ const processController = require('../controllers/processManagement.controller')
 const cimEmsController = require('../controllers/cimEms.controller')
 const alarmsController = require('../controllers/alarms.controller')
 const secEventsController = require('../controllers/secEvents.controller')
+const iec61131Controller = require('../controllers/iec61131.controller')
 
 module.exports = function (app, accessPoint) {
   app.use(function (req, res, next) {
@@ -124,6 +125,21 @@ module.exports = function (app, accessPoint) {
     [authJwt.verifyToken],
     alarmsController.listAlarms
   )
+  // IEC61131 soft-PLC projects: a role granting iec61131Deploy has full rights
+  // (read, edit, check, save, delete, deploy, roll back); isAdmin alone may all but
+  // deploy and roll back
+  for (const [route, guard, handler] of [
+    ['listProjects', authJwt.isIec61131Reader, iec61131Controller.listProjects],
+    ['getProject', authJwt.isIec61131Reader, iec61131Controller.getProject],
+    ['listHistory', authJwt.isIec61131Reader, iec61131Controller.listHistory],
+    ['getHistoryVersion', authJwt.isIec61131Reader, iec61131Controller.getHistoryVersion],
+    ['checkProject', authJwt.isIec61131Editor, iec61131Controller.checkProject],
+    ['saveProject', authJwt.isIec61131Editor, iec61131Controller.saveProject],
+    ['deleteProject', authJwt.isIec61131Editor, iec61131Controller.deleteProject],
+    ['deployProject', authJwt.isIec61131Deployer, iec61131Controller.deployProject],
+    ['rollbackProject', authJwt.isIec61131Deployer, iec61131Controller.rollbackProject],
+  ])
+    app.post(accessPoint + 'auth/iec61131/' + route, [guard], handler)
   // security events (secEvents); a role with viewSecEvents
   app.post(
     accessPoint + 'auth/listSecEvents',

@@ -535,6 +535,7 @@ const pipeline = [
                             'PLC4X',
                             'MODBUS',
                             'SUNSPEC',
+                            'IEC61131',
                             'IEC61850',
                             'ICCP',
                           ],

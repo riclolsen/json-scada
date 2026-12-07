@@ -246,6 +246,18 @@ const ProtocolConnection = mongoose.model(
     prgIdServer: { type: String, default: '' },
     prgIdCurrServer: { type: String, default: '' },
 
+    // IEC61131 soft-PLC (no schema defaults: set for IEC61131 connections only, see updateProtocolConnection)
+    projectName: { type: String },
+    projectSource: { type: String, enum: ['mongodb', 'file'] },
+    projectDir: { type: String },
+    runMode: { type: String, enum: ['run', 'stop'] },
+    scanPeriodMs: { type: Double, min: 0 },
+    inputReadTimeoutMs: { type: Double, min: 0 },
+    inputMaxAgeMs: { type: Double, min: 0 },
+    invalidateOutputsOnFault: { type: Boolean },
+    outputMinIntervalMs: { type: Double, min: 0 },
+    allowPlcCommands: { type: Boolean },
+
     // CIM-EMS (no schema defaults: set for CIM-EMS connections only, see updateProtocolConnection)
     cimModelId: { type: String },
     cimModelRevision: { type: Double },

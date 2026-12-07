@@ -6,7 +6,13 @@
         <NavIcon name="admin" :size="20" class="admin-title-icon" />
         <h1 class="admin-h1 text-title-medium">{{ $t('admin.title') }}</h1>
       </div>
-      <v-tabs v-model="activeTab" color="primary" density="compact" show-arrows class="admin-tabs">
+      <v-tabs
+        v-model="activeTab"
+        color="primary"
+        density="compact"
+        show-arrows
+        class="admin-tabs"
+      >
         <v-tab
           v-for="s in sections"
           :key="s.key"
@@ -45,13 +51,23 @@
           />
         </v-window-item>
         <v-window-item value="tags">
-          <tags-tab ref="tagsRef" :active="activeTab === 'tags'" :connection-filter="tagsConnectionFilter" />
+          <tags-tab
+            ref="tagsRef"
+            :active="activeTab === 'tags'"
+            :connection-filter="tagsConnectionFilter"
+          />
         </v-window-item>
         <v-window-item value="userActions">
-          <user-actions-tab ref="userActionsRef" :active="activeTab === 'userActions'" />
+          <user-actions-tab
+            ref="userActionsRef"
+            :active="activeTab === 'userActions'"
+          />
         </v-window-item>
         <v-window-item value="system">
-          <system-settings-tab ref="systemRef" :active="activeTab === 'system'" />
+          <system-settings-tab
+            ref="systemRef"
+            :active="activeTab === 'system'"
+          />
         </v-window-item>
       </v-window>
     </div>
@@ -75,8 +91,16 @@
   const sections = [
     { key: 'users', icon: 'users', titleKey: 'admin.tabs.userManagement' },
     { key: 'roles', icon: 'roles', titleKey: 'admin.tabs.rolesManagement' },
-    { key: 'drivers', icon: 'driverInstance', titleKey: 'admin.tabs.protocolDriverInstances' },
-    { key: 'connections', icon: 'connection', titleKey: 'admin.tabs.protocolConnections' },
+    {
+      key: 'drivers',
+      icon: 'driverInstance',
+      titleKey: 'admin.tabs.protocolDriverInstances',
+    },
+    {
+      key: 'connections',
+      icon: 'connection',
+      titleKey: 'admin.tabs.protocolConnections',
+    },
     { key: 'tags', icon: 'tag', titleKey: 'admin.tabs.tags' },
     { key: 'userActions', icon: 'history', titleKey: 'admin.tabs.userActions' },
     { key: 'system', icon: 'settings', titleKey: 'admin.tabs.systemSettings' },
@@ -113,7 +137,8 @@
   }
 
   watch(activeTab, (tab) => {
-    if (route.query.tab !== tab) router.replace({ query: { ...route.query, tab } })
+    if (route.query.tab !== tab)
+      router.replace({ query: { ...route.query, tab } })
     refresh[tab]?.()
   })
   watch(
@@ -231,7 +256,8 @@
     margin-inline: 4px;
   }
   .admin-mono {
-    font-family: ui-monospace, 'Cascadia Mono', Consolas, 'DejaVu Sans Mono', monospace;
+    font-family:
+      ui-monospace, 'Cascadia Mono', Consolas, 'DejaVu Sans Mono', monospace;
     font-size: 0.8rem;
   }
   .admin-row-actions {

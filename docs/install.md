@@ -32,6 +32,8 @@ A full system can run on a single commodity x86 computer but for high performanc
 
 For very large systems (like with more than 200.000 tags), a MongoDB sharded cluster may be needed.
 
+For three Docker hosts with a MongoDB replica set, a Patroni-managed TimescaleDB historian, and redundant HMI and acquisition services, follow the [three-node Swarm guide](docker_image.md#three-node-redundant-docker-swarm).
+
 ## Windows Installer
 
 The Windows Installer has everything needed to run the system (MongoDB, PostgreSQL, Grafana, Metabase, Nginx, etc.). It is available in the [releases section](https://github.com/riclolsen/json-scada/releases/).

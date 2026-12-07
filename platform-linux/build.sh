@@ -98,6 +98,11 @@ go build -ldflags="-s -w" -o ../../bin/modbus-client ./cmd/modbusclient
 go build -ldflags="-s -w" -o ../../bin/sunspec-client ./cmd/sunspecclient
 go build -ldflags="-s -w" -o ../../bin/modbus-server ./cmd/modbusserver
 
+# IEC 61131-3 soft-PLC driver (service iec61131runtime).
+cd ../iec61131-go
+go mod tidy
+go build -ldflags="-s -w" -o ../../bin/iec61131-runtime ./cmd/iec61131runtime
+
 cd ../iec60870-5
 go mod tidy
 go build -o ../../bin/iec104client ./cmd/iec104client

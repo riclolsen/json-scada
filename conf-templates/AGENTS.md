@@ -18,6 +18,8 @@ Template configuration files for all JSON-SCADA services: Nginx web server, Mong
 - HTTPS proxy locations send `X-Forwarded-Proto $scheme` next to `X-Real-IP` (server_realtime_auth marks its session cookies `Secure` from it); keep the platform `json_scada_https.conf` copies in step
 - `json-scada.json` — central application config
 - `supervisord.conf` — process manager config
+- `swarm-postgres.yml` — separate historian stack for the three-node Docker Swarm. Keep each Patroni and etcd member pinned to its host and persistent volume. The HMI and loaders use the HAProxy service alias `pg-primary` on `scada-net`.
+- `swarm-patroni.yml` and `swarm-postgres-haproxy.cfg` — synchronous TimescaleDB replication and primary-only SQL routing. Mount site credentials as Swarm secrets. Deployment and failover checks are in the [Swarm guide](../docs/docker_image.md#three-node-redundant-docker-swarm).
 - `screen_list.js` — SVG screen definitions
 - `config_viewers.js` — viewer configuration
 - `customized_module.js` — custom module configuration
@@ -36,3 +38,4 @@ Template configuration files for all JSON-SCADA services: Nginx web server, Mong
 
 - Validate JSON/XML/INI syntax after changes
 - Compare against corresponding service documentation
+- Render the historian manifest with `docker stack config -c conf-templates/swarm-postgres.yml` from the repository root.

@@ -1,0 +1,45 @@
+{
+  "name": "tank_cleaning",
+  "description": "Simulated tank with level alarms and a Clean method started by a command",
+  "mainTask": { "program": "main.st", "scanMs": 100 },
+  "state": [
+    { "variable": "Cleanings", "init": 0, "retain": true },
+    { "variable": "Clean_Seconds", "init": 10 }
+  ],
+  "tags": [
+    {
+      "variable": "Tank.Level",
+      "tag": "TANK1.LEVEL",
+      "description": "Tank level",
+      "group1": "TANK1",
+      "unit": "%",
+      "priority": 2,
+      "alarm": { "hi": 80, "hihi": 95, "lo": 5, "hysteresis": 1 }
+    },
+    { "variable": "Tank.Temperature", "tag": "TANK1.TEMP", "description": "Tank temperature", "group1": "TANK1", "unit": "°C" },
+    {
+      "variable": "HighLevel",
+      "tag": "TANK1.HIGH",
+      "description": "Tank high level",
+      "group1": "TANK1",
+      "priority": 1,
+      "stateTextTrue": "HIGH",
+      "stateTextFalse": "NORMAL",
+      "alarm": { "state": "on", "text": "High level", "normalText": "Level normal" }
+    },
+    { "variable": "Cleanings", "tag": "TANK1.CLEANINGS", "description": "Cleanings done", "group1": "TANK1", "historize": false }
+  ],
+  "methods": [
+    {
+      "name": "Clean",
+      "description": "Drain the tank for Clean_Seconds",
+      "execute": "Clean_Execute",
+      "args": ["Clean_Seconds", "Clean_Rinse"],
+      "done": "Clean_Done",
+      "busy": "Clean_Busy",
+      "error": "Clean_Error",
+      "errorId": "Clean_ErrorID",
+      "timeoutMs": 120000
+    }
+  ]
+}

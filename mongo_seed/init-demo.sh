@@ -13,5 +13,10 @@ if [ "$(uname -m)" = "x86_64" ]; then
   mongoimport --db $JSON_SCADA_DATABASE --collection cimArtifacts.files --type json --file demo_cim_artifacts_files.json
   mongoimport --db $JSON_SCADA_DATABASE --collection cimArtifacts.chunks --type json --file demo_cim_artifacts_chunks.json
 fi
+# IEC61131 soft-PLC level control demo (instance and connection come from the files above):
+# save and deploy the example project; the driver creates its tags
+if [ -x /app/json-scada/bin/iec61131-runtime ]; then
+  /app/json-scada/bin/iec61131-runtime push --dir /app/json-scada/src/iec61131-go/examples/level_control --deploy --comment "level control demo" --config /app/json-scada/conf/json-scada.json
+fi
 # mark tags as demo to make it easy to remove later
 mongosh $JSON_SCADA_DATABASE --eval 'db.realtimeData.updateMany({_id:{$gt:0}},{$set:{dbId:"demo"}})'

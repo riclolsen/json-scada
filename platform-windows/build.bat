@@ -133,6 +133,11 @@ go build -ldflags="-s -w" -o %BINPATH%\modbus-client.exe .\cmd\modbusclient
 go build -ldflags="-s -w" -o %BINPATH%\sunspec-client.exe .\cmd\sunspecclient
 go build -ldflags="-s -w" -o %BINPATH%\modbus-server.exe .\cmd\modbusserver
 
+rem IEC 61131-3 soft-PLC driver (service iec61131runtime).
+cd %SRCPATH%\iec61131-go
+go mod tidy
+go build -ldflags="-s -w" -o %BINPATH%\iec61131-runtime.exe .\cmd\iec61131runtime
+
 cd %SRCPATH%\iec60870-5
 go mod tidy
 go build -ldflags="-s -w" -o %BINPATH%\iec104client.exe .\cmd\iec104client

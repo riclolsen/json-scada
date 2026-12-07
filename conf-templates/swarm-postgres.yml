@@ -1,0 +1,144 @@
+version: "3.8"
+
+x-etcd-env: &etcd-env
+  ETCD_DATA_DIR: /var/lib/etcd
+  ETCD_LISTEN_CLIENT_URLS: http://0.0.0.0:2379
+  ETCD_LISTEN_PEER_URLS: http://0.0.0.0:2380
+  ETCD_INITIAL_CLUSTER: etcd1=http://etcd1:2380,etcd2=http://etcd2:2380,etcd3=http://etcd3:2380
+  ETCD_INITIAL_CLUSTER_TOKEN: json-scada-pg
+  ETCD_INITIAL_CLUSTER_STATE: new
+
+x-etcd: &etcd
+  image: registry.k8s.io/etcd:3.6.5-0@sha256:042ef9c02799eb9303abf1aa99b09f09d94b8ee3ba0c2dd3f42dc4e1d3dce534
+  networks: [backend]
+
+x-patroni: &patroni
+  image: timescale/timescaledb-ha:pg17@sha256:df735a097b568575ec102c3aaaf5ac4be8f8753566caf54e3cc19beb39a57d94
+  entrypoint: ["/usr/bin/patroni"]
+  command: ["/etc/scada-patroni"]
+  stop_grace_period: 90s
+  networks: [backend]
+  configs:
+    - source: patroni
+      target: /etc/scada-patroni/00-cluster.yml
+  secrets:
+    - source: scada-patroni-auth
+      target: /etc/scada-patroni/10-auth.yml
+      uid: "1000"
+      mode: 0400
+
+services:
+  etcd1:
+    <<: *etcd
+    environment:
+      <<: *etcd-env
+      ETCD_NAME: etcd1
+      ETCD_ADVERTISE_CLIENT_URLS: http://etcd1:2379
+      ETCD_INITIAL_ADVERTISE_PEER_URLS: http://etcd1:2380
+    volumes: [etcd1-data:/var/lib/etcd]
+    deploy:
+      endpoint_mode: dnsrr
+      placement:
+        constraints: [node.hostname == scada1]
+
+  etcd2:
+    <<: *etcd
+    environment:
+      <<: *etcd-env
+      ETCD_NAME: etcd2
+      ETCD_ADVERTISE_CLIENT_URLS: http://etcd2:2379
+      ETCD_INITIAL_ADVERTISE_PEER_URLS: http://etcd2:2380
+    volumes: [etcd2-data:/var/lib/etcd]
+    deploy:
+      endpoint_mode: dnsrr
+      placement:
+        constraints: [node.hostname == scada2]
+
+  etcd3:
+    <<: *etcd
+    environment:
+      <<: *etcd-env
+      ETCD_NAME: etcd3
+      ETCD_ADVERTISE_CLIENT_URLS: http://etcd3:2379
+      ETCD_INITIAL_ADVERTISE_PEER_URLS: http://etcd3:2380
+    volumes: [etcd3-data:/var/lib/etcd]
+    deploy:
+      endpoint_mode: dnsrr
+      placement:
+        constraints: [node.hostname == scada3]
+
+  pg1:
+    <<: *patroni
+    environment:
+      PATRONI_NAME: pg1
+      PATRONI_POSTGRESQL_CONNECT_ADDRESS: pg1:5432
+      PATRONI_RESTAPI_CONNECT_ADDRESS: pg1:8008
+    volumes: [pg1-data:/home/postgres/pgdata]
+    deploy:
+      endpoint_mode: dnsrr
+      placement:
+        constraints: [node.hostname == scada1]
+
+  pg2:
+    <<: *patroni
+    environment:
+      PATRONI_NAME: pg2
+      PATRONI_POSTGRESQL_CONNECT_ADDRESS: pg2:5432
+      PATRONI_RESTAPI_CONNECT_ADDRESS: pg2:8008
+    volumes: [pg2-data:/home/postgres/pgdata]
+    deploy:
+      endpoint_mode: dnsrr
+      placement:
+        constraints: [node.hostname == scada2]
+
+  pg3:
+    <<: *patroni
+    environment:
+      PATRONI_NAME: pg3
+      PATRONI_POSTGRESQL_CONNECT_ADDRESS: pg3:5432
+      PATRONI_RESTAPI_CONNECT_ADDRESS: pg3:8008
+    volumes: [pg3-data:/home/postgres/pgdata]
+    deploy:
+      endpoint_mode: dnsrr
+      placement:
+        constraints: [node.hostname == scada3]
+
+  pg-primary:
+    image: haproxy:3.2-alpine@sha256:6e68cf7542cc9e23f052ce6bf95af9d3373685fe1f766caa58a6620188f34099
+    configs:
+      - source: haproxy
+        target: /usr/local/etc/haproxy/haproxy.cfg
+    networks:
+      backend: {}
+      scada-net:
+        aliases: [pg-primary]
+    deploy:
+      mode: global
+      placement:
+        constraints: [node.role == manager]
+
+networks:
+  backend:
+    driver: overlay
+    driver_opts:
+      encrypted: ""
+  scada-net:
+    external: true
+
+configs:
+  patroni:
+    file: ./swarm-patroni.yml
+  haproxy:
+    file: ./swarm-postgres-haproxy.cfg
+
+secrets:
+  scada-patroni-auth:
+    external: true
+
+volumes:
+  etcd1-data: {}
+  etcd2-data: {}
+  etcd3-data: {}
+  pg1-data: {}
+  pg2-data: {}
+  pg3-data: {}

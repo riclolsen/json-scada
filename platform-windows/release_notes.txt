@@ -26,6 +26,7 @@ Acknowledgements:
   Grafana - https://github.com/grafana/grafana, https://grafana.com/
   OT Fabric - https://otfabric.io/ https://github.com/otfabric
   PLC4X - https://github.com/apache/plc4x
+  Nautilus IEC 61131-3 runtime - https://github.com/joyautomation/nautilus
   Go-IEC61850 - https://github.com/dscsystems/go-iec61850
   Node-opcua - https://github.com/node-opcua/node-opcua
   OPC-UA - https://github.com/OPCFoundation/UA-.NETStandard
@@ -137,16 +138,62 @@ Inkscape+SAGE:
 
 -------------------------------------------------------------------
 
+Notes for version 0.74:
+
+* IEC 61131-3 soft PLC: the IEC61131 driver runs Structured Text, Ladder Diagram, Function Block Diagram and Sequential Function Chart tasks using the embedded Nautilus engine. Projects can read SCADA inputs with quality, publish variables as tags, define digital and analog alarms, and retain state and operator setpoints across restarts and failover.
+* PLC projects can run from files or be versioned in MongoDB. For MongoDB projects, use PLC Programs, the runtime CLI or MCP to check, save and deploy. PLC Programs and MCP also support rollback from deployment history. The iec61131Deploy role right gives full rights on PLC programs: edit, save, deploy and roll back.
+* Operator commands can start PLC methods with arguments and report completion, failure or timeout. The level control demo includes a simulated tank with PID control, an SVG display, alarms, a setpoint ramp and a pump trip reset. See src/iec61131-go/examples/level_control.
+* Skills over MCP are available over stdio and HTTP. Clients can discover guides for IEC 61131-3 programming and deployment, GraphQL integrations, driver development and SVG display authoring, plus a configuration guide for each protocol driver in the catalog.
+* Docker: the image uses a separate build stage so the published image only needs the runtime dependencies. The OPC UA server stores its generated certificates on the writable configuration volume.
+* Driver instances created in the Admin UI get Supervisor program entries on Docker and Ubuntu. The Docker deployment guide also documents timeout settings and failover checks for a three-node Swarm.
+
+To quickly run the system after installed, open the JSON-SCADA desktop folder and:
+
+* On the JSON-SCADA desktop folder: execute "_Start_Services".
+* On the JSON-SCADA desktop folder: execute "_JSON SCADA WEB".
+* Default login credentials: username=admin password=jsonscada.
+* Metabase credentials: username=json@scada.com password=jsonscada123.
+* To access the MCP server: start the service (Admin > System > MCP server) and config your agent to access http://localhost:6001/mcp.
+
+Requirements and recommendations:
+
+* Windows 10/11 64 bits or Server >=2019, Windows PowerShell. At least 12GB RAM and 30GB of free space in the "C:" drive.
+* MongoDB requires AVX instructions on x86 CPU. Use a modern x86 CPU with 6 cores or more.
+* Administrative rights. Corporate Windows policies may cause problems with the creation of services and the opening of TCP ports.
+* Free TCP ports 6688, 6689, 27017, 5432, 80, 443, 8080, 3000, 3001, 9000, 20000. Other ports may be required for optional services and protocols.
+* If the server already has MongoDB, PostgreSQL, Grafana, Metabase, Nginx or another webserver, please uninstall, disable or watch out for possible conflicts.
+* To update previously installed JSON-SCADA, backup your current project before installing a new version.
+* If using VirtualBox configure "paravirtualization interface"=KVM, otherwise Nodejs errors may occur.
+
+-------------------------------------------------------------------
+
 Notes for version 0.73:
 
 * New jscli command line client. Connect to local or remote JSON-SCADA servers over HTTPS with your existing account. Use flags to read and export tags, history, alarms and events, update point properties in batches, and issue commands or check their acknowledgment. The CLI also runs custom GraphQL and HTTP API requests and imports, exports and converts JSON, CSV, XLSX and ODS. Install from the source checkout with python -m pip install ./src/jscli.
-* The JSON-SCADA MCP server now supports Skills over MCP on stdio and HTTP. Compatible clients can discover built-in skills for GraphQL integrations, driver development and SVG display authoring, plus a configuration skill for each of the 29 protocol drivers covering connection settings, point mapping and verification.
 * Alarms Viewer: the Aggregated mode shows the latest alarm occurrence per point and acknowledges all occurrences for that point. Optional columns are saved per user. The realtime list now excludes alarms for points that no longer exist.
 * IEC 60870-5-101 and 104 servers answer station and group interrogations for the requested common address. Global interrogations still span the full connection.
 * MQTT Sparkplug B: fixed a loop of rebirth requests when duplicate edge nodes use the same identity.
 * OPC UA client updated to version 0.3.0 with an updated OPC UA library.
 * Windows service removal now waits for services to stop and terminates leftover processes from the installation before unregistering services.
 * Custom Developments templates updated to Astro 7 and require Node.js 22.23.4 or newer to build. Dependencies updated for the MCP server, log viewer, Grafana alert bridge and Excel configuration server.
+
+To quickly run the system after installed, open the JSON-SCADA desktop folder and:
+
+* On the JSON-SCADA desktop folder: execute "_Start_Services".
+* On the JSON-SCADA desktop folder: execute "_JSON SCADA WEB".
+* Default login credentials: username=admin password=jsonscada.
+* Metabase credentials: username=json@scada.com password=jsonscada123.
+* To access the MCP server: start the service (Admin > System > MCP server) and config your agent to access http://localhost:6001/mcp.
+
+Requirements and recommendations:
+
+* Windows 10/11 64 bits or Server >=2019, Windows PowerShell. At least 12GB RAM and 30GB of free space in the "C:" drive.
+* MongoDB requires AVX instructions on x86 CPU. Use a modern x86 CPU with 6 cores or more.
+* Administrative rights. Corporate Windows policies may cause problems with the creation of services and the opening of TCP ports.
+* Free TCP ports 6688, 6689, 27017, 5432, 80, 443, 8080, 3000, 3001, 9000, 20000. Other ports may be required for optional services and protocols.
+* If the server already has MongoDB, PostgreSQL, Grafana, Metabase, Nginx or another webserver, please uninstall, disable or watch out for possible conflicts.
+* To update previously installed JSON-SCADA, backup your current project before installing a new version.
+* If using VirtualBox configure "paravirtualization interface"=KVM, otherwise Nodejs errors may occur.
 
 -------------------------------------------------------------------
 

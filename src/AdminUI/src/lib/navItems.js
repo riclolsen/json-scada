@@ -44,6 +44,13 @@ export const navGroups = [
       { id: 'admin', titleKey: 'dashboard.admin', route: '/admin', page: '/#/admin', adminOnly: true },
       { id: 'cimEms', titleKey: 'dashboard.cimEms', route: '/cim-ems', page: '/#/cim-ems' },
       {
+        id: 'plc',
+        titleKey: 'dashboard.plcPrograms',
+        route: '/plc-programs',
+        page: '/#/plc-programs',
+        rightOrAdmin: 'iec61131Deploy',
+      },
+      {
         id: 'secEvents',
         titleKey: 'dashboard.secEventsViewer',
         route: '/sec-events-viewer',

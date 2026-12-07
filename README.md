@@ -59,6 +59,7 @@ Open http://127.0.0.1 on a browser (user="admin" and password="jsonscada"). See 
 - Unlimited tags, servers, and users.
 - Horizontal scalability, from a single computer to big clusters (MongoDB-sharding), Docker containers, VMs, Kubernetes, cloud, or hybrid deployments.
 - Modular distributed architecture. Lightweight redundant data acquisition nodes can connect securely over TLS to the database server. E.g. a Raspberry PI can be a data acquisition node.
+- IEC 61131-3 soft-PLC (Structured Text, Ladder, Function Block Diagram, Sequential Function Chart) running control logic on the realtime tags, with operator setpoints and commands to other drivers.
 - CIM/CGMES EMS package with load flow, import/export models, state estimator, contingency analysis, diagram generation, etc.
 - Extensibility of the core data model (MongoDB: NoSQL/schema-less).
 - HTML5 Web interface. UTF-8/I18N. Mobile access. Web-based configuration management.
@@ -94,7 +95,7 @@ Open http://127.0.0.1 on a browser (user="admin" and password="jsonscada"). See 
 
 ## Architecture
 
-![architecture](http://www.plantuml.com/plantuml/proxy?cache=no&src=https://raw.githubusercontent.com/riclolsen/json-scada/master/docs/JSON-SCADA_Arquitecture.txt '{json:scada} Architecture')
+![architecture](https://github.com/riclolsen/json-scada/blob/master/docs/JSON-SCADA-Architecture.svg '{json:scada} Architecture')
 
 ## Documentation
 
@@ -135,6 +136,7 @@ Open http://127.0.0.1 on a browser (user="admin" and password="jsonscada"). See 
 - [SunSpec Client Driver (Go; model discovery, automatic tags, TCP/TLS/RTU)](https://github.com/riclolsen/json-scada/blob/master/src/modbus-go/cmd/sunspecclient/README.md)
 - [Modbus Client Driver (Go; TCP/TLS/RTU/RTU-over-TCP/TLS, all byte orders)](https://github.com/riclolsen/json-scada/blob/master/src/modbus-go/cmd/modbusclient/README.md)
 - [Modbus Server Driver (Go; TCP/TLS/RTU/RTU-over-TCP/TLS, all byte orders)](https://github.com/riclolsen/json-scada/blob/master/src/modbus-go/cmd/modbusserver/README.md)
+- [IEC 61131-3 Soft-PLC Driver (Go; ST/LD/FBD/SFC on the nautilus engine)](https://github.com/riclolsen/json-scada/blob/master/src/iec61131-go/README.md)
 - [CIM-EMS Driver (CGMES 2.4.15 models, load flow, state estimation, contingency analysis; Python)](https://github.com/riclolsen/json-scada/blob/master/src/cim-ems/README.md)
 - [MCP Server (AI query, commands, configuration, operation, diagnosis)](https://github.com/riclolsen/json-scada/blob/master/src/mcp-json-scada-db/README.md)
 - [Calculations](https://github.com/riclolsen/json-scada/blob/master/src/calculations/README.md)
@@ -162,6 +164,7 @@ Open http://127.0.0.1 on a browser (user="admin" and password="jsonscada"). See 
 - [x] Modbus Client (native) TCP/TLS/RTU/RTU-over-TCP, all byte orders
 - [x] Modbus Server (native) TCP/TLS/RTU/RTU-over-TCP, all byte orders
 - [x] SunSpec Client (native) TCP/TLS/RTU/RTU-over-TCP, model discovery and automatic tags
+- [x] IEC 61131-3 soft-PLC (ST, LD, FBD, SFC)
 - [x] ICCP Client TCP/TLS
 - [x] ICCP Server TCP/TLS
 - [x] Telegraf Client (many data sources available such as MQTT, MODBUS, SNMP, ...)

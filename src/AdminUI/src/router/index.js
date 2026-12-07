@@ -17,6 +17,7 @@ import MetabasePage from '../components/MetabasePage.vue'
 import LogViewerPage from '../components/LogViewerPage.vue' 
 import CustomDevelopmentsPage from '../components/CustomDevelopmentsPage.vue'
 import CimEmsPage from '../components/CimEmsPage.vue'
+import PlcProgramsPage from '../components/PlcProgramsPage.vue'
 import SVGEditPage from '../components/SVGEditPage.vue'
 
 const routes = [
@@ -38,6 +39,7 @@ const routes = [
   { path: '/about', component: AboutPage },
   { path: '/admin', component: AdminPage },
   { path: '/cim-ems', component: CimEmsPage },
+  { path: '/plc-programs', component: PlcProgramsPage },
   { path: '/grafana', component: GrafanaPage },
   { path: '/metabase', component: MetabasePage },
   { path: '/apollo', component: ApolloPage },

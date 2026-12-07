@@ -18,6 +18,7 @@ var protocolDriverNames = [
   "TELEGRAF-LISTENER",
   "MODBUS",
   "SUNSPEC",
+  "IEC61131",
   "MODBUS_SERVER",
   "MQTT-SPARKPLUG-B",
   "IEC61850-GOOSE",
@@ -779,6 +780,16 @@ db.createCollection("cimContingencyLists");
 db.cimContingencyLists.createIndex({ listId: 1 }, { name: "cimContingencyListsIndex", unique: true });
 db.createCollection("cimStudyRequests");
 db.cimStudyRequests.createIndex({ status: 1, createdAt: 1 }, { name: "cimStudyRequestsIndex" });
+
+// IEC61131 soft-PLC projects (src/iec61131-go, indexes also created by the driver at startup)
+db.createCollection("iec61131Projects");
+db.iec61131Projects.createIndex({ name: 1 }, { name: "iec61131ProjectsNameIndex", unique: true });
+db.createCollection("iec61131ProjectHistory");
+db.iec61131ProjectHistory.createIndex(
+  { projectName: 1, version: -1 },
+  { name: "iec61131ProjectHistoryIndex" }
+);
+db.createCollection("iec61131Retain");
 
 // Upgrades: createCollection above is a no-op for existing collections, so refresh their validators
 // (for example new protocol driver names). collMod does not revalidate existing documents.

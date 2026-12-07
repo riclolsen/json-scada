@@ -29,6 +29,7 @@ import { readSvgSkillFile } from './tools/skills.js'
 // local skills or working files in the same directories.
 const SHIPPED_FILES = [
   'graphql-api-apps/SKILL.md',
+  'iec61131-programming/SKILL.md',
   'protocol-driver-development/SKILL.md',
 ]
 

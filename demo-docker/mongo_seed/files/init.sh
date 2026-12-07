@@ -12,5 +12,9 @@ mongoimport --db $MONGO_INITDB_DATABASE --collection cimModels --type json --fil
 mongoimport --db $MONGO_INITDB_DATABASE --collection cimMeasurementBindings --type json --file /docker-entrypoint-initdb.d/demo_cim_bindings.json 
 mongoimport --db $MONGO_INITDB_DATABASE --collection cimArtifacts.files --type json --file /docker-entrypoint-initdb.d/demo_cim_artifacts_files.json 
 mongoimport --db $MONGO_INITDB_DATABASE --collection cimArtifacts.chunks --type json --file /docker-entrypoint-initdb.d/demo_cim_artifacts_chunks.json 
+# IEC61131 soft-PLC level control demo: save and deploy the example project (the driver creates its tags)
+if [ -x /app/json-scada/bin/iec61131-runtime ]; then
+  /app/json-scada/bin/iec61131-runtime push --dir /app/json-scada/src/iec61131-go/examples/level_control --deploy --comment "level control demo" --config /app/json-scada/conf/json-scada.json
+fi
 # mark tags as demo to make it easy to remove later
 mongosh $MONGO_INITDB_DATABASE --eval 'db.realtimeData.updateMany({_id:{$gt:0}},{$set:{dbId:"demo"}})'

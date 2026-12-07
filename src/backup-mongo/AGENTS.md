@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Node.js command-line utility that exports the JSON-SCADA configuration collections to mongo shell scripts (`users`, `realtimeData`, `protocolConnections`, plus an update-only script for operator-editable point fields). It is not a full backup tool.
+Node.js command-line utility that exports the JSON-SCADA configuration collections to mongo shell scripts (`users`, `realtimeData`, `protocolConnections`, the IEC61131 projects `iec61131Projects` and `iec61131ProjectHistory` when not empty, plus an update-only script for operator-editable point fields). It is not a full backup tool.
 
 ## Ownership
 

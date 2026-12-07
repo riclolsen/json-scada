@@ -9,6 +9,7 @@ use (
 //	./iccp/iccp-client
 //	./iccp/iccp-server
 	./iec60870-5
+	./iec61131-go
 	./iec61850/iec61850_client
 	./iec61850/iec61850_server
 	./modbus-go

@@ -54,6 +54,7 @@ const DRIVER_SERVICE: Record<string, string> = {
   'CIM-EMS': 'cim_ems',
   MODBUS: 'modbusclient',
   SUNSPEC: 'sunspecclient',
+  IEC61131: 'iec61131runtime',
   MODBUS_SERVER: 'modbusserver',
 }
 

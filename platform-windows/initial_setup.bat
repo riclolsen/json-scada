@@ -37,6 +37,8 @@ mongodb-runtime\bin\mongoimport --db json_scada --collection realtimeData --type
 mongodb-runtime\bin\mongoimport --db json_scada --collection processInstances --type json --file ..\mongo_seed_demo\demo_process_instances.json 
 mongodb-runtime\bin\mongoimport --db json_scada --collection users --type json --file ..\mongo_seed_demo\demo_users.json 
 mongodb-runtime\bin\mongoimport --db json_scada --collection roles --type json --file ..\mongo_seed_demo\demo_roles.json 
+rem IEC61131 soft-PLC level control demo (instance and connection are in the demo files): save and deploy the project
+if exist ..\bin\iec61131-runtime.exe ..\bin\iec61131-runtime.exe push --dir ..\src\iec61131-go\examples\level_control --deploy --comment "level control demo" --config ..\conf\json-scada.json
 rem Svedala CIM-EMS demo (ReliCapGrid model, CC BY-SA 4.0): model, bindings, field and result points
 mongodb-runtime\bin\mongoimport --db json_scada --collection realtimeData --type json --file ..\mongo_seed_demo\demo_cim_data.json 
 mongodb-runtime\bin\mongoimport --db json_scada --collection cimModels --type json --file ..\mongo_seed_demo\demo_cim_models.json 

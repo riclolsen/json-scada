@@ -22,8 +22,8 @@ RequestExecutionLevel admin
 
 ;--------------------------------
 
-!define VERSION "v.0.73"
-!define VERSION_ "0.73.0.0"
+!define VERSION "v.0.74"
+!define VERSION_ "0.74.0.0"
 
 ; PostgreSQL major version bundled in postgresql-runtime (PGBIN_1), read from pg_ctl.exe at compile time.
 ; Upgrades over data of another major keep the old runtime (see upgrade.ps1).
@@ -497,6 +497,9 @@ SetRegView 64
   File /a /r "..\src\mcp-json-scada-db\node_modules\*.*"
   SetOutPath $INSTDIR\src\mcp-json-scada-db\examples
   File /a /r "..\src\mcp-json-scada-db\examples\*.*"
+  ; IEC 61131-3 level control demo project (deployed by initial_setup.bat)
+  SetOutPath $INSTDIR\src\iec61131-go\examples\level_control
+  File /a /r "..\src\iec61131-go\examples\level_control\*.*"
 
   SetOutPath $INSTDIR\src\config_server_for_excel
   File /a "..\src\config_server_for_excel\README.md"
@@ -621,6 +624,8 @@ SetRegView 64
   File /a "..\conf-templates\*.svg"
   ; Svedala CIM-EMS demo displays (ReliCapGrid model, CC BY-SA 4.0)
   File /a "..\svg\svedala*.svg"
+  ; IEC 61131-3 level control demo display
+  File /a "..\svg\plc_level_control.svg"
 
   SetOutPath $INSTDIR\conf
   File /a "..\conf-templates\php.ini"
@@ -845,9 +850,11 @@ Section "Uninstall"
 
   ExecWait `"${SC}" stop "JSON_SCADA_modbusclient"`
   ExecWait `"${SC}" stop "JSON_SCADA_sunspecclient"`
+  ExecWait `"${SC}" stop "JSON_SCADA_iec61131runtime"`
   Sleep 50
   ExecWait `"${SC}" delete "JSON_SCADA_modbusclient"`
   ExecWait `"${SC}" delete "JSON_SCADA_sunspecclient"`
+  ExecWait `"${SC}" delete "JSON_SCADA_iec61131runtime"`
   ClearErrors
 
   ExecWait `"${SC}" stop "JSON_SCADA_modbusserver"`

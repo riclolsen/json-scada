@@ -88,9 +88,10 @@ When the user requests a durable behavior change, record it here or in the relev
 All protocol drivers, web UI, data processors, and tools. Contains its own child index covering 25+ components with individual AGENTS.md files:
 
 - [src/AdminUI/](src/AdminUI/AGENTS.md) — Vue.js web admin interface SPA
-- [src/mcp-json-scada-db/](src/mcp-json-scada-db/AGENTS.md) — MCP server for AI tooling (data, commands, configuration, operation, health/log diagnosis, displays, calculated and system tags, custom developments, CIM-EMS control)
+- [src/mcp-json-scada-db/](src/mcp-json-scada-db/AGENTS.md) — MCP server for AI tooling (data, commands, configuration, operation, health/log diagnosis, displays, calculated and system tags, custom developments, CIM-EMS control, soft-PLC projects)
 - [src/dnp3-go/](src/dnp3-go/AGENTS.md) — DNP3 client/server (Go, drop-in replacement; the services run it)
 - [src/modbus-go/](src/modbus-go/AGENTS.md) — SunSpec client and Modbus client/server (Go, drop-in replacement; the services run it)
+- [src/iec61131-go/](src/iec61131-go/AGENTS.md) — IEC 61131-3 soft-PLC driver (Go, nautilus engine)
 - [src/mqtt-sparkplug/](src/mqtt-sparkplug/AGENTS.md) — MQTT/Sparkplug B (Node.js)
 - [src/server_realtime_auth/](src/server_realtime_auth/AGENTS.md) — Realtime WebSocket server (Node.js)
 - [src/calculations/](src/calculations/AGENTS.md) — Calculations engine (Go)
@@ -153,6 +154,8 @@ Docker Compose setup for full JSON-SCADA demo stack.
 - `supervisord.conf` — Process manager config of the Docker image; its `[include]` must keep `/app/json-scada/conf/supervisor.d/*.ini`, where the AdminUI creates driver instance programs
 - `.idx/` — IDX development environment config
 - `.agents/skills/` — agent skills; `svg-scada` has an identical copy under `svg/.agents/skills/` (see [svg/AGENTS.md](svg/AGENTS.md))
+- `.agents/skills/iec61131-programming/SKILL.md` — soft-PLC programming and deployment workflow, also published through MCP. The [driver README](src/iec61131-go/README.md) owns the project format and runtime configuration.
+- `.agents/skills/json-scada-docker-ha/SKILL.md` — agent workflow for Docker configuration, three-node Swarm redundancy, and failover validation. Deployment commands and templates are owned by the [Docker image guide](docs/docker_image.md) and [configuration templates](conf-templates/AGENTS.md).
 - `.github/` — GitHub CI templates
 
 <!-- gortex:communities:start -->
