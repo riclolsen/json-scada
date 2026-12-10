@@ -20,7 +20,7 @@
   "author": "Ricardo Lastra Olsen",
   "license": "GPL-3.0-or-later",
   "dependencies": {
-    "mongodb": "^7.5.0",
+    "mongodb": "^7.8.0",
     "ws": "^8.18.0"
   },
   "devDependencies": {
