@@ -14,7 +14,7 @@
     "node": ">=18.0.0"
   },
   "dependencies": {
-    "mongodb": "^6.14.2",
+    "mongodb": "^7.8.0",
     "node-rtsp-stream": "^0.0.9",
     "onvif": "^0.8.0"
   }
