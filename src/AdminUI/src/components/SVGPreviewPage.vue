@@ -1,5 +1,5 @@
 <template>
-  <div ref="surface" class="preview-surface" inert></div>
+  <div ref="surface" class="preview-surface"></div>
 </template>
 
 <script setup>
@@ -18,9 +18,14 @@ function report(message) {
   if (!disposed) frame?.dispatchEvent(new CustomEvent('svg-preview-status', { detail: message }))
 }
 
+function onKeydown(event) {
+  if (event.key === 'Escape') frame?.dispatchEvent(new Event('svg-preview-close'))
+}
+
 function dispose() {
   if (disposed) return
   disposed = true
+  window.removeEventListener('keydown', onKeydown)
   engine?.dispose()
 }
 
@@ -28,6 +33,7 @@ onMounted(async () => {
   const snapshot = frame?.svgPreviewSnapshot
   if (!snapshot) return
   delete frame.svgPreviewSnapshot
+  window.addEventListener('keydown', onKeydown)
   window.addEventListener('pagehide', dispose, { once: true })
   try {
     const cfg = await loadViewersConfig()

@@ -183,7 +183,7 @@ export class SageEngine {
   // Evaluate a screen expression and return its value (for !EVAL). Returns
   // undefined on error. `el` is exposed as `thisobj`.
   evalValue(expr, el) {
-    if (this.editorPreview) return undefined
+    if (this.editorPreview) return this.previewScripts?.run(expr, el, true)
     try {
       const { names, args } = this.scriptScope(el)
       // eslint-disable-next-line no-new-func
@@ -195,7 +195,7 @@ export class SageEngine {
 
   // Run a screen script snippet (statements) with the compat API in scope.
   runScript(src, el) {
-    if (this.editorPreview) return
+    if (this.editorPreview) return this.previewScripts?.run(src, el)
     try {
       const { names, args } = this.scriptScope(el)
       // eslint-disable-next-line no-new-func
@@ -390,12 +390,22 @@ export class SageEngine {
     const width = this.container.clientWidth
     const height = this.container.clientHeight
     if (this.editorPreview) {
-      // Import a detached copy. Keep preview passive even for authored events.
+      // The guest VM has no access to browser globals or command transport.
+      const { createPreviewScripts } = await import('./previewScripts')
+      if (stale()) return
+      const scripts = await createPreviewScripts(this)
+      if (stale()) {
+        scripts.dispose()
+        return
+      }
+      this.previewScripts = scripts
       const svg = document.importNode(opts.previewSvg, true)
       svg.querySelectorAll('script,foreignObject,animate,animateMotion,animateTransform,set').forEach(el => el.remove())
       for (const el of [svg, ...svg.querySelectorAll('*')]) {
         for (const attr of [...el.attributes]) {
-          if (/^on/i.test(attr.localName)) el.removeAttributeNode(attr)
+          if (/^on/i.test(attr.localName) || (el.localName === 'a' && attr.localName === 'href')) {
+            el.removeAttributeNode(attr)
+          }
         }
       }
       this.container.replaceChildren(svg)
@@ -416,7 +426,13 @@ export class SageEngine {
     // scoped to this engine's SVG.
     window.ShowHideTranslate = (idorobj, xd, yd) => this.showHideTranslate(idorobj, xd, yd)
 
-    if (!this.editorPreview) await this.runEmbeddedScripts()
+    if (this.editorPreview) {
+      for (const script of opts.previewSvg.querySelectorAll('script')) {
+        if (script.hasAttribute('href') || script.hasAttributeNS('http://www.w3.org/1999/xlink', 'href')) continue
+        this.scanScriptRefs(script.textContent)
+        this.runScript(script.textContent, this.svgEl)
+      }
+    } else await this.runEmbeddedScripts()
     if (stale()) return
     this.parse()
     await this.refresh()
@@ -613,9 +629,10 @@ export class SageEngine {
       tagObj.parent = el
       if (tagObj.tag !== undefined) tagObj.tag = this.resolveCloneTag(el, tagObj.tag)
       if (this.editorPreview) {
-        const chart = tagObj.attr === 'set' && ['#arc', '#radar'].includes(tagObj.tag)
+        // Copied model labels pass through this same filter with the instance's clone map.
+        const previewSet = tagObj.attr === 'set' && ['#arc', '#radar', '#copy_xsac_from', '#exec', '#exec_once', '#exec_on_update'].includes(tagObj.tag)
         const plot = tagObj.attr === 'open' && Number(tagObj.istag) === 1
-        if (!chart && !plot && !['get', 'color', 'bar', 'opac', 'rotate', 'slider', 'text'].includes(tagObj.attr)) continue
+        if (!previewSet && !plot && !['script', 'tooltips', 'get', 'color', 'bar', 'opac', 'rotate', 'slider', 'text'].includes(tagObj.attr)) continue
       }
       switch (tagObj.attr) {
         case 'get':
@@ -691,7 +708,7 @@ export class SageEngine {
       // single analog reading: hovering it previews the point's trend chart
       // (not for a valueJson/valueString member: the trend would be the parent point's)
       const tag = tagObj.tag
-      if (!parseJsonRef(tag) && !parseStrRef(tag))
+      if (!this.editorPreview && !parseJsonRef(tag) && !parseStrRef(tag))
         this.preview.attach(
         el,
         () => {
@@ -720,7 +737,7 @@ export class SageEngine {
       entry.cattrib = ''
       entry.cattribval = ''
       const param = entry.param || ''
-      if (this.editorPreview && /^(attrib|script):/.test(param)) return
+      if (this.editorPreview && param.startsWith('attrib:')) return
       if (param.indexOf('attrib: ') === 0) {
         const arr = param.substr(8).split('=')
         if (arr.length > 1) {
@@ -898,6 +915,7 @@ export class SageEngine {
         const evt = it.evt
         const param = it.param || ''
         if (vegaEvts.includes(evt)) {
+          if (this.editorPreview) continue
           // first line of param = comma-separated point list, rest = the spec
           const nl = param.indexOf('\n')
           tagObj.vegaPoints = (nl >= 0 ? param.slice(0, nl) : '')
@@ -911,6 +929,7 @@ export class SageEngine {
           this.loadVegaChart(tagObj, el)
         } else if (mouseEvts.includes(evt) || evt === 'keydown') {
           el.addEventListener(evt, (event) => {
+            if (this.editorPreview) return this.previewScripts?.run(param, el, false, event)
             try {
               const { names, args } = this.scriptScope(event.currentTarget)
               // eslint-disable-next-line no-new-func
@@ -940,7 +959,16 @@ export class SageEngine {
         const model = this.svgEl.getElementById(id.trim())
         if (model) {
           const ml = this.getLabel(model)
-          if (ml) this.parseLabel(el, ml)
+          if (!ml) continue
+          // A draft may reference itself directly or through another model.
+          const active = (this.activeModels ??= new Set())
+          if (active.has(model)) continue
+          active.add(model)
+          try {
+            this.parseLabel(el, ml)
+          } finally {
+            active.delete(model)
+          }
         }
       }
       return
@@ -1026,6 +1054,7 @@ export class SageEngine {
   }
 
   wirePopup(el, tag) {
+    if (this.editorPreview) return
     if (el.blockPopup || el.pontoPopup !== undefined) return
     if (tag === undefined || String(tag).charAt(0) === '#') return
     // skip dummy/constant tags (legacy: pnt !== 99999 && pnt !== 0) — these are
@@ -1736,7 +1765,7 @@ export class SageEngine {
           break
         }
         // #exec_on_update: re-run the script every refresh
-        if (b.tag === '#exec_on_update' && b.src) {
+        if (!this.editorPreview && b.tag === '#exec_on_update' && b.src) {
           try {
             // eslint-disable-next-line no-new-func
             new Function('thisobj', 'SVGDoc', b.src)(el, this.svgEl)
@@ -1992,6 +2021,8 @@ export class SageEngine {
 
   // --- lifecycle -------------------------------------------------------------
   stop() {
+    this.previewScripts?.dispose()
+    this.previewScripts = null
     clearTimeout(this.refreshTimer)
     clearInterval(this.blinkTimer)
     clearInterval(this.pinnedTimer)

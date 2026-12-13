@@ -8,9 +8,11 @@
     "lint": "eslint . --fix"
   },
   "dependencies": {
+    "@jitl/quickjs-singlefile-browser-release-sync": "^0.32.0",
     "@mdi/font": "7.4.47",
     "@mdi/js": "^7.4.47",
     "core-js": "^3.51.0",
+    "quickjs-emscripten-core": "^0.32.0",
     "roboto-fontface": "*",
     "vega": "^6.4.2",
     "vega-lite": "^6.5.0",
