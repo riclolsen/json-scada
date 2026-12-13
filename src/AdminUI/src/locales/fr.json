@@ -1090,6 +1090,22 @@
         "ruleMin": "{n} ou plus"
       }
     },
+    "ldap": {
+      "enable": "Activer la connexion LDAP",
+      "warning": "Utilisez LDAPS avec vérification du certificat pour protéger les mots de passe.",
+      "verify": "Vérifier le certificat du serveur",
+      "base": "Base de recherche des utilisateurs",
+      "filter": "Filtre des utilisateurs",
+      "attribute": "Attribut",
+      "hours": "Durée maximale (heures)",
+      "defaultRole": "Rôle par défaut",
+      "groupBase": "Base de recherche des groupes",
+      "map": "Associer un groupe à un rôle",
+      "help": "Testez la connexion sans enregistrer. Saisissez un compte de l’annuaire pour vérifier son mot de passe et voir ses rôles.",
+      "test": "Tester la connexion",
+      "saved": "Enregistré. Applicable à la prochaine connexion par annuaire.",
+      "connected": "Connexion réussie"
+    },
     "systemSettings": {
       "servicesTab": "Services",
       "dataTab": "Projet et données",

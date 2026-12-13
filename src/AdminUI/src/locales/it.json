@@ -1090,6 +1090,22 @@
         "ruleMin": "{n} o più"
       }
     },
+    "ldap": {
+      "enable": "Abilita accesso LDAP",
+      "warning": "Usa LDAPS con verifica del certificato per proteggere le password.",
+      "verify": "Verifica certificato del server",
+      "base": "Base di ricerca utenti",
+      "filter": "Filtro utenti",
+      "attribute": "Attributo",
+      "hours": "Limite sessione (ore)",
+      "defaultRole": "Ruolo predefinito",
+      "groupBase": "Base di ricerca gruppi",
+      "map": "Associa gruppo a ruolo",
+      "help": "Prova la connessione senza salvare. Inserisci un account della directory per verificare la password e vedere i ruoli.",
+      "test": "Prova connessione",
+      "saved": "Salvato. Attivo dal prossimo accesso tramite directory.",
+      "connected": "Connessione riuscita"
+    },
     "systemSettings": {
       "servicesTab": "Servizi",
       "dataTab": "Progetto e dati",

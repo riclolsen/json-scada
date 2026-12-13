@@ -1090,6 +1090,22 @@
         "ruleMin": "{n} or more"
       }
     },
+    "ldap": {
+      "enable": "Enable LDAP sign-in",
+      "warning": "Use LDAPS with certificate verification to protect passwords.",
+      "verify": "Verify server certificate",
+      "base": "User search base",
+      "filter": "User search filter",
+      "attribute": "Attribute",
+      "hours": "Session limit (hours)",
+      "defaultRole": "Default role",
+      "groupBase": "Group search base",
+      "map": "Map group to role",
+      "help": "Test the connection without saving. Optionally enter a directory account to verify its password and see mapped roles.",
+      "test": "Test connection",
+      "saved": "Saved. Changes apply at the next directory sign-in.",
+      "connected": "Connection successful"
+    },
     "systemSettings": {
       "servicesTab": "Services",
       "dataTab": "Project and data",

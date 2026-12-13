@@ -423,7 +423,7 @@ To each user can be attributed a set of roles. Each right in each user role are 
 
 #### Access control notes
 
-- The session token only identifies the user. Rights are read from the database (cached for 10 seconds, immediately refreshed after a change of users or roles made through this server, and always fresh for commands and admin routes): a deleted user is refused and a role change applies without waiting for the token to expire. A sign-out revokes the token (also a kept copy, see the _revokedTokens_ collection) and a password change or a new user name ends all the other sessions of the user. While the database is unavailable, recently cached rights are still used (up to 1 minute for commands and admin routes, 10 minutes otherwise), then requests are answered as unavailable; sign-outs made meanwhile are stored when the database is back. Sessions last the largest _maxSessionDays_ of the user's roles, at least one hour; LDAP users at most _JS_LDAP_MAX_SESSION_HOURS_ (the directory is consulted only at sign-in).
+- The session token only identifies the user. Rights are read from the database (cached for 10 seconds, immediately refreshed after a change of users or roles made through this server, and always fresh for commands and admin routes): a deleted user is refused and a role change applies without waiting for the token to expire. A sign-out revokes the token (also a kept copy, see the _revokedTokens_ collection) and a password change or a new user name ends all the other sessions of the user. While the database is unavailable, recently cached rights are still used (up to 1 minute for commands and admin routes, 10 minutes otherwise), then requests are answered as unavailable; sign-outs made meanwhile are stored when the database is back. Sessions last the largest _maxSessionDays_ of the user's roles, at least one hour; LDAP users at most the configured LDAP session limit (the directory is consulted only at sign-in).
 - Passwords set through this server (user creation/update, password change) need at least 8 characters. Hashes made with a lower bcrypt cost by older versions are upgraded at the next successful sign-in.
 - No change through this server can leave the installation without a user holding an _isAdmin_ role (role update, role removal from a user, user deletion), and the `admin` user can be neither renamed nor deleted.
 - The client cookie _json-scada-user_ carries the user's flags and _displayList_; when the list would not fit in a cookie it is left out (`rights.displayListTruncated: true`) and clients read it from `GET /Invoke/auth/userDisplays` (`{ "displayList": [] }`, an empty list means all displays).
@@ -445,7 +445,16 @@ To each user can be attributed a set of roles. Each right in each user role are 
 
 #### LDAP Authentication Configuration
 
-LDAP can be configured by editing the file ./app/config/auth.config.js or by setting the following environment variables. The environment variables have precedence over the configuration file.
+Open **Admin → System → LDAP / AD** with a local administrator account.
+
+1. Enter the LDAPS URL, bind DN and password of a read-only search account, and the user search base. Leave both bind fields empty for anonymous search. The LDAP and AD buttons set the username attribute and filter to use `uid` or `sAMAccountName`.
+2. Choose an existing default role. Map group DNs to additional roles as needed. Group names are matched case-insensitively against `memberOf`. If the directory returns no memberships, the server searches the group base (the user base when empty) for `member` or `uniqueMember`.
+3. Use **Test connection** before enabling sign-in. Leave both test fields empty to check the service bind and search base. Enter a directory username and password to check the user search, password and resulting roles. Tests work while disabled and never save settings, synchronize users or start a session.
+4. Enable LDAP sign-in and **Save**. Changes apply on the next directory sign-in across nodes without a restart. Disabling LDAP leaves existing sessions valid until they end. Keep a local administrator account available.
+
+The saved `systemSettings` document with key `ldap` overrides the corresponding startup settings. Without that document, the following environment variables take precedence over `app/config/auth.config.js`. Advanced TLS settings such as CA and client certificates remain on the server.
+
+A blank password keeps the current bind password for the same URL, bind DN and certificate verification setting. Clear both bind fields to remove it. An inherited startup password stays in the deployment configuration. A password entered and saved here is stored in MongoDB in recoverable form. Restrict access to the database and backups. The UI never receives the stored password.
 
 Notes on how the login name is used:
 

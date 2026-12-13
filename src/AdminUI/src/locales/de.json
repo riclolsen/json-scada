@@ -1090,6 +1090,22 @@
         "ruleMin": "{n} oder mehr"
       }
     },
+    "ldap": {
+      "enable": "LDAP-Anmeldung aktivieren",
+      "warning": "Zum Schutz der Passwörter LDAPS mit Zertifikatsprüfung verwenden.",
+      "verify": "Serverzertifikat prüfen",
+      "base": "Suchbasis für Benutzer",
+      "filter": "Benutzerfilter",
+      "attribute": "Attribut",
+      "hours": "Sitzungsdauer (Stunden)",
+      "defaultRole": "Standardrolle",
+      "groupBase": "Suchbasis für Gruppen",
+      "map": "Gruppe einer Rolle zuordnen",
+      "help": "Verbindung ohne Speichern testen. Optional ein Verzeichniskonto eingeben, um Passwort und Rollen zu prüfen.",
+      "test": "Verbindung testen",
+      "saved": "Gespeichert. Gilt ab der nächsten Verzeichnisanmeldung.",
+      "connected": "Verbindung erfolgreich"
+    },
     "systemSettings": {
       "servicesTab": "Dienste",
       "dataTab": "Projekt und Daten",

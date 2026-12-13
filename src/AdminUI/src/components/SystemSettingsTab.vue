@@ -19,6 +19,9 @@
       <v-tab id="sys-integrations" value="integrations" aria-controls="panel-integrations" prepend-icon="mdi-puzzle-outline">
         {{ $t('admin.systemSettings.integrationsTab') }}
       </v-tab>
+      <v-tab id="sys-ldap" value="ldap" aria-controls="panel-ldap" prepend-icon="mdi-account-key-outline">
+        LDAP / AD
+      </v-tab>
     </v-tabs>
 
     <v-tabs-window v-model="section">
@@ -278,6 +281,9 @@
           <CimEmsServiceCard :active="active && section === 'integrations'" />
         </div>
       </v-tabs-window-item>
+      <v-tabs-window-item id="panel-ldap" value="ldap" role="tabpanel" aria-labelledby="sys-ldap">
+        <LdapSettingsCard />
+      </v-tabs-window-item>
     </v-tabs-window>
 
     <!-- confirm a restart -->
@@ -347,6 +353,7 @@
   import { ref, computed, onMounted } from 'vue'
   import { useI18n } from 'vue-i18n'
   import AdminSummary from './AdminSummary.vue'
+  import LdapSettingsCard from './LdapSettingsCard.vue'
   import McpServerCard from './McpServerCard.vue'
   import CimEmsServiceCard from './CimEmsServiceCard.vue'
   import { postJson, fileStamp } from '../lib/adminList'

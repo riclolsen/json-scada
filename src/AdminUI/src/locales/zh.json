@@ -1090,6 +1090,22 @@
         "ruleMin": "{n} 或更多"
       }
     },
+    "ldap": {
+      "enable": "启用 LDAP 登录",
+      "warning": "请使用 LDAPS 并验证证书以保护密码。",
+      "verify": "验证服务器证书",
+      "base": "用户搜索基准",
+      "filter": "用户搜索过滤器",
+      "attribute": "属性",
+      "hours": "会话时限（小时）",
+      "defaultRole": "默认角色",
+      "groupBase": "组搜索基准",
+      "map": "将组映射到角色",
+      "help": "测试连接不会保存设置。可输入目录账户以验证密码并查看映射的角色。",
+      "test": "测试连接",
+      "saved": "已保存。下次通过目录登录时生效。",
+      "connected": "连接成功"
+    },
     "systemSettings": {
       "servicesTab": "服务",
       "dataTab": "项目与数据",

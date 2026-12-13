@@ -1090,6 +1090,22 @@
         "ruleMin": "{n} ou mais"
       }
     },
+    "ldap": {
+      "enable": "Ativar login LDAP",
+      "warning": "Use LDAPS com verificação de certificado para proteger as senhas.",
+      "verify": "Verificar certificado do servidor",
+      "base": "Base de pesquisa de usuários",
+      "filter": "Filtro de usuários",
+      "attribute": "Atributo",
+      "hours": "Limite da sessão (horas)",
+      "defaultRole": "Função padrão",
+      "groupBase": "Base de pesquisa de grupos",
+      "map": "Associar grupo a função",
+      "help": "Teste a conexão sem salvar. Informe uma conta do diretório para verificar a senha e ver as funções atribuídas.",
+      "test": "Testar conexão",
+      "saved": "Salvo. As alterações valem no próximo login pelo diretório.",
+      "connected": "Conexão bem-sucedida"
+    },
     "systemSettings": {
       "servicesTab": "Serviços",
       "dataTab": "Projeto e dados",

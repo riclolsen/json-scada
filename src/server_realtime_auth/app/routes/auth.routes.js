@@ -272,6 +272,21 @@ module.exports = function (app, accessPoint) {
     [authJwt.isAdmin],
     processController.syncDriverServices
   )
+  app.post(
+    accessPoint + 'auth/getLdapSettings',
+    [authJwt.isAdmin],
+    controller.getLdapSettings
+  )
+  app.post(
+    accessPoint + 'auth/testLdapSettings',
+    [authJwt.isAdmin],
+    controller.testLdapSettings
+  )
+  app.post(
+    accessPoint + 'auth/updateLdapSettings',
+    [authJwt.isAdmin],
+    controller.updateLdapSettings
+  )
   app.use(
     accessPoint + 'auth/getMcpServer',
     [authJwt.isAdmin],
