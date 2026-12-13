@@ -2250,6 +2250,7 @@ function issueSession(req, res, user) {
     email: user.email,
     isLDAPUser: user.isLDAPUser,
     roles: authorities,
+    previousLoginAt: user.previousLoginAt || null,
     rights: clientRights,
   }
   // browsers drop cookies over ~4 KB: a long display list is left out and the
@@ -2381,6 +2382,16 @@ exports.signin = async (req, res) => {
       user = await User.findById(user._id).populate('roles', '-__v').exec()
     }
 
+    // Rotate the two successful sign-ins atomically, including concurrent
+    // sessions on different nodes. A password change only renews the token.
+    const login = await User.findByIdAndUpdate(
+      user._id,
+      [{ $set: { previousLoginAt: { $ifNull: ['$lastLoginAt', null] }, lastLoginAt: '$$NOW' } }],
+      { updatePipeline: true, returnDocument: 'after' }
+    ).select('previousLoginAt').lean().exec()
+    if (!login) return failed()
+    user.previousLoginAt = login.previousLoginAt
+
     // register user action (the user name of the account, not of the request)
     registerUserAction(req, 'signin', { username: user.username, noBody: true })
 
@@ -2483,8 +2494,9 @@ exports.changePassword = async (req, res) => {
     user = await User.findOneAndUpdate(
       { _id: user._id, password: user.password },
       { $set: { password: newHash }, $inc: { tokenVersion: 1 } },
-      { new: true }
+      { returnDocument: 'after' }
     )
+      .select('+previousLoginAt')
       .read('primary')
       .populate({ path: 'roles', select: '-__v', options: { readPreference: 'primary' } })
       .exec()

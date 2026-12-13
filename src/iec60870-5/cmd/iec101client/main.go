@@ -24,6 +24,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"sync"
@@ -107,21 +108,14 @@ func (h *cliHandler) decode(pack *asdu.ASDU) error {
 		}
 		h.c.engConn.Sec.Restarted(int(pack.CommonAddr), fmt.Sprint(coi), detail, iecsec.PackFields(pack))
 	}
-	for _, sel := range res.Selects {
-		if exec := h.c.engConn.TakeSelected(sel); exec != nil {
-			cli := h.c.client()
-			if cli == nil {
-				continue
-			}
-			coa := asdu.CauseOfTransmission{Cause: asdu.Activation}
-			if err := conv.SendCommand(cli, coa, asdu.CommonAddr(sel.Ca), exec); err != nil {
-				jslog.Log(jslog.LevelBasic, "%s - Error sending execute after select: %s", h.c.cfg.Name, err.Error())
-			} else {
-				jslog.Log(jslog.LevelDetailed, "%s - Sending command execute after select confirmed, Object Address %d",
-					h.c.cfg.Name, sel.Ioa)
-			}
+	// SBO: send the stored execute twin when the select is confirmed
+	h.e.ChaseSelects(h.c.engConn, res, func(exec *conv.InfoObject, ca int) error {
+		cli := h.c.client()
+		if cli == nil {
+			return errors.New("not connected")
 		}
-	}
+		return conv.SendCommand(cli, asdu.CauseOfTransmission{Cause: asdu.Activation}, asdu.CommonAddr(ca), exec)
+	})
 	return nil
 }
 
@@ -172,7 +166,7 @@ func startClient(c *conn101, e *cliapp.Engine) error {
 	})
 	cli.SetConnectionLostHandler(func(cl *cs101.Client, err error) {
 		jslog.Log(jslog.LevelBasic, "%s - Connection lost: %v", c.cfg.Name, err)
-		c.engConn.ClearSelected()
+		c.engConn.ConnectionLost()
 		go e.InvalidateConnPoints(int(c.cfg.ProtocolConnectionNumber))
 	})
 	cli.SetConnectErrorHandler(func(cl *cs101.Client, err error) {

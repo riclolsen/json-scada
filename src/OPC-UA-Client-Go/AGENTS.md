@@ -17,17 +17,19 @@ C# driver (`src/OPC-UA-Client`, removed from the repository): same `protocolDriv
 
 ## Local Contracts
 
-- **Language:** Go 1.26, module `opcua-client`, flat `package main`
-- **Library:** `github.com/gopcua/opcua` v0.9.1 (MIT, pure Go), replaced in `go.mod` by the
+- **Language:** Go 1.26, module `opcua-client`, flat driver `package main` plus the benchmark command
+- **Library:** `github.com/gopcua/opcua` v0.9.4 (MIT, pure Go), replaced in `go.mod` by the
   `github.com/riclolsen/opcua` fork at a pinned commit of its `main` (the gopcua module path is
   kept, so imports do not change): it adds the `secevent` package, `opcua.SecurityEventHandler`,
   `Client.RemoteMAC` and stricter secure channel checks. **Pin the commit**, the API is pre-v1;
   bump it with `go mod edit -replace github.com/gopcua/opcua=github.com/riclolsen/opcua@<commit>`
-  and `go mod tidy`, and keep `LibraryVersion` (`config.go`) naming it. Plus `software.sslmate.com/src/go-pkcs12` for `.pfx` files, and the local
+  and `go mod tidy`. Keep the `require` version and `LibraryVersion` (`config.go`) aligned with
+  the upstream release contained in the pinned commit. Plus `software.sslmate.com/src/go-pkcs12` for `.pfx` files, and the local
   `src/go-common` module (a `replace` in `go.mod`, so the driver builds only inside the repository).
 - **Binary:** `opcua-client(.exe)` — the name the platform service files and the process manager
   use; do not rename it.
 - **Files** (one per C# file where possible, to keep them diffable):
+  - `cmd/opcualoadgen` — loopback OPC UA variable simulator and HTTP rate control for the [realtime benchmark](../benchmark/README.md)
   - `main.go` — startup, instance and connection loading, tag preload (← `Program.cs`)
   - `startup.go` — banner, command line and configuration-file policy
   - `config.go` — the connection document and its runtime state (← `Common_srv_cli.cs`)
@@ -63,7 +65,7 @@ C# driver (`src/OPC-UA-Client`, removed from the repository): same `protocolDriv
 ## Work Guidance
 
 - Behaviour of the former C# driver is the specification; its quirks are reproduced on purpose
-  and marked `parity:` in comments. Intentional differences are numbered (D1 to D39) and listed in
+  and marked `parity:` in comments. Intentional differences are numbered (D1 to D42) and listed in
   `DEVIATIONS.md`, each marked `deviation Dn` at its code site — add to that list
   rather than silently diverging.
 - Keep `README.md` true. It states behaviour to users (defaults, `cancelReason` values, the topic
@@ -85,7 +87,8 @@ C# driver (`src/OPC-UA-Client`, removed from the repository): same `protocolDriv
   synchronously and a slow reader stalls the client. `StateChangedFunc` may only log and
   notify the `identifySignal`, which never blocks.
 - `ua.StatusCode` has no `IsGood`; use `statusIsGood` (severity bits 30-31).
-- The notification pump must never block — it only converts and enqueues.
+- The notification pump starts before monitored item creation and never waits for the MongoDB writer. Each subscription carries up to 10,000 data items plus the heartbeat. Its first valid value per handle bypasses the 50,000-entry queue threshold. Subsequent notifications still count toward overflow and flood limits.
+- Stream projected tag documents during preload. Use the preloaded BSON `_id` for indexed value writes, retaining the connection, verbatim object address and supervised origin in the filter. Newly discovered nodes continue to use the source filter until preloaded.
 - Everything a session starts (the pumps) runs on the session context created in `connectionLoop`
   and ends with it; never start per-session goroutines on the process context.
 - Discovery that does not complete is never published (D18, D27): return an error and let
@@ -138,8 +141,6 @@ The in-process gopcua server is not a full OPC UA server. It does **not**:
   `ObjectsFolder` cannot reach them — tests browse the namespace's own Objects node instead;
 - implement the `Call` service (`MethodService.Call` returns `BadServiceUnsupported`), so the
   method command path can only be verified against real equipment;
-- synthesize inverse hierarchical references — the test tree adds them explicitly;
-- allocate unique subscription ids across sessions (`len(subs)+1`), which can make a second
-  subscription fail with `BadSubscriptionIDInvalid` when reusing a long-lived server process.
+- synthesize inverse hierarchical references — the test tree adds them explicitly.
 
 None of these are driver defects; do not "fix" the driver to work around them.

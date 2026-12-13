@@ -27,6 +27,7 @@ import (
 	"crypto/tls"
 	"fmt"
 	"os"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -137,17 +138,9 @@ func (h *cliHandler) ASDUHandler(cn asdu.Connect, pack *asdu.ASDU, _ *cs104.Serv
 	h.e.EnqueueAcks(res.Acks)
 	h.c.engConn.Sec.Answer(pack)
 	// SBO: send the stored execute twin when the select is confirmed
-	for _, sel := range res.Selects {
-		if exec := h.c.engConn.TakeSelected(sel); exec != nil {
-			coa := asdu.CauseOfTransmission{Cause: asdu.Activation}
-			if err := conv.SendCommand(cn, coa, asdu.CommonAddr(sel.Ca), exec); err != nil {
-				jslog.Log(jslog.LevelBasic, "%s - Error sending execute after select: %s", h.c.cfg.Name, err.Error())
-			} else {
-				jslog.Log(jslog.LevelDetailed, "%s - Sending command execute after select confirmed, Object Address %d",
-					h.c.cfg.Name, sel.Ioa)
-			}
-		}
-	}
+	h.e.ChaseSelects(h.c.engConn, res, func(exec *conv.InfoObject, ca int) error {
+		return conv.SendCommand(cn, asdu.CauseOfTransmission{Cause: asdu.Activation}, asdu.CommonAddr(ca), exec)
+	})
 	return nil
 }
 
@@ -200,7 +193,7 @@ func startClient(c *conn104, e *cliapp.Engine) error {
 	cli.SetConnectionLostHandler(func(cl *cs104.Client) {
 		c.connecting.Store(false)
 		wasConnected := c.connected.Swap(false)
-		c.engConn.ClearSelected()
+		c.engConn.ConnectionLost()
 		jslog.Log(jslog.LevelBasic, "%s", c.cfg.Name+" - Connection closed")
 		if wasConnected {
 			go e.InvalidateConnPoints(int(c.cfg.ProtocolConnectionNumber))
@@ -360,6 +353,17 @@ func main() {
 	}
 
 	engine := cliapp.New(cfg, protocolDriverName, instanceNumber, redundancy.Active)
+	// EXPERIMENTAL: append-only source data queue (needs cs_data_processor-go
+	// with JS_CSDATAPROC_SOURCE_QUEUE=1)
+	if n, err := strconv.Atoi(os.Getenv("JS_IEC104_MONGO_WRITERS")); err == nil && n > 1 {
+		engine.SetMongoWriters(n)
+		jslog.Log(jslog.LevelBasic, "MongoDB writers: %d in parallel, sharded by point", n)
+	}
+	switch v := strings.ToLower(os.Getenv("JS_IEC104_SOURCE_DATA_QUEUE")); v {
+	case "1", "true":
+		engine.EnableSourceQueue()
+		jslog.Log(jslog.LevelBasic, "Source data queue: ENABLED (experimental)")
+	}
 	// security events: one writer for the process, one reporter per connection
 	secWriter := jssecevents.NewWriter(0)
 	go secWriter.Run(context.Background(), cfg)

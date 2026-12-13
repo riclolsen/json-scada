@@ -142,7 +142,7 @@ Every driver reports unexpected or suspicious conditions to the `secEvents`
 collection (see `docs/schema.md`, listed by the Security Events viewer of the
 Admin UI), from two sources:
 
-- `source: "library"`: go-iecp5's `secevent` channel (v0.5.0). The library
+- `source: "library"`: go-iecp5's `secevent` channel (v0.5.1). The library
   checks every frame and ASDU: unexpected connections, TLS handshakes and
   certificates, sequence numbers (I-frame N(S)/N(R) duplicates, gaps and
   regressions, the 101/103 FCB repeat), malformed APCI/ASDU/FT1.2 frames and
@@ -226,7 +226,7 @@ connection keeps its previous key.
 | `access.unknown_type` | A request of a type the server does not serve. |
 | `file.upload` | A file transfer request (the servers serve no files). |
 | `cmd.object_unknown` | A command to an object without a mapped point. |
-| `cmd.rejected` | A command refused: commands disabled for the connection, the test bit set, an invalid value, an unexpected select, a qualifier mismatch, a database error. |
+| `cmd.rejected` | A command refused: commands disabled for the connection, the test bit set, an invalid value, an unexpected select, a qualifier mismatch, a cause other than activation or deactivation, a database error. |
 | `cmd.execute_without_select` | An execute without a valid select on a select-before-operate point. |
 | `cmd.stale_timetag` | A time-tagged command outside the 20 s window (a replayed command, or clocks out of step). |
 | `cmd.unnecessary` | An ON/OFF (C_SC/C_DC) command to the state the point already was in. Checked in the background; the command is still forwarded. |
@@ -256,8 +256,25 @@ Replicated intentionally from the C# drivers:
   on the server side (on the server, a command time more than 20 s in the
   future is rejected too).
 - Counter re-initialization offsets on (re)connect (`giInterval-3`/`-2`, etc.).
+- Normalized values are read as a fraction (raw value / 32768, -1 to 1) but
+  written raw (the int16, -32768 to 32767) by the servers and in client
+  setpoint commands. Passing a normalized value from a client to a server or
+  a normalized setpoint through therefore needs `kconv1` = 32768 on the
+  writing side.
 
 Deliberately different from the C# drivers:
+
+- The clients' acquisition buffer (10,000 values) does not discard when full:
+  the protocol handler waits for room, which slows the outstation through the
+  link's flow control (the IEC 104 `k` window, the 101/103 polling), so an
+  interrogation larger than the buffer arrives whole. Only when the buffer
+  stays full for 10 s (MongoDB stalled; below the default IEC 104 `t1` of
+  15 s, so the link stays up) are values discarded, at once from then on,
+  until the writer frees room. The log shows `Data buffer full for 10s
+  (MongoDB not keeping up): discarding values` and, on recovery, `Data
+  buffer has room again: N values were discarded` (basic level). The C#
+  drivers discarded every value beyond the buffer, logged only at detailed
+  level.
 
 - Every connection publishes `stats.isConnected` for the data processor's
   communication status tags: the 101/103 clients with the link-layer state
@@ -279,9 +296,10 @@ Deliberately different from the C# drivers:
   object address and type on the same `protocolDestinations` entry; the
   activation confirmation is sent only after every check passed and the
   command was queued (a rejected command gets one negative confirmation). A
-  select is held per connection for the master link that sent it, expires
-  after 30 s and is consumed by the execute (the C# drivers used one
-  process-wide slot).
+  select is held per connection for the master link that sent it, with its
+  command type and value, expires after 30 s and is consumed by the execute;
+  an execute of another type or value is refused (the C# drivers used one
+  process-wide slot and did not compare the value).
 - `commandsEnabled: false` on a server refuses every process command and
   parameter with a negative confirmation (not only the automatic mapping of
   command destinations), and so does one with the test bit set (nothing is
@@ -292,10 +310,41 @@ Deliberately different from the C# drivers:
   CAs) takes every point of the connection. An interrogation of a common
   address no tag is mapped to gets a negative mirror with cause 46 (unknown
   common address).
+- A server answers a process command or parameter with cause deactivation
+  (8) with a deactivation confirmation, positive when it cancelled a select
+  held by that master and negative otherwise (a command already queued cannot
+  be cancelled); nothing is forwarded. Any cause other than activation or
+  deactivation is refused with cause 45 (unknown cause of transmission) and a
+  `cmd.rejected` security event. The C# drivers handled every cause as an
+  activation.
 - The 101/104 clients execute the stored select-before-operate twin once, on a
-  positive select confirmation that matches its common address, object address
-  and type within 30 s of the select; the pending execute is dropped when the
-  connection is lost.
+  positive select confirmation that matches its common address, object
+  address, type and value within 30 s of the select, for every command type
+  that has a select (single, double, regulating step and the normalized,
+  scaled and floating setpoints, with or without time tag). One select is
+  pending per connection at a time: another select-before-operate command
+  arriving meanwhile is not sent and gets `cancelReason: "select pending"`.
+  The pending execute is dropped on a negative select confirmation, when the
+  connection is lost or when the select cannot be sent.
+- Client command acknowledgement (`ack`, `ackTimeTag` in `commandsQueue`):
+  each command sent is remembered with its `_id` until its confirmation (and,
+  once positively confirmed, its activation termination) arrives, for at most
+  2 minutes. A confirmation is recorded on the oldest open command of the same
+  connection, common address, object address and type (any type on IEC 103),
+  so a command not sent, cancelled or already confirmed never takes it; one
+  that matches no open command is logged (`Confirmation of CA .. OA .. TI ..
+  matches no command sent, ignored`) and dropped. A termination without a
+  previous confirmation decides like a confirmation. A positive select
+  confirmation is not an acknowledgement: the execute's confirmation is
+  recorded; a negative select confirmation, or an execute that could not be
+  sent, writes `ack: false`. Open commands are forgotten when the connection
+  is lost. A failed ack write is kept and written again after the database
+  reconnection. The C# drivers wrote every confirmation on the newest command
+  of the connection and object address.
+- On a redundant pair, a client that is demoted to standby discards the values
+  still buffered for MongoDB (`Standby: discarding N buffered values`) and does
+  not mark its points invalid when it closes its links: the new active node
+  owns them.
 - The servers wait for room when a link's send buffer is full instead of
   dropping the ASDU, so a large interrogation or a burst of spontaneous data
   arrives complete. A link that has accepted nothing for 10 s (a 104 standby
@@ -312,7 +361,10 @@ Deliberately different from the C# drivers:
   next one, so bursts are still batched (up to 5000 per write). The database is
   pinged only after 5 s without traffic; a failed write also forces a reconnect,
   and the batch is written again after it. A tag that `autoCreateTags` could not
-  insert is tried again on the next value for its address.
+  insert is tried again on the next value for its address. Several values of
+  the same point in one batch are written in successive bulk writes (each
+  updates a point at most once), as an unordered bulk write does not guarantee
+  the order of its operations.
   The per-batch `MongoDB - Bulk write N` line is logged at detailed level (2),
   since batches are now as small as one value.
 

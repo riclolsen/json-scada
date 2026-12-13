@@ -23,7 +23,8 @@ module.exports = {
   VERSION: '0.1.0',
   IP_BIND: '0.0.0.0', // IP address for binding to listen UDP messages
   UDP_PORT: 12345, // UDP port to receive packets
+  UDP_RECV_BUFFER: 8388608, // requested socket receive buffer in bytes; Linux caps it at net.core.rmem_max
   MAX_QUEUE: 5000, // max size for the queue of messages, messages will be discarded after limit exceeded
-  MAX_MSG_SEQ: 50, // max messages in sequence to be accumulated for a bulk write
+  MAX_MSG_SEQ: 500, // max packets journaled and applied per write cycle
   INTERVAL_AFTER_WRITE: 100, // ms of interval to be respected after a bulk write or empty queue
 }

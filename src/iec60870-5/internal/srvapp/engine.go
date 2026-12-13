@@ -119,6 +119,8 @@ type Conn struct {
 	selMu   sync.Mutex
 	selLink asdu.Connect // link (session) that selected
 	selKey  float64      // _id of the selected point, 0 when none
+	selType asdu.TypeID  // command type of the select
+	selVal  float64      // command value of the select (as received)
 	selAt   time.Time
 }
 

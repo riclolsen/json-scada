@@ -44,7 +44,7 @@
       </v-card>
     </v-dialog>
 
-    <v-main class="flex-grow-1" style="overflow-y: auto; scrollbar-width: none; -ms-overflow-style: none">
+    <v-main class="flex-grow-1" style="min-width: 0">
       <router-view></router-view>
     </v-main>
   </v-app>
@@ -55,17 +55,18 @@ import { ref, watch, provide, onMounted, computed } from 'vue'
 import { useTheme } from 'vuetify'
 import { useI18n } from 'vue-i18n'
 import { useRouter, useRoute } from 'vue-router'
-import { STORAGE_KEY, getStoredLocale } from './i18n'
-import { getUserSetting, setUserSetting } from './lib/viewerHelpers'
+import { STORAGE_KEY, getStoredLocale, ensureLocale } from './i18n'
+import { getUserObj, getUserSetting, setUserSetting } from './lib/viewerHelpers'
 import AppSidebar from './components/AppSidebar.vue'
 
 const THEME_STORAGE_KEY = 'user-theme'
 
-const version = ref('v0.74-alpha')
+const version = ref('v0.75-alpha')
 const router = useRouter()
 const route = useRoute()
 const vuetifyTheme = useTheme()
-const { locale, t } = useI18n()
+const i18n = useI18n()
+const { locale, t } = i18n
 
 // theme and language are kept per user (see getUserSetting)
 const getStoredTheme = () => getUserSetting(THEME_STORAGE_KEY) || 'dark'
@@ -91,6 +92,8 @@ const pageTitle = computed(() => {
     '/alarms-viewer': 'dashboard.alarmsViewer',
     '/tabular-viewer': 'dashboard.tabularViewer',
     '/events-viewer': 'dashboard.eventsViewer',
+    '/sec-events-viewer': 'dashboard.secEventsViewer',
+    '/plc-programs': 'dashboard.plcPrograms',
     '/trend-viewer': 'trendViewer.title',
     '/log-viewer': 'dashboard.logViewer',
     '/about': 'dashboard.about',
@@ -115,6 +118,7 @@ watch(
 
 const currentLocale = ref(locale.value)
 const loggedInUser = ref('')
+provide('loggedInUser', loggedInUser)
 // a user who signs in gets their own theme and language back
 watch(loggedInUser, (name) => {
   if (!name) return
@@ -139,13 +143,7 @@ const errorMessage = ref('')
 const liveRights = ref(null)
 const userRights = computed(() => {
   if (!loggedInUser.value) return {}
-  let rights
-  try {
-    const ck = parseCookie(document.cookie)
-    rights = JSON.parse(ck['json-scada-user'] || '{}')?.rights || {}
-  } catch (e) {
-    rights = {}
-  }
+  const rights = getUserObj()?.rights || {}
   return liveRights.value ? { ...rights, ...liveRights.value } : rights
 })
 const isAdmin = computed(() => !!userRights.value.isAdmin)
@@ -168,7 +166,7 @@ const availableLocales = [
 
 onMounted(() => {
   vuetifyTheme.global.name.value = theme.value
-  checkLogin()
+  router.isReady().then(checkLogin)
   setInterval(checkLogin, 15000)
 })
 
@@ -179,16 +177,15 @@ const toggleTheme = () => {
 }
 
 const setLoggedInUser = (username) => {
+  sessionRevision++
   liveRights.value = null // the new sign-in cookie is current
-  loggedInUser.value = username
-  let ck = parseCookie(document.cookie)
-  if ('json-scada-user' in ck) {
-    ck = JSON.parse(ck['json-scada-user'])
-    if ('isLDAPUser' in ck) isLDAPUser.value = ck.isLDAPUser
-  }
+  const account = getUserObj()
+  loggedInUser.value = account?.username || username
+  isLDAPUser.value = !!account?.isLDAPUser
 }
 
 const logout = () => {
+  sessionRevision++
   liveRights.value = null
   loggedInUser.value = null
   fetch('/Invoke/auth/signout', {
@@ -237,10 +234,7 @@ const changePwd = () => {
     return
   }
 
-  let ck = parseCookie(document.cookie)
-  if ('json-scada-user' in ck) {
-    ck = JSON.parse(ck['json-scada-user'])
-  }
+  const ck = getUserObj() || {}
 
   fetch('/Invoke/auth/changePassword', {
     method: 'post',
@@ -275,16 +269,23 @@ const changePwd = () => {
     })
 }
 
-watch(currentLocale, (newLocale) => {
-  locale.value = newLocale
-  setUserSetting(STORAGE_KEY, newLocale, { alsoShared: true })
+watch(currentLocale, async (newLocale) => {
+  try {
+    await ensureLocale(i18n, newLocale)
+    if (newLocale !== currentLocale.value) return
+    locale.value = newLocale
+    document.documentElement.lang = newLocale
+    setUserSetting(STORAGE_KEY, newLocale, { alsoShared: true })
+  } catch (error) {
+    console.error(error)
+    if (currentLocale.value === newLocale) currentLocale.value = locale.value
+  }
 })
 
+let sessionRevision = 0
 function checkLogin() {
-  let ck = parseCookie(document.cookie)
-  if ('json-scada-user' in ck) {
-    ck = JSON.parse(ck['json-scada-user'])
-  }
+  const revision = ++sessionRevision
+  const ck = getUserObj() || {}
 
   fetch('/Invoke/test/user', {
     headers: {
@@ -295,18 +296,21 @@ function checkLogin() {
   })
     .then((resp) => resp.json())
     .then((data) => {
+      if (revision !== sessionRevision) return
       if ('ok' in data && data.ok) {
         if (loggedInUser.value !== ck.username)
           loggedInUser.value = ck.username
         // current rights (older servers answer none: the cookie's are kept)
         if (data.rights && typeof data.rights === 'object')
           liveRights.value = data.rights
-        // console.log('User is logged in')
+        isLDAPUser.value = !!ck.isLDAPUser
+        if (route.path === '/login' && ck.username) router.replace('/dashboard')
       } else if (data.unavailable) {
         // server database briefly unavailable: keep the session, check again later
       } else {
-        router.push('/login')
-        // console.log('User is not logged in')
+        loggedInUser.value = ''
+        liveRights.value = null
+        if (route.path !== '/login') router.push('/login')
       }
     })
     .catch((error) => {
@@ -316,17 +320,6 @@ function checkLogin() {
     })
 }
 
-const parseCookie = (str) => {
-  if (str === '') return {}
-  return str
-    .split(';')
-    .map((v) => v.split('='))
-    .reduce((acc, v) => {
-      acc[decodeURIComponent(v[0].trim())] = decodeURIComponent(v[1].trim())
-      return acc
-    }, {})
-}
-
 // Provide the setLoggedInUser function to be used by child components
 provide('setLoggedInUser', setLoggedInUser)
 </script>
@@ -334,5 +327,64 @@ provide('setLoggedInUser', setLoggedInUser)
 <style>
 html {
   overflow-y: auto;
+}
+
+.v-application, .v-overlay-container {
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  --ui-line: rgba(var(--v-theme-on-surface), 0.12);
+  --ui-muted: rgba(var(--v-theme-on-surface), 0.7);
+}
+.v-application .v-btn, .v-overlay-container .v-btn {
+  text-transform: none;
+  letter-spacing: normal;
+  font-weight: 600;
+}
+.v-application .v-btn:not(.v-btn--icon, .v-btn-group .v-btn),
+.v-overlay-container .v-btn:not(.v-btn--icon, .v-btn-group .v-btn) {
+  border-radius: 8px;
+}
+.v-dialog .v-card {
+  border: 1px solid var(--ui-line);
+  border-radius: 16px;
+}
+.v-application :is(button, a):focus-visible,
+.v-overlay-container :is(button, a):focus-visible {
+  outline: 2px solid rgb(var(--v-theme-primary));
+  outline-offset: -2px;
+}
+
+/* Keep controls reachable at high zoom and on compact operator stations.
+   Scroll the toolbar independently of the virtual grid. */
+:is(.alarms-root, .tabular-root, .events-root, .trend-root, .display-root) > .v-toolbar .v-toolbar__content {
+  overflow-x: auto;
+  scrollbar-width: thin;
+  white-space: nowrap;
+}
+:is(.alarms-root, .tabular-root, .events-root, .trend-root, .display-root) > .v-toolbar .v-toolbar__content > * {
+  flex-shrink: 0;
+}
+:is(.alarms-root, .tabular-root, .events-root, .display-root) > .v-toolbar .v-field {
+  min-width: 130px;
+}
+:is(.alarms-root, .events-root) > .v-toolbar .v-field:has(input[type="datetime-local"]) {
+  min-width: 230px;
+}
+:is(.alarms-root, .tabular-root, .events-root, .trend-root) .v-btn-toggle .v-btn--active {
+  background: rgba(var(--v-theme-primary), .1);
+  color: rgb(var(--v-theme-primary));
+}
+:is(.alarms-root, .tabular-root, .events-root, .sec-root) > :is(.v-toolbar, .v-table) {
+  border-radius: 8px;
+  border: 1px solid var(--ui-line);
+}
+.v-main :is(.alarms-grid, .tabular-grid, .events-grid, .sec-grid) thead tr th {
+  background: color-mix(in srgb, rgb(var(--v-theme-on-surface)) 5%, rgb(var(--v-theme-surface))) !important;
+  height: max(30px, var(--row-height, 30px)) !important;
+  font-weight: 600;
+}
+@media (max-width: 960px) {
+  :is(.alarms-root, .tabular-root, .events-root, .sec-root, .trend-root, .display-root) {
+    height: 100dvh !important;
+  }
 }
 </style>

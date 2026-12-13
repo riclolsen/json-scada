@@ -104,7 +104,7 @@ func baseRefusal(f jscommands.Fields, cfg Config, res *engine.Resource) string {
 	switch {
 	case f.Expired(jscommands.DefaultExpiry):
 		return ReasonExpired
-	case !cfg.CommandsEnabled:
+	case !cfg.CommandsEnabled, !cfg.Enabled:
 		return ReasonDisabled
 	case cfg.RunMode != ModeRun:
 		return ReasonStopped
@@ -188,36 +188,76 @@ func (c *Connection) handleCommand(ctx context.Context, doc bson.M) {
 		_ = jscommands.Ack(ctx, cmdColl, f.ID, false, err.Error())
 		return
 	}
-	// acknowledge once a scan has run with the new value
+	// the writes stay in arrival order; the acknowledgement waits aside
+	go c.confirmWrite(ctx, res, d, f, by, before, user, ip)
+}
+
+// Results of a written command that no scan confirmed.
+const (
+	ResultNoScanRedeployed = "written, but the project was redeployed before a scan ran"
+	ResultNoScanStopped    = "written, but the PLC stopped before a scan ran"
+	ResultNoScanTimeout    = "written, but no scan ran in time"
+)
+
+// confirmWrite acknowledges a written command once a scan has run with the
+// new value, negatively when none did (stopped, redeployed or too slow),
+// then ends a pulse.
+func (c *Connection) confirmWrite(ctx context.Context, res *engine.Resource, d decision, f jscommands.Fields, by string, before uint64, user, ip string) {
+	cmdColl := c.env.DB.Collection(jsmongo.CommandsQueueCollectionName)
 	scan := time.Duration(res.Stats().TargetMs * float64(time.Millisecond))
 	deadline := time.Now().Add(2*scan + 2*time.Second)
-	for res.Scans() <= before+1 && time.Now().Before(deadline) && ctx.Err() == nil {
+	same := func() bool {
+		c.mu.Lock()
+		defer c.mu.Unlock()
+		return c.res == res
+	}
+	ok, result := false, ResultNoScanTimeout
+	for ctx.Err() == nil {
+		if res.Scans() > before+1 {
+			ok, result = true, fmt.Sprintf("applied at scan %d", res.Scans())
+			break
+		}
+		if !same() {
+			result = ResultNoScanRedeployed
+			break
+		}
+		if !c.running() {
+			result = ResultNoScanStopped
+			break
+		}
+		if time.Now().After(deadline) {
+			break
+		}
 		time.Sleep(5 * time.Millisecond)
 	}
-	after := res.Scans()
-	c.cmdApplied.Add(1)
-	c.logf(jslog.LevelDetailed, "command %s := %v applied at scan %d [%s %s]", d.path, d.value, after, user, ip)
-	if err := jscommands.Ack(ctx, cmdColl, f.ID, true, fmt.Sprintf("applied at scan %d", after)); err != nil {
+	if ctx.Err() != nil {
+		return
+	}
+	if ok {
+		c.cmdApplied.Add(1)
+		c.logf(jslog.LevelDetailed, "command %s := %v %s [%s %s]", d.path, d.value, result, user, ip)
+	} else {
+		c.cmdRejected.Add(1)
+		c.logf(jslog.LevelBasic, "command %s := %v %s [%s %s]", d.path, d.value, result, user, ip)
+	}
+	actx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	if err := jscommands.Ack(actx, cmdColl, f.ID, ok, result); err != nil {
 		c.logf(jslog.LevelBasic, "command ack write: %v", err)
 	}
-	if d.pulse > 0 {
-		pulse := max(d.pulse, 2*scan)
-		go func() {
-			t := time.NewTimer(pulse)
-			defer t.Stop()
-			select {
-			case <-ctx.Done():
-				return
-			case <-t.C:
-			}
-			c.mu.Lock()
-			same := c.res == res
-			c.mu.Unlock()
-			if same {
-				if err := res.Write(d.path, false, by); err != nil {
-					c.logf(jslog.LevelBasic, "pulse reset of %q: %v", d.path, err)
-				}
-			}
-		}()
+	cancel()
+	if d.pulse <= 0 {
+		return
+	}
+	t := time.NewTimer(max(d.pulse, 2*scan))
+	defer t.Stop()
+	select {
+	case <-ctx.Done():
+		return
+	case <-t.C:
+	}
+	if same() {
+		if err := res.Write(d.path, false, by); err != nil {
+			c.logf(jslog.LevelBasic, "pulse reset of %q: %v", d.path, err)
+		}
 	}
 }

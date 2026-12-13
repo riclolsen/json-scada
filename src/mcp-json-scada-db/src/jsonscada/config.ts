@@ -127,8 +127,15 @@ function getMongoConnectionOptions (configObj: IConfig): MongoClientOptions {
     connOptions.tlsCAFile = configObj.tlsCaPemFile
     connOptions.tlsCertificateKeyFile = configObj.tlsClientPemFile
     connOptions.tlsCertificateKeyFilePassword = configObj.tlsClientKeyPassword
-    connOptions.tlsAllowInvalidHostnames = configObj.tlsAllowInvalidHostnames
-    connOptions.tlsInsecure = configObj.tlsInsecure
+    // The driver refuses tlsInsecure together with tlsAllowInvalidHostnames
+    // (even both false): tlsInsecure already allows invalid hostnames and
+    // certificates, so set only the one that applies.
+    if (configObj.tlsInsecure) connOptions.tlsInsecure = true
+    else {
+      connOptions.tlsAllowInvalidHostnames = configObj.tlsAllowInvalidHostnames
+      // the chain-errors setting of the other JSON-SCADA modules
+      if (configObj.tlsAllowChainErrors) connOptions.tlsAllowInvalidCertificates = true
+    }
   }
 
   return connOptions

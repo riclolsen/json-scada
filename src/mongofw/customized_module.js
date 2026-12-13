@@ -5,6 +5,8 @@
  * Store changes on backfillData (timeseries collection) to keep replaying previous changes from a defined period.
  * Replay marks historical values with isHistorical=true. Integrity scans resend deletions.
  * Forward new secEvents documents and replay recent events from their source collection.
+ * EXPERIMENTAL (JS_MONGOFW_SOURCE_QUEUE=true): also forward the values drivers in
+ * queue mode insert into sourceDataQueue instead of updating realtimeData.
  *
  * {json:scada} - Copyright (c) 2020-2024 - Ricardo L. Olsen
  * This file is part of the JSON-SCADA distribution (https://github.com/riclolsen/json-scada).
@@ -36,6 +38,16 @@ const zlib = require('node:zlib')
 const RealtimeDataCollectionName = 'realtimeData'
 const BackfillDataCollectionName = 'backfillData'
 const SecEventsCollectionName = 'secEvents'
+const SourceDataQueueCollectionName = 'sourceDataQueue'
+// EXPERIMENTAL: forward the append-only source data queue too
+const SourceQueue =
+  (process.env.JS_MONGOFW_SOURCE_QUEUE || '').toLowerCase() === 'true'
+// UDP sending rate limit (compressed bytes per second) and burst size
+const MaxBytesPerSec =
+  parseInt(process.env.JS_MONGOFW_MAX_BYTES_PER_SEC) > 0
+    ? parseInt(process.env.JS_MONGOFW_MAX_BYTES_PER_SEC)
+    : AppDefs.MAX_BYTES_PER_SEC
+const MaxBurstBytes = Math.min(AppDefs.MAX_BURST_BYTES, MaxBytesPerSec)
 const queueLimit = 1000
 const integrityInterval = 1000 * AppDefs.INTERVAL_INTEGRITY
 let cntChg = 0
@@ -64,6 +76,7 @@ async function forward(db, authKey, isActive, connectionSignal) {
   const backfill = db.collection(BackfillDataCollectionName)
   const secEvents = db.collection(SecEventsCollectionName, { promoteValues: false })
   const knownPoints = db.collection('replicationSourcePoints')
+  const tags = new Map() // point _id -> tag, for the source data queue
   const live = new Queue()
   const background = new Queue()
   const archive = new Queue()
@@ -156,7 +169,7 @@ async function forward(db, authKey, isActive, connectionSignal) {
     let publishSnapshotTime
     const snapshotStarted = new Promise((resolve) => { publishSnapshotTime = resolve })
     const initialSync = start(() =>
-      enqueueDbSync(db, realtime, knownPoints, enqueueBackground, active, publishSnapshotTime))
+      enqueueDbSync(db, realtime, knownPoints, enqueueBackground, active, publishSnapshotTime, tags))
     const capturing = start(async () => {
       const snapshotTime = await Promise.race([snapshotStarted, initialSync])
       if (!active() || !snapshotTime) return
@@ -178,13 +191,26 @@ async function forward(db, authKey, isActive, connectionSignal) {
         { fullDocument: 'updateLookup', startAtOperationTime: snapshotTime, maxAwaitTimeMS: 1000 }
       )
       streams.push(stream)
+      // Queue inserts carry the whole document and their cluster time, so they
+      // need no lookup and get revisions ordered with the realtimeData ones.
+      // The stream starts at the point snapshot time, like the one above.
+      const queueStream = SourceQueue
+        ? db.collection(SourceDataQueueCollectionName).watch(
+          [{ $match: { operationType: 'insert' } }],
+          { startAtOperationTime: snapshotTime, maxAwaitTimeMS: 1000 }
+        )
+        : null
+      if (queueStream) {
+        streams.push(queueStream)
+        Log.log('Source queue - forwarding ' + SourceDataQueueCollectionName + ' (experimental)')
+      }
 
       const syncing = start(async () => {
         await initialSync
         while (active()) {
           await pause(integrityInterval)
           if (!active()) break
-          await enqueueDbSync(db, realtime, knownPoints, enqueueBackground, active)
+          await enqueueDbSync(db, realtime, knownPoints, enqueueBackground, active, undefined, tags)
         }
       })
       const replaying = start(async () => {
@@ -197,11 +223,20 @@ async function forward(db, authKey, isActive, connectionSignal) {
       const watching = start(async () => {
         for await (const change of stream) {
           if (!active()) break
-          await enqueueChange(change, enqueueLive)
+          await enqueueChange(change, enqueueLive, tags)
         }
         if (active()) throw new Error('Realtime change stream ended')
       })
-      await Promise.race([syncing, replaying, watching])
+      const watchingQueue = queueStream
+        ? start(async () => {
+          for await (const change of queueStream) {
+            if (!active()) break
+            await enqueueQueued(change, realtime, tags, enqueueLive)
+          }
+          if (active()) throw new Error('Source queue change stream ended')
+        })
+        : null
+      await Promise.race([syncing, replaying, watching, ...(watchingQueue ? [watchingQueue] : [])])
     })
     await Promise.race([sending, storing, capturing, capturingEvents, replayingEvents])
   } finally {
@@ -226,8 +261,12 @@ function sourceRevision(time, event = '') {
   return time.toString().padStart(20, '0') + '/' + event
 }
 
-async function enqueueIntegrity(doc, revision, enqueue) {
+// key of a point _id in the tag map
+const idKey = (id) => typeof id + ':' + String(id)
+
+async function enqueueIntegrity(doc, revision, enqueue, tags) {
   if (!doc || typeof doc.tag !== 'string' || !doc.tag) return
+  tags?.set(idKey(doc._id), doc.tag)
   const { sourceDataUpdate, protocolDestinations, replicationRevision, replicatedSourceId, ...fields } = doc
   await enqueue({
     revision,
@@ -238,7 +277,7 @@ async function enqueueIntegrity(doc, revision, enqueue) {
   })
 }
 
-async function enqueueDbSync(db, realtime, knownPoints, enqueue, active, onSnapshotStarted) {
+async function enqueueDbSync(db, realtime, knownPoints, enqueue, active, onSnapshotStarted, tags) {
   Log.log('Begin enqueue of db sync data...')
   let count = 0
   const session = db.client.startSession({ snapshot: true })
@@ -251,7 +290,7 @@ async function enqueueDbSync(db, realtime, knownPoints, enqueue, active, onSnaps
     const revision = sourceRevision(time, '~')
     for await (const doc of cursor) {
       if (!active()) break
-      await enqueueIntegrity(doc, revision, enqueue)
+      await enqueueIntegrity(doc, revision, enqueue, tags)
       count++
     }
     if (active()) {
@@ -273,23 +312,21 @@ async function enqueueDbSync(db, realtime, knownPoints, enqueue, active, onSnaps
   }
 }
 
-async function enqueueChange(change, enqueue) {
+async function enqueueChange(change, enqueue, tags) {
   const { operationType, fullDocument, documentKey, updateDescription } = change
   const revision = sourceRevision(change.clusterTime, change._id._data)
   if (operationType === 'delete') {
+    tags?.delete(idKey(documentKey?._id))
     await enqueue({ operationType, documentKey, revision })
     return
   }
 
   const fields = updateDescription?.updatedFields
   if (operationType !== 'update' || Object.hasOwn(fields ?? {}, 'tag'))
-    await enqueueIntegrity(fullDocument, revision + '/0', enqueue)
+    await enqueueIntegrity(fullDocument, revision + '/0', enqueue, tags)
   if (!fields?.sourceDataUpdate || !fullDocument?.tag) return
 
-  const sourceDataUpdate = { ...fields.sourceDataUpdate }
-  if (sourceDataUpdate.valueJsonAtSource?.length > AppDefs.MAX_LENGTH_JSON / 2)
-    delete sourceDataUpdate.valueJsonAtSource
-  delete sourceDataUpdate.valueBsonAtSource
+  const sourceDataUpdate = trimSourceDataUpdate(fields.sourceDataUpdate)
   await enqueue({
     revision: revision + '/1',
     tag: fullDocument.tag,
@@ -299,15 +336,51 @@ async function enqueueChange(change, enqueue) {
   })
 }
 
+// copy of a source update without the parts too large for a UDP packet
+function trimSourceDataUpdate(sdu) {
+  const sourceDataUpdate = { ...sdu }
+  if (sourceDataUpdate.valueJsonAtSource?.length > AppDefs.MAX_LENGTH_JSON / 2)
+    delete sourceDataUpdate.valueJsonAtSource
+  delete sourceDataUpdate.valueBsonAtSource
+  return sourceDataUpdate
+}
+
+// A value a driver inserted into sourceDataQueue ({ timeTag, pointKey,
+// sourceDataUpdate }), forwarded exactly like a realtimeData update of the
+// point's sourceDataUpdate. The tag comes from the point list sync, or from
+// one lookup for a point created after it.
+async function enqueueQueued(change, realtime, tags, enqueue) {
+  const doc = change.fullDocument
+  const sdu = doc?.sourceDataUpdate
+  if (!doc || doc.pointKey === undefined || !sdu || typeof sdu !== 'object') return
+  const key = idKey(doc.pointKey)
+  let tag = tags.get(key)
+  if (tag === undefined) {
+    const point = await realtime.findOne({ _id: doc.pointKey }, { projection: { tag: 1 } })
+    if (typeof point?.tag !== 'string' || !point.tag) return
+    tag = point.tag
+    tags.set(key, tag)
+  }
+  await enqueue({
+    revision: sourceRevision(change.clusterTime, change._id._data) + '/1',
+    tag,
+    operationType: 'update',
+    documentKey: { _id: doc.pointKey },
+    updateDescription: { updatedFields: { sourceDataUpdate: trimSourceDataUpdate(sdu) } },
+  })
+}
+
 async function storeBackfill(backfill, archive, active, pause) {
   let pending = []
   while (active()) {
-    while (pending.length < 1000 && !archive.isEmpty()) pending.push(archive.dequeue())
+    while (pending.length < 5000 && !archive.isEmpty()) pending.push(archive.dequeue())
+    let failed = false
     if (pending.length) {
       try {
         await backfill.insertMany(pending, { ordered: true })
         pending = []
       } catch (error) {
+        failed = true
         // Preserve the unacknowledged tail if MongoDB reports a per-document error.
         const failure = error.result?.getWriteErrorAt(0)
         if (failure && !error.result.getWriteConcernError())
@@ -315,12 +388,21 @@ async function storeBackfill(backfill, archive, active, pause) {
         Log.log('Backfill write error: ' + error)
       }
     }
-    await pause(1013)
+    // The sender waits while the archive queue is full: keep draining it.
+    if (failed) await pause(1013)
+    else if (archive.isEmpty()) await pause(100)
   }
 }
 
 async function sendChanges(socket, authKey, live, background, archive, knownPoints, active, pause) {
-  let sequence = 0
+  // token bucket: up to MaxBurstBytes back to back, MaxBytesPerSec on average
+  let credit = MaxBurstBytes
+  let refilledAt = performance.now()
+  const refill = () => {
+    const now = performance.now()
+    credit = Math.min(MaxBurstBytes, credit + (now - refilledAt) * MaxBytesPerSec / 1000)
+    refilledAt = now
+  }
   let liveBurst = 0
   while (active()) {
     if (archive.size() >= queueLimit) {
@@ -359,7 +441,6 @@ async function sendChanges(socket, authKey, live, background, archive, knownPoin
     }
 
     if (!packet.length) {
-      sequence = 0
       await pause(AppDefs.INTERVAL_AFTER_EMPTY_QUEUE)
       continue
     }
@@ -371,6 +452,12 @@ async function sendChanges(socket, authKey, live, background, archive, knownPoin
       })), { ordered: false, writeConcern: { w: 'majority' } })
     }
     const buffer = signPacket(zlib.deflateSync(JSON.stringify(packet)), authKey)
+    refill()
+    if (credit < buffer.length) {
+      await pause(Math.max(1, Math.ceil((buffer.length - credit) * 1000 / MaxBytesPerSec)))
+      refill()
+    }
+    credit -= buffer.length
     if (active()) {
       await new Promise((resolve) => {
         socket.send(buffer, AppDefs.UDP_PORT, AppDefs.IP_DESTINATION, (error) => {
@@ -378,14 +465,6 @@ async function sendChanges(socket, authKey, live, background, archive, knownPoin
           resolve()
         })
       })
-    }
-
-    sequence++
-    if (sequence >= AppDefs.MAX_SEQUENCE_OF_UDPMSGS || buffer.length > AppDefs.PACKET_SIZE_BREAK_SEQ) {
-      sequence = 0
-      await pause(AppDefs.INTERVAL_AFTER_UDPMSGS_SEQ + 100 * Math.floor(buffer.length / 1500))
-    } else if (AppDefs.PACKETS_INTERVAL > 0) {
-      await pause(AppDefs.PACKETS_INTERVAL)
     }
   }
 }

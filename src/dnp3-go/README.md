@@ -113,6 +113,7 @@ Intentional differences. Everything not listed here is meant to behave identical
 | D35 | A passive endpoint that cannot be bound is retried until it can. Peers allowed by `ipAddresses` may be host names, addresses are compared in canonical form, and connections sharing an endpoint merge their lists. |
 | D36 | Both drivers report cyber-security events to `secEvents` (go-dnp3's detections and the driver's own: refused, unknown, mistyped, flooding and unnecessary commands, unexpected connections) and record the peer in `stats.peerIdentity`, under `peerIdentification` (on by default). The C++ drivers report none of it. See [`cmd/dnp3client/README.md`](cmd/dnp3client/README.md#security-events-and-peer-identification) and [`cmd/dnp3server/README.md`](cmd/dnp3server/README.md#security-events-and-peer-identification). |
 | D37 | With `peerIdentification`, the client reads the outstation's device attributes (group 0, variation 254) after every connection, and reports a change of vendor, model, versions or serial number. The C++ client never reads group 0. |
+| D38 | The client allows 10 seconds for a response. The C++ default was five seconds, which can expire while a startup integrity read waits for an outstation’s unsolicited confirmation timer. |
 
 
 

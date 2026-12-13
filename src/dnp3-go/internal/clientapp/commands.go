@@ -25,6 +25,7 @@ import (
 	"context"
 	"errors"
 	"math"
+	"sync"
 	"time"
 
 	"dnp3-go/internal/dnp3sec"
@@ -63,7 +64,9 @@ func (e *Engine) commandsLoop(ctx context.Context) {
 		rt := cli.Database(e.cfg.MongoDatabaseName).Collection(jsmongo.RealtimeDataCollectionName)
 
 		pipeline := jscommands.InsertOnlyPipeline()
-		opts := options.ChangeStream()
+		// MaxAwaitTime bounds each empty getMore, so the loop below wakes
+		// regularly to save the post-batch resume token while idle.
+		opts := options.ChangeStream().SetMaxAwaitTime(time.Second)
 		if len(resumeToken) > 0 {
 			opts.SetResumeAfter(resumeToken)
 		}
@@ -74,13 +77,33 @@ func (e *Engine) commandsLoop(ctx context.Context) {
 			_ = cli.Disconnect(context.Background())
 			// A resume token can go stale once its oplog entry ages out; drop
 			// it so the next attempt starts fresh rather than failing forever.
-			resumeToken = nil
+			// Any other failure (the server unreachable, an election) keeps it,
+			// so the commands inserted meanwhile are still delivered.
+			if resumeTokenLost(err) {
+				resumeToken = nil
+			}
 			sleepCtx(ctx, 3*time.Second)
 			continue
 		}
 
-		for stream.Next(ctx) {
-			resumeToken = stream.ResumeToken()
+		// The token is saved after every batch, empty ones included, and from
+		// the stream's opening: a stream that drops before its first command,
+		// or after a long idle spell, then resumes from where it really was.
+		saveToken := func() {
+			if t := stream.ResumeToken(); len(t) > 0 {
+				resumeToken = t
+			}
+		}
+		saveToken()
+		for ctx.Err() == nil {
+			if !stream.TryNext(ctx) {
+				if stream.Err() != nil {
+					break
+				}
+				saveToken()
+				continue
+			}
+			saveToken()
 			var change struct {
 				FullDocument bson.M `bson:"fullDocument"`
 			}
@@ -94,11 +117,33 @@ func (e *Engine) commandsLoop(ctx context.Context) {
 		}
 		if err := stream.Err(); err != nil && ctx.Err() == nil {
 			jslog.Log(jslog.LevelNoLog, "Exception Mongo CMD: %v", err)
+			if resumeTokenLost(err) {
+				resumeToken = nil
+			}
 		}
 		_ = stream.Close(context.Background())
 		_ = cli.Disconnect(context.Background())
 		sleepCtx(ctx, 3*time.Second)
 	}
+}
+
+// MongoDB error codes meaning a change stream cannot resume from its token:
+// ChangeStreamHistoryLost and ChangeStreamFatalError.
+const (
+	codeChangeStreamHistoryLost = 286
+	codeChangeStreamFatalError  = 280
+)
+
+// resumeTokenLost reports whether a change stream error means its resume token
+// can no longer be used, as opposed to a transient failure to reach MongoDB.
+func resumeTokenLost(err error) bool {
+	var se mongo.ServerError
+	if !errors.As(err, &se) {
+		return false
+	}
+	return se.HasErrorCode(codeChangeStreamHistoryLost) ||
+		se.HasErrorCode(codeChangeStreamFatalError) ||
+		se.HasErrorLabel("NonResumableChangeStreamError")
 }
 
 // executeCommand validates a queued command and issues it. rt is the
@@ -123,7 +168,7 @@ func (e *Engine) executeCommand(ctx context.Context, coll, rt *mongo.Collection,
 	}
 	group := jsmongo.GetInt(cmd, "protocolSourceCommonAddress", 0)
 	variation := jsmongo.GetInt(cmd, "protocolSourceASDU", 0)
-	address := jsmongo.GetInt(cmd, "protocolSourceObjectAddress", 0)
+	address, addressOK := commandAddress(cmd)
 	// refuse cancels a command the driver does not send and reports why.
 	refuse := func(reason, kind, why string) {
 		conn.Sec.Refused(kind, cmd, why, group, variation, address)
@@ -142,16 +187,19 @@ func (e *Engine) executeCommand(ctx context.Context, coll, rt *mongo.Collection,
 		refuse("cmds_disabled", dnp3sec.KindCmdRejected, "commands are disabled on the connection")
 		return
 	}
-	if ts := time.UnixMilli(jsmongo.GetDateMs(cmd, "timeTag", time.Now().UnixMilli())); time.Since(ts) > CommandExpiry {
+	ts := time.UnixMilli(jsmongo.GetDateMs(cmd, "timeTag", time.Now().UnixMilli()))
+	if time.Since(ts) > CommandExpiry {
 		conn.Sec.Stale(cmd, ts, group, variation, address)
 		cancelCommand(ctx, coll, id, "expired")
 		return
 	}
 
-	if !validPointIndex(address) {
+	if !addressOK {
 		// Narrowing to 16 bits would wrap onto a different point: a command
-		// for 65541 would operate point 5.
-		refuse("invalid_address", dnp3sec.KindCmdRejected, "object address outside 0..65535")
+		// for 65541 would operate point 5. A missing, non-numeric or
+		// fractional address would likewise land on point 0 or a neighbour.
+		refuse("invalid_address", dnp3sec.KindCmdRejected,
+			"object address missing, not an integer or outside 0..65535")
 		return
 	}
 	index := uint16(address)
@@ -181,12 +229,21 @@ func (e *Engine) executeCommand(ctx context.Context, coll, rt *mongo.Collection,
 	}
 
 	name := conn.Name
-	jslog.Log(jslog.LevelBasic, "%s - Issuing command %s useSBO=%v", name, command, useSBO)
-	conn.Sec.Command(rt, cmd, value, group == dnp3util.GroupCROBCommand, group, variation, address)
 
-	// The request methods block until the outstation answers, so each command
-	// gets its own goroutine and the change stream is never held up.
-	go func() {
+	// The request methods block until the outstation answers, so commands run
+	// off the change stream, which is never held up. They run one at a time per
+	// connection, in the order they were queued: two commands to one point must
+	// leave it in the state of the second.
+	conn.commands.run(func() {
+		// A command that waited behind a slow one may have expired meanwhile.
+		if time.Since(ts) > CommandExpiry {
+			conn.Sec.Stale(cmd, ts, group, variation, address)
+			cancelCommandOwn(e, id, "expired")
+			return
+		}
+		jslog.Log(jslog.LevelBasic, "%s - Issuing command %s useSBO=%v", name, command, useSBO)
+		conn.Sec.Command(rt, cmd, value, group == dnp3util.GroupCROBCommand, group, variation, address)
+
 		cctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 		defer cancel()
 
@@ -204,6 +261,42 @@ func (e *Engine) executeCommand(ctx context.Context, coll, rt *mongo.Collection,
 		jslog.Log(jslog.LevelBasic, "%s - Command result: %s", name, description)
 		conn.Sec.Answer(cmd, res.Statuses, group, variation, address)
 		ackCommand(context.Background(), e, id, ok, description)
+	})
+}
+
+// commandRunner runs a connection's commands one after another, in the order
+// they were handed to it, without blocking the caller. Its goroutine exists
+// only while there is work.
+type commandRunner struct {
+	mu      sync.Mutex
+	pending []func()
+	running bool
+}
+
+func (r *commandRunner) run(f func()) {
+	r.mu.Lock()
+	r.pending = append(r.pending, f)
+	if r.running {
+		r.mu.Unlock()
+		return
+	}
+	r.running = true
+	r.mu.Unlock()
+
+	go func() {
+		for {
+			r.mu.Lock()
+			if len(r.pending) == 0 {
+				r.running = false
+				r.mu.Unlock()
+				return
+			}
+			next := r.pending[0]
+			r.pending[0] = nil
+			r.pending = r.pending[1:]
+			r.mu.Unlock()
+			next()
+		}
 	}()
 }
 
@@ -246,6 +339,26 @@ func validPointIndex(address int) bool {
 	return address >= 0 && address <= 0xFFFF
 }
 
+// commandAddress reads a command's protocolSourceObjectAddress, reporting
+// false unless it is present, numeric, integral and a valid point index. The
+// int returned is for reporting only when the address is not valid.
+func commandAddress(cmd bson.M) (int, bool) {
+	v, ok := cmd["protocolSourceObjectAddress"]
+	if !ok || v == nil {
+		return -1, false
+	}
+	if _, isBool := v.(bool); isBool {
+		// ToFloat reads true and false as 1 and 0: not an address.
+		return -1, false
+	}
+	f := jsmongo.ToFloat(v, math.NaN())
+	if math.IsNaN(f) || math.IsInf(f, 0) || f != math.Trunc(f) || f < 0 || f > 0xFFFF {
+		return -1, false
+	}
+	address := int(f)
+	return address, validPointIndex(address)
+}
+
 // describeResult maps a command outcome onto the result vocabulary the C++
 // driver writes, so operator screens matching those strings keep matching.
 //
@@ -283,6 +396,22 @@ func cancelCommand(ctx context.Context, coll *mongo.Collection, id any, reason s
 	if err := jscommands.Cancel(ctx, coll, id, reason); err != nil {
 		jslog.Log(jslog.LevelDetailed, "cancelCommand error: %v", err)
 	}
+}
+
+// cancelCommandOwn is cancelCommand for a command runner, which outlives the
+// change stream's client and so opens its own, as ackCommand does.
+func cancelCommandOwn(e *Engine, id any, reason string) {
+	cli, err := jsmongo.Connect(e.cfg)
+	if err != nil {
+		jslog.Log(jslog.LevelNoLog, "cancelCommand error: %v", err)
+		return
+	}
+	defer func() { _ = cli.Disconnect(context.Background()) }()
+
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	cancelCommand(ctx, cli.Database(e.cfg.MongoDatabaseName).
+		Collection(jsmongo.CommandsQueueCollectionName), id, reason)
 }
 
 // ackCommand records the outcome of a command that was issued.

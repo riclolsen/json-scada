@@ -67,4 +67,4 @@ analyze(operation:"communities", id:"community-434")
 explore(operation:"context", task:"understand iec61850/iec61850_server +1 dirs", format:"gcx")
 ```
 
-_`format: "gcx"` returns the [GCX1 compact wire format](../../docs/wire-format.md) — round-trippable, ~27% fewer tokens than JSON. Drop it for JSON output; agents using `@gortex/wire` or the Go `github.com/gortexhq/gcx-go` package decode either._
+_`format: "gcx"` returns the GCX1 compact wire format — round-trippable, ~27% fewer tokens than JSON. Drop it for JSON output; agents using `@gortex/wire` or the Go `github.com/gortexhq/gcx-go` package decode either._

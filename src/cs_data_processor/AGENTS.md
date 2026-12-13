@@ -27,7 +27,10 @@ Node.js service that processes MongoDB Change Stream events for alarm detection,
   - `limits.test.js` — `node:test` suite mirroring `limits_test.go` (same cases and expected values)
   - `alarmlist.js` — alarm list (`alarmsData`, one document per alarm occurrence): a new condition of a point (analog `alarmRange` change, digital state change or alarm) first ends the point's earlier active alarms (`active: false`, `timeTagNormal`), then inserts the new alarm, through one ordered writer (`AlarmWriter`, ordered `bulkWrite`); `realtimeData.alarmed` stays the summary flag (true while the point has unacknowledged alarms); port of `../cs_data_processor-go/alarmlist.go`, change both together, same field order; contract in `docs/schema.md` (alarmsData); acknowledgements belong to `server_realtime_auth`
   - `retention.js` — daily data retention (instance 1, active node): deletes `soeData`, acknowledged inactive `alarmsData` and `secEvents` older than `soeRetentionDays` / `alarmsRetentionDays` / `secEventsRetentionDays`, sets the `hist` `expireAfterSeconds` to `histRetentionDays` (systemSettings `{ "key": "global" }`, default 60 days, limits equal to `server_realtime_auth` `services/system-settings.js`), creates the `alarmsData` and `secEvents` indexes (also in `mongo_seed/b_create-db.js`) and converts a capped `soeData` once (rename, copy back, drop: change streams on `soeData` must reopen); port of `../cs_data_processor-go/retention.go`
-  - `alarmlist.test.js`, `retention.test.js` — `node:test` suites mirroring `alarmlist_test.go` and `retention_test.go`
+  - `rtcoalesce.js` — latest-value coalescing of `realtimeData` updates, the default writer (`JS_CSDATAPROC_RT_COALESCE=false` selects the unbounded FIFO queue): one pending update per point, merged on arrival, a batch failed on a connection error merged back for retry; port of `../cs_data_processor-go/rtcoalesce.go`, change both together (same merge rules, order and `rtCoalesced` counter)
+  - `sourcequeue.js` — EXPERIMENTAL consumer of the append-only `sourceDataQueue` written by drivers in queue mode (`JS_CSDATAPROC_SOURCE_QUEUE=true`, not with `DIVIDE_EXP`): polls `timeTag` with a re-read window, own client, per batch `_id $in` lookup, hands each value to the change handler as an update event in acquisition order, with the point's pending `$set` fields overlaid; port of `../cs_data_processor-go/sourcequeue.go`, change both together (same entry validation, order, `queueLate` rule, lookup retry, waiting for the main connection instead of dropping, `changesReceived` counted when a value is read); `submitQueued` and `lookupItemFrom` also serve the `realtimeData` change stream in batch lookup mode (`JS_CSDATAPROC_CS_BATCH_LOOKUP`, `readLookupBatches` in `cs_data_processor.js`)
+  - `soewriter.js` — batched `soeData` writer, as the Go `soeWriter` in `../cs_data_processor-go/writers.go` (counted when queued, 20 ms linger, 500 per insert); change both together
+- `alarmlist.test.js`, `retention.test.js`, `rtcoalesce.test.js`, `sourcequeue.test.js` — `node:test` suites mirroring `alarmlist_test.go`, `retention_test.go`, `rtcoalesce_test.go` and `sourcequeue_test.go`; `soewriter.test.js` covers the `soeData` batching
   - SQL files for PostgreSQL (`../../sql/pg_hist_*.sql`, `pg_rtdata_*.sql`) are written as `*.tmp` and renamed by `writeSqlFile()`; `src/process_pg_sql` loads them, so keep the name pattern in step with it and `../cs_data_processor-go/writers.go`
 - **Config:** INI file via Supervisor or environment variables
 
@@ -38,6 +41,13 @@ Node.js service that processes MongoDB Change Stream events for alarm detection,
 - Logs events to the SOE (Sequence of Events) collection
 - Can transform data format between protocol and storage schemas
 - Designed for low-latency event processing
+- `realtimeData`/`hist`/`soeData` writes use `AckWriteConcern`: acknowledged
+  (w:1) by default, `JS_CSDATAPROC_ACK_WRITES=false` for w:0; same default and
+  variable as the Go port. Do not hard-code `w: 0` again: unacknowledged
+  batches on different pooled connections are applied out of order and leave
+  stale values under load.
+- Every variable that changes behavior exists in the Go port with the same
+  name, default and meaning; the Go-only variables only tune its pipeline.
 - Latency is measured per stage by `metrics.js`; the stage names, counter names
   and JSON layout must stay identical to `../cs_data_processor-go/metrics.go`,
   otherwise `../cs_data_processor-go/tools/compare-latency.js` breaks
@@ -46,7 +56,7 @@ Node.js service that processes MongoDB Change Stream events for alarm detection,
 
 - `npm install` — dependencies install cleanly
 - `node --check cs_data_processor.js && node --check metrics.js`
-- `npm test` — communication status tag logic, alarm limit levels, alarm list documents and retention settings (expected values shared with the Go tests)
+- `npm test` — communication status tag logic, alarm limit levels, alarm list documents, retention settings, `realtimeData` coalescing, the source queue overlay, `soeData` batching (expected values shared with the Go tests)
 - Verify Change Stream processing with active protocol drivers producing data
 - Check alarm detection with known test data
 - Latency: start with `JS_CSDATAPROC_METRICS_PORT` set and read

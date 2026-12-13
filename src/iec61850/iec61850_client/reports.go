@@ -26,6 +26,7 @@ package main
 import (
 	"context"
 	"errors"
+	"sort"
 	"strings"
 	"time"
 
@@ -35,6 +36,9 @@ import (
 	"github.com/dscsystems/go-iec61850/mms"
 	"github.com/dscsystems/go-iec61850/model"
 )
+
+// topicsAll in a connection's topics activates every report control block.
+const topicsAll = "*"
 
 // rcbState is what the report callback needs to know about the control
 // block that produced a report.
@@ -79,13 +83,24 @@ func enableRCB(ctx context.Context, conn *Iec61850Connection, ref model.ObjectRe
 	rpname := string(ref)
 	jslog.Log(jslog.LevelBasic, "%s %s: %s", conn.Name, kind, rpname)
 
-	if len(conn.Topics) > 0 && !containsString(conn.Topics, rpname) {
-		jslog.Log(jslog.LevelBasic, "%s Report will not be activated! not in topics list.", conn.Name)
+	// Only the blocks listed in topics are activated, or every block with
+	// "*". Empty topics means no reports (polling only): enabling every
+	// block of an IED by default would compete with an existing SCADA or
+	// gateway for its blocks (#431).
+	if !containsString(conn.Topics, topicsAll) && !containsString(conn.Topics, rpname) {
+		if len(conn.Topics) == 0 {
+			jslog.Log(jslog.LevelBasic, "%s Report will not be activated! topics is empty (use \"*\" to activate all blocks).", conn.Name)
+		} else {
+			jslog.Log(jslog.LevelBasic, "%s Report will not be activated! not in topics list.", conn.Name)
+		}
 		return
 	}
+	// A retry of a skipped block (retryRCBs) runs this again: list it once.
 	if buffered {
-		conn.Brcb = append(conn.Brcb, rpname)
-	} else {
+		if !containsString(conn.Brcb, rpname) {
+			conn.Brcb = append(conn.Brcb, rpname)
+		}
+	} else if !containsString(conn.Urcb, rpname) {
 		conn.Urcb = append(conn.Urcb, rpname)
 	}
 
@@ -99,6 +114,43 @@ func enableRCB(ctx context.Context, conn *Iec61850Connection, ref model.ObjectRe
 	rcb.Buffered = buffered
 
 	domain, item := rcbToMMS(ref)
+
+	// Leave alone a block another client holds: on an Edition 1 IED
+	// nothing stops this driver from taking it, and the other client would
+	// silently stop receiving reports (#430). Checked before the data set is
+	// claimed, so another instance over it can be tried instead.
+	// A data set another block already reports needs no second one (see the
+	// check below, which also guards the race): checked first, so that a
+	// block another client holds is not retried for nothing.
+	conn.mu.Lock()
+	served := conn.RcbByDataSet[rcb.DataSet]
+	conn.mu.Unlock()
+	if served != nil && rcb.DataSet != "" {
+		jslog.Log(jslog.LevelBasic, "%s %s: %s reports the same data set as %s - not activated",
+			conn.Name, kind, rpname, served.ref)
+		return
+	}
+
+	_, resumed := conn.LastReportID(rpname)
+	occ := readRCBOccupancy(ctx, cli, domain, item, buffered)
+	claim := claimRCB(occ, conn.localIP, containsString(conn.Topics, rpname), buffered && resumed)
+	if !claim.use {
+		// The holder may let it go (a reservation expires, the other
+		// client disables it): try again later on this association.
+		conn.markRCBRetry(rpname, buffered)
+		jslog.Log(jslog.LevelBasic, "%s %s: %s %s - not activated, will retry", conn.Name, kind, rpname, claim.reason)
+		return
+	}
+	// EnableReporting reserves a buffered block by writing ResvTms (#432).
+	// An Edition 1 block has no ResvTms, and an IED may answer that write
+	// with an error the library does not take for "not supported", which
+	// would fail the whole enable: never write it where it cannot be read.
+	if buffered && !occ.hasResvTms {
+		rcb.ResvTms = -1
+	}
+	if claim.mayDisable {
+		jslog.Log(jslog.LevelDetailed, "%s %s: %s may be reconfigured (%s)", conn.Name, kind, rpname, claim.reason)
+	}
 
 	// A report is matched to its subscription by RptID. When the IED leaves
 	// RptID empty it reports the RCB reference instead, so adopt that here;
@@ -189,11 +241,13 @@ func enableRCB(ctx context.Context, conn *Iec61850Connection, ref model.ObjectRe
 		return sub, err
 	}
 	sub, err := enable()
-	if err != nil {
-		// An RCB left enabled by a previous association refuses
-		// configuration writes; disable it and try once more. A block
-		// another client still holds refuses the disable too, and then a
-		// retry cannot succeed.
+	if err != nil && claim.mayDisable {
+		// A block this client left enabled in a previous association
+		// refuses configuration writes; disable it and try once more. Only
+		// a block claimRCB found to be this client's own is disabled: an
+		// Edition 1 IED lets any client do it. If the IED refuses the
+		// disable, another client holds the block and a retry cannot
+		// succeed.
 		if derr := disableRCB(ctx, cli, domain, item); derr != nil {
 			jslog.Log(jslog.LevelBasic, "%s %s: %s is held by another client (RptEna=false refused - %v)",
 				conn.Name, kind, rpname, derr)
@@ -203,6 +257,7 @@ func enableRCB(ctx context.Context, conn *Iec61850Connection, ref model.ObjectRe
 	}
 	if err != nil {
 		jslog.Log(jslog.LevelBasic, "%s %s: IED SetRCB exception - %v", conn.Name, kind, err)
+		conn.markRCBRetry(rpname, buffered)
 		conn.mu.Lock()
 		// Only drop our own registrations: another control block may hold
 		// this RptID. Releasing the data set lets the next instance over it
@@ -309,6 +364,55 @@ func disableRCB(ctx context.Context, cli *client.Client, domain, item string) er
 		return res[0]
 	}
 	return nil
+}
+
+// rcbRetryInterval is how often blocks skipped on an association are tried
+// again: as long as a reservation left by a lost association lasts
+// (client.DefaultResvTms), so a redundant node that took over gets the
+// blocks of the node that died once their reservation ends.
+const rcbRetryInterval = time.Duration(client.DefaultResvTms) * time.Second
+
+// markRCBRetry records a block to try again later on this association: it
+// was held by another client, or enabling it failed.
+func (c *Iec61850Connection) markRCBRetry(ref string, buffered bool) {
+	c.mu.Lock()
+	if c.retryRCBs == nil {
+		c.retryRCBs = map[string]bool{}
+	}
+	c.retryRCBs[ref] = buffered
+	c.mu.Unlock()
+}
+
+// retryRCBs tries the skipped blocks again, buffered ones first. A block
+// that is still unavailable is marked again by enableRCB; one whose data set
+// another block now reports is dropped there.
+func retryRCBs(ctx context.Context, conn *Iec61850Connection) {
+	conn.mu.Lock()
+	pending := conn.retryRCBs
+	conn.retryRCBs = nil
+	conn.mu.Unlock()
+	if len(pending) == 0 {
+		return
+	}
+	refs := make([]string, 0, len(pending))
+	for ref := range pending {
+		refs = append(refs, ref)
+	}
+	sort.Slice(refs, func(i, j int) bool {
+		if pending[refs[i]] != pending[refs[j]] {
+			return pending[refs[i]]
+		}
+		return refs[i] < refs[j]
+	})
+	for _, ref := range refs {
+		if ctx.Err() != nil {
+			conn.markRCBRetry(ref, pending[ref])
+			continue
+		}
+		bctx, cancel := context.WithTimeout(ctx, 4*conn.requestTimeout())
+		enableRCB(bctx, conn, model.ObjectReference(ref), pending[ref])
+		cancel()
+	}
 }
 
 // installReportDiagnostics logs reports that match no active subscription.

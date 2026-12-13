@@ -134,6 +134,7 @@
     "panLeft": "Panoramica a sinistra",
     "panRight": "Panse",
     "center": "Centro / vestibilità",
+    "moreTools": "Altri strumenti",
     "slideshow": "Presentazione",
     "silence": "Segnale acustico di silenzio",
     "timeMachine": "Macchina del tempo",
@@ -1494,6 +1495,24 @@
     "noData": "Nessun dato in questo periodo",
     "noPoint": "Nessun punto indicato (usa ?point=<chiave o tag>)",
     "notFound": "Punto non trovato"
+  },
+  "workspace": {
+    "noHistory": "Nessun accesso precedente registrato",
+    "lastLogin": "Ultimo accesso",
+    "search": "Vai a…",
+    "displays": "Schermate",
+    "searchDisplays": "Cerca schermata",
+    "pin": "Fissa schermata",
+    "unpin": "Rimuovi dai preferiti",
+    "latest": "Ultimi allarmi",
+    "noAlarms": "Nessun allarme attivo o non riconosciuto",
+    "noDisplays": "Nessuna schermata disponibile",
+    "noResults": "Nessun risultato",
+    "showPassword": "Mostra password",
+    "hidePassword": "Nascondi password",
+    "signIn": "Accedi",
+    "welcome": "Ciao, {user}",
+    "updated": "Aggiornato alle {time}"
   },
   "nav": {
     "home": "Home",

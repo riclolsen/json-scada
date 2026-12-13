@@ -38,13 +38,13 @@ import (
 const (
 	CopyrightMessage   = "{json:scada} OPC-UA Client Driver (Go) - Copyright 2020-2026 Ricardo L. Olsen"
 	ProtocolDriverName = "OPC-UA"
-	DriverVersion      = "0.3.0"
-	LibraryVersion     = "gopcua v0.9.1 + security events (github.com/riclolsen/opcua 9fa11e0)"
+	DriverVersion      = "0.3.1"
+	LibraryVersion     = "gopcua v0.9.4 + security events (github.com/riclolsen/opcua 81806f8)"
 )
 
 // Queue and key-allocation limits, same values as the C# driver.
 const (
-	DataBufferLimit   = 50000   // stop enqueuing acquired values above this
+	DataBufferLimit   = 50000   // throttle repeat notifications above this
 	BulkWriteLimit    = 6000    // maximum write models per bulk write
 	AutoKeyMultiplier = 1000000 // _id range reserved per connection for auto-created tags
 	PointKeyInsert    = 100000  // kept for parity with the C# driver (unused)
@@ -87,6 +87,7 @@ type monItem struct {
 	// verbatim string from the document, never a re-rendered NodeID, or
 	// the update filter would stop matching.
 	NodeID      string
+	PointKey    any // BSON _id of a preloaded tag
 	DisplayName string
 	SamplingMs  float64
 	QueueSize   uint32
@@ -168,6 +169,7 @@ type OPCValue struct {
 	ValueJSON                  string
 	SelfPublish                bool
 	Address                    string
+	PointKey                   any // nil for nodes without a preloaded tag
 	Asdu                       string
 	IsArray                    bool
 	Value                      float64

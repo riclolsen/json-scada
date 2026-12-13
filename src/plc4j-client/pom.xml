@@ -97,6 +97,26 @@
       <artifactId>plc4j-driver-simulated</artifactId>
       <version>${plc4x.version}</version>
     </dependency>
+    <dependency>
+      <groupId>org.apache.plc4x</groupId>
+      <artifactId>plc4j-driver-ab-eth</artifactId>
+      <version>${plc4x.version}</version>
+    </dependency>
+    <dependency>
+      <groupId>org.apache.plc4x</groupId>
+      <artifactId>plc4j-driver-slmp</artifactId>
+      <version>${plc4x.version}</version>
+    </dependency>
+    <dependency>
+      <groupId>org.apache.plc4x</groupId>
+      <artifactId>plc4j-driver-umas</artifactId>
+      <version>${plc4x.version}</version>
+    </dependency>
+    <dependency>
+      <groupId>org.apache.plc4x</groupId>
+      <artifactId>plc4j-driver-plc4x</artifactId>
+      <version>${plc4x.version}</version>
+    </dependency>
 
     <!-- PLC4J transports (RTU/ASCII need serial) -->
     <dependency>

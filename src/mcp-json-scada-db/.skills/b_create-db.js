@@ -97,6 +97,7 @@ var protocolDriverInstancesValidator = {
         description:
           'Date/time of the last keep alive update for the driver instance.',
       },
+      
       keepProtocolRunningWhileInactive: {
         bsonType: ['bool', 'null'],
         enum: [true, false],
@@ -444,8 +445,9 @@ var protocolConnectionsValidator = {
       class0ScanInterval: {
         bsonType: ['double', 'long', 'int', 'null'],
         minimum: 0,
-        maximum: 2,
-        description: 'Protocol parameter.',
+        maximum: 3600,
+        description:
+          'Protocol parameter. IEC61850: report integrity period in seconds (0-3600). Other drivers: 0-2 (see anyOf below).',
       },
       class1ScanInterval: {
         bsonType: ['double', 'long', 'int', 'null'],
@@ -640,6 +642,13 @@ var protocolConnectionsValidator = {
         description: 'Driver specific statistics.',
       },
     },
+    // Ranges that depend on protocolDriver ($jsonSchema has no if/then).
+    anyOf: [
+      // IEC61850: class0ScanInterval is the report integrity period (0-3600 s, checked above).
+      { properties: { protocolDriver: { enum: ['IEC61850'] } } },
+      // Other drivers (DNP3 class 0 scan): 0-2.
+      { properties: { class0ScanInterval: { maximum: 2 } } },
+    ],
   },
 }
 

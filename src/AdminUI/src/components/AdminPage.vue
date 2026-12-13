@@ -86,25 +86,8 @@
   import UserActionsTab from './UserActions.vue'
   import SystemSettingsTab from './SystemSettingsTab.vue'
 
-  // Sections of the Admin page; the active one is kept in the URL (?tab=<key>)
-  // so a section can be linked and survives a reload.
-  const sections = [
-    { key: 'users', icon: 'users', titleKey: 'admin.tabs.userManagement' },
-    { key: 'roles', icon: 'roles', titleKey: 'admin.tabs.rolesManagement' },
-    {
-      key: 'drivers',
-      icon: 'driverInstance',
-      titleKey: 'admin.tabs.protocolDriverInstances',
-    },
-    {
-      key: 'connections',
-      icon: 'connection',
-      titleKey: 'admin.tabs.protocolConnections',
-    },
-    { key: 'tags', icon: 'tag', titleKey: 'admin.tabs.tags' },
-    { key: 'userActions', icon: 'history', titleKey: 'admin.tabs.userActions' },
-    { key: 'system', icon: 'settings', titleKey: 'admin.tabs.systemSettings' },
-  ]
+  import { adminSections as sections } from '../lib/navItems'
+
   const route = useRoute()
   const router = useRouter()
   const tabOf = (q) => (sections.some((s) => s.key === q) ? q : 'users')
@@ -174,7 +157,7 @@
     align-items: center;
     gap: 16px;
     background: rgb(var(--v-theme-surface));
-    padding: 0 12px 0 20px;
+    padding: 6px 12px 6px 20px;
   }
   .admin-title {
     display: flex;
@@ -237,13 +220,17 @@
     padding: 12px;
     margin-bottom: 12px;
     border: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
-    border-radius: 8px;
-    background: rgba(var(--v-theme-on-surface), 0.02);
+    border-radius: 12px;
+    background: rgb(var(--v-theme-surface));
   }
   .admin-table {
     border: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
-    border-radius: 8px;
+    border-radius: 12px;
     overflow: hidden;
+  }
+  .admin-table thead th {
+    background: color-mix(in srgb, rgb(var(--v-theme-on-surface)) 5%, rgb(var(--v-theme-surface))) !important;
+    font-size: 0.8rem;
   }
   .admin-table th {
     font-weight: 600 !important;
@@ -275,7 +262,7 @@
   }
   .admin-summary {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
     gap: 10px;
     margin-bottom: 14px;
   }
@@ -283,10 +270,10 @@
     display: flex;
     align-items: center;
     gap: 12px;
-    padding: 10px 14px;
+    padding: 14px 16px;
     border: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
-    border-radius: 8px;
-    background: rgba(var(--v-theme-on-surface), 0.02);
+    border-radius: 12px;
+    background: rgb(var(--v-theme-surface));
     user-select: none;
   }
   .admin-tile[role='button'] {

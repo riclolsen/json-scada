@@ -25,6 +25,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"slices"
 	"strconv"
 	"time"
 
@@ -45,6 +46,8 @@ import (
 const (
 	minSaneTimeMs = 1000000000000
 	maxFutureSkew = 366 * 24 * time.Hour
+	// Bound each MongoDB call independently of the size of an integrity scan.
+	mongoBatchSize = 5000
 )
 
 func sanitizeTime(ms int64, now time.Time) int64 {
@@ -86,6 +89,14 @@ func (e *Engine) drainLoop(ctx context.Context, db *mongo.Database) {
 			// Only a closed queue drains empty.
 			return
 		}
+		if e.standby() {
+			// Values a session pushed while stopping, or a batch requeued
+			// before this node lost the active role: the active node owns
+			// these tags now, and its values are newer.
+			jslog.Log(jslog.LevelDetailed,
+				"processMongo: %d value(s) discarded, this node is on standby", len(batch))
+			continue
+		}
 		if squashed > 0 {
 			// The queue was over its threshold, so this many event values were
 			// folded into the entry already held for their point. The points
@@ -103,10 +114,17 @@ func (e *Engine) drainLoop(ctx context.Context, db *mongo.Database) {
 			e.queue.Requeue(batch)
 			return
 		}
-		if err := e.writeBatch(ctx, rtd, batch); err != nil {
-			jslog.Log(jslog.LevelNoLog, "Exception Mongo: %v", err)
-			e.queue.Requeue(batch)
-			return
+		written := 0
+		for chunk := range slices.Chunk(batch, mongoBatchSize) {
+			if e.standby() {
+				break
+			}
+			if err := e.writeBatch(ctx, rtd, chunk); err != nil {
+				jslog.Log(jslog.LevelNoLog, "Exception Mongo: %v", err)
+				e.queue.Requeue(batch[written:])
+				return
+			}
+			written += len(chunk)
 		}
 	}
 }

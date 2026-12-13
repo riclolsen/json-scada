@@ -16,7 +16,7 @@ mongo-cxx-driver, OpenSSL, vcpkg or CMake.
 ## Local Contracts
 
 - **Language:** Go 1.26, module `dnp3-go`, `cmd/` + `internal/` layout as in `src/iec60870-5`
-- **Library:** `github.com/dscsystems/go-dnp3` v0.9.0 (GPLv3+, pure Go) — **pin the version**,
+- **Library:** `github.com/dscsystems/go-dnp3` v0.9.1 (GPLv3+, pure Go) — **pin the version**,
   the API is pre-1.0 and the SKILL.md in that repo says so explicitly. JSON-SCADA is GPL-3.0, so
   the copyleft is not a problem; note it rather than re-litigating it.
   - Used beyond the basics: device attributes (group 0) on the server and read by the client
@@ -68,6 +68,8 @@ mongo-cxx-driver, OpenSSL, vcpkg or CMake.
     outstation and `multidrop.Config`, `Session.PeerInfo`, `netpeer` MAC lookup); without a policy
     nothing changes. A multidrop station's connection carries no peer, and `Attachable` is lost
     behind a wrapper: `dnp3util` makes up for both (see Work Guidance).
+  - v0.9.1 corrects `dnp3.Version` and uses a wider object count for command headers with more
+    than 255 objects. The JSON-SCADA client sends one command at a time.
   - Stats counters available if the stats document ever wants them:
     `outstation.Stats.RepeatedRequests`/`IncompleteRequests`, `master.Stats.FragmentsDiscarded`.
   - Before the next bump, diff the API of the packages this module imports rather than trusting
@@ -77,6 +79,7 @@ mongo-cxx-driver, OpenSSL, vcpkg or CMake.
   removed in `e0227836`; do not rename the binaries to `dnp3client` / `dnp3server`.
 - **Packages:**
   - `cmd/dnp3client`, `cmd/dnp3server` — entry points, banner, CLI, config file
+  - `cmd/dnp3loadgen` — loopback TCP outstation simulator for the [realtime benchmark](../benchmark/README.md), with HTTP rate control and confirmed event counts
   - `src/go-common` (via a `replace` directive) — configuration (`jsconfig`), the levelled logger
     (`jslog`), BSON accessors and client factory (`jsmongo`), redundancy (`jsredundancy`) and
     the other shared JSON-SCADA helpers
@@ -106,9 +109,9 @@ mongo-cxx-driver, OpenSSL, vcpkg or CMake.
 
 - The C++ drivers were the specification. Before changing behaviour marked `parity:`, read what
   they did in git history (`git show e0227836^:src/dnp3/...`). Quirks are reproduced on purpose and
-  numbered Q in `README.md`; intentional differences are numbered D1..D37 there — add to that list
+  numbered Q in `README.md`; intentional differences are numbered D1..D38 there — add to that list
   rather than diverging silently.
-- **A batch the client writer could not write is requeued** (`ValueQueue.Requeue`), never dropped.
+- **The client writer takes at most 5,000 values per MongoDB chunk.** On failure, requeue the failed chunk and everything after it (`ValueQueue.Requeue`). Previously completed chunks stay committed.
   An auto-created address is marked when its document is built and unmarked by `settleInserts` when
   the insert fails for anything but an existing tag, so the next value retries it.
 - **Going to standby does not invalidate points** (`Engine.observeLink`): only a link lost while
@@ -190,6 +193,10 @@ mongo-cxx-driver, OpenSSL, vcpkg or CMake.
 - **The multi-drop bus needs a large station queue on a socket.** Its default is 16 frames, which
   a large integrity response overruns instantly; a dropped link frame loses the whole application
   fragment and every tag it would have created. `dnp3util.StationQueue` is 4096. Do not lower it.
+- **Keep the client response timeout longer than the outstation’s five-second unsolicited
+  confirmation window.** A bus can miss the first unsolicited announcement while the station
+  attaches. The outstation may defer the integrity response until that window expires.
+  `TestStartupIntegrityAfterMissedUnsolicitedAnnouncement` checks the recovery.
 - **The client value queue coalesces, it does not drop.** Statics for one point collapse to the
   newest; event sequences are kept whole; past the threshold events collapse too and the writer
   reports it. Never restore the C++ drop-the-oldest behaviour: on a large device it discards the

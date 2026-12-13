@@ -1,7 +1,7 @@
 {
   "dependencies": {
-    "carbone": "^3.2.3",
-    "mongodb": "^6.7.0",
-    "pg": "^8.7.1"
+    "carbone": "^3.9.2",
+    "mongodb": "^7.10.0",
+    "pg": "^8.23.1"
   }
 }

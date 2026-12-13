@@ -225,6 +225,7 @@ func startClient(c *conn103, e *cliapp.Engine) error {
 	})
 	cli.SetConnectionLostHandler(func(cl *cs103.Client, err error) {
 		jslog.Log(jslog.LevelBasic, "%s - Connection lost: %v", c.cfg.Name, err)
+		c.engConn.ConnectionLost()
 		go e.InvalidateConnPoints(int(c.cfg.ProtocolConnectionNumber))
 	})
 	cli.SetConnectErrorHandler(func(cl *cs103.Client, err error) {

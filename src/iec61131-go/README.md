@@ -8,7 +8,7 @@ their variables as supervised tags, take operator commands on setpoints, and can
 to the tags of other drivers.
 
 The execution engine is [nautilus](https://github.com/joyautomation/nautilus) (Apache-2.0),
-embedded as a Go library and pinned to v0.23.1.
+embedded as a Go library and pinned to v0.23.2.
 
 | Item | Value |
 |---|---|
@@ -41,7 +41,9 @@ continues from the retained state the active node saved.
 ## Connection configuration
 
 The common keys (`protocolConnectionNumber`, `name`, `description`, `enabled`,
-`commandsEnabled`, `protocolDriverInstanceNumber`) have their usual meaning. The driver keys:
+`commandsEnabled`, `protocolDriverInstanceNumber`) have their usual meaning. Connections enabled at
+start run; disabling one later acts like `runMode` `stop` until it is enabled again (re-enabling
+a connection disabled at start needs a driver restart). The driver keys:
 
 | Key | Default | Meaning |
 |---|---|---|
@@ -152,7 +154,8 @@ iec61131-runtime version
   format the Admin UI uses; `--stdin` reads the project as JSON with its `sources`). Exit code 0
   when the project has no errors, 1 otherwise.
 - `pull` writes a project from MongoDB to a directory; `push` saves a directory as the new
-  working version and, with `--deploy`, deploys it; `deploy` deploys the working version.
+  working version and, with `--deploy`, deploys it; `deploy` deploys the working version. Both
+  deploy only the version they checked: a project saved again in between is not deployed.
 
 Example: `iec61131-runtime push --dir examples/pump_station --deploy --comment "first version"`.
 
@@ -177,7 +180,9 @@ that variable (supervised origin) or commands it (command origin). Bindings are 
 30 s, so renamed, added or deleted tags are picked up without a redeploy.
 
 Outputs are written as `sourceDataUpdate` documents when their value changes (no source
-timestamp, so digital changes are not recorded as SOE).
+timestamp, so digital changes are not recorded as SOE). An output that did not change for 5
+minutes is written again, unchanged, so it does not expire: created supervised tags get an
+`invalidDetectTimeout` of 900 s (three refresh periods, or three scans when the scan is slower).
 
 ### Tag properties and alarms
 
@@ -223,14 +228,16 @@ writes the declared fields to the tag; fields an entry leaves out are not touche
 
 A command to a command tag of the connection writes the variable named by its
 `protocolSourceObjectAddress`. It is applied only if, in this order: it is not expired (10 s), the
-connection has `commandsEnabled`, the PLC is in `run`, the project is running, it does not use
+connection is enabled with `commandsEnabled`, the PLC is in `run`, the project is running, it does not use
 SBO, the variable is `operatorWritable`, and the value fits the type. Otherwise it is cancelled
 with one of these `cancelReason`s: `expired`, `commands disabled`, `PLC in STOP`,
 `PLC not running`, `SBO not supported`, `unknown or read-only variable`,
 `invalid value: ...` (a `cmd.rejected` security event is also written, throttled).
 
 An accepted command is acknowledged after the next scan has run with the new value
-(`resultDescription` `applied at scan N`). A BOOL command with a
+(`resultDescription` `applied at scan N`). If the PLC stops, the project is redeployed or no scan
+runs within two scan periods plus 2 s, the command is acknowledged negatively (`written, but ...`):
+the value may have been written, but no scan confirmed it. A BOOL command with a
 `protocolSourceCommandDuration` is a pulse: the variable returns to FALSE after that duration (at
 least two scans). The writer (`user:<name>@<ip>`) is kept with the retained setpoint.
 

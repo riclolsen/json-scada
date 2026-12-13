@@ -1,5 +1,5 @@
 /*
- * {json:scada} - Copyright (c) 2020-2025 - Ricardo L. Olsen
+ * {json:scada} - Copyright (c) 2020-2026 - Ricardo L. Olsen
  * This file is part of the JSON-SCADA distribution (https://github.com/riclolsen/json-scada).
  *
  * This program is free software: you can redistribute it and/or modify
@@ -21,5 +21,5 @@ module.exports = {
   NAME: 'ONVIF',
   ENV_PREFIX: 'JS_ONVIF_',
   MSG: '{json:scada} - Camera ONVIF',
-  VERSION: '0.2.1',
+  VERSION: '0.3.0',
 }

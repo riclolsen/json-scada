@@ -40,6 +40,9 @@ var (
 	BindingsReload    = 30 * time.Second
 	DiagPeriod        = 5 * time.Second
 	MonitorPeriod     = 250 * time.Millisecond
+	// OutputRefreshPeriod republishes steady outputs so they do not expire
+	// (the invalidDetectTimeout of created tags is three times as long).
+	OutputRefreshPeriod = 5 * time.Minute
 )
 
 // Env is what every connection of the process shares.
@@ -72,8 +75,10 @@ type Connection struct {
 	hash      string // hash of the running project + build key
 	version   int
 	lastErr   string
-	pendHash  string // file mode: hash seen once, applied when seen twice
-	dbHash    string // MongoDB mode: deployed.hash last loaded
+	pendHash  string           // file mode: hash seen once, applied when seen twice
+	dbHash    string           // MongoDB mode: deployed.hash last loaded
+	dbProj    *project.Project // ... and the snapshot it identifies
+	dbVer     int
 	diagIDs   map[string]any
 	setpoints map[string]bool // lower-case setpoint roots
 
@@ -82,6 +87,7 @@ type Connection struct {
 
 	faulted     atomic.Bool // outputs currently published invalid
 	wasRunning  atomic.Bool
+	wasActive   atomic.Bool
 	autotagWait atomic.Bool     // tags not created yet: the node was standby at deploy
 	methodBusy  map[string]bool // lower-case method names being run
 	cmdApplied  atomic.Uint64
@@ -118,9 +124,11 @@ func (c *Connection) rt() *mongo.Collection {
 	return c.env.DB.Collection(jsmongo.RealtimeDataCollectionName)
 }
 
-// running reports whether the PLC should scan: active node and run mode.
+// running reports whether the PLC should scan: active node, connection
+// enabled and run mode.
 func (c *Connection) running() bool {
-	return c.env.Active() && c.Config().RunMode == ModeRun
+	cfg := c.Config()
+	return c.env.Active() && cfg.Enabled && cfg.RunMode == ModeRun
 }
 
 // CommandHandler is the commands.Watch handler of this connection.
@@ -161,6 +169,7 @@ func (c *Connection) Run(ctx context.Context) {
 			}
 		case <-diagT.C:
 			c.publishDiagnostics(ctx)
+			c.refreshOutputs()
 		case <-monT.C:
 			c.monitor()
 			if c.autotagWait.Load() && c.env.Active() {
@@ -188,6 +197,10 @@ func (c *Connection) poll(ctx context.Context, first bool) {
 		if old.RunMode != nc.RunMode {
 			c.logf(jslog.LevelNoLog, "run mode %s -> %s", old.RunMode, nc.RunMode)
 			c.secEvent("plc.mode_changed", "notice", "changed", "run mode "+nc.RunMode, "")
+		}
+		if old.Enabled != nc.Enabled {
+			c.logf(jslog.LevelNoLog, "connection enabled %v -> %v", old.Enabled, nc.Enabled)
+			c.secEvent("plc.mode_changed", "notice", "changed", fmt.Sprintf("connection enabled %v", nc.Enabled), "")
 		}
 	}
 	cfg := c.Config()
@@ -255,9 +268,12 @@ func (c *Connection) loadProject(ctx context.Context, cfg Config) (*project.Proj
 	if err != nil {
 		return nil, 0, err
 	}
+	// the cached snapshot is the deployed one, whether or not it runs: a
+	// deploy that failed to bind is retried by poll (its key differs from
+	// c.hash), not hidden behind the project still running
 	c.mu.Lock()
-	unchanged := c.proj != nil && hash != "" && hash == c.dbHash
-	cur, ver := c.proj, c.version
+	unchanged := c.dbProj != nil && hash != "" && hash == c.dbHash
+	cur, ver := c.dbProj, c.dbVer
 	c.mu.Unlock()
 	if unchanged {
 		return cur, ver, nil
@@ -267,7 +283,7 @@ func (c *Connection) loadProject(ctx context.Context, cfg Config) (*project.Proj
 		return nil, 0, err
 	}
 	c.mu.Lock()
-	c.dbHash = hash
+	c.dbHash, c.dbProj, c.dbVer = hash, &d.Project, d.Version
 	c.mu.Unlock()
 	return &d.Project, d.Version, nil
 }
@@ -300,8 +316,10 @@ func (c *Connection) deploy(ctx context.Context, p *project.Project, version int
 			Specs: p.Tags, Methods: p.Methods, Supervised: b.supervised, Commands: b.commands,
 		}
 	}
+	actx, cancelTags := context.WithTimeout(ctx, 60*time.Second)
+	defer cancelTags()
 	if cfg.AutoCreateTags && c.env.Active() {
-		n, err := autotag.Create(ctx, c.rt(), req(), invalidDetectMs(p, cfg))
+		n, err := autotag.Create(actx, c.rt(), req(), invalidDetectSeconds(p, cfg))
 		if err != nil {
 			c.logf(jslog.LevelBasic, "auto tags: %v", err)
 		}
@@ -314,7 +332,7 @@ func (c *Connection) deploy(ctx context.Context, p *project.Project, version int
 		}
 	}
 	if (len(p.Tags) > 0 || len(p.Methods) > 0) && c.env.Active() {
-		if n := autotag.ApplySpecs(ctx, c.rt(), req()); n > 0 {
+		if n := autotag.ApplySpecs(actx, c.rt(), req()); n > 0 {
 			c.logf(jslog.LevelNoLog, "tag properties: %d tags updated", n)
 		}
 	}
@@ -334,7 +352,6 @@ func (c *Connection) deploy(ctx context.Context, p *project.Project, version int
 		Faulted:     c.faulted.Load,
 	}
 	io.SetBindings(b.inputs, b.outputs)
-	c.retain.ProjectName = p.Name
 
 	res, warns, err := engine.Build(engine.Options{
 		Analysis: a, Driver: io, Retain: c.retain, Leader: c.running, MainScan: cfg.ScanPeriod(),
@@ -361,6 +378,7 @@ func (c *Connection) deploy(ctx context.Context, p *project.Project, version int
 
 	// swap: stop the running resource (saving its retained state), then start the new one
 	c.stopCurrent()
+	c.retain.SetProjectName(p.Name) // the old resource saved under its own name
 	runCtx, stop := context.WithCancel(ctx)
 	done := make(chan struct{})
 	cancelObs := res.OnScan(out.OnScan)
@@ -390,12 +408,29 @@ func short(h string) string {
 	return h
 }
 
-func invalidDetectMs(p *project.Project, cfg Config) float64 {
+// invalidDetectSeconds is the invalidDetectTimeout (seconds, as the data
+// processor reads it) of created supervised tags: three output refresh
+// periods, or three scans when the scan is slower.
+func invalidDetectSeconds(p *project.Project, cfg Config) float64 {
 	scan := p.MainTask.ScanMs
 	if cfg.ScanPeriodMs > 0 {
 		scan = cfg.ScanPeriodMs
 	}
-	return math.Max(3*scan, 60000)
+	return math.Max(3*OutputRefreshPeriod.Seconds(), 3*scan/1000)
+}
+
+// refreshOutputs republishes the outputs that did not change for an
+// OutputRefreshPeriod (the driver publishes only while running here).
+func (c *Connection) refreshOutputs() {
+	c.mu.Lock()
+	io := c.io
+	c.mu.Unlock()
+	if io == nil {
+		return
+	}
+	if err := io.RefreshStale(OutputRefreshPeriod); err != nil {
+		c.logf(jslog.LevelDetailed, "output refresh: %v", err)
+	}
 }
 
 func (c *Connection) deployFailed(ctx context.Context, p *project.Project, version int, key string, diags []engine.Diagnostic) {
@@ -443,7 +478,9 @@ func sanitizeKey(s string) string {
 	return r.Replace(s)
 }
 
-// stopCurrent stops the running resource, saving its retained state.
+// stopCurrent stops the running resource and waits for it to end. The
+// runtime saves its retained state as it stops (before done closes), so
+// the next resource, which loads it when it starts leading, sees it.
 func (c *Connection) stopCurrent() {
 	c.mu.Lock()
 	res, stop, done, cancelObs := c.res, c.stopRun, c.runDone, c.cancelObs
@@ -452,11 +489,6 @@ func (c *Connection) stopCurrent() {
 	if res == nil {
 		return
 	}
-	sctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	if err := res.SaveRetained(sctx); err != nil {
-		c.logf(jslog.LevelBasic, "retain save before stop: %v", err)
-	}
-	cancel()
 	if cancelObs != nil {
 		cancelObs()
 	}
@@ -492,19 +524,25 @@ func (c *Connection) monitor() {
 	}
 	_ = io.FlushPending()
 	running := c.running()
-	was := c.wasRunning.Swap(running)
+	c.wasRunning.Store(running)
 	if !c.env.Active() {
-		if was {
-			io.Forget() // the other node publishes now; republish everything on return
+		if c.wasActive.Swap(false) {
+			// the other node publishes now; republish everything on return
+			io.Forget()
+			c.faulted.Store(false)
 		}
 		return
 	}
+	c.wasActive.Store(true)
 	cfg := c.Config()
 	st := res.Stats()
 	want := cfg.InvalidateOutputsOnFault && (st.Faulting || !running)
 	if want != c.faulted.Load() {
-		if err := io.SetInvalid(want); err == nil {
-			c.faulted.Store(want)
+		// faulted first: a scan publishing meanwhile uses the new flag
+		c.faulted.Store(want)
+		if err := io.SetInvalid(want); err != nil {
+			c.faulted.Store(!want) // retried on the next tick
+		} else {
 			if st.Faulting && want {
 				c.logf(jslog.LevelBasic, "logic fault: %s", st.LastError)
 				c.secEvent("plc.fault", "warning", "observed", "logic fault", st.LastError)

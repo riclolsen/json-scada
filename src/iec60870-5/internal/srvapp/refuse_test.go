@@ -1,6 +1,7 @@
 package srvapp
 
 import (
+	"fmt"
 	"testing"
 	"time"
 
@@ -65,5 +66,40 @@ func TestIsGlobalCA(t *testing.T) {
 		if got := isGlobalCA(c.l, c.ca); got != c.want {
 			t.Errorf("isGlobalCA(size %d, %#x) = %v", c.l.Params().CommonAddrSize, c.ca, got)
 		}
+	}
+}
+
+// A deactivation cancels a held select (positive deactivation confirmation)
+// and is refused when nothing can be cancelled; any other cause than
+// activation or deactivation is refused with cause 45. Nothing is queued.
+func TestCommandDeactivation(t *testing.T) {
+	cmd := func(sel bool, cause asdu.Cause) *asdu.ASDU {
+		p := singleCmd(t, 500, sel, asdu.C_SC_NA_1, time.Time{})
+		p.Coa.Cause = cause
+		return p
+	}
+	e := &Engine{}
+	srv := NewConn(model.ConnCfg{})
+	l := &fakeLink{}
+	srv.selectPoint(l, 10, asdu.C_SC_NA_1, 1)
+	if !e.HandleCommandASDU(srv, l, cmd(true, asdu.Deactivation)) {
+		t.Fatal("command type not handled")
+	}
+	if srv.takeSelect(l, 10, asdu.C_SC_NA_1, 1) {
+		t.Fatal("select survived its deactivation")
+	}
+	e.HandleCommandASDU(srv, l, cmd(false, asdu.Deactivation))
+	e.HandleCommandASDU(srv, l, cmd(false, asdu.Spontaneous))
+	var got []string
+	for _, a := range l.all() {
+		got = append(got, fmt.Sprintf("%v/%v", a.Coa.Cause, a.Coa.IsNegative))
+	}
+	want := []string{
+		fmt.Sprintf("%v/false", asdu.DeactivationCon),
+		fmt.Sprintf("%v/true", asdu.DeactivationCon),
+		fmt.Sprintf("%v/true", asdu.UnknownCOT),
+	}
+	if fmt.Sprint(got) != fmt.Sprint(want) {
+		t.Fatalf("replies %v, want %v", got, want)
 	}
 }

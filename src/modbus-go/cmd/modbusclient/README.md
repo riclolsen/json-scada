@@ -116,7 +116,7 @@ The serial port always uses 8 data bits.
 
 | Key | Default | Meaning |
 |---|---|---|
-| `timeoutMs` | `1000` | Response timeout of one request. |
+| `timeoutMs` | `1000` | Response timeout of one request. The maximum is `600000` ms (10 minutes). The dial timeout is three times the response timeout, bounded to 3 seconds through 10 minutes. |
 | `maxRetries` | `2` | Retries of a request that timed out. A request is tried at most `maxRetries + 1` times. |
 | `pollingInterval` | `1000` | Scan cycle in milliseconds, measured from the start of one cycle to the start of the next. |
 | `giInterval` | `300` | Integrity cycle in seconds (see [Polling](#polling)). |

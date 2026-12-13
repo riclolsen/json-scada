@@ -163,6 +163,14 @@ Once the tags exist you can rename, group, scale (`kconv1`/`kconv2`) and edit th
 
 The driver reports unexpected or suspicious conditions to the _secEvents_ collection, listed by the Security Events viewer of the Admin UI: go-iecp5 checks every APDU from the server (sequence numbers, malformed frames, unexpected confirmations and unsolicited answers, a restart of the server, MAC address changes mid-session); the driver adds the commands it did not send or the server refused (with the tag), stale queued commands, command floods and unnecessary commands. With _peerIdentification_ on, the driver records the server's address, IP, MAC address (from the neighbour table) and TLS certificate in _stats.peerIdentity_ and reports a change between connections, also across driver restarts. See [Security events and peer identification](../../README.md#security-events-and-peer-identification) for the event kinds and the _stats.peerIdentity_ document.
 
+## Parallel MongoDB writers (EXPERIMENTAL)
+
+With the environment variable _**JS_IEC104_MONGO_WRITERS**_=`N` (N > 1) each batch of _realtimeData_ updates is split by point (connection, common address, object address) into N bulk writes that run in parallel; the next batch starts when all of them are done, so the updates of a point stay in order. Default 1 (one bulk write per batch).
+
+## Source data queue (EXPERIMENTAL)
+
+With the environment variable _**JS_IEC104_SOURCE_DATA_QUEUE**_=`1` the driver inserts each value of a known tag into the _sourceDataQueue_ collection (`{timeTag, pointKey, sourceDataUpdate}`, created with a TTL index of one hour on _timeTag_) instead of updating _realtimeData.sourceDataUpdate_. An existing collection is used as it is. Values of addresses without a tag yet keep the _realtimeData_ update (the address map is reloaded at most every 10 s when such a value arrives). It requires _cs_data_processor_ (Go or Node.js) with `JS_CSDATAPROC_SOURCE_QUEUE=true`; see its README. Queued tags no longer show the raw value in _realtimeData.sourceDataUpdate_. One-way replication (_mongofw_) forwards queued values only with `JS_MONGOFW_SOURCE_QUEUE=true`.
+
 ## Command Line Arguments
 
 This driver has the following command line arguments.

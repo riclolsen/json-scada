@@ -208,8 +208,11 @@ double command derived from the value (non-zero → `On`, zero → `Off`); the R
 is taken from _protocolSourceCommandDuration_.
 
 The device acknowledges with an ASDU 1 whose cause of transmission is
-20 (positive) or 21 (negative); the driver correlates it by object address and
-writes the result back to the command's `ack` field.
+20 (positive) or 21 (negative); the driver correlates it by connection, common
+address and object address with the oldest command it sent in the last 2
+minutes still awaiting confirmation and writes the result back to that
+command's `ack` field (see "Client command acknowledgement" in the
+[driver README](../../README.md#behavior-parity-notes)).
 
 Command example (double command On to FUN 160, INF 145):
 

@@ -58,6 +58,7 @@ All source code for the JSON-SCADA platform: protocol drivers, web UI, data proc
 - [cs_custom_processor](cs_custom_processor/AGENTS.md) — Customizable change stream data processor (TypeScript)
 - [cs_data_processor](cs_data_processor/AGENTS.md) — Change stream data processor (Node.js)
 - [cs_data_processor-go](cs_data_processor-go/AGENTS.md) — Change stream data processor (Go, drop-in alternative)
+- [benchmark](benchmark/AGENTS.md) — Automated realtime data path throughput/latency benchmark on MongoDB in Docker (Node.js; development tool)
 - [process_pg_sql](process_pg_sql/AGENTS.md) — Loads the SQL files queued in `sql/` into PostgreSQL (Node.js; `process_pg_hist`/`process_pg_rtdata` services)
 - [OPC-UA-Client-Go](OPC-UA-Client-Go/AGENTS.md) — OPC UA client driver (Go; the only OPC UA client, no .NET runtime)
 - [OPC-UA-Server](OPC-UA-Server/AGENTS.md) — OPC UA server driver (Node.js)
@@ -67,7 +68,7 @@ All source code for the JSON-SCADA platform: protocol drivers, web UI, data proc
 - [iec61850/iec61850_server](iec61850/iec61850_server/AGENTS.md) — IEC 61850 MMS server driver (Go, drop-in alternative, no native library)
 - [telegraf-listener](telegraf-listener/AGENTS.md) — Telegraf UDP JSON listener (Node.js)
 - [n8n-client](n8n-client/AGENTS.md) — n8n workflow-automation driver (Node.js)
-- [plc4j-client](plc4j-client/AGENTS.md) — Multi-protocol PLC client on Apache PLC4X/PLC4J: Modbus, S7, ADS, OPC UA, KNXnet/IP, EtherNet/IP (Java)
+- [plc4j-client](plc4j-client/AGENTS.md) — Multi-protocol PLC client on Apache PLC4X/PLC4J: Modbus, S7, ADS, OPC UA, KNXnet/IP, EtherNet/IP, AB-ETH, SLMP, UMAS (Java)
 - [camera-onvif](camera-onvif/AGENTS.md) — ONVIF camera control and streaming (Node.js)
 - [custom-developments](custom-developments/AGENTS.md) — Custom web apps served under /custom-developments and their Astro + React templates
 - [cim-ems](cim-ems/AGENTS.md) — CIM/CGMES EMS driver: model exchange, load flow, state estimation, contingency analysis (Python)
@@ -93,7 +94,7 @@ All source code for the JSON-SCADA platform: protocol drivers, web UI, data proc
 | [inkscape-extension](inkscape-extension/AGENTS.md) | Python | Inkscape SVG SCADA editor extension |
 | svg-display-editor | — | SVG display editor (docs) |
 | svgedit | JS | Web-based SVG editor (submodule) |
-| log-io | Node.js | Log streaming server, file input and UI. The UI build and tests require Node.js 22.22.2+ on 22.x, 24.15.0+ on 24.x, or 26+ |
+| log-io | Node.js | Log streaming server, file input and UI. The file input needs Node.js 20.19.0 or newer to load Chokidar. The UI build and tests require Node.js 22.22.2+ on 22.x, 24.15.0+ on 24.x, or 26+ |
 | [carbone-reports](carbone-reports/AGENTS.md) | Node.js | Carbone report generation example |
 | [backup-mongo](backup-mongo/AGENTS.md) | Node.js | Configuration collection export to mongo shell scripts |
 | `jscli` (`jscli/AGENTS.md`) | Python | Authenticated HTTPS client for the JSON-SCADA APIs and data exchange |

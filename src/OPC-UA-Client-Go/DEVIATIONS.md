@@ -44,6 +44,9 @@ certificate items covered by `security.go` (D1 to D4).
 | D37 | Security events go to `secEvents`: the library's, and the driver's (refused certificates, unknown nodes, refused, unknown, mistyped, stale, flooding and unnecessary commands, every method call). A command whose expiry passes during a method's lookups is cancelled `expired` | `secevents.go`, `session.go`, `subscribe.go`, `mongo_commands.go` |
 | D38 | With `peerIdentification` (default on), the server's `ServerStatus.BuildInfo`, application description, certificate and MAC address go to `stats.peerIdentity` on every session, and their changes and server restarts are reported | `secevents.go` |
 | D39 | A variable's `EngineeringUnits`, `EURange`, `InstrumentRange` and `NumberRange` properties are not tagged; they set the new analog tag's `unit`, `lololoLimit` and `hihihiLimit` (EURange first) | `browse.go`, `autotag.go`, `tags_creation.go` |
+| D40 | Publishing groups split into subscriptions of up to 10,000 data items, each with a heartbeat and a notification pump running during setup | `subscribe.go` |
+| D41 | The first valid value for each handle in a subscription can exceed the writer queue threshold. Later values still follow the backpressure limit | `subscribe.go` |
+| D42 | Preload streams projected tag documents. Updates to preloaded tags use the BSON `_id` along with the supervised source filter | `main.go`, `mongo_update.go` |
 
 ## How it was verified
 

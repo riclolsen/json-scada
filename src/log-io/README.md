@@ -4,7 +4,6 @@ Log.io - Real-time log monitoring in your browser
 Powered by [node.js](http://nodejs.org) + [socket.io](http://socket.io)
 
 [![License](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](https://opensource.org/licenses/Apache2.0)
-[![Version](https://img.shields.io/badge/node-%3E%3D%2018-brightgreen)](https://nodejs.org/)
 [![Node](https://img.shields.io/npm/v/log.io)](https://www.npmjs.com/package/log.io)
 
 
@@ -53,7 +52,7 @@ Browse to http://localhost:6688
 
 ## Build the bundled UI
 
-The UI build and tests require Node.js 22.22.2+ on the 22.x line, 24.15.0+ on the 24.x line, or 26 and newer.
+The file input requires Node.js 20.19.0 or newer. The UI build and tests require Node.js 22.22.2+ on the 22.x line, 24.15.0+ on the 24.x line, or 26 and newer.
 From `ui/`, run `npm ci`, `npm test`, and `npm run build`. The build writes static assets to `ui/build/`.
 From `server/`, `npm run build:ui` builds the UI and copies the assets into `server/lib/ui/`.
 

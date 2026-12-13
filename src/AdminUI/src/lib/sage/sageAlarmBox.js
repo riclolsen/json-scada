@@ -19,6 +19,8 @@ function escapeHtml(s) {
     .replace(/>/g, '&gt;')
 }
 
+// the Display Viewer reserves this width at the right end of its toolbar
+export const ALARM_BOX_WIDTH_PX = 372
 const COLLAPSED_PX = 42 // ~3 rows
 const EXPANDED_PX = 150
 
@@ -38,12 +40,14 @@ export class AlarmBoxPanel {
   ensure() {
     if (this.box || this.disposed) return
     const box = document.createElement('div')
+    // the Display Viewer hides the box by this class when its toolbar needs the room
+    box.className = 'sage-alarm-box'
     Object.assign(box.style, {
       position: this.host ? 'absolute' : 'fixed',
       top: '0px',
       right: '0px',
       zIndex: '1010', // over the viewer toolbar and the SVG
-      width: '372px',
+      width: ALARM_BOX_WIDTH_PX + 'px',
       maxHeight: COLLAPSED_PX + 'px',
       overflowX: 'hidden',
       overflowY: 'auto',

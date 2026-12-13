@@ -1,5 +1,17 @@
 <template>
-  <v-navigation-drawer
+  <header v-if="login" class="login-bar">
+    <div class="brand">
+      <NavIcon name="pulse" class="brand-mark" />
+      <span class="brand-name">{json:scada}</span>
+      <span class="brand-version">{{ version }}</span>
+    </div>
+    <div class="login-tools">
+      <AppearanceTools login :theme="theme" :locale="locale" :available-locales="availableLocales"
+        @update:locale="$emit('update:locale', $event)" @toggle-theme="$emit('toggle-theme')" />
+    </div>
+  </header>
+
+  <v-navigation-drawer v-else
     v-model="open"
     :rail="isRail"
     :permanent="!mobile"
@@ -12,16 +24,13 @@
     <!-- brand -->
     <template #prepend>
       <router-link to="/dashboard" class="brand" :title="version" @click="closeIfMobile">
-        <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true">
-          <rect width="32" height="32" rx="8" class="brand-mark-bg" />
-          <text x="16" y="21" text-anchor="middle" class="brand-mark-text">j:s</text>
-        </svg>
+        <NavIcon name="pulse" class="brand-mark" />
         <div v-if="!isRail" class="brand-text">
           <div class="brand-name">{json:scada}</div>
           <div class="brand-version">{{ version }}</div>
         </div>
       </router-link>
-      <v-divider></v-divider>
+      <QuickNavigation v-if="loggedInUser" :items="destinations" :rail="isRail" @navigate="closeIfMobile" />
     </template>
 
     <!-- navigation -->
@@ -126,56 +135,9 @@
         </v-menu>
 
         <div class="nav-tools">
-          <!-- language -->
-          <v-menu location="end" offset="8">
-            <template #activator="{ props: menuProps }">
-              <v-btn v-bind="menuProps" icon variant="text" size="small" :aria-label="$t('nav.language')">
-                <NavIcon name="language" :size="20" />
-                <v-tooltip activator="parent" :location="isRail ? 'end' : 'top'">
-                  {{ $t('nav.language') }}: {{ currentLocaleName }}
-                </v-tooltip>
-              </v-btn>
-            </template>
-            <v-list density="compact" class="nav-flyout" elevation="6" rounded="lg" max-height="70vh">
-              <v-list-item
-                v-for="l in availableLocales"
-                :key="l.value"
-                :title="l.title"
-                :active="l.value === locale"
-                color="primary"
-                rounded="lg"
-                @click="$emit('update:locale', l.value)"
-              ></v-list-item>
-            </v-list>
-          </v-menu>
-
-          <!-- theme -->
-          <v-btn
-            icon
-            variant="text"
-            size="small"
-            :aria-label="$t(theme === 'light' ? 'nav.darkTheme' : 'nav.lightTheme')"
-            @click="$emit('toggle-theme')"
-          >
-            <NavIcon :name="theme === 'light' ? 'moon' : 'sun'" :size="20" />
-            <v-tooltip activator="parent" :location="isRail ? 'end' : 'top'">
-              {{ $t(theme === 'light' ? 'nav.darkTheme' : 'nav.lightTheme') }}
-            </v-tooltip>
-          </v-btn>
-
-          <!-- about -->
-          <v-btn
-            icon
-            variant="text"
-            size="small"
-            :to="aboutItem.route"
-            :color="route.path === aboutItem.route ? 'primary' : undefined"
-            :aria-label="$t(aboutItem.titleKey)"
-            @click="closeIfMobile"
-          >
-            <NavIcon :name="aboutItem.id" :size="20" />
-            <v-tooltip activator="parent" :location="isRail ? 'end' : 'top'">{{ $t(aboutItem.titleKey) }}</v-tooltip>
-          </v-btn>
+          <AppearanceTools :is-rail="isRail" :theme="theme" :locale="locale" :available-locales="availableLocales"
+        @update:locale="$emit('update:locale', $event)" @toggle-theme="$emit('toggle-theme')"
+            @navigate="closeIfMobile" />
 
           <!-- collapse / expand -->
           <v-btn
@@ -198,11 +160,12 @@
 
   <!-- small screens: the panel slides in over the page -->
   <v-btn
-    v-if="mobile && !open"
+    v-if="!login && mobile && !open"
     icon
     size="small"
     color="primary"
     class="nav-fab"
+    :class="{ 'home-menu': route.path === homeItem.route }"
     :aria-label="$t('nav.menu')"
     @click="open = true"
   >
@@ -213,10 +176,11 @@
 <script setup>
 import { ref, computed, watch } from 'vue'
 import { useDisplay } from 'vuetify'
-import { useI18n } from 'vue-i18n'
+import AppearanceTools from './AppearanceTools.vue'
+import QuickNavigation from './QuickNavigation.vue'
 import { useRoute } from 'vue-router'
 import NavIcon from './NavIcon.vue'
-import { visibleGroups, aboutItem, homeItem } from '../lib/navItems'
+import { visibleGroups, aboutItem, homeItem, adminSections } from '../lib/navItems'
 import { getUserSetting, setUserSetting } from '../lib/viewerHelpers'
 
 const props = defineProps({
@@ -231,8 +195,8 @@ const props = defineProps({
 })
 defineEmits(['update:locale', 'toggle-theme', 'logout', 'change-password'])
 
-useI18n()
 const route = useRoute()
+const login = computed(() => !route.path || route.path === '/login')
 const { smAndDown } = useDisplay()
 const mobile = computed(() => smAndDown.value)
 
@@ -272,9 +236,15 @@ const menu = computed(() => {
   return out
 })
 
-const currentLocaleName = computed(
-  () => (props.availableLocales.find((l) => l.value === props.locale) || {}).title || props.locale
-)
+const destinations = computed(() => {
+  const items = menu.value.filter((entry) => entry.item).map((entry) => entry.item)
+  if (props.isAdmin) {
+    for (const section of adminSections) {
+      items.push({ id: section.icon, titleKey: section.titleKey, route: '/admin?tab=' + section.key, section: true })
+    }
+  }
+  return [...items, aboutItem]
+})
 
 const initials = computed(() => (props.loggedInUser || '?').slice(0, 2).toUpperCase())
 </script>
@@ -284,7 +254,7 @@ const initials = computed(() => (props.loggedInUser || '?').slice(0, 2).toUpperC
   display: flex;
   align-items: center;
   gap: 10px;
-  height: 56px;
+  height: 72px;
   padding: 0 14px;
   color: inherit;
   text-decoration: none;
@@ -295,8 +265,12 @@ const initials = computed(() => (props.loggedInUser || '?').slice(0, 2).toUpperC
   justify-content: center;
 }
 .brand-mark {
-  width: 30px;
-  height: 30px;
+  width: 35px;
+  height: 35px;
+  padding: 5px;
+  background: #56d9ea;
+  color: #072336;
+  border-radius: 10px;
   flex: 0 0 auto;
 }
 .brand-text {
@@ -322,7 +296,7 @@ const initials = computed(() => (props.loggedInUser || '?').slice(0, 2).toUpperC
   font-weight: 600;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  opacity: 0.65;
+  opacity: 0.8;
   min-height: 30px;
   padding-inline-start: 12px !important;
 }
@@ -331,7 +305,7 @@ const initials = computed(() => (props.loggedInUser || '?').slice(0, 2).toUpperC
   margin-bottom: 2px;
 }
 .nav-item-icon {
-  margin-inline-end: 14px;
+  margin-inline-end: 12px;
   opacity: 0.85;
 }
 .nav-item.v-list-item--active .nav-item-icon {
@@ -349,12 +323,33 @@ const initials = computed(() => (props.loggedInUser || '?').slice(0, 2).toUpperC
 .is-rail .nav-item-icon {
   margin-inline-end: 0;
 }
-.brand-mark-bg {
-  fill: rgb(var(--v-theme-primary));
+.nav-item :deep(.v-list-item-title) {
+  font-size: .875rem;
+  font-weight: 500;
+  white-space: normal;
+  line-height: 1.3;
 }
-.brand-mark-text {
-  fill: rgb(var(--v-theme-on-primary));
-  font: 700 13px ui-monospace, 'Cascadia Mono', Consolas, monospace;
+.nav-item:not(.v-list-item--active) { color: rgba(var(--v-theme-on-surface), .8); }
+.nav-item :deep(.v-list-item__spacer) { display: none; }
+.login-bar {
+  position: absolute;
+  top: 0;
+  inset-inline: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px 3vw;
+  color: #f6fbff;
+}
+.login-bar .brand-name { font-size: clamp(1rem, 1.8vw, 1.4rem); letter-spacing: -.02em; }
+.login-bar .brand-mark { width: 40px; height: 40px; }
+.login-tools { display: flex; gap: 4px; }
+@media (max-width: 600px) {
+  .login-bar { padding: 6px 10px; }
+  .login-bar .brand { padding: 0; }
+  .login-bar .brand-version { display: none; }
+  .login-tools { gap: 0; }
 }
 /* footer: user row + tool buttons (stacked in rail mode) */
 .nav-footer {
@@ -442,5 +437,12 @@ const initials = computed(() => (props.loggedInUser || '?').slice(0, 2).toUpperC
   left: 10px;
   bottom: 10px;
   z-index: 1010;
+}
+.nav-fab.home-menu {
+  position: absolute;
+  top: 26px;
+  right: 26px;
+  bottom: auto;
+  left: auto;
 }
 </style>

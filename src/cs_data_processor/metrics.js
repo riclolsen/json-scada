@@ -39,6 +39,8 @@ const Stage = {
   EndToEnd: 'endToEnd', // driver timestamp -> realtimeData write completed
   SoeWrite: 'soeWrite', // duration of the soeData insert
   HistWrite: 'histWrite', // duration of the hist insert + SQL file write
+  // EXPERIMENTAL source data queue (sourcequeue.js, sourcequeue.go)
+  QueueLookup: 'queueLookup', // duration of the per batch point lookup
 }
 
 const stageOrder = [
@@ -50,6 +52,7 @@ const stageOrder = [
   Stage.EndToEnd,
   Stage.SoeWrite,
   Stage.HistWrite,
+  Stage.QueueLookup,
 ]
 
 // Counter names. Keep in sync with metrics.go.
@@ -69,6 +72,11 @@ const Counter = {
   Errors: 'errors',
   Dropped: 'droppedOnBackpressure',
   ChangeStreamRetries: 'changeStreamRetries',
+  RtCoalesced: 'rtCoalesced', // realtimeData updates merged (rtcoalesce.js)
+  // EXPERIMENTAL source data queue (sourcequeue.js, sourcequeue.go)
+  QueueOverlays: 'queueOverlays',
+  QueueUnknownPoint: 'queueUnknownPoint',
+  QueueLate: 'queueLate',
 }
 
 const counterOrder = [
@@ -87,6 +95,10 @@ const counterOrder = [
   Counter.Errors,
   Counter.Dropped,
   Counter.ChangeStreamRetries,
+  Counter.RtCoalesced,
+  Counter.QueueOverlays,
+  Counter.QueueUnknownPoint,
+  Counter.QueueLate,
 ]
 
 // ---------------------------------------------------------------------------

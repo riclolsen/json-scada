@@ -45,7 +45,8 @@ interface IMcpServiceSettings {
 const ATTEMPTS = 6
 const RETRY_MS = 5000
 
-async function readSettings(cfg: IConfig): Promise<IMcpServiceSettings | null> {
+// null: no settings saved; undefined: the database could not be read
+async function readSettings(cfg: IConfig): Promise<IMcpServiceSettings | null | undefined> {
   for (let i = 1; i <= ATTEMPTS; i++) {
     let client: MongoClient | null = null
     try {
@@ -65,7 +66,7 @@ async function readSettings(cfg: IConfig): Promise<IMcpServiceSettings | null> {
       if (client) await client.close().catch(() => {})
     }
   }
-  return null
+  return undefined
 }
 
 // Applies the stored settings to process.env (and the log level); returns
@@ -73,6 +74,18 @@ async function readSettings(cfg: IConfig): Promise<IMcpServiceSettings | null> {
 // are ignored, so the environment stays in force for them.
 export async function applyServiceSettings(cfg: IConfig): Promise<string[]> {
   const s = await readSettings(cfg)
+  if (s === undefined) {
+    // Unknown settings may have disabled the admin or CIM-EMS tools: start
+    // without them rather than re-enable them from the environment. A restart
+    // once MongoDB is reachable applies the saved settings.
+    Log.log(
+      'Service settings: not readable, admin and CIM-EMS tools disabled until the service restarts with MongoDB reachable'
+    )
+    process.env[ENV_PREFIX + 'ADMIN_USERNAME'] = ''
+    process.env[ENV_PREFIX + 'ADMIN_PASSWORD'] = ''
+    process.env[ENV_PREFIX + 'CIM_EMS_TOOLS'] = 'false'
+    return ['unreadable: adminTools and cimEmsTools off']
+  }
   if (!s) return []
   const applied: string[] = []
   const setEnv = (name: string, value: string, label: string) => {

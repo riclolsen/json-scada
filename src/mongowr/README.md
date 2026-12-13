@@ -67,9 +67,10 @@ Runtime parameters are constants in `app-defs.js`:
 |---|---|---|
 | `IP_BIND` | `0.0.0.0` | Interface to bind |
 | `UDP_PORT` | `12345` | UDP port to receive on |
+| `UDP_RECV_BUFFER` | `8388608` | Requested UDP receive buffer in bytes. Linux caps it at `net.core.rmem_max` (often 212992): raise that limit (for example `sysctl -w net.core.rmem_max=8388608`) or packets arriving during a write burst are dropped. The granted size is logged at startup |
 | `MAX_QUEUE` | `5000` | Maximum queued packets before the queue is cleared |
-| `MAX_MSG_SEQ` | `50` | Messages accumulated per bulk write |
-| `INTERVAL_AFTER_WRITE` | `100` ms | Pause after a bulk write or empty queue |
+| `MAX_MSG_SEQ` | `500` | Packets journaled and applied per cycle |
+| `INTERVAL_AFTER_WRITE` | `100` ms | Pause when no packet is waiting, or after a MongoDB error; cycles run back to back while packets wait |
 
 `customized_module.js` is the user-editable part; `index.js`, `load-config.js`
 and `redundancy.js` are the shared framework and should not be edited.

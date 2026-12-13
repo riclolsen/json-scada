@@ -25,7 +25,7 @@
 import { z } from 'zod'
 import type { McpServer } from '@modelcontextprotocol/server'
 import { AdminApiClient } from '../jsonscada/admin-api.js'
-import { errorResult, jsonResult } from './util.js'
+import { errorResult, jsonResult, textResult } from './util.js'
 
 const API = 'iec61131/'
 const NAME = z
@@ -392,10 +392,18 @@ export function registerIec61131Tools(server: McpServer, api: AdminApiClient) {
         'Deploy the saved version of a soft-PLC project (or roll back to rollbackVersion from the history). ' +
         'Every IEC61131 connection running the project loads it on its next poll and changes the live control logic. ' +
         'Without confirm: true this is a dry run: it compiles and reports the version, the changes against the ' +
-        'deployed copy and the affected connections. Needs a role with the iec61131Deploy right.',
+        'deployed copy and the affected connections. To deploy, call again with confirm: true and version set to the ' +
+        'version the dry run reported: a project saved again since then is refused, so only the reviewed version ' +
+        'is deployed. Needs a role with the iec61131Deploy right.',
       inputSchema: z.object({
         name: NAME,
         rollbackVersion: z.number().int().min(1).optional(),
+        version: z
+          .number()
+          .int()
+          .min(1)
+          .optional()
+          .describe('With confirm (no rollbackVersion): the saved version the dry run reviewed'),
         comment: z.string().max(500).optional(),
         confirm: z.boolean().optional().default(false),
       }),
@@ -405,7 +413,7 @@ export function registerIec61131Tools(server: McpServer, api: AdminApiClient) {
         openWorldHint: true,
       },
     },
-    async ({ name, rollbackVersion, comment, confirm }) => {
+    async ({ name, rollbackVersion, version, comment, confirm }) => {
       try {
         const cur = (await api.call(API + 'getProject', { name }))?.project
         // a history entry names its project in projectName
@@ -475,9 +483,27 @@ export function registerIec61131Tools(server: McpServer, api: AdminApiClient) {
         if (!confirm)
           return jsonResult({
             dryRun: true,
-            note: 'Call again with confirm: true to deploy.',
+            note:
+              rollbackVersion !== undefined ?
+                'Call again with confirm: true to roll back.'
+              : `Call again with confirm: true and version: ${cur?.version} to deploy this version.`,
             ...summary,
           })
+        if (rollbackVersion === undefined) {
+          if (version === undefined)
+            return textResult(
+              `Pass version: ${cur?.version} (the version the dry run reviewed) with confirm: true.`,
+              true
+            )
+          if (version !== cur?.version)
+            return jsonResult({
+              deployed: false,
+              reason:
+                `the project was saved again: version ${version} was reviewed, the saved version is now ` +
+                `${cur?.version}. Run the dry run again to review it.`,
+              ...summary,
+            })
+        }
         const r =
           rollbackVersion !== undefined ?
             await api.call(API + 'rollbackProject', {
@@ -485,7 +511,12 @@ export function registerIec61131Tools(server: McpServer, api: AdminApiClient) {
               version: rollbackVersion,
               comment,
             })
-          : await api.call(API + 'deployProject', { name, comment })
+          : await api.call(API + 'deployProject', {
+              name,
+              comment,
+              // only the version the caller reviewed (the backend refuses another)
+              version,
+            })
         return jsonResult({
           ...summary,
           deployed: true,

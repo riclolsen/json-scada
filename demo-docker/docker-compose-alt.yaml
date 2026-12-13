@@ -22,7 +22,7 @@ services:
     container_name: jsdemo_mongors1
     hostname: jsdemo_mongorsn1
     restart: unless-stopped
-    command: "mongod --bind_ip_all --replSet rs1 --wiredTigerCacheSizeGB 2 --dbpath /data/db --port 27017"    
+    command: "mongod --bind_ip_all --replSet rs1 --wiredTigerCacheSizeGB 2 --setParameter journalCommitInterval=10 --setParameter minSnapshotHistoryWindowInSeconds=10 --setParameter storageEngineConcurrencyAdjustmentAlgorithm=fixedConcurrentTransactions --dbpath /data/db --port 27017"    
     extra_hosts:
       - "jsdemo_mongorsn1:127.0.0.1"
     environment:

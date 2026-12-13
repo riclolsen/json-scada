@@ -445,12 +445,12 @@ export async function readAlarms(params, cfg, timeoutMs = 10000) {
     accessDeniedHandler()
     throw new Error(json.message || 'access denied')
   }
-  if (!json || json.error) throw new Error(json?.error || 'invalid answer')
+  if (json?.error || !Array.isArray(json?.alarms)) throw new Error(json?.error || 'invalid answer')
   const fmt = (v) =>
     formatDateTime(v, cfg.TabularViewer_LocaleDateTime, cfg.TabularViewer_LocaleDateTimeOptions)
   return {
     limited: !!json.limited,
-    alarms: (json.alarms || []).map((a) => ({
+    alarms: json.alarms.map((a) => ({
       ...a,
       rowId: a._id,
       station: a.group1 || '',

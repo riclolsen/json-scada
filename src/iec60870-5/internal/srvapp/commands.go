@@ -44,28 +44,34 @@ import (
 // selectTimeout is how long a confirmed select stays valid for its execute.
 const selectTimeout = 30 * time.Second
 
-// selectPoint records a confirmed select of a point by one link (session).
-func (c *Conn) selectPoint(link asdu.Connect, key float64) {
+// selectPoint records a confirmed select of a point by one link (session),
+// with the command type and value it selected.
+func (c *Conn) selectPoint(link asdu.Connect, key float64, typ asdu.TypeID, val float64) {
 	c.selMu.Lock()
-	c.selLink, c.selKey, c.selAt = link, key, time.Now()
+	c.selLink, c.selKey, c.selType, c.selVal, c.selAt = link, key, typ, val, time.Now()
 	c.selMu.Unlock()
 }
 
-// clearSelect drops the selection made by link, if any.
-func (c *Conn) clearSelect(link asdu.Connect) {
-	c.selMu.Lock()
-	if c.selLink == link {
-		c.selLink, c.selKey = nil, 0
-	}
-	c.selMu.Unlock()
-}
-
-// takeSelect reports whether link selected the point key within
-// selectTimeout, and consumes that selection.
-func (c *Conn) takeSelect(link asdu.Connect, key float64) bool {
+// clearSelect drops the selection made by link, if any, and reports whether
+// there was one.
+func (c *Conn) clearSelect(link asdu.Connect) bool {
 	c.selMu.Lock()
 	defer c.selMu.Unlock()
-	ok := c.selLink == link && c.selKey == key && key != 0 && time.Since(c.selAt) < selectTimeout
+	if c.selLink == link {
+		held := c.selKey != 0 && time.Since(c.selAt) < selectTimeout
+		c.selLink, c.selKey = nil, 0
+		return held
+	}
+	return false
+}
+
+// takeSelect reports whether link selected the point key, with the same
+// command type and value, within selectTimeout, and consumes that selection.
+func (c *Conn) takeSelect(link asdu.Connect, key float64, typ asdu.TypeID, val float64) bool {
+	c.selMu.Lock()
+	defer c.selMu.Unlock()
+	ok := c.selLink == link && c.selKey == key && key != 0 && c.selType == typ && c.selVal == val &&
+		time.Since(c.selAt) < selectTimeout
 	if c.selLink == link {
 		c.selLink, c.selKey = nil, 0
 	}
@@ -211,6 +217,28 @@ func (e *Engine) HandleCommandASDU(srv *Conn, replyTo asdu.Connect, pack *asdu.A
 		req.dur = int(cmd.Qpa)
 	default:
 		return false
+	}
+	switch pack.Coa.Cause {
+	case asdu.Activation:
+	case asdu.Deactivation:
+		// a deactivation cancels a held select; a command already executed
+		// (queued) cannot be cancelled. Nothing is forwarded.
+		cancelled := srv.clearSelect(replyTo)
+		pack.Coa.IsNegative = !cancelled
+		_ = pack.SendReplyMirror(e.reply(replyTo), asdu.DeactivationCon)
+		pack.Coa.IsNegative = false
+		jslog.Log(jslog.LevelBasic, "%s  %s Obj Address %d deactivation, select cancelled: %v",
+			conName, pack.Type.String(), req.objAddr, cancelled)
+		return true
+	default:
+		// a process command or parameter must be an activation
+		pack.Coa.IsNegative = true
+		_ = pack.SendReplyMirror(e.reply(replyTo), asdu.UnknownCOT)
+		pack.Coa.IsNegative = false
+		jslog.Log(jslog.LevelBasic, "%s  %s Obj Address %d with unexpected cause %v refused",
+			conName, pack.Type.String(), req.objAddr, pack.Coa.Cause)
+		srv.Sec.Refused(replyTo, pack, req.objAddr, "", fmt.Sprintf("unexpected cause of transmission %v", pack.Coa.Cause))
+		return true
 	}
 	jslog.Log(jslog.LevelBasic, "%s  %s Obj Address %d", conName, pack.Type.String(), req.objAddr)
 	e.forwardCommand(srv, replyTo, pack, req)
@@ -441,14 +469,15 @@ func (e *Engine) forwardCommand(srv *Conn, replyTo asdu.Connect, pack *asdu.ASDU
 	}
 
 	if req.isSelect {
-		srv.selectPoint(replyTo, srcpointkey) // flag selected point
+		srv.selectPoint(replyTo, srcpointkey, pack.Type, req.val) // flag selected point
 		e.positiveCon(replyTo, pack)
 		jslog.Log(jslog.LevelBasic, "%s  Select!", conName)
 		return // do not forward a select
 	}
 
-	if dstsbo && !srv.takeSelect(replyTo, srcpointkey) {
-		// execute without a valid select of this point by this master
+	if dstsbo && !srv.takeSelect(replyTo, srcpointkey, pack.Type, req.val) {
+		// execute without a valid select of this point, type and value by
+		// this master
 		e.negativeCon(replyTo, pack)
 		jslog.Log(jslog.LevelBasic, "%s  Tried execute without select first!", conName)
 		srv.Sec.ExecuteWithoutSelect(replyTo, pack, req.objAddr, srctag)

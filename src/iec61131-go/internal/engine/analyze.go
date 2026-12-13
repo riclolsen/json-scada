@@ -12,6 +12,7 @@
 package engine
 
 import (
+	"errors"
 	"fmt"
 	"regexp"
 	"sort"
@@ -254,6 +255,24 @@ func (a *Analysis) checkTagsAndMethods() {
 			fail("tag of %q: alarm limits need a numeric variable, not %s", t.Variable, typeName)
 		case !t.Alarm.Analog() && t.Alarm.State != project.AlarmNone && kind != KindBool:
 			fail("tag of %q: a digital alarm state needs a BOOL variable, not %s (use limits for numbers)", t.Variable, typeName)
+		}
+	}
+	for _, s := range p.State {
+		v, ok := a.Var(s.Variable)
+		if !ok || s.Init == nil || !v.Kind.Scalar() {
+			continue
+		}
+		if _, err := Coerce(v, s.Init); err != nil && !errors.Is(err, ErrClamped) {
+			fail("state variable %q init: %v", s.Variable, err)
+		}
+	}
+	for _, co := range p.CommandOutputs {
+		if _, ok := a.Var(project.RootName(co.Variable)); !ok {
+			fail("command output %q: not a global variable (VAR_EXTERNAL) of any program", co.Variable)
+			continue
+		}
+		if _, _, ok := a.PathType(co.Variable); !ok {
+			fail("command output %q: no such member or element", co.Variable)
 		}
 	}
 	for _, m := range p.Methods {

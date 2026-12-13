@@ -19,6 +19,7 @@
 package main
 
 import (
+	"net/netip"
 	"strings"
 	"sync"
 	"time"
@@ -36,8 +37,8 @@ import (
 const (
 	CopyrightMessage   = "{json:scada} IEC61850 Client Driver (Go) - Copyright 2020-2026 Ricardo Olsen"
 	ProtocolDriverName = "IEC61850"
-	DriverVersion      = "0.3.1"
-	LibraryVersion     = "v0.8.0"
+	DriverVersion      = "0.3.2"
+	LibraryVersion     = "v0.9.2"
 )
 
 // Queue and key-allocation limits, same values as the C# driver.
@@ -131,6 +132,12 @@ type Iec61850Connection struct {
 	Urcb         []string
 	Datasets     []string
 	BrcbCount    int
+	// localIP is this host's address towards the IED, compared with a
+	// report control block's Owner (rcb_claim.go).
+	localIP netip.Addr
+	// retryRCBs are the report blocks skipped on this association, to try
+	// again every rcbRetryInterval: reference -> buffered.
+	retryRCBs map[string]bool
 }
 
 // SetLastReportID records a buffered report's EntryID for resync.

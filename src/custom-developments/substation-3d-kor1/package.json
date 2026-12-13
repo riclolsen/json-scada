@@ -1,0 +1,16 @@
+{
+  "name": "substation-3d-kor1",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "vite build src --outDir ../dist --emptyOutDir --base=/custom-developments/substation-3d-kor1/",
+    "test": "node points.js --check && node --test station.test.js",
+    "points": "node points.js"
+  },
+  "dependencies": {
+    "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "vite": "^8.4.2"
+  }
+}

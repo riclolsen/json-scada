@@ -1,25 +1,25 @@
 import { createApp } from 'vue'
 import { createVuetify } from 'vuetify'
-import * as components from 'vuetify/components'
-import * as directives from 'vuetify/directives'
 import 'vuetify/styles'
 import '@mdi/font/css/materialdesignicons.css'
 import App from './App.vue'
 import router from './router'
-import { setupI18n, getStoredLocale } from './i18n'
+import { setupI18n } from './i18n'
 
 const vuetify = createVuetify({
-  components,
-  directives,
   theme: {
-    defaultTheme: 'light',
+    defaultTheme: 'dark',
     themes: {
       light: {
         dark: false,
         colors: {
-          primary: '#1976D2',
-          secondary: '#424242',
-          accent: '#82B1FF',
+          background: '#F3F6FA',
+          surface: '#FFFFFF',
+          'on-surface': '#142338',
+          'on-background': '#142338',
+          primary: '#006D86',
+          secondary: '#496377',
+          accent: '#006D86',
           error: '#FF5252',
           info: '#2196F3',
           success: '#4CAF50',
@@ -29,9 +29,16 @@ const vuetify = createVuetify({
       dark: {
         dark: true,
         colors: {
-          primary: '#2196F3',
-          secondary: '#424242',
-          accent: '#FF4081',
+          background: '#0B121D',
+          surface: '#131E2D',
+          'on-surface': '#EFF5FC',
+          'on-background': '#EFF5FC',
+          'surface-bright': '#253649',
+          'surface-light': '#213044',
+          primary: '#56D9EA',
+          'on-primary': '#062530',
+          secondary: '#9FB3CA',
+          accent: '#56D9EA',
           error: '#FF5252',
           info: '#2196F3',
           success: '#4CAF50',
@@ -49,10 +56,6 @@ const initApp = async () => {
   app.use(vuetify)
   app.use(router)
   app.use(i18n)
-
-  // Set the initial locale
-  const storedLocale = getStoredLocale()
-  i18n.global.locale.value = storedLocale
 
   app.mount('#app')
 }

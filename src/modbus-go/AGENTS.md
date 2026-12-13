@@ -19,12 +19,13 @@ over the same go-modbus transports.
 ## Local Contracts
 
 - **Language:** Go 1.26, module `modbus-go`, `cmd/` + `internal/` layout, listed in `src/go.work`
-- **Library:** go-modbus v1.24.1 (MIT) from the fork: the module path stays
-  `github.com/otfabric/go-modbus`, and `go.mod` has
-  `replace github.com/otfabric/go-modbus => github.com/riclolsen/go-modbus v1.24.1` (bump both
-  together). `github.com/otfabric/go-serial` v0.5.0 (the version go-modbus requires; `mbnet`
-  uses it directly). Pin the versions; diff the API of what this module uses, and read the
-  library's `RELEASE.md`, before bumping.
+- **Library:** go-modbus (MIT) uses the `github.com/otfabric/go-modbus` module path and a
+  `go.mod` replacement pinned to the `github.com/riclolsen/go-modbus` fork for its security
+  events API. Keep the upstream requirement aligned with the version merged into the fork
+  and record both pins in `go.mod`. Go resolves one `github.com/otfabric/go-serial` version
+  for both `mbnet` and go-modbus. Before bumping either library, read its `RELEASE.md` and diff the APIs
+  this module uses. Modbus and SunSpec client response timeouts above `modbus.MaxTimeout`
+  are rejected. Cap the derived dial timeout at that limit.
 - **SunSpec library:** go-sunspec (MIT) from the fork, untagged: the module path stays
   `github.com/otfabric/go-sunspec`, and `go.mod` has
   `replace github.com/otfabric/go-sunspec => github.com/riclolsen/go-sunspec <pseudo-version>`.

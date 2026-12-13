@@ -30,6 +30,8 @@ version, tuned for lower change-stream processing latency.
   - `alarmlist.go` — alarm list (`alarmsData`): deactivate the point's earlier active alarms, then insert the new one, through the single ordered `alarmWriter` goroutine (`alarmCh`); port of `../cs_data_processor/alarmlist.js` — change both together (same field order and BSON types), `alarmlist_test.go` and `alarmlist.test.js` share their cases; contract in `docs/schema.md` (alarmsData)
   - `retention.go` — daily retention of `soeData`, `alarmsData`, `secEvents` and the `hist` expiry from systemSettings (instance 1, active node), `alarmsData` and `secEvents` indexes, one-time capped `soeData` conversion; port of `../cs_data_processor/retention.js` — change both together, `retention_test.go` and `retention.test.js` share their cases; contract in `docs/schema.md` (Data retention)
   - `rawdoc.go`, `jsutil.go` — raw BSON access and JavaScript-compatible rendering
+  - `rtcoalesce.go` — latest-value coalescing `realtimeData` writer, the default (`RT_COALESCE=false` selects the FIFO writer in `writers.go`): one pending update per point per writer shard, merged on arrival, a batch failed on a connection error merged back first and retried; port in `../cs_data_processor/rtcoalesce.js`, change both together (same merge rules, order and `rtCoalesced` counter); `rtcoalesce_test.go` and `rtcoalesce.test.js` share their cases
+  - `sourcequeue.go` — EXPERIMENTAL consumer of the `sourceDataQueue` collection written by `../iec60870-5` in queue mode: own client, `timeTag` polling of the TTL collection (same as Node.js), per batch `_id $in` lookup retried on an error, overlay of the pending `$set` fields of each point (accumulated over its updates); `submitQueued` and the overlay also serve the `realtimeData` change stream in batch lookup mode (`CS_BATCH_LOOKUP`, `readLookupBatches` in `main.go`: no `updateLookup`, own pipeline, resume token advanced per handed-over batch); the Node.js port is `../cs_data_processor/sourcequeue.js`, change both together (same entry validation, order, `queueLate` rule, lookup retry and counting of `changesReceived` when a value is read); metrics `queueLookup`, `queueOverlays`, `queueUnknownPoint`, `queueLate` exist in both
   - `config.go` — config file and env vars
   - `tools/compare-latency.js` — compares two metrics snapshots
 
@@ -43,6 +45,15 @@ version, tuned for lower change-stream processing latency.
 - Changing the metric names, stages or JSON layout in `metrics.go` requires
   the same change in `../cs_data_processor/metrics.js`, otherwise the
   comparison tool breaks.
+- Go-only variables are tuning of the Go pipeline (`WORKERS`, `RT_WRITERS`,
+  `HIST_WRITERS`, linger, batch and channel sizes, `CS_BATCH_SIZE`,
+  `CS_MAX_AWAIT_MS`, `SQL_FILES_PATH`) and must not change the output;
+  every variable that changes behavior exists in both processors with the
+  same name, default and meaning.
+- `realtimeData`/`hist`/`soeData` writes are acknowledged (w:1) by default
+  (`ACK_WRITES=false` for w:0), same default and variable as Node.js: do not
+  make them unacknowledged by default again, w:0 batches on different pooled
+  connections are applied out of order and leave stale values under load.
 - Queues are channels; do not reintroduce polling loops. Writers batch on
   size **or** linger, whichever comes first.
 - Per-point ordering is guaranteed by hashing `fullDocument._id` to a worker

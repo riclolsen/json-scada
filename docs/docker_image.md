@@ -24,17 +24,19 @@ It includes
 
 ## Run Instructions
 
-Be sure to have the ports free. The ports are: 80, 9000, 4840, 2404 and 20000. Use sudo if needed.
+Be sure to have the ports free. The ports are: 80, 9000, 4840, 2404, 20000 and 6001. Use sudo if needed.
 
     sudo docker pull ricardolo/json-scada:latest
-    sudo docker run -p 80:80 -p 9000:9000 -p 4840:4840 -p 2404:2404 -p 20000:20000 -d --name=json_scada ricardolo/json-scada:latest
+    sudo docker run -p 80:80 -p 9000:9000 -p 4840:4840 -p 2404:2404 -p 20000:20000 -p 6001:6001 -d --name=json_scada ricardolo/json-scada:latest
     # open http://127.0.0.1:80 on a browser
+
+The MCP server for AI assistants listens at http://127.0.0.1:6001/mcp once its `mcp_server` program is started from Supervisor.
 
 Or with Podman
 
     podman pull docker.io/ricardolo/json-scada:latest
     # redirect port 80 to an upper port as podman doesn't have root access by default
-    podman run -p 8090:80 -p 9000:9000 -p 4840:4840 -p 2404:2404 -p 20000:20000 -d --name=json_scada docker.io/ricardolo/json-scada:latest
+    podman run -p 8090:80 -p 9000:9000 -p 4840:4840 -p 2404:2404 -p 20000:20000 -p 6001:6001 -d --name=json_scada docker.io/ricardolo/json-scada:latest
     # open http://127.0.0.1:8090 on a browser
 
 ## Access Instructions
@@ -59,6 +61,10 @@ Go to the json-scada folder to create the image.
     sudo docker build --pull --no-cache -t json-scada:latest -f Dockerfile .
 
 The build compiles the drivers in a separate builder stage, so the image carries the runtimes (Node.js, Java, Python) but no compilers or Go toolchain. To change a driver, rebuild the image or use [compile-docker](../compile-docker/README.md).
+
+To use [Percona Server for MongoDB](https://docs.percona.com/percona-server-for-mongodb/9.0/) 9.0 instead of MongoDB, build `Dockerfile.percona`. It is the same image except that the server, `mongos`, `mongosh` and the database tools (`mongodump`, `mongorestore`, ...) all come from Percona's repository, with Percona's install-time telemetry turned off. It runs `mongod` with the same command line and data directory as the standard image.
+
+    sudo docker build --pull --no-cache -t json-scada:percona -f Dockerfile.percona .
 
 ## Three-node redundant Docker Swarm
 
@@ -122,12 +128,14 @@ for i in 1 2 3; do
     --health-cmd "mongosh --quiet --host 127.0.0.1 --eval 'quit(db.runCommand({ping:1}).ok ? 0 : 1)'" \
     --health-interval 30s --health-timeout 10s --health-start-period 60s \
     "$SCADA_IMAGE" /usr/bin/mongod --replSet rs1 --bind_ip_all \
-    --dbpath /var/lib/mongodb --keyFile /run/secrets/member.key --wiredTigerCacheSizeGB 1
+    --dbpath /var/lib/mongodb --keyFile /run/secrets/member.key --wiredTigerCacheSizeGB 1 \
+    --setParameter journalCommitInterval=10 --setParameter minSnapshotHistoryWindowInSeconds=10 \
+    --setParameter storageEngineConcurrencyAdjustmentAlgorithm=fixedConcurrentTransactions
 done
 docker service ls
 ```
 
-Wait for `1/1` on each service. Use `docker service ps --no-trunc mongo1` and `docker service logs mongo1` to diagnose startup. Each service name resolves directly to one member on the overlay. Each named volume belongs to its host. The placement constraint keeps a failed member from restarting against an empty disk on another host. Size the example 1 GiB WiredTiger cache for your workload. [Docker service placement and volumes](https://docs.docker.com/engine/swarm/services/)
+Wait for `1/1` on each service. Use `docker service ps --no-trunc mongo1` and `docker service logs mongo1` to diagnose startup. Each service name resolves directly to one member on the overlay. Each named volume belongs to its host. The placement constraint keeps a failed member from restarting against an empty disk on another host. Size the example 1 GiB WiredTiger cache for your workload. The `--setParameter` options match the `mongod.conf` of the Linux and Windows installers: frequent journal flushes (change streams only deliver journaled writes), a short snapshot history and fixed concurrency tickets. [Docker service placement and volumes](https://docs.docker.com/engine/swarm/services/)
 
 ### 3. Initialize the replica set and seed JSON-SCADA once
 

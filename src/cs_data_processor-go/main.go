@@ -55,6 +55,7 @@ func main() {
 		os.Exit(0)
 	}()
 
+	ackWrites = cfg.AckWrites
 	proc := NewProcessor(cfg)
 	M.SetGaugeProvider(proc.QueueDepths)
 	StartMetricsReporter(cfg)
@@ -64,6 +65,10 @@ func main() {
 	StartMaintenance(ctx, cfg)
 	StartCommStatus(ctx, cfg)
 	StartRetention(ctx, cfg)
+
+	if cfg.SourceQueue {
+		go runSourceQueue(ctx, cfg, proc)
+	}
 
 	runChangeStream(ctx, cfg, proc)
 }
@@ -91,12 +96,49 @@ func changeStreamPipeline(cfg Config) mongo.Pipeline {
 	}
 }
 
+// changeStreamLookupPipeline is the pipeline of the batch lookup mode: the
+// update events carry no fullDocument, so they are filtered on the update
+// alone and trimmed to what the lookup needs (documents without a value are
+// skipped after the lookup instead).
+func changeStreamLookupPipeline() mongo.Pipeline {
+	return mongo.Pipeline{
+		bson.D{{Key: "$match", Value: bson.D{
+			{Key: "operationType", Value: "update"},
+			{Key: "updateDescription.updatedFields.sourceDataUpdate", Value: bson.D{{Key: "$exists", Value: true}}},
+		}}},
+		bson.D{{Key: "$project", Value: bson.D{
+			{Key: "operationType", Value: 1},
+			{Key: "documentKey", Value: 1},
+			{Key: "updateDescription.updatedFields.sourceDataUpdate", Value: 1},
+		}}},
+	}
+}
+
+// lookupItemFrom extracts the point key and the source update of an event
+// of the batch lookup mode.
+func lookupItemFrom(ev bson.Raw, recvAt time.Time, recvHr hrTime) (queuedItem, bool) {
+	id, err1 := ev.LookupErr("documentKey", "_id")
+	sdu, err2 := ev.LookupErr("updateDescription", "updatedFields", "sourceDataUpdate")
+	if err1 != nil || err2 != nil || sdu.Type != bson.TypeEmbeddedDocument {
+		return queuedItem{}, false
+	}
+	return queuedItem{
+		id:     bson.RawValue{Type: id.Type, Value: bytes.Clone(id.Value)},
+		sdu:    bson.Raw(bytes.Clone(sdu.Value)),
+		recvAt: recvAt,
+		recvHr: recvHr,
+	}, true
+}
+
 // runChangeStream owns the connection lifecycle: connect, watch, read until
 // an error, then reconnect resuming from the last token when possible.
 func runChangeStream(ctx context.Context, cfg Config, proc *Processor) {
 	var resumeToken bson.Raw
 	var prevResumeToken bson.Raw
 	pipeline := changeStreamPipeline(cfg)
+	if cfg.CSBatchLookup {
+		pipeline = changeStreamLookupPipeline()
+	}
 
 	for ctx.Err() == nil {
 		client, err := mongo.Connect(cfg.mongoClientOptions())
@@ -142,9 +184,10 @@ func runChangeStream(ctx context.Context, cfg Config, proc *Processor) {
 			}
 		}()
 
-		csOpts := options.ChangeStream().
-			SetFullDocument(options.UpdateLookup).
-			SetBatchSize(cfg.CSBatchSize)
+		csOpts := options.ChangeStream().SetBatchSize(cfg.CSBatchSize)
+		if !cfg.CSBatchLookup {
+			csOpts = csOpts.SetFullDocument(options.UpdateLookup)
+		}
 		if cfg.CSMaxAwaitTime > 0 {
 			csOpts = csOpts.SetMaxAwaitTime(cfg.CSMaxAwaitTime)
 		}
@@ -165,16 +208,20 @@ func runChangeStream(ctx context.Context, cfg Config, proc *Processor) {
 			continue
 		}
 
-		// ---- read loop: the only thing done here is copying the event and
-		// handing it to the workers, so the cursor is never the bottleneck
-		for cs.Next(connCtx) {
-			recvAt, recvHr := time.Now(), hrNow()
-			M.Inc(CntChangesReceived, 1)
-			raw := bson.Raw(bytes.Clone(cs.Current))
-			if tok := cs.ResumeToken(); tok != nil {
-				resumeToken = bson.Raw(bytes.Clone(tok))
+		if cfg.CSBatchLookup {
+			resumeToken = readLookupBatches(connCtx, cfg, cs, db, proc, resumeToken)
+		} else {
+			// ---- read loop: the only thing done here is copying the event and
+			// handing it to the workers, so the cursor is never the bottleneck
+			for cs.Next(connCtx) {
+				recvAt, recvHr := time.Now(), hrNow()
+				M.Inc(CntChangesReceived, 1)
+				raw := bson.Raw(bytes.Clone(cs.Current))
+				if tok := cs.ResumeToken(); tok != nil {
+					resumeToken = bson.Raw(bytes.Clone(tok))
+				}
+				proc.Submit(changeEvent{raw: raw, recvAt: recvAt, recvHr: recvHr})
 			}
-			proc.Submit(changeEvent{raw: raw, recvAt: recvAt, recvHr: recvHr})
 		}
 
 		if err := cs.Err(); err != nil && ctx.Err() == nil {
@@ -191,6 +238,41 @@ func runChangeStream(ctx context.Context, cfg Config, proc *Processor) {
 		client.Disconnect(context.Background())
 		sleepCtx(ctx, 5*time.Second)
 	}
+}
+
+// readLookupBatches is the read loop of the batch lookup mode: the events of
+// each cursor batch are collected, their point documents read with one
+// _id $in query (submitQueued, on a dedicated client so the lookup does not
+// wait behind unacknowledged writes of the shared pool) and handed to the
+// workers in order, with the point's pending update overlaid. The resume
+// token only advances past a batch once it was handed over. Returns the
+// resume token when the stream ends.
+func readLookupBatches(ctx context.Context, cfg Config, cs *mongo.ChangeStream, db *mongo.Database, proc *Processor, resumeToken bson.Raw) bson.Raw {
+	rt := db.Collection(RealtimeDataCollectionName)
+	if client, ldb, ok := queueClient(ctx, cfg); ok {
+		defer client.Disconnect(context.Background())
+		rt = ldb.Collection(RealtimeDataCollectionName)
+	}
+	batch := make([]queuedItem, 0, cfg.CSBatchSize)
+	var pendingToken bson.Raw
+	for cs.Next(ctx) {
+		recvAt, recvHr := time.Now(), hrNow()
+		M.Inc(CntChangesReceived, 1)
+		if tok := cs.ResumeToken(); tok != nil {
+			pendingToken = bson.Raw(bytes.Clone(tok))
+		}
+		if it, ok := lookupItemFrom(cs.Current, recvAt, recvHr); ok {
+			batch = append(batch, it)
+		}
+		if cs.RemainingBatchLength() == 0 || len(batch) >= int(cfg.CSBatchSize) {
+			submitQueued(ctx, rt, proc, batch)
+			batch = batch[:0]
+			if pendingToken != nil {
+				resumeToken = pendingToken
+			}
+		}
+	}
+	return resumeToken
 }
 
 // invalidateToken drops a resume token that already failed once, so that a

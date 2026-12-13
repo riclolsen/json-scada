@@ -29,6 +29,7 @@
 package main
 
 import (
+	"context"
 	"hash/maphash"
 	"math"
 	"strings"
@@ -46,6 +47,11 @@ type changeEvent struct {
 	// same instant on the high resolution clock, for the in-process stages.
 	recvAt time.Time
 	recvHr hrTime
+	// queued marks a value from sourceDataQueue: raw is built by the worker
+	// from fd (the point document) and sdu (the queued sourceDataUpdate)
+	queued bool
+	fd     bson.Raw
+	sdu    bson.Raw
 }
 
 // rtUpdate is a pending realtimeData modification.
@@ -53,6 +59,7 @@ type rtUpdate struct {
 	id         bson.RawValue
 	set        bson.D
 	addToSet   bson.D
+	moreAdds   []bson.D // $addToSet of updates coalesced into this one
 	enqueuedAt hrTime
 	sourceTime time.Time
 	hasSource  bool
@@ -70,7 +77,9 @@ type Processor struct {
 	cfg Config
 
 	changeCh chan changeEvent
-	rtCh     chan *rtUpdate
+	rtCh     chan *rtUpdate   // rtChs[0]
+	rtChs    []chan *rtUpdate // one per realtimeData writer, sharded by _id
+	rtPend   []*rtPending     // instead of rtChs with RT_COALESCE
 	histCh   chan histEntry
 	sqlRtCh  chan string
 	soeCh    chan bson.D
@@ -81,19 +90,48 @@ type Processor struct {
 
 	seed maphash.Seed
 	wg   sync.WaitGroup
+
+	overlay pointOverlay // EXPERIMENTAL source data queue
 }
 
 // NewProcessor allocates the pipeline.
 func NewProcessor(cfg Config) *Processor {
+	n := max(cfg.RtWriters, 1)
+	rtChs := make([]chan *rtUpdate, n)
+	for i := range rtChs {
+		rtChs[i] = make(chan *rtUpdate, cfg.WriteQueueSize/n+1)
+	}
+	var rtPend []*rtPending
+	if cfg.RtCoalesce {
+		rtPend = make([]*rtPending, n)
+		for i := range rtPend {
+			rtPend[i] = newRtPending()
+		}
+	}
 	return &Processor{
 		cfg:      cfg,
 		changeCh: make(chan changeEvent, cfg.ChangeQueueSize),
-		rtCh:     make(chan *rtUpdate, cfg.WriteQueueSize),
+		rtCh:     rtChs[0],
+		rtChs:    rtChs,
+		rtPend:   rtPend,
 		histCh:   make(chan histEntry, cfg.WriteQueueSize),
 		sqlRtCh:  make(chan string, cfg.WriteQueueSize),
 		soeCh:    make(chan bson.D, cfg.WriteQueueSize),
 		alarmCh:  make(chan alarmOp, cfg.WriteQueueSize),
 		seed:     maphash.MakeSeed(),
+	}
+}
+
+// SubmitWait hands a change event to the worker pool, waiting for room
+// (false when ctx ends first). For sources that keep the events (the source
+// queue, the change stream in batch lookup mode): back pressure instead of
+// loss.
+func (p *Processor) SubmitWait(ctx context.Context, ev changeEvent) bool {
+	select {
+	case p.changeCh <- ev:
+		return true
+	case <-ctx.Done():
+		return false
 	}
 }
 
@@ -131,6 +169,9 @@ func (p *Processor) StartWorkers() {
 			for ev := range in {
 				M.Stage(StageQueueWait).ObserveHrSince(ev.recvHr)
 				start := hrNow()
+				if ev.queued {
+					ev.raw = p.queuedEventRaw(ev)
+				}
 				p.handleChange(ev)
 				M.Stage(StageProcessing).ObserveHrSince(start)
 				M.Inc(CntChangesProcessed, 1)
@@ -144,7 +185,11 @@ func (p *Processor) StartWorkers() {
 			if n > 1 {
 				h.SetSeed(p.seed)
 				h.Reset()
-				if fd, err := ev.raw.LookupErr("fullDocument", "_id"); err == nil {
+				if ev.queued {
+					if id, err := ev.fd.LookupErr("_id"); err == nil {
+						h.Write(id.Value)
+					}
+				} else if fd, err := ev.raw.LookupErr("fullDocument", "_id"); err == nil {
 					h.Write(fd.Value)
 				}
 				idx = int(h.Sum64() % uint64(n))
@@ -159,17 +204,43 @@ func (p *Processor) StartWorkers() {
 func (p *Processor) QueueDepths() map[string]float64 {
 	return map[string]float64{
 		"queue_changes": float64(len(p.changeCh)),
-		"queue_rtdata":  float64(len(p.rtCh)),
+		"queue_rtdata":  float64(p.rtQueued()),
 		"queue_hist":    float64(len(p.histCh)),
 		"queue_sqlrt":   float64(len(p.sqlRtCh)),
 		"queue_soe":     float64(len(p.soeCh)),
 	}
 }
 
+// rtQueued is the number of realtimeData updates waiting in all writers.
+func (p *Processor) rtQueued() int {
+	n := 0
+	for _, ch := range p.rtChs {
+		n += len(ch)
+	}
+	for _, pd := range p.rtPend {
+		n += pd.len()
+	}
+	return n
+}
+
 func (p *Processor) emitRt(u *rtUpdate) {
 	u.enqueuedAt = hrNow()
+	shard := 0
+	if len(p.rtChs) > 1 {
+		// same point, same writer: its updates stay in order
+		var h maphash.Hash
+		h.SetSeed(p.seed)
+		h.Write(u.id.Value)
+		shard = int(h.Sum64() % uint64(len(p.rtChs)))
+	}
+	if p.rtPend != nil {
+		p.rtPend[shard].put(u) // never full: coalesced by point
+		M.Inc(CntUpdatesQueued, 1)
+		return
+	}
+	ch := p.rtChs[shard]
 	select {
-	case p.rtCh <- u:
+	case ch <- u:
 		M.Inc(CntUpdatesQueued, 1)
 	default:
 		M.Inc(CntDropped, 1)
@@ -724,6 +795,9 @@ func (p *Processor) handleChange(ev changeEvent) {
 				sourceTime: sourceTimeTag,
 				hasSource:  hasSourceTimeTag,
 			})
+			if ev.queued {
+				p.overlay.record(fd.idValue(), dt, set)
+			}
 			if logLevel() >= LogLevelDetailed {
 				Log(LogLevelDetailed, "UPD %s %s %s DELAY %dms", fd.idString(), tag,
 					jsNumberToString(value), msSince(sourceTimeTag, hasSourceTimeTag))

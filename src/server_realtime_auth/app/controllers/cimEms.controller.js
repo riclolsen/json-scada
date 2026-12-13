@@ -348,6 +348,13 @@ exports.createRequest = async (req, res) => {
       const list = req.body?.bindings
       if (!Array.isArray(list) || list.length > MAX_BINDINGS)
         return fail(res, 400, 'Invalid bindings list!')
+      // a revision exists only through its bindings: an empty set would leave the previous one in use
+      if (list.length === 0)
+        return fail(
+          res,
+          400,
+          'The binding set is empty! Save the bindings unapproved to disable them.'
+        )
       const clean = []
       for (const b of list) {
         const s = sanitizeBinding(b)

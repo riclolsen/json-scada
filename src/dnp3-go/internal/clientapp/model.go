@@ -39,7 +39,7 @@ import (
 // Driver identity.
 const (
 	ProtocolDriverName = "DNP3"
-	DriverVersion      = "0.2.2"
+	DriverVersion      = "0.2.3"
 	DriverMessage      = "{json:scada} DNP3 Client Driver (Go)"
 )
 
@@ -131,8 +131,13 @@ type Connection struct {
 	wasConnected bool
 	// identifiedConn is the session connection count (master.Stats
 	// .Connections) last identified: a reconnection between two polls of
-	// Connected() is still a new connection to identify.
-	identifiedConn uint64
+	// Connected() is still a new connection to identify. identifiedSession is
+	// the session that count belongs to: each session counts from 1.
+	identifiedConn    uint64
+	identifiedSession *master.Session
+
+	// commands runs the connection's commands in order, one at a time.
+	commands commandRunner
 
 	// Touched only by the MongoDB writer goroutine, after the initial preload.
 	// tagKeys allocates _id values inside this connection's partition.
@@ -359,6 +364,16 @@ func (q *ValueQueue) Requeue(batch []Dnp3Value) {
 	}
 	q.mu.Unlock()
 	q.cond.Signal()
+}
+
+// Discard drops everything queued, reporting how many values it dropped.
+func (q *ValueQueue) Discard() int {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	n := len(q.values)
+	q.values, q.squashed = nil, 0
+	clear(q.coalesceAt)
+	return n
 }
 
 // Len reports how many values are waiting.

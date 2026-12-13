@@ -27,6 +27,7 @@ const CommStatus = require('./commstatus')
 const Limits = require('./limits')
 const AlarmList = require('./alarmlist')
 const Retention = require('./retention')
+const { SoeWriter } = require('./soewriter')
 const {
   M: Metrics,
   Stage,
@@ -35,8 +36,15 @@ const {
 } = require('./metrics')
 const sqlFilesPath = '../../sql/'
 const fs = require('fs')
-const { MongoClient, Double } = require('mongodb')
+const { MongoClient, Double, MongoBulkWriteError } = require('mongodb')
 const Queue = require('queue-fifo')
+const { RtPending, addToSetDocs } = require('./rtcoalesce')
+const {
+  PointOverlay,
+  runSourceQueuePoller,
+  submitQueued,
+  lookupItemFrom,
+} = require('./sourcequeue')
 const { setInterval } = require('timers')
 
 const MongoStatus = { HintMongoIsConnected: false }
@@ -57,6 +65,40 @@ if (args.length > 2) confFile = args[2]
 
 const jsConfig = LoadConfig(confFile, logLevel, inst)
 
+// latest-value coalescing realtimeData writer, on unless explicitly disabled
+// (see rtcoalesce.js)
+const RtCoalesce = !(
+  (process.env[AppDefs.ENV_PREFIX + 'RT_COALESCE'] || '').toLowerCase() ===
+  'false'
+)
+if (!RtCoalesce)
+  Log.log(
+    'Config - realtimeData writer: FIFO queue, latest-value coalescing disabled'
+  )
+
+// realtimeData/hist/soeData writes acknowledged (w:1) unless explicitly
+// disabled: unacknowledged writes of consecutive batches can run on
+// different pooled connections and be applied out of order, leaving a
+// point's older value in realtimeData
+const AckWrites = !(
+  (process.env[AppDefs.ENV_PREFIX + 'ACK_WRITES'] || '').toLowerCase() ===
+  'false'
+)
+const AckWriteConcern = { w: AckWrites ? 1 : 0 }
+if (!AckWrites)
+  Log.log('Config - Unacknowledged (w:0) realtimeData/hist/soeData writes')
+
+// EXPERIMENTAL source data queue consumer (see sourcequeue.js)
+const envNum = (name, def) => {
+  const v = parseInt(process.env[AppDefs.ENV_PREFIX + name])
+  return Number.isFinite(v) && v > 0 ? v : def
+}
+let SourceQueue =
+  (process.env[AppDefs.ENV_PREFIX + 'SOURCE_QUEUE'] || '').toLowerCase() ===
+  'true'
+const QueuePollMs = envNum('QUEUE_POLL_MS', 20)
+const QueuePollLagMs = envNum('QUEUE_POLL_LAG_MS', 1000)
+
 let DivideProcessingExpression = {}
 if (
   AppDefs.ENV_PREFIX + 'DIVIDE_EXP' in process.env &&
@@ -76,6 +118,22 @@ if (
     process.exit(1)
   }
 }
+// EXPERIMENTAL: realtimeData change stream without updateLookup, the point
+// documents read with one query per cursor batch
+let CSBatchLookup =
+  (process.env[AppDefs.ENV_PREFIX + 'CS_BATCH_LOOKUP'] || '').toLowerCase() ===
+  'true'
+if (CSBatchLookup && Object.keys(DivideProcessingExpression).length > 0) {
+  // the expression filters on fullDocument, absent without updateLookup
+  Log.log('Change stream batch lookup: not supported with DIVIDE_EXP, disabled')
+  CSBatchLookup = false
+}
+if (CSBatchLookup) Log.log('Change stream batch lookup: ENABLED (experimental)')
+if (SourceQueue && Object.keys(DivideProcessingExpression).length > 0) {
+  // one consumer reads the whole queue: it cannot be divided between instances
+  Log.log('Source queue - disabled: not available with DIVIDE_EXP')
+  SourceQueue = false
+}
 
 const beepPointKey = -1
 const cntUpdatesPointKey = -2
@@ -91,6 +149,25 @@ Metrics.setConfig(jsConfig)
 Metrics.setActiveProvider(Redundancy.ProcessStateIsActive)
 
 Log.log('Connecting to MongoDB server...')
+
+// pipeline of the batch lookup mode: the update events carry no
+// fullDocument, so they are filtered on the update alone and trimmed to what
+// the lookup needs (documents without a value are skipped after the lookup)
+const lookupPipeline = [
+  {
+    $match: {
+      operationType: 'update',
+      'updateDescription.updatedFields.sourceDataUpdate': { $exists: true },
+    },
+  },
+  {
+    $project: {
+      operationType: 1,
+      documentKey: 1,
+      'updateDescription.updatedFields.sourceDataUpdate': 1,
+    },
+  },
+]
 
 const pipeline = [
   {
@@ -132,9 +209,24 @@ const pipeline = [
   let histCollection = null
   let sqlHistQueue = new Queue() // queue of historical values to insert on postgreSQL
   let sqlRtDataQueue = new Queue() // queue of realtime values to insert on postgreSQL
-  let mongoRtDataQueue = new Queue() // queue of realtime values to insert on MongoDB
+  let mongoRtDataQueue = new Queue() // queue of realtime values to insert on MongoDB (RT_COALESCE=false)
+  // pending realtimeData updates, one per point (RT_COALESCE, the default)
+  const rtPending = new RtPending([SOURCE_TIME])
+  const rtQueued = () =>
+    RtCoalesce ? rtPending.size : mongoRtDataQueue.size()
   let digitalUpdatesCount = 0
   let clientMongo = null
+  let soeCollection = null
+  // soeData inserts, batched as the Go soeWriter
+  const soeWriter = new SoeWriter({
+    getCollection: () =>
+      MongoStatus.HintMongoIsConnected ? soeCollection : null,
+    writeConcern: AckWriteConcern,
+    Metrics,
+    Counter,
+    Stage,
+    Log,
+  })
   // alarm list writes (alarmsData), in the order of the changes
   const alarmWriter = new AlarmList.AlarmWriter(() =>
     clientMongo && MongoStatus.HintMongoIsConnected
@@ -148,7 +240,7 @@ const pipeline = [
   // when comparing implementations
   Metrics.setGaugeProvider(() => ({
     queue_changes: 0, // Node.js processes each change inline, no dispatch queue
-    queue_rtdata: mongoRtDataQueue.size(),
+    queue_rtdata: rtQueued(),
     queue_hist: sqlHistQueue.size(),
     queue_sqlrt: sqlRtDataQueue.size(),
     queue_soe: 0, // SOE entries are written one by one, not queued
@@ -210,7 +302,9 @@ const pipeline = [
   function queueRtUpdate(upd, sourceTimeMs) {
     upd[ENQUEUED_AT] = Date.now()
     if (typeof sourceTimeMs === 'number') upd[SOURCE_TIME] = sourceTimeMs
-    mongoRtDataQueue.enqueue(upd)
+    if (RtCoalesce) {
+      if (rtPending.put(upd)) Metrics.inc(Counter.RtCoalesced)
+    } else mongoRtDataQueue.enqueue(upd)
     Metrics.inc(Counter.UpdatesQueued)
     scheduleRtDataFlush()
   }
@@ -234,7 +328,7 @@ const pipeline = [
       !collection ||
       !clientMongo ||
       !MongoStatus.HintMongoIsConnected ||
-      mongoRtDataQueue.isEmpty()
+      rtQueued() === 0
     ) {
       return
     }
@@ -243,27 +337,32 @@ const pipeline = [
     let updArr = []
     const flushStart = Date.now()
     const sourceTimes = []
-    while (!mongoRtDataQueue.isEmpty()) {
-      const upd = mongoRtDataQueue.peek()
-      mongoRtDataQueue.dequeue()
+    let batch
+    if (RtCoalesce) batch = rtPending.takeAll()
+    else {
+      batch = []
+      while (!mongoRtDataQueue.isEmpty()) {
+        batch.push(mongoRtDataQueue.peek())
+        mongoRtDataQueue.dequeue()
+      }
+    }
+    for (const upd of batch) {
       if (upd[ENQUEUED_AT] !== undefined)
         Metrics.stage(Stage.WriteLinger).observeMs(flushStart - upd[ENQUEUED_AT])
       if (upd[SOURCE_TIME] !== undefined) sourceTimes.push(upd[SOURCE_TIME])
       const _id = upd._id
-      delete upd._id // remove _id for update
-      let addToSet = null
-      if ('$addToSet' in upd) {
-        addToSet = upd.$addToSet
-        delete upd.$addToSet
-      }
+      // the update itself is kept intact, a failed batch may be retried
+      const set = {}
+      for (const k of Object.keys(upd))
+        if (k !== '_id' && k !== '$addToSet') set[k] = upd[k]
       updArr.push({
         updateOne: {
           filter: { _id: _id },
-          update: { $set: upd },
+          update: { $set: set },
         },
       })
       cnt++
-      if (addToSet) {
+      for (const addToSet of addToSetDocs(upd)) {
         updArr.push({
           updateOne: {
             filter: { _id: _id },
@@ -274,18 +373,29 @@ const pipeline = [
       }
     }
     const writeStart = process.hrtime.bigint()
-    const res = await collection
+    let retry = false
+    await collection
       .bulkWrite(updArr, {
         ordered: false,
-        writeConcern: {
-          w: 0,
-        },
+        writeConcern: AckWriteConcern,
       })
       .catch(function (err) {
         Metrics.inc(Counter.Errors)
         Log.log('Error on Mongodb query!', err)
+        // not written (connection level or write concern error, as Go's
+        // flushRtBatch): merged back and retried by the fallback timer;
+        // errors of single documents would fail again
+        retry =
+          !(err instanceof MongoBulkWriteError) ||
+          !!err.result?.getWriteConcernError?.()
+        if (RtCoalesce && retry) rtPending.putBack(batch)
       })
     Metrics.stage(Stage.BulkWrite).observeSince(writeStart)
+    if (retry) {
+      // as Go: a batch to retry is neither counted nor timed end to end
+      rtFlushRunning = false
+      return
+    }
     const writeDone = Date.now()
     for (const st of sourceTimes)
       Metrics.stage(Stage.EndToEnd).observeMs(writeDone - st)
@@ -294,7 +404,7 @@ const pipeline = [
     if (cnt) Log.log('Mongo Updates ' + cnt, Log.levelDetailed)
     rtFlushRunning = false
     // updates queued while the write was in flight
-    if (!mongoRtDataQueue.isEmpty()) scheduleRtDataFlush()
+    if (rtQueued() > 0) scheduleRtDataFlush()
   }
   // fallback for updates left queued while MongoDB was disconnected
   setInterval(scheduleRtDataFlush, 150)
@@ -356,7 +466,7 @@ const pipeline = [
         histFlushDidWork = true
         Metrics.inc(Counter.HistDocsWritten, insertArr.length)
         histCollection
-          .insertMany(insertArr, { ordered: false, writeConcern: { w: 0 } })
+          .insertMany(insertArr, { ordered: false, writeConcern: AckWriteConcern })
           .catch(function (err) {
             Metrics.inc(Counter.Errors)
             Log.log('Error on Mongodb query!', err)
@@ -419,6 +529,33 @@ const pipeline = [
   let resumeToken = null
   let prevResumeToken = null
   let wakeMainLoop = null
+  // change handler of the current connection, for the source queue consumer
+  let queueHandler = null
+  const overlay = new PointOverlay()
+  if (SourceQueue) {
+    Log.log('Source queue - consuming ' + 'sourceDataQueue (experimental)')
+    runSourceQueuePoller({
+      // dedicated client: lookups must not wait behind the unacknowledged
+      // realtimeData writes of the shared pool
+      connect: () =>
+        MongoClient.connect(
+          jsConfig.mongoConnectionString,
+          jsConfig.MongoConnectionOptions
+        ),
+      dbName: jsConfig.mongoDatabaseName,
+      rtCollectionName: jsConfig.RealtimeDataCollectionName,
+      getHandler: () =>
+        clientMongo && MongoStatus.HintMongoIsConnected ? queueHandler : null,
+      overlay,
+      pollMs: QueuePollMs,
+      lagMs: QueuePollLagMs,
+      batchSize: 2000,
+      Metrics,
+      Counter,
+      Stage,
+      Log,
+    })
+  }
 
   // a change stream error/close/end can fire more than once for the same
   // stream (close follows error), handle only the first one per client
@@ -435,6 +572,55 @@ const pipeline = [
     client.close().catch(() => {})
     // reconnect right away instead of waiting for the next loop cycle
     if (wakeMainLoop) setTimeout(wakeMainLoop, 100)
+  }
+
+  // read loop of the batch lookup mode: the events of each cursor batch are
+  // collected, their point documents read with one _id $in query (on a
+  // dedicated client, so the lookup does not wait behind the unacknowledged
+  // realtimeData writes) and handled in order with the point's pending
+  // update overlaid. The resume token only advances past a batch once it
+  // was handled.
+  async function readLookupBatches(client, changeStream, handler) {
+    let lookupClient = null
+    try {
+      lookupClient = await MongoClient.connect(
+        jsConfig.mongoConnectionString,
+        jsConfig.MongoConnectionOptions
+      )
+      const rt = lookupClient
+        .db(jsConfig.mongoDatabaseName)
+        .collection(jsConfig.RealtimeDataCollectionName)
+      const o = {
+        getHandler: () => (client === clientMongo ? handler : null),
+        overlay,
+        Metrics,
+        Counter,
+        Stage,
+      }
+      while (client === clientMongo) {
+        const events = [await changeStream.next()]
+        while (events.length < 2000 && changeStream.bufferedCount() > 0)
+          events.push(await changeStream.next())
+        const batch = []
+        for (const ev of events) {
+          Metrics.inc(Counter.ChangesReceived)
+          const it = lookupItemFrom(ev)
+          if (it) batch.push(it)
+        }
+        if (!(await submitQueued(o, rt, batch))) break
+        if (client === clientMongo) resumeToken = changeStream.resumeToken
+      }
+    } catch (err) {
+      Log.log(
+        'Error on ChangeStream! ' +
+          (err?.codeName || err?.code || '') +
+          ' ' +
+          (err?.message || err)
+      )
+      closeAndReconnect(client)
+    } finally {
+      if (lookupClient) lookupClient.close().catch(() => {})
+    }
   }
 
   while (true) {
@@ -470,11 +656,15 @@ const pipeline = [
           const db = client.db(jsConfig.mongoDatabaseName)
           collection = db.collection(jsConfig.RealtimeDataCollectionName)
           histCollection = db.collection(jsConfig.HistCollectionName)
-          const changeStream = collection.watch(pipeline, {
-            fullDocument: 'updateLookup',
-            resumeAfter: resumeToken,
-		 batchSize: 2000 
-          })
+          soeCollection = db.collection(jsConfig.SoeDataCollectionName)
+          const changeStream = collection.watch(
+            CSBatchLookup ? lookupPipeline : pipeline,
+            {
+              ...(CSBatchLookup ? {} : { fullDocument: 'updateLookup' }),
+              resumeAfter: resumeToken,
+              batchSize: 2000,
+            }
+          )
 
           await createSpecialTags(collection)
 
@@ -625,15 +815,17 @@ const pipeline = [
               closeAndReconnect(client)
             })
 
-            // start listen to changes
-            changeStream.on('change', (change) => {
-              Metrics.inc(Counter.ChangesReceived)
+            // handles a change event; queued: a value of the source data
+            // queue (sourcequeue.js) as an update event, not from the stream
+            const handleChange = (change, queued = false) => {
+              // queued values (and batch lookup events) are counted when read
+              if (!queued) Metrics.inc(Counter.ChangesReceived)
               // Node.js has no dispatch queue: the change stream callback runs
               // straight on the event loop, so this stage is always zero here.
               Metrics.stage(Stage.QueueWait).observe(0)
               const procStart = process.hrtime.bigint()
               try {
-                resumeToken = changeStream.resumeToken
+                if (!queued) resumeToken = changeStream.resumeToken
                 if (change.operationType === 'delete') return
 
                 const fullDocument = change.fullDocument
@@ -881,7 +1073,6 @@ const pipeline = [
                       if (fullDocument?.alarmRange != alarmRange) {
                         if (alarmRange != 0) alarmed = true
                         const eventDate = new Date()
-                        const soeStart = process.hrtime.bigint()
                         const eventText =
                           parseFloat(value.toFixed(3)) +
                           ' ' +
@@ -899,9 +1090,7 @@ const pipeline = [
                             : '')
                         analogRangeChanged = true
                         limitAlarmText = eventText
-                        db.collection(jsConfig.SoeDataCollectionName)
-                          .insertOne(
-                            {
+                        soeWriter.add({
                               tag: fullDocument.tag,
                               pointKey: fullDocument._id,
                               group1: fullDocument.group1,
@@ -913,21 +1102,7 @@ const pipeline = [
                               timeTagAtSource: eventDate,
                               timeTagAtSourceOk: true,
                               ack: alarmed ? 0 : 1, // enter as acknowledged when normalized
-                            },
-                            {
-                              writeConcern: {
-                                w: 0,
-                              },
-                            }
-                          )
-                          .then(function () {
-                            Metrics.stage(Stage.SoeWrite).observeSince(soeStart)
-                            Metrics.inc(Counter.SoeInserted)
-                          })
-                          .catch(function (err) {
-                            Metrics.inc(Counter.Errors)
-                            Log.log('Error on Mongodb query!', err)
-                          })
+                            })
                       }
                   }
 
@@ -943,7 +1118,6 @@ const pipeline = [
                         value !== fullDocument?.value) ||
                       isSOE
                     ) {
-                      const soeStart = process.hrtime.bigint()
                       const eventText =
                         parseFloat(value.toFixed(3)) +
                         ' ' +
@@ -954,9 +1128,7 @@ const pipeline = [
                             Math.abs(fullDocument?.value)
                           ? ' ↓'
                           : '')
-                      db.collection(jsConfig.SoeDataCollectionName)
-                        .insertOne(
-                          {
+                      soeWriter.add({
                             tag: fullDocument.tag,
                             pointKey: fullDocument._id,
                             group1: fullDocument.group1,
@@ -972,21 +1144,7 @@ const pipeline = [
                               ? sourceDataUpdate.timeTagAtSourceOk
                               : false,
                             ack: 1, // enter as acknowledged as it is not an alarm
-                          },
-                          {
-                            writeConcern: {
-                              w: 0,
-                            },
-                          }
-                        )
-                        .then(function () {
-                          Metrics.stage(Stage.SoeWrite).observeSince(soeStart)
-                          Metrics.inc(Counter.SoeInserted)
-                        })
-                        .catch(function (err) {
-                          Metrics.inc(Counter.Errors)
-                          Log.log('Error on Mongodb query!', err)
-                        })
+                          })
                     }
                 }
 
@@ -1199,6 +1357,9 @@ const pipeline = [
                     )
                   ) {
                     queueRtUpdate(update, sduTimeMs)
+                    // the next queued value of the point may read its
+                    // document before this update is written
+                    if (queued) overlay.record(update._id, dt, update)
 
                     Log.log(
                       'UPD ' +
@@ -1345,15 +1506,12 @@ const pipeline = [
                   !sourceDataUpdate?.isNotForHistorical
                 )
                   if (!(value === 0 && fullDocument.isEvent)) {
-                    const soeStart = process.hrtime.bigint()
                     let eventText = fullDocument.eventTextFalse
                     if (value !== 0) {
                       eventText = fullDocument.eventTextTrue
                     }
 
-                    db.collection(jsConfig.SoeDataCollectionName)
-                      .insertOne(
-                        {
+                    soeWriter.add({
                           tag: fullDocument.tag,
                           pointKey: fullDocument._id,
                           group1: fullDocument.group1,
@@ -1365,21 +1523,7 @@ const pipeline = [
                           timeTagAtSource: sourceDataUpdate.timeTagAtSource,
                           timeTagAtSourceOk: sourceDataUpdate.timeTagAtSourceOk,
                           ack: 0,
-                        },
-                        {
-                          writeConcern: {
-                            w: 0,
-                          },
-                        }
-                      )
-                      .then(function () {
-                        Metrics.stage(Stage.SoeWrite).observeSince(soeStart)
-                        Metrics.inc(Counter.SoeInserted)
-                      })
-                      .catch(function (err) {
-                        Metrics.inc(Counter.Errors)
-                        Log.log('Error on Mongodb query!', err)
-                      })
+                        })
                     Log.log(
                       'SOE ' +
                         fullDocument._id +
@@ -1399,7 +1543,11 @@ const pipeline = [
                 Metrics.stage(Stage.Processing).observeSince(procStart)
                 Metrics.inc(Counter.ChangesProcessed)
               }
-            })
+            }
+            // start listen to changes
+            if (CSBatchLookup) readLookupBatches(client, changeStream, handleChange)
+            else changeStream.on('change', (change) => handleChange(change))
+            queueHandler = handleChange
           } catch (e) {
             if (resumeToken !== null && resumeToken === prevResumeToken) {
               // if resumeToken is the same, it means the error is not recoverable, so cancel the resumeToken

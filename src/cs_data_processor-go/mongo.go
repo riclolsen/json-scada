@@ -39,15 +39,25 @@ type MongoState struct {
 	client    *mongo.Client
 	db        *mongo.Database
 	rt        *mongo.Collection // realtimeData, default write concern
-	rtFast    *mongo.Collection // realtimeData, unacknowledged writes
-	hist      *mongo.Collection // hist, unacknowledged writes
-	soe       *mongo.Collection // soeData, unacknowledged writes
+	rtFast    *mongo.Collection // realtimeData writer, w:1 (w:0 with ACK_WRITES=false)
+	hist      *mongo.Collection // hist, w:1 (w:0 with ACK_WRITES=false)
+	soe       *mongo.Collection // soeData, w:1 (w:0 with ACK_WRITES=false)
 	connected atomic.Bool
 	// generation increases on every successful (re)connection, so waiters
 	// can tell a stale handle from a fresh one.
 	generation atomic.Int64
 	ready      chan struct{}
 }
+
+// ackWrites makes the realtimeData, hist and soeData writes acknowledged
+// (w:1, the default; JS_CSDATAPROC_ACK_WRITES=false for unacknowledged).
+// Unacknowledged writes of consecutive batches can run on different pooled
+// connections and be applied out of order, leaving a point's older value in
+// realtimeData, and they have no flow control: at high rates the server
+// falls seconds behind on their connections and every acknowledged
+// operation sharing the pool (pings, redundancy keep-alive, alarms) times
+// out behind them.
+var ackWrites = true
 
 // Mongo is the process wide connection state.
 var Mongo = &MongoState{ready: make(chan struct{}, 1)}
@@ -57,6 +67,9 @@ func mongoIsConnected() bool { return Mongo.connected.Load() }
 // Set publishes a new set of handles.
 func (m *MongoState) Set(client *mongo.Client, db *mongo.Database) {
 	unack := options.Collection().SetWriteConcern(writeconcern.Unacknowledged())
+	if ackWrites {
+		unack = options.Collection().SetWriteConcern(writeconcern.W1())
+	}
 	m.mu.Lock()
 	m.client = client
 	m.db = db

@@ -55,8 +55,10 @@ type target struct {
 	prev  any
 	seen  bool
 	last  time.Time
-	issue string        // why the target cannot be commanded, "" when it can
-	gen   atomic.Uint64 // commands issued; only the latest one drives the feedback
+	issue string // why the target cannot be commanded, "" when it can
+	// gen counts the commands issued; only the latest one drives the
+	// feedback. Shared by the targets of the same output across reloads.
+	gen *atomic.Uint64
 }
 
 type job struct {
@@ -100,17 +102,24 @@ func (o *Outbound) SetTargets(ctx context.Context, specs []project.CommandOutput
 		names = append(names, s.CommandTag)
 	}
 	docs := map[string]bson.M{}
+	lookupFailed := false
 	if len(names) > 0 {
-		cur, err := o.RT.Find(ctx, bson.M{"tag": bson.M{"$in": names}}, options.Find().SetProjection(targetProjection))
+		fctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+		cur, err := o.RT.Find(fctx, bson.M{"tag": bson.M{"$in": names}}, options.Find().SetProjection(targetProjection))
 		if err == nil {
-			for cur.Next(ctx) {
+			for cur.Next(fctx) {
 				var d bson.M
 				if cur.Decode(&d) == nil {
 					docs[jsmongo.GetString(d, "tag", "")] = d
 				}
 			}
-			cur.Close(ctx)
-		} else {
+			err = cur.Err()
+			cur.Close(fctx)
+		}
+		cancel()
+		if err != nil {
+			// keep what the targets resolved to; the next reload retries
+			lookupFailed = true
 			jslog.Log(jslog.LevelBasic, "%s: command outputs - tag lookup error: %v", o.Originator, err)
 		}
 	}
@@ -122,9 +131,15 @@ func (o *Outbound) SetTargets(ctx context.Context, specs []project.CommandOutput
 	}
 	var ts []*target
 	for _, s := range specs {
-		t := &target{spec: s}
-		if prev, ok := old[s.Variable+"|"+s.CommandTag]; ok {
-			t.prev, t.seen, t.last = prev.prev, prev.seen, prev.last
+		t := &target{spec: s, gen: new(atomic.Uint64)}
+		prev, had := old[s.Variable+"|"+s.CommandTag]
+		if had {
+			t.prev, t.seen, t.last, t.gen = prev.prev, prev.seen, prev.last, prev.gen
+		}
+		if lookupFailed && had {
+			t.doc, t.issue = prev.doc, prev.issue
+			ts = append(ts, t)
+			continue
 		}
 		d := docs[s.CommandTag]
 		switch {
@@ -226,6 +241,12 @@ func (o *Outbound) feedback(t *target, suffix string, v bool) {
 }
 
 func (o *Outbound) issue(ctx context.Context, j job) {
+	// the node may have lost the active role, left run mode or had
+	// allowPlcCommands disabled since the command was queued
+	if o.Allowed != nil && !o.Allowed() {
+		o.stats.refused.Add(1)
+		return
+	}
 	d := j.t.doc
 	if jsmongo.GetBool(d, "commandBlocked", false) {
 		o.stats.refused.Add(1)

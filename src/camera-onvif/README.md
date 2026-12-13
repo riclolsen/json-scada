@@ -9,11 +9,12 @@ Driver features:
 - Multiple camera connections per driver instance.
 - ONVIF endpoints (`http://` or `https://` device service URLs) with PTZ control, snapshots and camera events.
 - Plain stream endpoints for streaming-only sources (no PTZ/snapshot support): any URL scheme supported by ffmpeg, e.g. `rtsp://`, `rtmp://`, `udp://`, `srt://`.
-- Automatic reconnection to MongoDB and to cameras/streams (ffmpeg is restarted when it exits).
-- Redundancy control (active/standby driver nodes) like the other JSON-SCADA drivers.
-- Periodic JPEG snapshots (`giInterval` seconds) fetched with basic or digest HTTP authentication, saved to the `snapshots/` folder as `<connection name>.jpg`.
+- Automatic reconnection to MongoDB and to cameras/streams (ffmpeg is restarted when it exits or when it delivers no video data for 20 seconds, or 3 times `timeoutMs` if longer).
+- Redundancy control (active/standby driver nodes) like the other JSON-SCADA drivers; ownership changes are conditional, so standby nodes taking over at the same time never become active together.
+- Camera credentials are removed from ffmpeg messages before they are logged.
+- Periodic JPEG snapshots (`giInterval` seconds) fetched with basic or digest (MD5, SHA-256) HTTP authentication, saved to the `snapshots/` folder as `<connection name>.jpg` (captures run one at a time and the file is replaced atomically).
 - PTZ commands consumed from the _commandsQueue_ collection with delivery/ack feedback.
-- Connection statistics written to the connection document (`stats` field).
+- Connection statistics written to the connection document (`stats` field): `isConnected` is true while ffmpeg delivers video data, `wsClients` counts viewers, `ffmpegRestarts` counts stream restarts.
 
 The bundled `ffmpeg.exe` is used on Windows. On Linux, install ffmpeg with your distribution's package manager (`ffmpeg` must be on the PATH). The ffmpeg executable path can be overridden with the `JS_ONVIF_FFMPEG_PATH` environment variable.
 
@@ -76,12 +77,12 @@ Create a new connection in Admin UI or directly on MongoDB as below.
 - _**description**_ [String] - Description for the purpose of a camera connection. Just documental. **Optional parameter**.
 - _**enabled**_ [Boolean] - Controls the enabling of the connection. Use false here to disable the camera connection. **Mandatory parameter**.
 - _**commandsEnabled**_ [Boolean] - Allows to disable commands (messages in control direction) for a camera connection. Use false here to disable commands. **Mandatory parameter**.
-- _**endpointURLs**_ [Array] - Array of endpoint URLs for the camera server. Only the first URL is used. Use a `http://` or `https://` ONVIF device service URL for full functionality (PTZ, snapshots, events), or any other ffmpeg-supported stream URL (`rtsp://`, `rtmp://`, `udp://`, `srt://`, ...) for a streaming-only source. **Mandatory parameter**.
+- _**endpointURLs**_ [Array] - Array of endpoint URLs for the camera server. Only the first URL is used. Use a `http://` or `https://` ONVIF device service URL for full functionality (PTZ, snapshots, events; `https://` uses TLS with certificate verification, so the camera certificate must be trusted, e.g. through the `NODE_EXTRA_CA_CERTS` environment variable), or any other ffmpeg-supported stream URL (`rtsp://`, `rtmp://`, `udp://`, `srt://`, ...) for a streaming-only source. **Mandatory parameter**.
 - _**username**_ [String] - Username for the camera server. Also injected in the RTSP stream URL and used for snapshot HTTP (basic/digest) authentication. **Mandatory parameter**.
 - _**password**_ [String] - Password for the camera server. **Mandatory parameter**.
 - _**timeoutMs**_ [Double] - Timeout for the camera connection in milliseconds. Default is 5000. **Optional parameter**.
-- _**ipAddressLocalBind**_ [String] - IP address and port for the JSMpeg WebSocket server (only the port part is currently used, the server listens on all interfaces). Usually the first camera connection should use 127.0.0.1:9001, the second 127.0.0.1:9002 and so on, matching the /camNNN reverse proxy config (see below). **Mandatory parameter**.
-- _**options**_ [String] - JSON string with options for the ffmpeg encoding. Default is `'{"-r": 30, "-s": "320x240"}'` (30 fps, 320x240 pixels). See the ffmpeg documentation for more options. **Optional parameter**.
+- _**ipAddressLocalBind**_ [String] - Listen address of the JSMpeg WebSocket server as `ip:port` (`[ipv6]:port` for IPv6). Usually the first camera connection should use 127.0.0.1:9001, the second 127.0.0.1:9002 and so on, matching the /camNNN reverse proxy config (see below); a loopback address keeps the unauthenticated video stream reachable only through the web server. Use `0.0.0.0:9001` or just `9001` to listen on all interfaces, e.g. when browsers connect directly with the `wsPort`/`wsUrl` viewer parameters. **Mandatory parameter**.
+- _**options**_ [String] - JSON string with ffmpeg options. Keys are ffmpeg output (encoding) options merged over the defaults `{"-r": 30, "-s": "320x240"}` (30 fps, 320x240 pixels); use `""` or `true` for an option without value and `null` or `false` to remove a default option (e.g. `{"-s": null}` keeps the source resolution). The optional `inputOptions` object holds ffmpeg input options placed before the input URL, e.g. `{"-b:v": "500k", "inputOptions": {"-rtsp_transport": "tcp"}}` to receive RTSP over TCP. See the ffmpeg documentation for more options. **Optional parameter**.
 - _**giInterval**_ [Double] - Interval for camera snapshots in seconds. Use 0 to disable periodic snapshots. Snapshots are saved to the driver's `snapshots/` folder as `<connection name>.jpg`. Default is 0. **Optional parameter**.
 
 ## ONVIF Camera Commands
@@ -92,7 +93,7 @@ To send commands to the camera, use command tags with the following naming conve
 
 Commands: relativeMove, absoluteMove, continuousMove, stop, setHomePosition, gotoHomePosition, setPreset, removePreset, gotoPreset, snapshot.
 
-For the move commands, the _Variable_ suffix can be `x`, `y` or `zoom`, and the command value is the amount to move. Alternatively, the command's _valueString_ can carry a JSON object that is passed directly to the ONVIF PTZ call (e.g. `{"x": 0.1, "y": -0.1, "zoom": 0.2}`), in which case the variable suffix is not needed.
+For the move commands, the _Variable_ suffix can be `x`, `y` or `zoom`, and the command value is the amount to move. To supply multiple axes, put a JSON object such as `{"x": 0.1, "y": -0.1, "zoom": 0.2}` in the command's _valueString_ and omit the suffix.
 
 Examples:
 
@@ -145,7 +146,7 @@ The provided nginx configuration templates ([conf-templates/nginx_http.conf](../
 
 ## Run
 
-Requires Node.js and `ffmpeg` (see `JS_ONVIF_FFMPEG_PATH` below).
+Requires Node.js 20.19.0 or newer and `ffmpeg` (see `JS_ONVIF_FFMPEG_PATH` below).
 
     cd src/camera-onvif
     npm install
@@ -153,6 +154,14 @@ Requires Node.js and `ffmpeg` (see `JS_ONVIF_FFMPEG_PATH` below).
 
 The optional arguments default to instance `1`, log level `1` and
 `../../conf/json-scada.json`.
+
+## Tests
+
+    cd src/camera-onvif
+    npm install
+    npm test
+
+The tests need no MongoDB or camera. The camera lifecycle uses fakes, and the stream server tests run ffmpeg on a synthetic test pattern when ffmpeg is available.
 
 ## Environment Variables
 

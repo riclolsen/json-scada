@@ -134,6 +134,7 @@
     "panLeft": "Pan left",
     "panRight": "Pan right",
     "center": "Center / fit",
+    "moreTools": "More tools",
     "slideshow": "Slideshow",
     "silence": "Silence beep",
     "timeMachine": "Time Machine",
@@ -1494,6 +1495,24 @@
     "noData": "No data in this period",
     "noPoint": "No point given (use ?point=<key or tag>)",
     "notFound": "Point not found"
+  },
+  "workspace": {
+    "noHistory": "No previous sign-in recorded",
+    "lastLogin": "Last sign-in",
+    "search": "Go to…",
+    "displays": "Displays",
+    "searchDisplays": "Find a display",
+    "pin": "Pin display",
+    "unpin": "Unpin display",
+    "latest": "Latest alarms",
+    "noAlarms": "No active or unacknowledged alarms",
+    "noDisplays": "No displays available",
+    "noResults": "No matches found",
+    "showPassword": "Show password",
+    "hidePassword": "Hide password",
+    "signIn": "Sign in",
+    "welcome": "Welcome, {user}",
+    "updated": "Updated {time}"
   },
   "nav": {
     "home": "Home",

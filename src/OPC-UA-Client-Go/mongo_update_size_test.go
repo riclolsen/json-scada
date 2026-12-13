@@ -10,6 +10,9 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"go.mongodb.org/mongo-driver/v2/bson"
+	"go.mongodb.org/mongo-driver/v2/mongo"
 )
 
 // An update over maxUpdateBytes is discarded; one under it is written.
@@ -37,5 +40,16 @@ func TestUpdateSizeLimit(t *testing.T) {
 	arr.ValueJSON = "[" + strings.Repeat("1,", 400_000) + "1]"
 	if updateModel(arr) != nil {
 		t.Errorf("a %d-byte JSON array that encodes over the limit must be discarded", len(arr.ValueJSON))
+	}
+}
+
+func TestPreloadedNotificationUpdateKeepsSourceGuards(t *testing.T) {
+	key := bson.NewObjectID()
+	ov := OPCValue{PointKey: key, Address: "ns=1;s=Tag", ConnNumber: 81}
+	filter := updateModel(ov).(*mongo.UpdateOneModel).Filter.(bson.M)
+	if len(filter) != 4 || filter["_id"] != key ||
+		filter["protocolSourceConnectionNumber"] != float64(81) ||
+		filter["protocolSourceObjectAddress"] != ov.Address || filter["origin"] != "supervised" {
+		t.Fatalf("unexpected update filter: %v", filter)
 	}
 }

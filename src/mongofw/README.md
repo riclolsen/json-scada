@@ -15,6 +15,10 @@ updates).
 
 - Changes to `realtimeData` written by protocol drivers (`sourceDataUpdate`).
   Every change is compressed and broadcast over UDP.
+- EXPERIMENTAL, with `JS_MONGOFW_SOURCE_QUEUE=true`: the values drivers in
+  queue mode insert into `sourceDataQueue` instead of updating `realtimeData`
+  (see the IEC 104 client's source data queue). They are forwarded exactly
+  like a `sourceDataUpdate` change, so `mongowr` needs no change.
 - A point-list integrity sync at activation and every hour. The first scan
   supplies the snapshot timestamp for the live point stream. The forwarder
   records published IDs in `replicationSourcePoints` and sends deletions for
@@ -71,13 +75,11 @@ Runtime parameters are constants in `app-defs.js`:
 |---|---|---|
 | `IP_DESTINATION` | `255.255.255.255` | Destination IP or broadcast address |
 | `UDP_PORT` | `12345` | Destination UDP port |
-| `PACKETS_INTERVAL` | `1` ms | Minimal interval between UDP packets |
 | `MAX_LENGTH_JSON` | `60000` | Maximum serialized entry size in bytes, including Base64 for security events |
 | `PACKET_SIZE_THRESHOLD` | `7000` | Size at which an array is split into another packet |
-| `INTERVAL_AFTER_EMPTY_QUEUE` | `250` ms | Pause after the queue of changes was emptied |
-| `MAX_SEQUENCE_OF_UDPMSGS` | `50` | Maximum packets in one fast sequence |
-| `INTERVAL_AFTER_UDPMSGS_SEQ` | `100` ms | Minimal pause after a fast sequence reached the maximum |
-| `PACKET_SIZE_BREAK_SEQ` | `6000` | A packet larger than this ends a fast sequence |
+| `INTERVAL_AFTER_EMPTY_QUEUE` | `50` ms | Pause after the queue of changes was emptied |
+| `MAX_BYTES_PER_SEC` | `2000000` | Average sending rate limit in bytes/s of compressed, signed packets (16 Mbit/s); `JS_MONGOFW_MAX_BYTES_PER_SEC` overrides it. Set it below the capacity of the diode or link and of the receiver |
+| `MAX_BURST_BYTES` | `65536` | Bytes that may be sent back to back before the rate limit applies; keep it well below the receiver's UDP buffer |
 | `INTERVAL_INTEGRITY` | `3600` s | Full point-list sync interval |
 | `BACKFILL_EXPIRATION` | `7` days | Retention of `backfillData` |
 | `BACKFILL_REPLAY_INTERVAL` | `3` days | Lookback window for archived point changes and security events |
@@ -94,6 +96,10 @@ This process has the following command line arguments and equivalent environment
 - _**1st arg. - Instance Number**_ [Integer] - Instance number to be executed. **Optional argument, default=1**. Env. variable: **JS_MONGOFW_INSTANCE**.
 - _**2nd arg. - Log. Level**_ [Integer] - Log level (0=minimum,1=basic,2=detailed,3=debug). **Optional argument, default=1**. Env. variable: **JS_MONGOFW_LOGLEVEL**.
 - _**3rd arg. - Config File Path/Name**_ [String] - Path/name of the JSON-SCADA config file. **Optional argument, default="../../conf/json-scada.json"**. Env. variable: **JS_CONFIG_FILE**.
+
+Env. variable **JS_MONGOFW_MAX_BYTES_PER_SEC** [Integer] - Average UDP sending rate limit in bytes/s. **Optional, default=`MAX_BYTES_PER_SEC` (2000000)**.
+
+Env. variable **JS_MONGOFW_SOURCE_QUEUE** [Boolean] - `true` also forwards the `sourceDataQueue` values. **Optional, default=false. EXPERIMENTAL**.
 
 Command line args take precedence over environment variables.
 

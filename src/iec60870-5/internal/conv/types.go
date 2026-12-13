@@ -104,16 +104,52 @@ type IecValue struct {
 type IecCmdAck struct {
 	Ack           bool
 	ConnNumber    int
+	CommonAddress int
 	ObjectAddress int
-	AckTimeTag    time.Time
+	// TypeID is the confirmed command type (protocolSourceASDU); 0 matches
+	// any type (IEC 103, whose confirmations use another ASDU).
+	TypeID     int
+	AckTimeTag time.Time
+	// Term marks an activation termination (the command finished), which
+	// closes a command already confirmed.
+	Term bool
+	// ID is the commandsQueue _id of the command the confirmation belongs
+	// to, set by the engine when it correlates the confirmation.
+	ID interface{}
 }
 
 // SelectConfirm signals a positive select confirmation received for an SBO
 // command; the driver reacts by sending the stored execute twin.
 type SelectConfirm struct {
-	Ca   int
-	Ioa  int
-	Type asdu.TypeID // of the confirmed command
+	Ca    int
+	Ioa   int
+	Type  asdu.TypeID // of the confirmed command
+	Value float64     // raw command value mirrored back (see CommandValue)
+}
+
+// CommandValue returns the raw value of a process command information
+// object, as carried on the wire (0/1 for single commands, the DCS/RCS for
+// double and step commands, the int16 of normalized and scaled setpoints, the
+// float of floating setpoints), so a select and its confirmation compare.
+func CommandValue(info interface{}) (float64, bool) {
+	switch i := info.(type) {
+	case asdu.SingleCommandInfo:
+		if i.Value {
+			return 1, true
+		}
+		return 0, true
+	case asdu.DoubleCommandInfo:
+		return float64(i.Value), true
+	case asdu.StepCommandInfo:
+		return float64(i.Value), true
+	case asdu.SetpointCommandNormalInfo:
+		return float64(i.Value), true
+	case asdu.SetpointCommandScaledInfo:
+		return float64(i.Value), true
+	case asdu.SetpointCommandFloatInfo:
+		return float64(i.Value), true
+	}
+	return 0, false
 }
 
 // InfoObject is the protocol-neutral output of BuildInfoObj: a single

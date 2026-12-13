@@ -67,6 +67,7 @@ const COUNTERS = [
   'soeInserted',
   'sqlFilesWritten',
   'droppedOnBackpressure',
+  'rtCoalesced',
   'errors',
 ]
 

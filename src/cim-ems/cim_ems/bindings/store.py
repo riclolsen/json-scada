@@ -11,7 +11,13 @@ from .model import Binding
 
 
 def save_revision(db: Database, model_id: str, bindings: list[Binding], user: str = "cli") -> int:
-    """Store a complete binding set as the next revision. Returns the new `bindingRevision`."""
+    """Store a complete binding set as the next revision. Returns the new `bindingRevision`.
+
+    A revision exists only through its documents, so an empty set is refused (it would return a revision number
+    while the previous revision stays the latest); unapproved bindings disable a set instead.
+    """
+    if not bindings:
+        raise ValueError("an empty binding set cannot be saved (save the bindings unapproved to disable them)")
     last = db[BINDINGS].find_one({"modelId": model_id}, sort=[("bindingRevision", -1)])
     rev = (last["bindingRevision"] + 1) if last else 1
     now = datetime.now(timezone.utc)

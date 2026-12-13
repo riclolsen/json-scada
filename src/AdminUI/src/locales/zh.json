@@ -134,6 +134,7 @@
     "panLeft": "向左平移",
     "panRight": "向右平移",
     "center": "中心/合",
+    "moreTools": "更多工具",
     "slideshow": "幻灯片",
     "silence": "静音提示音",
     "timeMachine": "时间机器",
@@ -1494,6 +1495,24 @@
     "noData": "此时间段内无数据",
     "noPoint": "未指定点（使用 ?point=<键或标签>）",
     "notFound": "未找到该点"
+  },
+  "workspace": {
+    "noHistory": "没有上次登录记录",
+    "lastLogin": "上次登录",
+    "search": "前往…",
+    "displays": "画面",
+    "searchDisplays": "搜索画面",
+    "pin": "置顶画面",
+    "unpin": "取消置顶",
+    "latest": "最新报警",
+    "noAlarms": "没有活动或未确认的报警",
+    "noDisplays": "没有可用画面",
+    "noResults": "未找到匹配项",
+    "showPassword": "显示密码",
+    "hidePassword": "隐藏密码",
+    "signIn": "登录",
+    "welcome": "欢迎，{user}",
+    "updated": "更新于 {time}"
   },
   "nav": {
     "home": "首页",

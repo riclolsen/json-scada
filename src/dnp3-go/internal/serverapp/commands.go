@@ -329,15 +329,27 @@ func (h *commandHandler) queue(tag bson.M, value float64, valueString string) bo
 	if db == nil {
 		return false
 	}
+	// Without an object address the destination driver would read 0 and
+	// operate whatever sits there: refuse instead.
+	if v, ok := tag["protocolSourceObjectAddress"]; !ok || v == nil {
+		jslog.Log(jslog.LevelNoLog, "%s - Command tag %s has no protocolSourceObjectAddress; command not queued",
+			h.conn.Name, jsmongo.GetString(tag, "tag", ""))
+		return false
+	}
+
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 
+	// The routing fields are copied as the tag holds them: the destination
+	// driver interprets them, and some use strings (an OPC UA node id such as
+	// "ns=2;s=SP1", an ASDU such as "Int16") that a numeric conversion would
+	// turn into 0.
 	_, err := db.Collection(jsmongo.CommandsQueueCollectionName).InsertOne(ctx, bson.M{
 		"protocolSourceConnectionNumber": jsmongo.GetDouble(tag, "protocolSourceConnectionNumber", 0),
-		"protocolSourceCommonAddress":    jsmongo.GetDouble(tag, "protocolSourceCommonAddress", 0),
-		"protocolSourceObjectAddress":    jsmongo.GetDouble(tag, "protocolSourceObjectAddress", 0),
-		"protocolSourceASDU":             jsmongo.GetDouble(tag, "protocolSourceASDU", 0),
-		"protocolSourceCommandDuration":  jsmongo.GetDouble(tag, "protocolSourceCommandDuration", 0),
+		"protocolSourceCommonAddress":    sourceField(tag, "protocolSourceCommonAddress"),
+		"protocolSourceObjectAddress":    sourceField(tag, "protocolSourceObjectAddress"),
+		"protocolSourceASDU":             sourceField(tag, "protocolSourceASDU"),
+		"protocolSourceCommandDuration":  sourceField(tag, "protocolSourceCommandDuration"),
 		"protocolSourceCommandUseSBO":    jsmongo.GetBool(tag, "protocolSourceCommandUseSBO", false),
 		"pointKey":                       jsmongo.GetDouble(tag, "_id", 0),
 		"tag":                            jsmongo.GetString(tag, "tag", ""),
@@ -355,6 +367,15 @@ func (h *commandHandler) queue(tag bson.M, value float64, valueString string) bo
 	jslog.Log(jslog.LevelBasic, "%s - Command queued for tag: %s Value: %v",
 		h.conn.Name, jsmongo.GetString(tag, "tag", ""), value)
 	return true
+}
+
+// sourceField is a protocolSource* field of a tag with its BSON type kept, or
+// 0 when the tag lacks it.
+func sourceField(tag bson.M, key string) any {
+	if v, ok := tag[key]; ok && v != nil {
+		return v
+	}
+	return 0.0
 }
 
 // formatValue renders a setpoint for valueString.

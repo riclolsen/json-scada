@@ -62,6 +62,7 @@ func newTestConnection(addr string) *Iec61850Connection {
 		Enabled:                  true,
 		CommandsEnabled:          true,
 		IPAddresses:              []string{addr},
+		Topics:                   []string{topicsAll},
 		AutoCreateTags:           true,
 		TimeoutMs:                5000,
 		GiInterval:               1,

@@ -43,9 +43,12 @@ import (
 	"go.mongodb.org/mongo-driver/v2/mongo"
 )
 
-// Session tuning. opendnp3's defaults, which the C++ driver does not override.
+// Session tuning. Except for responseTimeout, these are opendnp3 defaults.
 const (
-	responseTimeout = 5 * time.Second
+	// The bus can miss a null unsolicited response sent before it registers
+	// the station. Allow the outstation's five-second confirmation window
+	// to expire and the deferred startup integrity read to finish.
+	responseTimeout = 10 * time.Second
 	taskRetryPeriod = 5 * time.Second
 	keepAlivePeriod = 30 * time.Second
 	// linkTimeout and linkRetries apply on serial, where link confirmation is
@@ -140,7 +143,7 @@ func Run(args jsconfig.Args, cfg jsconfig.Config) {
 		DriverName:     ProtocolDriverName,
 		InstanceNumber: args.InstanceNumber,
 		OnActivate:     func() { e.startSessions(ctx) },
-		OnDeactivate:   e.stopSessions,
+		OnDeactivate:   e.deactivate,
 		OnTick:         func(db *mongo.Database) { e.writeStats(ctx, db) },
 		// parity: the C++ driver defaults to active when there is no instance
 		// document, so a single-node system with an incomplete configuration
@@ -272,6 +275,24 @@ func (e *Engine) stopSessions() {
 	}
 }
 
+// deactivate stops the sessions when this node goes to standby and drops the
+// values not yet written. The node now active polls the same devices and
+// writes the same tags: values held back here, by a MongoDB outage for
+// instance, are older than its own and must not be written over them.
+func (e *Engine) deactivate() {
+	e.stopSessions()
+	if n := e.queue.Discard(); n > 0 {
+		jslog.Log(jslog.LevelBasic,
+			"Redundancy - %d value(s) not yet written discarded on going to standby", n)
+	}
+}
+
+// standby reports whether this node is not the active one, and so must not
+// write measurements.
+func (e *Engine) standby() bool {
+	return e.redundancy != nil && !e.redundancy.Active()
+}
+
 // connByNumber finds a connection by its protocolConnectionNumber.
 func (e *Engine) connByNumber(n int) *Connection {
 	return e.byNum[n]
@@ -324,7 +345,10 @@ func (e *Engine) observeLink(conn *Connection) bool {
 		jslog.Log(jslog.LevelBasic, "%s - Channel state: OPEN", conn.Name)
 	}
 	if now {
-		if n := session.Stats().Connections; n != conn.identifiedConn {
+		// A session built on reactivation counts from 1 again, so the count
+		// alone would match the previous session's and skip identification.
+		if n := session.Stats().Connections; session != conn.identifiedSession || n != conn.identifiedConn {
+			conn.identifiedSession = session
 			conn.identifiedConn = n
 			go identify(conn, session, n)
 		}

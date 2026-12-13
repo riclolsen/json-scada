@@ -497,8 +497,10 @@ Within a pass:
 * Tags are taken in `_id` order, skipping tags whose `group1` does not match `topics` (when
   `topics` is not empty).
 * Each family has its **own** address space. Addresses continue after the highest one already used
-  for that family on this connection, so a tag at group 30 does not push the next group 12
-  address along.
+  for that family on this connection, by any tag, so a tag at group 30 does not push the next
+  group 12 address along. The static and event groups of a family share one address space:
+  a tag already at group 32 index 0 keeps group 30 index 0 from being assigned again.
+  The command groups 12 and 41 each have their own.
 * A tag that already has a destination on this connection is skipped, whichever family it is in.
 * The addresses stop at 65535; beyond that a message is logged and no more are assigned.
 
@@ -560,7 +562,7 @@ the master's choice.
 
 | Field | Value |
 | --- | --- |
-| `protocolSourceConnectionNumber`, `protocolSourceCommonAddress`, `protocolSourceObjectAddress`, `protocolSourceASDU`, `protocolSourceCommandDuration`, `protocolSourceCommandUseSBO` | Copied from the **command tag's source fields**, so the command is routed to whatever acquires that tag |
+| `protocolSourceConnectionNumber`, `protocolSourceCommonAddress`, `protocolSourceObjectAddress`, `protocolSourceASDU`, `protocolSourceCommandDuration`, `protocolSourceCommandUseSBO` | Copied unchanged (text addresses included) from the **command tag's source fields**, so the command is routed to whatever acquires that tag. A command tag without `protocolSourceObjectAddress` is not queued and the control fails |
 | `pointKey` | The tag's `_id` |
 | `tag` | The tag name |
 | `value`, `valueString` | The command value; text of an analog setpoint (empty for a relay output) |

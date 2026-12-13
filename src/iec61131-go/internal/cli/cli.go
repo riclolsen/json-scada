@@ -51,7 +51,7 @@ func Dispatch(name string, args []string, stdin io.Reader, stdout, stderr io.Wri
 }
 
 // EngineVersion is the pinned nautilus version.
-const EngineVersion = "v0.23.1"
+const EngineVersion = "v0.23.2"
 
 const usage = `iec61131-runtime [instance] [logLevel] [configFile]     run the driver
 iec61131-runtime check  (--dir D | --project P [--working] | --stdin) [--json] [--config F]
@@ -223,7 +223,7 @@ func push(args []string, stdout, stderr io.Writer) int {
 		}
 		fmt.Fprintf(stdout, "project %s saved as version %d\n", p.Name, v)
 		if *doDeploy {
-			d, err := project.Deploy(ctx, db, p.Name, *user, *comment)
+			d, err := project.Deploy(ctx, db, p.Name, v, *user, *comment)
 			if err != nil {
 				return err
 			}
@@ -257,7 +257,7 @@ func deploy(args []string, stdout, stderr io.Writer) int {
 		if !a.OK() {
 			return fmt.Errorf("project %s has errors, not deployed", *name)
 		}
-		d, err := project.Deploy(ctx, db, *name, *user, *comment)
+		d, err := project.Deploy(ctx, db, *name, p.Version, *user, *comment)
 		if err != nil {
 			return err
 		}

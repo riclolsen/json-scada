@@ -40,6 +40,7 @@ import (
 
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
+	"go.mongodb.org/mongo-driver/v2/mongo/options"
 )
 
 // instanceNumber is the driver instance this process runs.
@@ -197,16 +198,15 @@ func loadConnections(db *mongo.Database) []*OPCUAConnection {
 func preloadTags(ctx context.Context, collRTD *mongo.Collection, conn *OPCUAConnection) error {
 	cur, err := collRTD.Find(ctx, bson.M{
 		"protocolSourceConnectionNumber": conn.ProtocolConnectionNumber,
-	})
+	}, options.Find().SetProjection(bson.M{
+		"protocolSourceObjectAddress": 1, "protocolSourceBrowsePath": 1, "ungroupedDescription": 1,
+		"origin": 1, "protocolSourcePublishingInterval": 1, "protocolSourceSamplingInterval": 1,
+		"protocolSourceQueueSize": 1,
+	}))
 	if err != nil {
 		return err
 	}
-	var docs []bson.M
-	if err := cur.All(ctx, &docs); err != nil {
-		return err
-	}
-
-	jslog.Log(jslog.LevelNoLog, "%s - Found %d tags in database.", conn.Name, len(docs))
+	defer cur.Close(ctx)
 
 	var listMon []*monItem
 	var order []float64
@@ -214,7 +214,13 @@ func preloadTags(ctx context.Context, collRTD *mongo.Collection, conn *OPCUAConn
 	addrs := map[string]bool{}
 	skippedDiagnostics := 0
 
-	for _, doc := range docs {
+	var count int
+	for cur.Next(ctx) {
+		var doc bson.M
+		if err := cur.Decode(&doc); err != nil {
+			return err
+		}
+		count++
 		addr := jsmongo.GetString(doc, "protocolSourceObjectAddress", "")
 
 		// deviation D23: tags of earlier runs that point at per-session or
@@ -236,6 +242,7 @@ func preloadTags(ctx context.Context, collRTD *mongo.Collection, conn *OPCUAConn
 			}
 			it := &monItem{
 				NodeID:      addr,
+				PointKey:    doc["_id"],
 				DisplayName: jsmongo.GetString(doc, "ungroupedDescription", ""),
 				SamplingMs:  jsmongo.GetDouble(doc, "protocolSourceSamplingInterval", 0) * 1000,
 				QueueSize:   uint32(jsmongo.GetDouble(doc, "protocolSourceQueueSize", 0)),
@@ -254,6 +261,10 @@ func preloadTags(ctx context.Context, collRTD *mongo.Collection, conn *OPCUAConn
 		addrs[addr] = true
 	}
 
+	if err := cur.Err(); err != nil {
+		return err
+	}
+	jslog.Log(jslog.LevelNoLog, "%s - Found %d tags in database.", conn.Name, count)
 	if skippedDiagnostics > 0 {
 		jslog.Log(jslog.LevelBasic, "%s - %d tags of per-session/per-subscription server diagnostics are not monitored.",
 			conn.Name, skippedDiagnostics)

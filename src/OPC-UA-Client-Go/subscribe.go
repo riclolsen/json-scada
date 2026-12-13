@@ -26,6 +26,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"slices"
 	"sort"
 	"strings"
 	"sync/atomic"
@@ -44,6 +45,10 @@ const (
 	// gopcua does not, and a large server rejects an oversized request
 	// outright (deviation D8).
 	monitorChunk = 1000
+
+	// Bound the number of items grouped into a single subscription, even
+	// when every tag on a large server shares one publishing interval.
+	itemsPerSubscription = 10000
 
 	// notifyBuffer sizes the channel between the client's publish
 	// goroutine and the pump. The client sends to it synchronously, so it
@@ -145,21 +150,23 @@ func (it *monItem) allow(now time.Time) (ok, first bool) {
 // setupSubscriptions creates the connection's subscriptions on a fresh
 // session.
 //
-// With autoCreateTags on there is one subscription holding every monitored
-// item, preconfigured and discovered alike, at the connection's
-// autoCreateTagPublishingInterval. With it off there is one subscription
-// per distinct publishing interval found in realtimeData.
-//
-// ctx is the session's context: the pumps end with it. A subscription that
-// cannot be created is reported (deviation D28) so the caller can rebuild the
-// session; the subscriptions before it stay in place.
+// With autoCreateTags on, all items use the connection's publishing interval.
+// Otherwise the preconfigured items are grouped by their tag publishing interval.
+// Large groups are split into subscriptions with the same interval (deviation D40).
 func setupSubscriptions(ctx context.Context, cli *opcua.Client, conn *OPCUAConnection, health *sessionHealth) error {
-	if conn.AutoCreateTags {
-		return createSubscription(ctx, cli, conn, health, conn.AutoCreateTagPublishingInterval, conn.ListMon)
+	createGroup := func(interval float64, items []*monItem) error {
+		for chunk := range slices.Chunk(items, itemsPerSubscription) {
+			if err := createSubscription(ctx, cli, conn, health, interval, chunk); err != nil {
+				return err
+			}
+		}
+		return nil
 	}
-
+	if conn.AutoCreateTags {
+		return createGroup(conn.AutoCreateTagPublishingInterval, conn.ListMon)
+	}
 	for _, interval := range conn.SubscriptionOrder {
-		if err := createSubscription(ctx, cli, conn, health, interval, conn.OpcSubscriptions[interval]); err != nil {
+		if err := createGroup(interval, conn.OpcSubscriptions[interval]); err != nil {
 			return err
 		}
 	}
@@ -205,6 +212,9 @@ func createSubscription(ctx context.Context, cli *opcua.Client, conn *OPCUAConne
 			conn.Name, err, len(items), intervalSeconds)
 		return fmt.Errorf("%w: CreateSubscription: %v", errSubscriptionSetup, err)
 	}
+	// Notifications can arrive during CreateMonitoredItems. Drain them as
+	// handles are registered so the publish loop never waits for setup.
+	go notificationPump(ctx, conn, health, notifyCh)
 	health.noteInterval(time.Duration(intervalSeconds * float64(time.Second)))
 	addHeartbeat(ctx, conn, sub, health)
 
@@ -266,8 +276,6 @@ func createSubscription(ctx context.Context, cli *opcua.Client, conn *OPCUAConne
 
 	jslog.Log(jslog.LevelNoLog, "%s - %d Monitored items", conn.Name, created)
 
-	go notificationPump(ctx, conn, health, notifyCh)
-
 	if failed {
 		return fmt.Errorf("%w: some monitored items could not be requested", errSubscriptionSetup)
 	}
@@ -320,6 +328,7 @@ func logRejected(conn *OPCUAConnection, rejected map[string][]string) {
 
 // notificationPump turns published data changes into queued values.
 func notificationPump(ctx context.Context, conn *OPCUAConnection, health *sessionHealth, notifyCh <-chan *opcua.PublishNotificationData) {
+	received := make(map[uint32]bool)
 	for {
 		select {
 		case <-ctx.Done():
@@ -347,14 +356,14 @@ func notificationPump(ctx context.Context, conn *OPCUAConnection, health *sessio
 				if item != nil && item.ClientHandle == heartbeatHandle {
 					continue
 				}
-				handleNotification(conn, item)
+				handleNotification(conn, item, received)
 			}
 		}
 	}
 }
 
 // handleNotification converts one reported value and queues it.
-func handleNotification(conn *OPCUAConnection, item *ua.MonitoredItemNotification) {
+func handleNotification(conn *OPCUAConnection, item *ua.MonitoredItemNotification, received map[uint32]bool) {
 	if item == nil {
 		return
 	}
@@ -384,14 +393,15 @@ func handleNotification(conn *OPCUAConnection, item *ua.MonitoredItemNotificatio
 		return
 	}
 
-	tp, dbl, str, jsonStr, isArray := convertOPCValue(item.Value)
-
-	// parity: the queue is bounded here and only here; the autotag read
-	// pass enqueues unconditionally.
-	if queueLen() >= DataBufferLimit {
+	// Keep the first value for every handle even during a large initial
+	// publish. A quiet point might never report again (deviation D41).
+	if received[item.ClientHandle] && queueLen() >= DataBufferLimit {
 		CntLostDataUpdates.Add(1)
 		return
 	}
+
+	received[item.ClientHandle] = true
+	tp, dbl, str, jsonStr, isArray := convertOPCValue(item.Value)
 
 	hasSrc := !item.Value.SourceTimestamp.IsZero()
 	srcTime := item.Value.SourceTimestamp
@@ -402,6 +412,7 @@ func handleNotification(conn *OPCUAConnection, item *ua.MonitoredItemNotificatio
 	enqueueValue(OPCValue{
 		SelfPublish:        true,
 		Address:            it.NodeID,
+		PointKey:           it.PointKey,
 		Asdu:               tp,
 		IsArray:            isArray,
 		Value:              dbl,

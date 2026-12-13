@@ -57,10 +57,13 @@ async function userDisplayList() {
   let list = rights.displayList
   if (rights.displayListTruncated) {
     try {
-      const data = await (await fetch('/Invoke/auth/userDisplays')).json()
-      list = data && Array.isArray(data.displayList) ? data.displayList : []
-    } catch (e) {
-      list = []
+      const response = await fetch('/Invoke/auth/userDisplays')
+      const data = await response.json()
+      // A failed lookup must not turn a restricted list into unrestricted access.
+      if (!response.ok || !Array.isArray(data?.displayList)) return []
+      list = data.displayList
+    } catch {
+      return []
     }
   }
   return Array.isArray(list) && list.length ? list : null

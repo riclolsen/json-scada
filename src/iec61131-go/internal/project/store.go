@@ -225,15 +225,25 @@ func SaveWorking(ctx context.Context, coll *mongo.Collection, p *Project, by str
 	return v, err
 }
 
+// ErrChanged is returned by Deploy when the working version is no longer
+// the one the caller checked.
+var ErrChanged = errors.New("project changed since it was checked")
+
 // Deploy makes the working version the deployed one and records it in the
-// history collection.
-func Deploy(ctx context.Context, db *mongo.Database, name, by, comment string) (*Deployed, error) {
-	p, err := LoadWorking(ctx, db.Collection(ProjectsCollection), name)
+// history collection. version is the working version the caller checked:
+// a project saved again since then is not deployed (ErrChanged).
+func Deploy(ctx context.Context, db *mongo.Database, name string, version int, by, comment string) (*Deployed, error) {
+	coll := db.Collection(ProjectsCollection)
+	p, err := LoadWorking(ctx, coll, name)
 	if err != nil {
 		return nil, err
 	}
+	if p.Version != version {
+		return nil, fmt.Errorf("%w: %q is at version %d, version %d was checked", ErrChanged, name, p.Version, version)
+	}
 	d := &Deployed{Project: *p, Hash: p.Hash(), At: time.Now(), By: by, Comment: comment}
-	_, err = db.Collection(HistoryCollection).InsertOne(ctx, bson.M{
+	hist := db.Collection(HistoryCollection)
+	ins, err := hist.InsertOne(ctx, bson.M{
 		"projectName": name, "version": p.Version, "hash": d.Hash, "deployedAt": d.At, "deployedBy": by,
 		"comment": comment, "description": p.Description, "mainTask": p.MainTask, "tasks": nonNil(p.Tasks),
 		"sources": nonNil(p.Sources), "inputs": nonNil(p.Inputs), "state": nonNil(p.State),
@@ -242,8 +252,16 @@ func Deploy(ctx context.Context, db *mongo.Database, name, by, comment string) (
 	if err != nil {
 		return nil, err
 	}
-	_, err = db.Collection(ProjectsCollection).UpdateOne(ctx, bson.M{"name": name}, bson.M{"$set": bson.M{"deployed": d}})
-	return d, err
+	// only while the working copy is still the checked version
+	res, err := coll.UpdateOne(ctx, bson.M{"name": name, "version": version}, bson.M{"$set": bson.M{"deployed": d}})
+	if err == nil && res.MatchedCount == 0 {
+		err = fmt.Errorf("%w: %q was saved again during the deploy", ErrChanged, name)
+	}
+	if err != nil {
+		_, _ = hist.DeleteOne(ctx, bson.M{"_id": ins.InsertedID})
+		return nil, err
+	}
+	return d, nil
 }
 
 // EnsureIndexes creates the indexes of the project collections, named as

@@ -98,6 +98,7 @@ services:
                      cd /src/svgedit && npm install && npm run build &&
                      cd /src/custom-developments/basic_bargraph && npm install && npx astro telemetry disable && npm run build &&
                      cd /src/custom-developments/advanced_dashboard && npm install && npm run build &&
+                     cd /src/custom-developments/substation-3d-kor1 && npm install && npm run build &&
                      cd /src/custom-developments/transformer_with_command && npm install && npm run build &&
                      chmod -R a+rwX /src/*/node_modules /src/custom-developments/*/node_modules &&
                      echo 'Node.js build finished.'"

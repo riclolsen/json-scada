@@ -107,8 +107,8 @@ the active node, one DNP3 master session runs per connection:
    unsolicited reporting for classes 1, 2 and 3 (unless the connection disables it).
 2. Configured periodic polls are scheduled: integrity, class 0 to 3, and range scans.
 3. Every measurement received, from a poll or unsolicited, is turned into a value and queued.
-   A single writer drains the queue into MongoDB in batches. A batch MongoDB does not accept is
-   put back on the queue and written again once the database answers.
+   A single writer drains the queue into MongoDB in chunks of up to 5,000 values. When a
+   write fails, the driver requeues the failed chunk and the rest of that drain in order.
 4. If the connection drops, every point of the connection is marked invalid, and the driver
    reconnects with the next configured address. Going to standby does not invalidate anything.
 5. Commands inserted into `commandsQueue` are issued to the right session and acknowledged.
@@ -329,8 +329,9 @@ that:
   on, with a long interval, as protection against missed events.
 * **Range scans** read specific groups, for devices that do not assign points to classes.
 
-Responses have a 5 second timeout. The master probes an idle link every 30 seconds, and a link
-that does not answer is closed and reopened.
+Responses have a 10-second timeout. This allows a startup integrity read to finish when an
+outstation holds it while waiting five seconds for confirmation of its first unsolicited response.
+The master probes an idle link every 30 seconds and reopens it if the probe goes unanswered.
 
 ## Tags
 
@@ -426,7 +427,9 @@ When a connection's link goes down, the driver marks **every tag of the connecti
 true` with the current `timeTag`. Valid data returns with the first values after reconnection.
 
 Going to standby stops the sessions but invalidates nothing: a node is deactivated because the
-other node has become active, and that node is writing the same tags.
+other node has become active, and that node is writing the same tags. For the same reason, values
+not yet written to MongoDB (held back by a database outage, for instance) are discarded, and a
+standby node writes no measurements: they would be older than the active node's.
 
 ## Automatic tag creation
 
@@ -479,8 +482,14 @@ An operator action (or any application) inserts a document into `commandsQueue`.
 3. Sends it to the outstation and waits for the result.
 4. Writes the outcome back to the document.
 
+The commands of one connection are sent one at a time, in the order they were queued, so two
+commands to the same point leave it in the state of the second. A command that expires while
+waiting behind another is cancelled as `expired` rather than sent. Connections do not wait for
+each other.
+
 Commands are watched with a change stream that resumes from where it left off, so a command
-inserted while the database connection was down is not lost.
+inserted while the database connection was down is not lost; the resume point is kept up to
+date while no commands arrive too. Only when MongoDB reports that the stream cannot resume (its oplog entry has aged out) does it restart from the present.
 
 ### Command document
 
@@ -517,7 +526,7 @@ When the command is **cancelled** instead (never sent), `cancelReason` is set:
 | `cmds_disabled` | The connection has `commandsEnabled: false`. |
 | `expired` | The command is more than 10 seconds old. |
 | `unsupported_group` | `protocolSourceCommonAddress` is neither `12` nor `41`. |
-| `invalid_address` | The object address is outside `0` to `65535`. |
+| `invalid_address` | The object address is missing, not an integer, or outside `0` to `65535`. |
 | `value_out_of_range` | An analog setpoint the selected encoding cannot carry (below). |
 
 `resultDescription` on a sent command:
@@ -714,8 +723,9 @@ of them, without losing any.
   updates stall while tag creation carries on. The driver says so in the log when a large bulk
   write times out.
 
-Measured, on a freshly seeded database: 12,000 points created as tags and all 12,000 updated
-within 15 seconds of the first poll.
+In a tag discovery test, the driver created and updated 12,000 tags within 15 seconds of the first
+poll. The [realtime benchmark](../../../benchmark/README.md) also checks integrity and unsolicited
+updates for 200,000 preconfigured tags across four TCP outstations.
 
 ## Logging and troubleshooting
 

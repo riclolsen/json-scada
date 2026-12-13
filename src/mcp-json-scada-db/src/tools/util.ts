@@ -15,14 +15,35 @@
  * along with this program. If not, see <http://www.gnu.org/licenses/>.
  */
 
-// Fields never returned to the MCP client (credentials/secrets)
-const SENSITIVE_FIELDS = [
-  'password',
-  'passphrase',
-  'tlsClientKeyPassword',
-  'privateKeyFilePath',
-  'privateKeyPassphrase',
-]
+// Fields never returned to the MCP client (credentials/secrets): any field,
+// at any depth, whose name contains one of these (case-insensitive), e.g.
+// password, adminPassword, tlsClientKeyPassword, privateKeyPassphrase, apiKey.
+const SENSITIVE_PATTERN =
+  /password|passwd|passphrase|secret|privatekey|apikey|accesstoken|refreshtoken|authtoken|credential/i
+
+export const isSensitiveField = (name: string) => SENSITIVE_PATTERN.test(name)
+
+// True when a query, projection or sort names a sensitive field: as a key
+// (dotted paths included) or as a "$field" path in an expression. Used to
+// refuse such queries, so a filter cannot probe a secret and a projection
+// expression cannot copy it into a field the redaction would not mask.
+export function referencesSensitive(v: unknown): boolean {
+  if (typeof v === 'string')
+    return v.startsWith('$') && v.slice(1).split('.').some(isSensitiveField)
+  if (Array.isArray(v)) return v.some(referencesSensitive)
+  if (v && typeof v === 'object' && Object.getPrototypeOf(v) === Object.prototype)
+    return Object.entries(v).some(([k, x]) => {
+      // server-side JavaScript can read any field
+      if (k === '$where' || k === '$function' || k === '$accumulator') return true
+      // $getField names its field without a "$"
+      if (k === '$getField') {
+        const f = typeof x === 'string' ? x : (x as any)?.field
+        if (typeof f === 'string' && isSensitiveField(f)) return true
+      }
+      return k.split('.').some(isSensitiveField) || referencesSensitive(x)
+    })
+  return false
+}
 
 // CIM-EMS network models, bindings and study results are critical infrastructure
 // information: the generic collection tools never read these collections or the
@@ -67,11 +88,17 @@ export const notConnectedResult = () =>
 
 // Remove credential fields from documents before returning them to the client
 export function redactSensitive<T extends Record<string, any>>(doc: T): T {
-  const clone: Record<string, any> = { ...doc }
-  for (const field of SENSITIVE_FIELDS) {
-    if (field in clone) clone[field] = '*****'
-  }
-  return clone as T
+  return redactValue(doc) as T
+}
+
+function redactValue(v: any): any {
+  if (Array.isArray(v)) return v.map(redactValue)
+  // plain objects only: BSON values (ObjectId, Date, Double...) stay as they are
+  if (!v || typeof v !== 'object' || Object.getPrototypeOf(v) !== Object.prototype) return v
+  const clone: Record<string, any> = {}
+  for (const [k, x] of Object.entries(v))
+    clone[k] = isSensitiveField(k) && x !== null && x !== undefined && x !== '' ? '*****' : redactValue(x)
+  return clone
 }
 
 export function redactSensitiveArray<T extends Record<string, any>>(

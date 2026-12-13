@@ -1,5 +1,5 @@
 /*
- * {json:scada} - Copyright (c) 2020-2024 - Ricardo L. Olsen
+ * {json:scada} - Copyright (c) 2020-2026 - Ricardo L. Olsen
  * This file is part of the JSON-SCADA distribution (https://github.com/riclolsen/json-scada).
  *
  * This program is free software: you can redistribute it and/or modify
@@ -39,6 +39,12 @@ function Start(interval, clientMongo, db, configObj, MongoStatus) {
 }
 
 // process JSON-SCADA redundancy state for this driver module
+//
+// Ownership changes only through conditional updates of the instance
+// document: the active node refreshes its keep-alive only while it is still
+// the named active node, and a standby node takes over only if the document
+// still holds the owner and keep-alive it observed as stale. When several
+// standby nodes try to take over at once, exactly one update matches.
 async function ProcessRedundancy(clientMongo, db, configObj, MongoStatus) {
   if (!clientMongo || !db) return
   if (MongoStatus && !MongoStatus.HintMongoIsConnected) {
@@ -59,19 +65,20 @@ async function ProcessRedundancy(clientMongo, db, configObj, MongoStatus) {
   Log.log('Redundancy - Process ' + (ProcessActive ? 'Active' : 'Inactive'))
 
   try {
+    const instances = db.collection(
+      configObj.ProtocolDriverInstancesCollectionName
+    )
     // look for process instance entry, if not found create a new entry
-    const result = await db
-      .collection(configObj.ProtocolDriverInstancesCollectionName)
-      .findOne({
-        protocolDriver: AppDefs.NAME,
-        protocolDriverInstanceNumber: configObj.Instance,
-      })
+    const instance = await instances.findOne({
+      protocolDriver: AppDefs.NAME,
+      protocolDriverInstanceNumber: configObj.Instance,
+    })
 
-    if (!result) {
-      // not found, then create
-      ProcessActive = true
+    if (!instance) {
+      // not found, then create naming this node as active; the node becomes
+      // active on the next cycle if its entry is the one found then
       Log.log('Redundancy - Instance config not found, creating one...')
-      db.collection(configObj.ProtocolDriverInstancesCollectionName).insertOne({
+      await instances.insertOne({
         protocolDriver: AppDefs.NAME,
         protocolDriverInstanceNumber: new Double(configObj.Instance),
         enabled: true,
@@ -84,23 +91,26 @@ async function ProcessRedundancy(clientMongo, db, configObj, MongoStatus) {
     }
 
     // check for disabled or node not allowed
-    const instance = result
-
-    let instKeepAliveTimeTag = null
-    if ('activeNodeKeepAliveTimeTag' in instance)
-      instKeepAliveTimeTag = instance.activeNodeKeepAliveTimeTag.toISOString()
-
-    if (instance?.enabled === false) {
+    if (instance.enabled === false) {
       Log.log('Redundancy - Instance disabled, exiting...')
       process.exit()
     }
-    if (instance?.nodeNames !== null && instance.nodeNames.length > 0) {
-      if (!instance.nodeNames.includes(configObj.nodeName)) {
-        Log.log('Redundancy - Node name not allowed, exiting...')
-        process.exit()
-      }
+    if (
+      Array.isArray(instance.nodeNames) &&
+      instance.nodeNames.length > 0 &&
+      !instance.nodeNames.includes(configObj.nodeName)
+    ) {
+      Log.log('Redundancy - Node name not allowed, exiting...')
+      process.exit()
     }
-    if (instance?.activeNodeName === configObj.nodeName) {
+
+    const observedName = instance.activeNodeName ?? null
+    const observedKeepAlive = instance.activeNodeKeepAliveTimeTag ?? null
+    const instKeepAliveTimeTag =
+      observedKeepAlive instanceof Date ? observedKeepAlive.toISOString() : null
+
+    let takeover = false
+    if (observedName === configObj.nodeName) {
       if (!ProcessActive) Log.log('Redundancy - Node activated!')
       ProcessRedundancy.countKeepAliveNotUpdated = 0
       ProcessActive = true
@@ -129,28 +139,37 @@ async function ProcessRedundancy(clientMongo, db, configObj, MongoStatus) {
       if (
         ProcessRedundancy.countKeepAliveNotUpdated > countKeepAliveUpdatesLimit
       ) {
-        // cnt exceeded, be active
+        // cnt exceeded, try to become active
         ProcessRedundancy.countKeepAliveNotUpdated = 0
-        Log.log('Redundancy - Node activated!')
-        ProcessActive = true
+        takeover = true
       }
     }
 
-    if (ProcessActive) {
-      // process active, then update keep alive
-      db.collection(configObj.ProtocolDriverInstancesCollectionName).updateOne(
-        {
-          protocolDriver: AppDefs.NAME,
-          protocolDriverInstanceNumber: new Double(configObj.Instance),
+    if (ProcessActive || takeover) {
+      // refresh the keep-alive (active node) or take over (standby node),
+      // only if nobody else changed the ownership in the meantime
+      const filter = { _id: instance._id, activeNodeName: observedName }
+      if (takeover) filter.activeNodeKeepAliveTimeTag = observedKeepAlive
+      const result = await instances.updateOne(filter, {
+        $set: {
+          activeNodeName: configObj.nodeName,
+          activeNodeKeepAliveTimeTag: new Date(),
+          softwareVersion: AppDefs.VERSION,
         },
-        {
-          $set: {
-            activeNodeName: configObj.nodeName,
-            activeNodeKeepAliveTimeTag: new Date(),
-            softwareVersion: AppDefs.VERSION,
-          },
+      })
+      if (result?.matchedCount === 1) {
+        if (takeover) {
+          Log.log('Redundancy - Node activated (took over from inactive node)!')
+          ProcessActive = true
         }
-      )
+      } else {
+        Log.log(
+          takeover
+            ? 'Redundancy - Another node took over first. Staying inactive.'
+            : 'Redundancy - Node deactivated (another node took over)!'
+        )
+        ProcessActive = false
+      }
     }
   } catch (err) {
     Log.log('Redundancy - Error: ' + err)

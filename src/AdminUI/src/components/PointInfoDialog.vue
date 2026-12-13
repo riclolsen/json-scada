@@ -1,7 +1,10 @@
 <template>
   <div>
     <!-- Point Info dialog -->
-    <v-dialog v-model="open" max-width="520" scrollable :content-class="cornerClass" :persistent="anchor !== null">
+    <!-- Anchored (display viewer) dialogs are :persistent so the page's own Esc
+         handler controls the close order; a click outside still dismisses the
+         topmost dialog only (Vuetify reports click:outside to the top overlay). -->
+    <v-dialog v-model="open" max-width="520" scrollable :content-class="cornerClass" :persistent="anchor !== null" no-click-animation @click:outside="open = false">
       <v-card v-if="info.point">
         <v-card-title class="text-body-large">
           {{ info.point.key }} : {{ info.point.tag }}
@@ -68,7 +71,7 @@
     </v-dialog>
 
     <!-- Command dialog -->
-    <v-dialog v-model="command.open" max-width="440" scrollable :content-class="cmdContentClass" :persistent="anchor !== null">
+    <v-dialog v-model="command.open" max-width="440" scrollable :content-class="cmdContentClass" :persistent="anchor !== null" no-click-animation @click:outside="closeCommand">
       <v-card v-if="command.point">
         <v-card-title class="text-body-large">{{ $t('tabularViewer.cmd.title') }}</v-card-title>
         <v-card-subtitle>{{ command.point.station }} - {{ command.point.descr }}</v-card-subtitle>

@@ -9,9 +9,9 @@
   "author": "",
   "license": "ISC",
   "dependencies": {
-    "mongodb": "^7.9.0",
-    "node-opcua": "^2.187.29",
-    "node-opcua-aggregates": "^2.187.29",
-    "pg": "^8.13.0"
+    "mongodb": "^7.10.0",
+    "node-opcua": "^2.194.0",
+    "node-opcua-aggregates": "^2.194.0",
+    "pg": "^8.23.1"
   }
 }

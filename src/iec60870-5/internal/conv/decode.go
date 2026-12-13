@@ -32,6 +32,9 @@ type DecodeResult struct {
 	Values  []IecValue
 	Acks    []IecCmdAck
 	Selects []SelectConfirm
+	// SelectsRefused are negative select confirmations: the pending
+	// execute of the select is dropped.
+	SelectsRefused []SelectConfirm
 }
 
 type timeClass int
@@ -97,15 +100,31 @@ func Decode(pack *asdu.ASDU, connNumber int) DecodeResult {
 		res.Acks = append(res.Acks, IecCmdAck{
 			Ack:           !pack.Coa.IsNegative,
 			ConnNumber:    connNumber,
+			CommonAddress: ca,
 			ObjectAddress: int(ioa),
+			TypeID:        int(pack.Type),
 			AckTimeTag:    now,
+			Term:          pack.Coa.Cause == asdu.ActivationTerm,
 		})
 	}
 
-	selChase := func(ioa asdu.InfoObjAddr, inSelect bool) {
-		if inSelect && pack.Coa.Cause == asdu.ActivationCon && !pack.Coa.IsNegative {
-			res.Selects = append(res.Selects, SelectConfirm{Ca: ca, Ioa: int(ioa), Type: pack.Type})
+	// cmdCon handles the confirmation of a command that may be a select. A
+	// positive select confirmation is not the command's acknowledgement: it
+	// triggers the execute twin, whose confirmation is the one recorded. A
+	// negative select confirmation is recorded (the command failed).
+	cmdCon := func(info interface{}, ioa asdu.InfoObjAddr, inSelect bool) {
+		if inSelect {
+			val, _ := CommandValue(info)
+			sel := SelectConfirm{Ca: ca, Ioa: int(ioa), Type: pack.Type, Value: val}
+			if !pack.Coa.IsNegative {
+				if pack.Coa.Cause == asdu.ActivationCon {
+					res.Selects = append(res.Selects, sel)
+				}
+				return
+			}
+			res.SelectsRefused = append(res.SelectsRefused, sel)
 		}
+		ack(ioa)
 	}
 
 	switch pack.Type {
@@ -177,22 +196,22 @@ func Decode(pack *asdu.ASDU, connNumber int) DecodeResult {
 	// ---- command confirmations (control direction mirrored back) ----
 	case asdu.C_SC_NA_1, asdu.C_SC_TA_1: // 45, 58
 		cmd := pack.GetSingleCmd()
-		selChase(cmd.Ioa, cmd.Qoc.InSelect)
-		ack(cmd.Ioa)
+		cmdCon(cmd, cmd.Ioa, cmd.Qoc.InSelect)
 	case asdu.C_DC_NA_1, asdu.C_DC_TA_1: // 46, 59
 		cmd := pack.GetDoubleCmd()
-		selChase(cmd.Ioa, cmd.Qoc.InSelect)
-		ack(cmd.Ioa)
+		cmdCon(cmd, cmd.Ioa, cmd.Qoc.InSelect)
 	case asdu.C_RC_NA_1, asdu.C_RC_TA_1: // 47, 60
 		cmd := pack.GetStepCmd()
-		selChase(cmd.Ioa, cmd.Qoc.InSelect)
-		ack(cmd.Ioa)
+		cmdCon(cmd, cmd.Ioa, cmd.Qoc.InSelect)
 	case asdu.C_SE_NA_1, asdu.C_SE_TA_1: // 48, 61
-		ack(pack.GetSetpointNormalCmd().Ioa)
+		cmd := pack.GetSetpointNormalCmd()
+		cmdCon(cmd, cmd.Ioa, cmd.Qos.InSelect)
 	case asdu.C_SE_NB_1, asdu.C_SE_TB_1: // 49, 62
-		ack(pack.GetSetpointCmdScaled().Ioa)
+		cmd := pack.GetSetpointCmdScaled()
+		cmdCon(cmd, cmd.Ioa, cmd.Qos.InSelect)
 	case asdu.C_SE_NC_1, asdu.C_SE_TC_1: // 50, 63
-		ack(pack.GetSetpointFloatCmd().Ioa)
+		cmd := pack.GetSetpointFloatCmd()
+		cmdCon(cmd, cmd.Ioa, cmd.Qos.InSelect)
 	case asdu.C_BO_NA_1, asdu.C_BO_TA_1: // 51, 64
 		ack(pack.GetBitsString32Cmd().Ioa)
 	case asdu.P_ME_NA_1: // 110

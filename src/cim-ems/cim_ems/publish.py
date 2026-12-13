@@ -11,6 +11,7 @@ from datetime import datetime, timezone
 
 from pymongo import UpdateOne
 from pymongo.database import Database
+from pymongo.errors import BulkWriteError
 
 from .redundancy import Redundancy
 from .results import ResultValue
@@ -91,15 +92,26 @@ class ResultPublisher:
             counts[(v.kind, v.name, v.quantity, v.side)] = counts.get((v.kind, v.name, v.quantity, v.side), 0) + 1
         key = self._next_key()
         now = datetime.now(timezone.utc)
-        docs = []
+        docs, refs = [], []
         for v in missing:
             key += 1
             tag = tag_name(self.name, v, counts[(v.kind, v.name, v.quantity, v.side)] > 1)
             docs.append(point_document(key, tag, v, self.number, self.result_max_age, now))
-            self.keys[(v.kind, v.address)] = (key, tag)
-        self.col.insert_many(docs, ordered=False)
-        log.info("created %d result points", len(docs))
-        return len(docs)
+            refs.append(((v.kind, v.address), (key, tag)))
+        failed: set[int] = set()
+        try:
+            self.col.insert_many(docs, ordered=False)
+        except BulkWriteError as e:    # e.g. a tag name another point has: those points are retried next run
+            errors = e.details.get("writeErrors", [])
+            failed = {w["index"] for w in errors}
+            log.error("%d of %d result points not created, e.g. %s: %s", len(failed), len(docs),
+                      docs[errors[0]["index"]]["tag"] if errors else "?", errors[0].get("errmsg") if errors else e)
+        for i, (k, ref) in enumerate(refs):
+            if i not in failed:      # only points the database holds
+                self.keys[k] = ref
+        created = len(docs) - len(failed)
+        log.info("created %d result points", created)
+        return created
 
     def publish(self, run_id: int, snapshot_time: datetime, values: list[ResultValue], originator_run: str = "") -> int:
         """Write all values of one study run. Returns the number of points written (0 when refused)."""
@@ -131,10 +143,9 @@ class ResultPublisher:
                 "originator": f"CIM-EMS|{self.number}|{originator_run or run_id}",
                 "asduAtSource": "analog",
             }}}))
-        if ops:
-            self.col.bulk_write(ops, ordered=False)
+        written = self.col.bulk_write(ops, ordered=False).matched_count if ops else 0
         self.last_run[kind] = run_id
-        return len(ops)
+        return written
 
     def invalidate(self, kind: str) -> int:
         """Mark all points of a study kind invalid at source (failed or expired results)."""
@@ -144,11 +155,15 @@ class ResultPublisher:
         ids = [k for (kk, _), (k, _) in self.keys.items() if kk == kind]
         if not ids:
             return 0
-        self.col.update_many({"_id": {"$in": ids}, "sourceDataUpdate": {"$ne": None}},
-                             {"$set": {"sourceDataUpdate.invalidAtSource": True, "sourceDataUpdate.timeTag": now}})
-        # never published (new or seeded point): a null subdocument cannot take dotted fields
-        self.col.update_many({"_id": {"$in": ids}, "sourceDataUpdate": None}, {"$set": {"sourceDataUpdate": {
-            "valueAtSource": 0.0, "valueStringAtSource": "0", "invalidAtSource": True, "transientAtSource": False,
-            "timeTagAtSource": now, "timeTagAtSourceOk": False, "timeTag": now,
-            "originator": f"CIM-EMS|{self.number}|invalidate", "asduAtSource": "analog"}}})
-        return len(ids)
+        # the whole sourceDataUpdate is rewritten: the data processors only follow a change of the field itself,
+        # not of its members (a dotted $set would refresh nothing they see)
+        never = {"valueAtSource": 0.0, "valueStringAtSource": "0", "transientAtSource": False,
+                 "timeTagAtSource": now, "timeTagAtSourceOk": False, "asduAtSource": "analog"}
+        ops = []
+        for d in self.col.find({"_id": {"$in": ids}}, {"sourceDataUpdate": 1}):
+            sdu = {**never, **(d.get("sourceDataUpdate") or {}), "invalidAtSource": True, "timeTag": now,
+                   "originator": f"CIM-EMS|{self.number}|invalidate"}
+            ops.append(UpdateOne({"_id": d["_id"]}, {"$set": {"sourceDataUpdate": sdu}}))
+        if ops:
+            self.col.bulk_write(ops, ordered=False)
+        return len(ops)

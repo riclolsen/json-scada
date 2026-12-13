@@ -22,8 +22,8 @@ RequestExecutionLevel admin
 
 ;--------------------------------
 
-!define VERSION "v.0.74"
-!define VERSION_ "0.74.0.0"
+!define VERSION "v.0.75"
+!define VERSION_ "0.75.0.0"
 
 ; PostgreSQL major version bundled in postgresql-runtime (PGBIN_1), read from pg_ctl.exe at compile time.
 ; Upgrades over data of another major keep the old runtime (see upgrade.ps1).
@@ -578,6 +578,9 @@ SetRegView 64
   File /a /r /x node_modules "..\src\custom-developments\basic_bargraph\*.*"
   SetOutPath $INSTDIR\src\custom-developments\advanced_dashboard
   File /a /r /x node_modules "..\src\custom-developments\advanced_dashboard\*.*"
+  SetOutPath $INSTDIR\src\custom-developments\substation-3d-kor1
+  File /a /r /x node_modules "..\src\custom-developments\substation-3d-kor1\*.*"
+
   SetOutPath $INSTDIR\src\custom-developments\transformer_with_command
   File /a /r /x node_modules "..\src\custom-developments\transformer_with_command\*.*"
 

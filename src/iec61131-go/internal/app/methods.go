@@ -157,6 +157,9 @@ func (c *Connection) handleMethod(ctx context.Context, doc bson.M, f jscommands.
 	exec, _ := res.Analysis().Var(m.Execute)
 	by := commandBy(doc)
 	if err := res.WriteAll(append(paths, exec.Name), append(vals, true), by); err != nil {
+		// the writes are not atomic: execute may be set although an
+		// argument failed, and nothing would reset it
+		_ = res.Write(exec.Name, false, by)
 		c.endMethod(key)
 		c.cmdRejected.Add(1)
 		c.logf(jslog.LevelBasic, "method %s failed to start: %v", m.Name, err)

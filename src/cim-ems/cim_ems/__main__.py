@@ -25,6 +25,15 @@ REQUEST_CHECK_SECONDS = 2.0     # polling of cimStudyRequests on the active node
 MONGO_RETRY_SECONDS = 10
 
 
+def revision_sig(db, conn: dict) -> tuple:
+    """What a built cycle depends on beyond its connection document: the active model revision and the binding
+    revision in use. An activation, rollback or binding save done by another process changes it."""
+    mid = conn.get("cimModelId")
+    model = db[mongo.MODELS].find_one({"modelId": mid, "status": "active"}, {"revision": 1})
+    return (model["revision"] if model else None,
+            conn.get("cimBindingRevision") or bstore.latest_revision(db, mid))
+
+
 def build_cycle(db, conn: dict, node: str, red: Redundancy, log) -> tuple[StudyCycle, PointCache] | None:
     model = mstore.get_active(db, conn["cimModelId"])
     if model is None:
@@ -78,19 +87,25 @@ def main(argv: list[str]) -> int:
         return list(db["protocolConnections"].find(
             {"protocolDriver": DRIVER_NAME, "protocolDriverInstanceNumber": instance, "enabled": True}))
 
-    running: dict[int, dict] = {}     # connection number -> {conn, cycle, cache, next_due, last_run}
+    running: dict[int, dict] = {}     # connection number -> {conn, sig, cycle, cache, next_due, last_run}
     was_active, last_reload, last_requests = False, 0.0, 0.0
+    # the keep-alive runs in its own thread, so a long study or import does not let a standby take over
+    red.start_keepalive()
     while True:
-        active = red.tick()
+        red.progress()
+        active = red.is_active
         if active != was_active:
             log.info("node %s is now %s", cfg.node_name, "ACTIVE" if active else "inactive")
+            if active:
+                last_reload = 0.0     # taking over: check model and binding revisions before the first study
             was_active = active
 
         fx = api.Effects()
         if active and time.monotonic() - last_requests > REQUEST_CHECK_SECONDS:
             last_requests = time.monotonic()
+            ready = {n for n, r in running.items() if r["cache"].ready.is_set()}
             try:
-                fx = api.process_pending(db, cfg.node_name)
+                fx = api.process_pending(db, cfg.node_name, still_active=red.still_active, connections=ready)
             except PyMongoError as e:
                 log.error("study requests: %s", e)
             if fx.reload_models:     # new active model or binding revision: rebuild the affected cycles now
@@ -102,17 +117,19 @@ def main(argv: list[str]) -> int:
             last_reload = time.monotonic()
             current = {int(c["protocolConnectionNumber"]): c for c in connections()}
             for num in list(running):
-                if num not in current or {k: v for k, v in current[num].items() if k != "_id"} != running[num]["conn"]:
+                if num not in current or {k: v for k, v in current[num].items() if k != "_id"} != running[num]["conn"] \
+                        or revision_sig(db, current[num]) != running[num]["sig"]:
                     running.pop(num)["cache"].stop()
             for num, conn in current.items():
                 if num in running:
                     continue
+                sig = revision_sig(db, conn)     # before the build: a change during it rebuilds next check
                 built = build_cycle(db, conn, cfg.node_name, red, log)
                 if built:
                     cycle, cache = built
                     cache.start()
-                    running[num] = {"conn": {k: v for k, v in conn.items() if k != "_id"}, "cycle": cycle,
-                                    "cache": cache, "next_due": 0.0, "last_run": 0.0}
+                    running[num] = {"conn": {k: v for k, v in conn.items() if k != "_id"}, "sig": sig,
+                                    "cycle": cycle, "cache": cache, "next_due": 0.0, "last_run": 0.0}
 
         if active:
             now = time.monotonic()

@@ -246,6 +246,12 @@ func updateModel(ov OPCValue) mongo.WriteModel {
 	// The origin filter keeps a supervised point from being updated by the
 	// command tag that shares its object address.
 	filter := jsrtdata.SupervisedFilter(float64(ov.ConnNumber), ov.Address)
+	if ov.PointKey != nil {
+		// The default source index has common address before object address.
+		// Use the preloaded tag's _id to avoid scanning its connection for
+		// every notification, and keep the source guards (deviation D42).
+		filter["_id"] = ov.PointKey
+	}
 
 	jslog.Log(jslog.LevelDebug, "MongoDB - ADD %s %v", ov.Address, ov.Value)
 

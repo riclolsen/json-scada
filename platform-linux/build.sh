@@ -237,6 +237,10 @@ cd ../../custom-developments/advanced_dashboard
 npm install
 npm run build
 
+cd ../../custom-developments/substation-3d-kor1
+npm install
+npm run build
+
 cd ../../custom-developments/transformer_with_command
 npm install
 npm run build

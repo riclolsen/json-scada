@@ -1,0 +1,53 @@
+.chips-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  padding: 3px;
+  max-height: min(104px, 22vh);
+  overflow: auto;
+  scrollbar-width: thin;
+}
+
+.chip-group {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 3px;
+  margin-left: 6px;
+}
+
+.alm-chip {
+  cursor: pointer;
+  font-family: inherit;
+  color: inherit;
+  background: rgb(var(--v-theme-surface));
+  min-width: 48px;
+  border-radius: 6px;
+  border: 1px solid var(--ui-line);
+  padding: 3px 6px;
+  font-size: 13px;
+  text-align: center;
+  line-height: 1;
+}
+
+.alm-chip:hover {
+  border-color: rgb(var(--v-theme-primary));
+}
+.alm-chip[aria-pressed="false"] {
+  opacity: .5;
+  border-style: dashed;
+}
+.alm-chip .badge {
+  display: inline-block;
+  font-size: 11px;
+  border-radius: 15px;
+  border: 2px solid silver;
+  background-color: silver;
+  margin: 1px;
+  min-width: 16px;
+  color: black;
+}
+
+.alm-chip .badge.ack {
+  filter: contrast(0.7);
+}

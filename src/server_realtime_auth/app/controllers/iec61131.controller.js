@@ -413,8 +413,10 @@ exports.saveProject = async (req, res) => {
     const result = await check(p)
     const version = (Number(cur?.version) || 0) + 1
     const { name, ...fields } = p
-    await coll.updateOne(
-      { name },
+    // only over the version read above: two saves never share a number
+    // (a concurrent create fails on the unique name index)
+    const r = await coll.updateOne(
+      cur ? { name, version: cur.version ?? null } : { name },
       {
         $set: {
           ...fields,
@@ -424,8 +426,10 @@ exports.saveProject = async (req, res) => {
           updatedBy: username(req),
         },
       },
-      { upsert: true }
+      { upsert: !cur }
     )
+    if (cur && r.matchedCount === 0)
+      return fail(res, 'The project was saved by someone else meanwhile. Reload it and apply the changes again.')
     registerUserAction(req, cur ? 'iec61131UpdateProject' : 'iec61131CreateProject', {
       name,
       version,
@@ -505,11 +509,12 @@ function comment(req) {
   return str(req.body?.comment, MAX_COMMENT)
 }
 
-// writes a deploy: history entry, then the deployed copy the drivers follow
-async function writeDeploy(src, version, hash, by, note) {
+// writes a deploy: history entry, then the deployed copy the drivers follow,
+// on the project matching filter; null (history entry removed) when none does
+async function writeDeploy(src, version, hash, by, note, filter) {
   const at = new Date()
   const ex = executable(src)
-  await mdb()
+  const ins = await mdb()
     .collection(HISTORY)
     .insertOne({
       projectName: ex.name,
@@ -530,21 +535,40 @@ async function writeDeploy(src, version, hash, by, note) {
     })
   const deployed = { ...ex, version, hash, at, by }
   if (note) deployed.comment = note
-  await mdb().collection(PROJECTS).updateOne({ name: ex.name }, { $set: { deployed } })
+  let r
+  try {
+    r = await mdb().collection(PROJECTS).updateOne(filter, { $set: { deployed } })
+  } catch (err) {
+    await mdb().collection(HISTORY).deleteOne({ _id: ins.insertedId })
+    throw err
+  }
+  if (r.matchedCount === 0) {
+    await mdb().collection(HISTORY).deleteOne({ _id: ins.insertedId })
+    return null
+  }
   return { version, hash, at }
 }
 
-// POST auth/iec61131/deployProject { name, comment }: deploy the working copy
-// when it compiles without errors
+// POST auth/iec61131/deployProject { name, comment, version }: deploy the
+// working copy when it compiles without errors; with version, only when the
+// working copy is still that version (the one the caller reviewed)
+const CHANGED = 'The project was saved again since it was checked; review it and deploy again.'
 exports.deployProject = async (req, res) => {
   const name = projectName(req)
   if (!name) return fail(res, 'Invalid project name.')
+  const expected = req.body?.version === undefined ? undefined : num(req.body.version)
+  if (req.body?.version !== undefined && expected === undefined) return fail(res, 'Invalid version.')
   try {
     const doc = await mdb().collection(PROJECTS).findOne({ name })
     if (!doc) return fail(res, 'Project not found.')
+    if (expected !== undefined && expected !== Number(doc.version)) return fail(res, CHANGED)
     const result = await check(executable(doc))
     if (!result.ok) return res.send({ error: 'The project has errors, not deployed.', result })
-    const d = await writeDeploy(doc, Number(doc.version) || 0, result.hash, username(req), comment(req))
+    const d = await writeDeploy(doc, Number(doc.version) || 0, result.hash, username(req), comment(req), {
+      name,
+      version: doc.version ?? null,
+    })
+    if (!d) return fail(res, CHANGED)
     registerUserAction(req, 'iec61131DeployProject', { name, version: d.version, hash: d.hash })
     res.send({ deployed: d, result })
   } catch (err) {
@@ -572,7 +596,8 @@ exports.rollbackProject = async (req, res) => {
     const result = await check(executable(src))
     if (!result.ok) return res.send({ error: 'That version does not compile any more.', result })
     const note = comment(req) || 'rollback to version ' + version
-    const d = await writeDeploy(src, version, result.hash, username(req), note)
+    const d = await writeDeploy(src, version, result.hash, username(req), note, { name })
+    if (!d) return fail(res, 'Project not found.')
     registerUserAction(req, 'iec61131RollbackProject', { name, version, hash: d.hash })
     res.send({ deployed: d, result })
   } catch (err) {

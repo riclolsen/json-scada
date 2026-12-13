@@ -65,6 +65,8 @@ type Counters struct {
 type lastPub struct {
 	value   float64
 	str     string
+	json    string // valueJsonAtSource, when hasJSON
+	hasJSON bool
 	invalid bool
 	at      time.Time
 }
@@ -86,6 +88,14 @@ type Driver struct {
 	Reader func(path string) (any, bool)
 	// Now is the clock (tests).
 	Now func() time.Time
+
+	// pubMu serializes the publications (scan, rate limit, fault, refresh)
+	// from building the updates to recording them, so an older value can
+	// never land after a newer one.
+	pubMu sync.Mutex
+	// want asks the runtime for every output on the next scan (outputs
+	// newly bound, forgotten or whose write failed).
+	want atomic.Bool
 
 	mu       sync.RWMutex
 	inputs   []InputBinding
@@ -154,7 +164,20 @@ func (d *Driver) SetBindings(inputs []InputBinding, outputs []OutputBinding) {
 	if d.last == nil {
 		d.last = map[string]lastPub{}
 	}
+	for _, o := range outputs {
+		if _, published := d.last[IDKey(o.ID)]; !published {
+			d.want.Store(true) // a new tag: publish its current value
+			break
+		}
+	}
 	d.mu.Unlock()
+}
+
+// OutputsWanted implements io.OutputsRequester: true once after outputs
+// were bound, forgotten or failed to write, so the next scan hands every
+// output, changed or not.
+func (d *Driver) OutputsWanted() bool {
+	return d.want.Swap(false)
 }
 
 // Inputs returns the current input bindings.
@@ -341,6 +364,8 @@ func (d *Driver) WriteOutputs(v nio.Values) error {
 	if d.Publishing != nil && !d.Publishing() {
 		return nil
 	}
+	d.pubMu.Lock()
+	defer d.pubMu.Unlock()
 	invalid := d.Faulted != nil && d.Faulted()
 	d.mu.RLock()
 	outs := d.outputs
@@ -401,6 +426,7 @@ func (d *Driver) model(b OutputBinding, val any, invalid bool, now time.Time, fo
 	lp := lastPub{value: p.Value, str: p.ValueString, invalid: invalid, at: now}
 	prev, had := d.last[key]
 	if had && !force && prev.invalid == invalid && prev.str == p.ValueString && (prev.value == p.Value || (math.IsNaN(prev.value) && math.IsNaN(p.Value))) {
+		delete(d.pending, key) // back to the published value: drop a held one
 		return nil, "", lastPub{}, false
 	}
 	if had && !force && d.MinInterval > 0 && b.TagType == "analog" && prev.invalid == invalid && now.Sub(prev.at) < d.MinInterval {
@@ -427,8 +453,22 @@ func (d *Driver) model(b OutputBinding, val any, invalid bool, now time.Time, fo
 			j = p.ValueString
 		}
 		u.Extra["valueJsonAtSource"] = j
+		lp.json, lp.hasJSON = j, true
 	}
 	return jsrtdata.UpdateOne(bson.M{"_id": b.ID}, u), key, lp, true
+}
+
+// republish is the update that writes a published value again, with its
+// JSON (the data processor clears valueJson when it is missing).
+func (d *Driver) republish(b OutputBinding, prev lastPub, invalid bool, now time.Time) mongo.WriteModel {
+	u := jsrtdata.SourceDataUpdate{
+		ValueAtSource: prev.value, ValueStringAtSource: prev.str, TimeTag: now, InvalidAtSource: invalid,
+		Extra: bson.M{"originator": d.Originator, "transientAtSource": false},
+	}
+	if prev.hasJSON {
+		u.Extra["valueJsonAtSource"] = prev.json
+	}
+	return jsrtdata.UpdateOne(bson.M{"_id": b.ID}, u)
 }
 
 func (d *Driver) flush(models []mongo.WriteModel, keys []string, pubs []lastPub) error {
@@ -443,6 +483,7 @@ func (d *Driver) flush(models []mongo.WriteModel, keys []string, pubs []lastPub)
 	d.counters.Writes++
 	if err != nil {
 		d.counters.WriteErrors++
+		d.want.Store(true) // not recorded: the next scan sends them again
 		return err
 	}
 	for i, k := range keys {
@@ -458,6 +499,8 @@ func (d *Driver) FlushPending() error {
 	if d.Publishing != nil && !d.Publishing() {
 		return nil
 	}
+	d.pubMu.Lock()
+	defer d.pubMu.Unlock()
 	invalid := d.Faulted != nil && d.Faulted()
 	now := d.now()
 	var models []mongo.WriteModel
@@ -481,6 +524,8 @@ func (d *Driver) FlushPending() error {
 // SetInvalid republishes every output already published with the given
 // invalid flag (on a fault, a stop or a shutdown, and when it clears).
 func (d *Driver) SetInvalid(invalid bool) error {
+	d.pubMu.Lock()
+	defer d.pubMu.Unlock()
 	now := d.now()
 	var models []mongo.WriteModel
 	var keys []string
@@ -495,11 +540,43 @@ func (d *Driver) SetInvalid(invalid bool) error {
 			}
 			lp := prev
 			lp.invalid, lp.at = invalid, now
-			u := jsrtdata.SourceDataUpdate{
-				ValueAtSource: prev.value, ValueStringAtSource: prev.str, TimeTag: now, InvalidAtSource: invalid,
-				Extra: bson.M{"originator": d.Originator, "transientAtSource": false},
+			models, keys, pubs = append(models, d.republish(b, prev, invalid, now)), append(keys, k), append(pubs, lp)
+		}
+	}
+	d.mu.Unlock()
+	return d.flush(models, keys, pubs)
+}
+
+// RefreshStale republishes, unchanged, the outputs last published more
+// than maxAge ago, so a steady output does not expire in the data
+// processor (invalidDetectTimeout). Rate-limited outputs waiting in
+// pending are left to FlushPending.
+func (d *Driver) RefreshStale(maxAge time.Duration) error {
+	if maxAge <= 0 || (d.Publishing != nil && !d.Publishing()) {
+		return nil
+	}
+	d.pubMu.Lock()
+	defer d.pubMu.Unlock()
+	now := d.now()
+	var models []mongo.WriteModel
+	var keys []string
+	var pubs []lastPub
+	done := map[string]bool{}
+	d.mu.Lock()
+	for _, bs := range d.outputs {
+		for _, b := range bs {
+			k := IDKey(b.ID)
+			prev, ok := d.last[k]
+			if !ok || done[k] || now.Sub(prev.at) < maxAge {
+				continue
 			}
-			models, keys, pubs = append(models, jsrtdata.UpdateOne(bson.M{"_id": b.ID}, u)), append(keys, k), append(pubs, lp)
+			if _, pend := d.pending[k]; pend {
+				continue
+			}
+			done[k] = true
+			lp := prev
+			lp.at = now
+			models, keys, pubs = append(models, d.republish(b, prev, prev.invalid, now)), append(keys, k), append(pubs, lp)
 		}
 	}
 	d.mu.Unlock()
@@ -513,4 +590,5 @@ func (d *Driver) Forget() {
 	d.last = map[string]lastPub{}
 	d.pending = nil
 	d.mu.Unlock()
+	d.want.Store(true)
 }

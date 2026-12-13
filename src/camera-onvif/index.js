@@ -27,31 +27,27 @@
 
 const fs = require('fs')
 const path = require('path')
-const crypto = require('crypto')
 const { MongoClient } = require('mongodb')
-const { Cam } = require('onvif/promises')
-const Stream = require('node-rtsp-stream')
+const { Onvif } = require('onvif')
+const StreamServer = require('./stream-server')
 const AppDefs = require('./app-defs')
 const Log = require('./simple-logger')
 const LoadConfig = require('./load-config')
 const Redundancy = require('./redundancy')
+const {
+  fetchWithAuth,
+  injectCredentials,
+  maskUrl,
+  parseLocalBind,
+  parseFfmpegOptions,
+} = require('./camera-utils')
 
 const RETRY_DELAY_MS = 10000 // delay to retry camera/stream connection
-const SUPERVISE_INTERVAL_MS = 5000 // active/inactive state check period
+const SUPERVISE_INTERVAL_MS = 5000 // active/inactive state and stall check period
 const STATS_INTERVAL_MS = 30000 // connection stats update period
 const MAX_COMMAND_AGE_MS = 10000 // discard commands older than this
 const DEFAULT_TIMEOUT_MS = 5000
-const DEFAULT_FFMPEG_OPTIONS = { '-r': 30, '-s': '320x240' }
-
-process.on('uncaughtException', (err) =>
-  Log.log('Uncaught Exception: ' + (err.stack || err))
-)
-process.on('unhandledRejection', (reason) =>
-  Log.log('Unhandled Rejection: ' + (reason?.stack || reason))
-)
-
-const jsConfig = LoadConfig()
-Log.levelCurrent = jsConfig.LogLevel
+const MIN_STALL_TIMEOUT_MS = 20000 // restart a stream without video data for this long
 
 const MongoStatus = { HintMongoIsConnected: false }
 const FfmpegPath = resolveFfmpegPath()
@@ -70,7 +66,17 @@ const csCmdPipeline = [
   },
 ]
 
-;(async () => {
+async function main() {
+  process.on('uncaughtException', (err) =>
+    Log.log('Uncaught Exception: ' + (err.stack || err))
+  )
+  process.on('unhandledRejection', (reason) =>
+    Log.log('Unhandled Rejection: ' + (reason?.stack || reason))
+  )
+
+  const jsConfig = LoadConfig()
+  Log.levelCurrent = jsConfig.LogLevel
+
   let clientMongo = null
   let cmdCollection = null
   let connsCollection = null
@@ -78,18 +84,23 @@ const csCmdPipeline = [
   let superviseTimer = null
   let statsTimer = null
 
-  const shutdown = () => {
+  const shutdown = async () => {
     if (ShuttingDown) return
     ShuttingDown = true
     Log.log('Process - Shutting down...')
-    stopAllCameras()
+    const camerasStopped = stopAllCameras()
     try {
       if (changeStreamCmd) changeStreamCmd.close()
     } catch (e) {}
     try {
       if (clientMongo) clientMongo.close()
     } catch (e) {}
-    setTimeout(() => process.exit(0), 500)
+    // wait for the ffmpeg processes to exit (killed after their grace period)
+    await Promise.race([
+      camerasStopped,
+      sleep(StreamServer.KILL_GRACE_MS + 1000),
+    ])
+    process.exit(0)
   }
   process.on('SIGINT', shutdown)
   process.on('SIGTERM', shutdown)
@@ -149,9 +160,8 @@ const csCmdPipeline = [
         Redundancy.Start(SUPERVISE_INTERVAL_MS, clientMongo, db, jsConfig, MongoStatus)
 
         // watch inserts on commandsQueue for PTZ/snapshot commands
-        changeStreamCmd = cmdCollection.watch(csCmdPipeline, {
-          fullDocument: 'updateLookup',
-        })
+        // (insert events always carry the full document)
+        changeStreamCmd = cmdCollection.watch(csCmdPipeline)
         changeStreamCmd.on('error', () => {
           Log.log('MongoDB - Error on ChangeStream Cmd!')
           teardownMongo()
@@ -162,7 +172,7 @@ const csCmdPipeline = [
 
         superviseTimer = setInterval(superviseCameras, SUPERVISE_INTERVAL_MS)
         statsTimer = setInterval(
-          () => updateStats(connsCollection),
+          () => updateStats(connsCollection, jsConfig),
           STATS_INTERVAL_MS
         )
       }
@@ -179,178 +189,235 @@ const csCmdPipeline = [
       await sleep(RETRY_DELAY_MS)
     }
   }
+}
 
-  // start/stop cameras following the redundancy active state
-  function superviseCameras() {
-    if (ShuttingDown) return
-    if (Redundancy.ProcessStateIsActive() && MongoStatus.HintMongoIsConnected) {
-      if (!CamerasStarted) {
-        CamerasStarted = true
-        for (const conn of Connections) startCamera(conn)
-      }
-    } else if (CamerasStarted) {
-      CamerasStarted = false
-      stopAllCameras()
+// start/stop cameras following the redundancy active state, restart stalled streams
+function superviseCameras() {
+  if (ShuttingDown) return
+  if (Redundancy.ProcessStateIsActive() && MongoStatus.HintMongoIsConnected) {
+    if (!CamerasStarted) {
+      CamerasStarted = true
+      for (const conn of Connections) startCamera(conn)
+    } else {
+      for (const conn of Connections) checkStreamStall(conn)
     }
+  } else if (CamerasStarted) {
+    CamerasStarted = false
+    stopAllCameras()
+  }
+}
+
+// process a commandsQueue document (tags like $$CAM001$$relativeMove$$x)
+async function processCommand(cmd, cmdColl) {
+  try {
+    if (ShuttingDown || !Redundancy.ProcessStateIsActive()) return
+    if (typeof cmd?.tag !== 'string' || !cmd.tag.startsWith('$$')) return
+
+    const parts = cmd.tag.split('$$') // ['', connName, command, variable?]
+    if (parts.length < 3) return
+    const connName = parts[1]
+    const command = parts[2]
+    const variable = parts.length > 3 ? parts[3] : ''
+
+    const conn = Connections.find((c) => c.name === connName)
+    if (!conn || conn.commandsEnabled === false) return
+
+    Log.log(
+      `${conn.name} - Command received: ${command}` +
+        (variable !== '' ? ` variable: ${variable}` : '') +
+        ` value: ${cmd.value}`
+    )
+
+    let ok = false
+    let detail = ''
+    if (
+      cmd.timeTag &&
+      new Date().getTime() - new Date(cmd.timeTag).getTime() >
+        MAX_COMMAND_AGE_MS
+    ) {
+      detail = 'Command expired'
+      Log.log(`${conn.name} - Command discarded (expired)!`)
+    } else {
+      try {
+        ok = await execCameraCommand(conn, command, variable, cmd)
+      } catch (e) {
+        detail = e.message || String(e)
+        Log.log(`${conn.name} - Command error: ${detail}`)
+      }
+    }
+
+    await cmdColl.updateOne(
+      { _id: cmd._id },
+      {
+        $set: {
+          delivered: true,
+          deliveredTimeTag: new Date(),
+          ack: ok,
+          ackTimeTag: new Date(),
+          ...(detail !== '' ? { resultDescription: detail } : {}),
+        },
+      }
+    )
+  } catch (e) {
+    Log.log('Commands - Error processing command: ' + (e.message || e))
+  }
+}
+
+// Translate the command queue's flat axes and optional coordinate spaces.
+function ptzVector(options, fillMissingAxes = false) {
+  const { x, y, zoom, xyspace, zoomspace, onlySendPanTilt, onlySendZoom } = options
+  return {
+    ...(!onlySendZoom && (fillMissingAxes || (x != null && y != null)) && {
+      panTilt: { x: x || 0, y: y || 0, space: xyspace },
+    }),
+    ...(!onlySendPanTilt && (fillMissingAxes || zoom != null) && {
+      zoom: { x: zoom || 0, space: zoomspace },
+    }),
+  }
+}
+
+// ONVIF 1.1.1 emits a lowercase speed element for the two goto operations.
+// Use the service's SOAP builder when a speed is specified.
+async function gotoWithSpeed(cam, operation, { profileToken, speed }, presetToken) {
+  const { panTilt, zoom } = ptzVector(speed)
+  const xmlns = 'http://www.onvif.org/ver10/schema'
+  await cam.ptz.request({
+    [operation]: {
+      ProfileToken: profileToken || cam.activeMediaProfile.profileToken,
+      PresetToken: presetToken,
+      Speed: {
+        PanTilt: panTilt && { $: { xmlns, ...panTilt } },
+        Zoom: zoom && { $: { xmlns, ...zoom } },
+      },
+    },
+  })
+}
+
+// dispatch a PTZ/snapshot command to the camera
+async function execCameraCommand(conn, command, variable, cmd) {
+  if (command === 'snapshot') {
+    await saveSnapshot(conn)
+    return true
   }
 
-  // process a commandsQueue document (tags like $$CAM001$$relativeMove$$x)
-  async function processCommand(cmd, cmdColl) {
-    try {
-      if (ShuttingDown || !Redundancy.ProcessStateIsActive()) return
-      if (typeof cmd?.tag !== 'string' || !cmd.tag.startsWith('$$')) return
+  const ptzCommands = [
+    'relativeMove',
+    'absoluteMove',
+    'continuousMove',
+    'stop',
+    'gotoHomePosition',
+    'setHomePosition',
+    'gotoPreset',
+    'setPreset',
+    'removePreset',
+  ]
+  if (!ptzCommands.includes(command))
+    throw new Error('Unknown command: ' + command)
 
-      const parts = cmd.tag.split('$$') // ['', connName, command, variable?]
-      if (parts.length < 3) return
-      const connName = parts[1]
-      const command = parts[2]
-      const variable = parts.length > 3 ? parts[3] : ''
+  if (!conn.cam)
+    throw new Error(
+      'Camera not connected (ONVIF endpoint required for PTZ commands)'
+    )
 
-      const conn = Connections.find((c) => c.name === connName)
-      if (!conn || conn.commandsEnabled === false) return
+  const value = typeof cmd.value === 'object' ? parseFloat(cmd.value) : cmd.value
+  // The ONVIF library escapes tokens and coordinate spaces when building XML.
+  let objArg = null
+  try {
+    const parsed = JSON.parse(cmd.valueString)
+    if (parsed !== null && typeof parsed === 'object' && !Array.isArray(parsed))
+      objArg = parsed
+  } catch (e) {}
+  const strValue = String(value)
+  const { ptz } = conn.cam
 
-      Log.log(
-        `${conn.name} - Command received: ${command}` +
-          (variable !== '' ? ` variable: ${variable}` : '') +
-          ` value: ${cmd.value}`
-      )
-
-      let ok = false
-      let detail = ''
-      if (
-        cmd.timeTag &&
-        new Date().getTime() - new Date(cmd.timeTag).getTime() >
-          MAX_COMMAND_AGE_MS
-      ) {
-        detail = 'Command expired'
-        Log.log(`${conn.name} - Command discarded (expired)!`)
-      } else {
-        try {
-          ok = await execCameraCommand(conn, command, variable, cmd)
-        } catch (e) {
-          detail = e.message || String(e)
-          Log.log(`${conn.name} - Command error: ${detail}`)
-        }
+  switch (command) {
+    case 'relativeMove':
+    case 'absoluteMove':
+    case 'continuousMove': {
+      let arg = objArg
+      if (!arg) {
+        if (['x', 'y', 'zoom'].includes(variable)) arg = { [variable]: value }
+        else
+          throw new Error(
+            'Move command requires a x/y/zoom variable or a JSON object value'
+          )
       }
-
-      await cmdColl.updateOne(
-        { _id: cmd._id },
-        {
-          $set: {
-            delivered: true,
-            deliveredTimeTag: new Date(),
-            ack: ok,
-            ackTimeTag: new Date(),
-            ...(detail !== '' ? { resultDescription: detail } : {}),
-          },
-        }
-      )
-    } catch (e) {
-      Log.log('Commands - Error processing command: ' + (e.message || e))
-    }
-  }
-
-  // dispatch a PTZ/snapshot command to the camera
-  async function execCameraCommand(conn, command, variable, cmd) {
-    if (command === 'snapshot') {
-      await saveSnapshot(conn)
+      const { speed, timeout } = arg
+      const profileToken = arg.profileToken || undefined
+      const vector = ptzVector(arg, true)
+      if (command === 'continuousMove')
+        await ptz.continuousMove({ profileToken, velocity: vector, timeout })
+      else {
+        const axis = command === 'relativeMove' ? 'translation' : 'position'
+        await ptz[command]({ profileToken, [axis]: vector, speed: speed && ptzVector(speed) })
+      }
       return true
     }
-
-    const ptzCommands = [
-      'relativeMove',
-      'absoluteMove',
-      'continuousMove',
-      'stop',
-      'gotoHomePosition',
-      'setHomePosition',
-      'gotoPreset',
-      'setPreset',
-      'removePreset',
-    ]
-    if (!ptzCommands.includes(command))
+    case 'stop':
+      if (objArg?.panTilt != null || objArg?.zoom != null) {
+        await ptz.stop({ ...objArg, panTilt: objArg.panTilt ?? false, zoom: objArg.zoom ?? false })
+      } else {
+        await ptz.stop({ profileToken: objArg?.profileToken, panTilt: true, zoom: true })
+      }
+      return true
+    case 'gotoHomePosition':
+      if (objArg?.speed) await gotoWithSpeed(conn.cam, 'GotoHomePosition', objArg)
+      else await ptz.gotoHomePosition({ profileToken: objArg?.profileToken || undefined })
+      return true
+    case 'setHomePosition':
+      await ptz.setHomePosition(objArg || {})
+      return true
+    case 'gotoPreset': {
+      const presetToken = objArg ? objArg.preset : strValue
+      if (objArg?.speed)
+        await gotoWithSpeed(conn.cam, 'GotoPreset', objArg, presetToken)
+      else
+        await ptz.gotoPreset({ profileToken: objArg?.profileToken || undefined, presetToken })
+      return true
+    }
+    case 'setPreset':
+      await ptz.setPreset(objArg || { presetName: strValue })
+      return true
+    case 'removePreset':
+      await ptz.removePreset(objArg || { presetToken: strValue })
+      return true
+    default:
       throw new Error('Unknown command: ' + command)
+  }
+}
 
-    if (!conn.cam)
-      throw new Error(
-        'Camera not connected (ONVIF endpoint required for PTZ commands)'
-      )
-
-    const value = typeof cmd.value === 'object' ? parseFloat(cmd.value) : cmd.value
-    // when valueString carries a JSON object it is passed to the ONVIF call as-is
-    let objArg = null
+// periodic connection stats written to the connection document
+async function updateStats(connsColl, jsConfig) {
+  if (
+    ShuttingDown ||
+    !MongoStatus.HintMongoIsConnected ||
+    !Redundancy.ProcessStateIsActive()
+  )
+    return
+  for (const conn of Connections) {
     try {
-      const parsed = JSON.parse(cmd.valueString)
-      if (parsed !== null && typeof parsed === 'object') objArg = parsed
+      await connsColl.updateOne(
+        { protocolConnectionNumber: conn.protocolConnectionNumber },
+        { $set: { stats: connStats(conn, jsConfig.nodeName) } }
+      )
     } catch (e) {}
-
-    switch (command) {
-      case 'relativeMove':
-      case 'absoluteMove':
-      case 'continuousMove': {
-        let arg = objArg
-        if (!arg) {
-          if (['x', 'y', 'zoom'].includes(variable)) arg = { [variable]: value }
-          else
-            throw new Error(
-              'Move command requires a x/y/zoom variable or a JSON object value'
-            )
-        }
-        await conn.cam[command](arg)
-        return true
-      }
-      case 'stop':
-        await conn.cam.stop(objArg || { panTilt: true, zoom: true })
-        return true
-      case 'gotoHomePosition':
-        await conn.cam.gotoHomePosition(objArg || {})
-        return true
-      case 'setHomePosition':
-        await conn.cam.setHomePosition(objArg || {})
-        return true
-      case 'gotoPreset':
-        await conn.cam.gotoPreset(objArg || { preset: String(value) })
-        return true
-      case 'setPreset':
-        await conn.cam.setPreset(objArg || { presetName: String(value) })
-        return true
-      case 'removePreset':
-        await conn.cam.removePreset(objArg || { presetToken: String(value) })
-        return true
-      default:
-        throw new Error('Unknown command: ' + command)
-    }
   }
+}
 
-  // periodic connection stats written to the connection document
-  async function updateStats(connsColl) {
-    if (
-      ShuttingDown ||
-      !MongoStatus.HintMongoIsConnected ||
-      !Redundancy.ProcessStateIsActive()
-    )
-      return
-    for (const conn of Connections) {
-      const stats = {
-        nodeName: jsConfig.nodeName,
-        streamRunning: conn.stream !== null,
-        // the stream is torn down on any camera failure, so a running stream
-        // is the link state (communication status tags read isConnected)
-        isConnected: conn.stream !== null,
-        wsClients: conn.stream?.wsServer?.clients?.size || 0,
-        ffmpegRestarts: conn.runtime.ffmpegRestarts,
-        lastSnapshotTime: conn.runtime.lastSnapshotTime,
-        timeTag: new Date(),
-      }
-      try {
-        await connsColl.updateOne(
-          { protocolConnectionNumber: conn.protocolConnectionNumber },
-          { $set: { stats: stats } }
-        )
-      } catch (e) {}
-    }
+function connStats(conn, nodeName) {
+  return {
+    nodeName: nodeName,
+    streamRunning: conn.stream !== null,
+    // link state (communication status tags read isConnected): the
+    // stream is up and ffmpeg delivered video data recently
+    isConnected:
+      conn.stream !== null && conn.stream.isReceiving(stallTimeoutMs(conn)),
+    wsClients: conn.stream ? conn.stream.clientCount() : 0,
+    ffmpegRestarts: conn.runtime.ffmpegRestarts,
+    lastSnapshotTime: conn.runtime.lastSnapshotTime,
+    timeTag: new Date(),
   }
-})()
+}
 
 // initialize runtime state and validate configuration of a connection
 function initConnState(conn) {
@@ -360,7 +427,11 @@ function initConnState(conn) {
   conn.snapshotUri = null
   conn.retryTimer = null
   conn.snapshotTimer = null
-  conn.stopRequested = false
+  // incremented on each start/stop: an async start attempt that finds a
+  // different generation was superseded and must not start anything
+  conn.generation = 0
+  conn.snapshotQueue = Promise.resolve() // captures run one at a time
+  conn.snapshotPending = 0
   conn.invalidConfig = false
   conn.runtime = { ffmpegRestarts: 0, lastSnapshotTime: null }
 
@@ -381,8 +452,8 @@ function initConnState(conn) {
     return
   }
 
-  conn.wsPort = parseWsPort(conn)
-  if (conn.wsPort === null) {
+  const bind = parseLocalBind(conn)
+  if (bind === null) {
     Log.log(
       `${conn.name} - Invalid local bind address (expected ip:port): ${conn.ipAddressLocalBind}`,
       Log.levelError
@@ -390,20 +461,23 @@ function initConnState(conn) {
     conn.invalidConfig = true
     return
   }
+  conn.wsHost = bind.host
+  conn.wsPort = bind.port
 
-  conn.ffmpegOptions = parseFfmpegOptions(conn)
+  conn.ffmpegArgs = parseFfmpegOptions(conn)
   Log.log(`${conn.name} - URL: ${maskUrl(url)}`)
   Log.log(
-    `${conn.name} - WebSocket port: ${conn.wsPort}, ffmpeg options: ${JSON.stringify(
-      conn.ffmpegOptions
-    )}`
+    `${conn.name} - WebSocket listen: ${conn.wsHost || '(all interfaces)'}:${conn.wsPort}` +
+      `, ffmpeg input options: ${JSON.stringify(conn.ffmpegArgs.input)}` +
+      `, output options: ${JSON.stringify(conn.ffmpegArgs.output)}`
   )
 }
 
 // connect to the camera (ONVIF) or direct RTSP source and start streaming
 async function startCamera(conn) {
   if (ShuttingDown || conn.invalidConfig) return
-  conn.stopRequested = false
+  const generation = ++conn.generation
+  const superseded = () => ShuttingDown || conn.generation !== generation
 
   try {
     const url = new URL(conn.endpointURLs[0])
@@ -411,29 +485,27 @@ async function startCamera(conn) {
     if (url.protocol !== 'http:' && url.protocol !== 'https:') {
       // direct stream source (rtsp, rtmp, udp, ...), no ONVIF services available
       conn.input = injectCredentials(url.href, conn)
-      startStream(conn)
+      startStream(conn, generation)
       return
     }
 
     // ONVIF device service endpoint
     if (conn.cam === null) {
-      let camPath = url.pathname
-      if (camPath === '/') camPath = '' // let the onvif lib apply its default path
-      let port = url.protocol === 'https:' ? 443 : 80
-      port = url.port || port
-      conn.cam = new Cam({
-        path: camPath,
+      const useSecure = url.protocol === 'https:'
+      conn.cam = new Onvif({
+        path: url.pathname === '/' ? undefined : url.pathname,
         username: conn.username,
         password: conn.password,
         hostname: url.hostname,
-        port: port,
-        autoconnect: false,
+        port: url.port ? Number(url.port) : useSecure ? 443 : 80,
+        useSecure,
         timeout: conn.timeoutMs || DEFAULT_TIMEOUT_MS,
       })
     }
 
     Log.log(`${conn.name} - Connecting to camera: ${url.hostname}`)
     await conn.cam.connect()
+    if (superseded()) return
     Log.log(`${conn.name} - Connected to camera: ${url.hostname}`)
 
     conn.cam.removeAllListeners('event')
@@ -444,62 +516,103 @@ async function startCamera(conn) {
       )
     })
 
-    const streamUri = (await conn.cam.getStreamUri({ protocol: 'RTSP' })).uri
+    const streamUri = (await conn.cam.media.getStreamUri({ protocol: 'RTSP' })).uri
+    if (superseded()) return
     conn.input = injectCredentials(streamUri, conn)
     Log.log(`${conn.name} - Stream URI: ${maskUrl(conn.input)}`)
 
-    conn.snapshotUri = null
+    // a superseded start must not replace the current snapshot URI
+    let snapshotUri = null
     try {
-      conn.snapshotUri = (await conn.cam.getSnapshotUri()).uri
-      Log.log(`${conn.name} - Snapshot URI: ${maskUrl(conn.snapshotUri)}`)
+      snapshotUri = (await conn.cam.media.getSnapshotUri()).uri
     } catch (e) {
+      if (superseded()) return
       Log.log(`${conn.name} - Snapshot service not available: ${e.message || e}`)
     }
+    if (superseded()) return
+    conn.snapshotUri = snapshotUri
+    if (snapshotUri)
+      Log.log(`${conn.name} - Snapshot URI: ${maskUrl(snapshotUri)}`)
 
-    startStream(conn)
+    startStream(conn, generation)
     startSnapshotTimer(conn)
   } catch (e) {
+    if (superseded()) return
     Log.log(`${conn.name} - Error connecting to camera: ${e.message || e}`)
     scheduleRetry(conn)
   }
 }
 
 // spawn ffmpeg and serve the MPEG1 stream over WebSocket
-function startStream(conn) {
-  if (ShuttingDown || conn.stopRequested) return
+function startStream(conn, generation) {
+  if (ShuttingDown || conn.generation !== generation) return
   Log.log(
     `${conn.name} - Streaming from ${maskUrl(conn.input)} to WebSocket port ${conn.wsPort}`
   )
-  try {
-    conn.stream = new Stream({
-      name: conn.name,
-      streamUrl: conn.input,
-      wsPort: conn.wsPort,
-      ffmpegOptions: conn.ffmpegOptions,
-      ffmpegPath: FfmpegPath,
-    })
+  const stream = new StreamServer({
+    url: conn.input,
+    host: conn.wsHost,
+    port: conn.wsPort,
+    ffmpegPath: FfmpegPath,
+    inputArgs: conn.ffmpegArgs.input,
+    outputArgs: conn.ffmpegArgs.output,
+    // ffmpeg error messages repeat the input URL with its credentials
+    secrets: conn.password
+      ? [conn.password, encodeURIComponent(conn.password)]
+      : [],
+  })
+  conn.stream = stream
 
-    // restart on ffmpeg exit or failure to spawn
-    conn.stream.mpeg1Muxer.stream.on('exit', () => {
-      if (conn.stopRequested || ShuttingDown) return
-      Log.log(`${conn.name} - ffmpeg process exited, scheduling restart...`)
-      conn.runtime.ffmpegRestarts++
-      scheduleRetry(conn)
-    })
-    conn.stream.mpeg1Muxer.stream.on('error', (e) => {
-      Log.log(`${conn.name} - ffmpeg process error: ${e.message || e}`)
-      if (conn.stopRequested || ShuttingDown) return
-      scheduleRetry(conn)
-    })
-    conn.stream.wsServer.on('error', (e) => {
-      Log.log(`${conn.name} - WebSocket server error: ${e.message || e}`)
-      if (conn.stopRequested || ShuttingDown) return
-      scheduleRetry(conn)
-    })
+  // only the connection's current stream may trigger a restart (a stream
+  // that was stopped on purpose reports its exit later, asynchronously)
+  stream.on('failure', (reason, stderrTail) => {
+    if (conn.stream !== stream || ShuttingDown) return
+    Log.log(`${conn.name} - ${reason}, scheduling restart...`)
+    for (const line of stderrTail) Log.log(`${conn.name} - ffmpeg: ${line}`)
+    conn.runtime.ffmpegRestarts++
+    restartCamera(conn)
+  })
+  stream.on('stderr', (line) =>
+    Log.log(`${conn.name} - ffmpeg: ${line}`, Log.levelDetailed)
+  )
+  stream.on('client', (address, count) =>
+    Log.log(
+      `${conn.name} - WebSocket client connected from ${address} (${count} total)`,
+      Log.levelDetailed
+    )
+  )
+
+  try {
+    stream.start()
   } catch (e) {
     Log.log(`${conn.name} - Error starting stream: ${e.message || e}`)
-    scheduleRetry(conn)
+    restartCamera(conn)
   }
+}
+
+// restart a stream that delivers no video data (ffmpeg may hang forever on a
+// camera that vanished without closing the connection)
+function checkStreamStall(conn) {
+  const timeoutMs = stallTimeoutMs(conn)
+  if (!conn.stream || !conn.stream.isStalled(timeoutMs)) return
+  Log.log(
+    `${conn.name} - No video data for ${timeoutMs / 1000} s, restarting stream...`
+  )
+  conn.runtime.ffmpegRestarts++
+  restartCamera(conn)
+}
+
+function stallTimeoutMs(conn) {
+  return Math.max(
+    MIN_STALL_TIMEOUT_MS,
+    3 * (conn.timeoutMs || DEFAULT_TIMEOUT_MS)
+  )
+}
+
+// tear the camera down now and reconnect it after the retry delay
+function restartCamera(conn) {
+  stopCamera(conn)
+  scheduleRetry(conn)
 }
 
 // schedule a full reconnection of the camera (stream URIs may expire)
@@ -513,43 +626,64 @@ function scheduleRetry(conn) {
   }, RETRY_DELAY_MS)
 }
 
+// stop the camera; the returned promise resolves when ffmpeg has exited
 function stopCamera(conn) {
-  conn.stopRequested = true
+  conn.generation++ // supersede any start attempt in progress
   clearTimeout(conn.retryTimer)
   conn.retryTimer = null
   clearInterval(conn.snapshotTimer)
   conn.snapshotTimer = null
+  let stopped = Promise.resolve()
   if (conn.stream) {
-    try {
-      conn.stream.stop() // closes the ws server and kills ffmpeg
-    } catch (e) {}
+    const stream = conn.stream
     conn.stream = null
+    try {
+      // kills ffmpeg, closes the ws server and its clients
+      stopped = Promise.resolve(stream.stop())
+    } catch (e) {}
   }
   if (conn.cam) {
     try {
       conn.cam.removeAllListeners('event')
     } catch (e) {}
   }
+  return stopped
 }
 
 function stopAllCameras() {
-  for (const conn of Connections) stopCamera(conn)
+  return Promise.all(Connections.map((conn) => stopCamera(conn)))
 }
 
-// periodic JPEG snapshots (giInterval in seconds, 0 = disabled)
+// periodic JPEG snapshots (giInterval in seconds, 0 = disabled); a period
+// is skipped while a capture is still in progress
 function startSnapshotTimer(conn) {
   clearInterval(conn.snapshotTimer)
   conn.snapshotTimer = null
   const giSec = conn.giInterval || 0
   if (giSec <= 0 || !conn.snapshotUri) return
-  saveSnapshot(conn).catch(() => {})
-  conn.snapshotTimer = setInterval(() => {
-    saveSnapshot(conn).catch(() => {})
-  }, giSec * 1000)
+  const periodic = () => {
+    if (conn.snapshotPending === 0) saveSnapshot(conn).catch(() => {})
+  }
+  periodic()
+  conn.snapshotTimer = setInterval(periodic, giSec * 1000)
+}
+
+// queue a snapshot capture: captures of a camera run one at a time, so an
+// older image never replaces a newer one
+function saveSnapshot(conn) {
+  conn.snapshotPending++
+  const capture = conn.snapshotQueue
+    .catch(() => {})
+    .then(() => captureSnapshot(conn))
+  conn.snapshotQueue = capture
+  return capture.finally(() => {
+    conn.snapshotPending--
+  })
 }
 
 // fetch a snapshot from the camera and save it to snapshots/<connection name>.jpg
-async function saveSnapshot(conn) {
+// (written to a temporary file and renamed, readers never see a partial image)
+async function captureSnapshot(conn) {
   if (!conn.snapshotUri) throw new Error('No snapshot URI available')
   try {
     const response = await fetchWithAuth(
@@ -560,122 +694,26 @@ async function saveSnapshot(conn) {
     )
     if (!response.ok) throw new Error(`HTTP error, status: ${response.status}`)
     const buffer = Buffer.from(await response.arrayBuffer())
-    const dir = path.join(__dirname, 'snapshots')
+    const dir = module.exports.snapshotDir
     if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true })
     const filePath = path.join(
       dir,
       conn.name.replace(/[^a-zA-Z0-9_.-]/g, '_') + '.jpg'
     )
-    await fs.promises.writeFile(filePath, buffer)
+    const tmpPath = `${filePath}.${process.pid}.tmp`
+    try {
+      await fs.promises.writeFile(tmpPath, buffer)
+      await fs.promises.rename(tmpPath, filePath)
+    } catch (e) {
+      fs.promises.unlink(tmpPath).catch(() => {})
+      throw e
+    }
     conn.runtime.lastSnapshotTime = new Date()
     Log.log(`${conn.name} - Snapshot saved to ${filePath}`, Log.levelDetailed)
   } catch (error) {
     Log.log(`${conn.name} - Error fetching snapshot: ${error.message || error}`)
     throw error
   }
-}
-
-// HTTP GET with support for basic and digest authentication (RFC 7616 MD5)
-async function fetchWithAuth(url, username, password, timeoutMs) {
-  let response = await fetch(url, { signal: AbortSignal.timeout(timeoutMs) })
-  if (response.status !== 401 || !username) return response
-
-  const wwwAuth = response.headers.get('www-authenticate') || ''
-  let authHeader = null
-  if (/^Digest/i.test(wwwAuth)) {
-    const params = {}
-    for (const m of wwwAuth
-      .replace(/^Digest\s+/i, '')
-      .matchAll(/(\w+)=(?:"([^"]*)"|([^,\s]*))/g))
-      params[m[1].toLowerCase()] = m[2] !== undefined ? m[2] : m[3]
-    const u = new URL(url)
-    const uri = u.pathname + u.search
-    const md5 = (s) => crypto.createHash('md5').update(s).digest('hex')
-    const ha1 = md5(`${username}:${params.realm}:${password}`)
-    const ha2 = md5(`GET:${uri}`)
-    let resp
-    let extra = ''
-    if (params.qop) {
-      const qop = params.qop.split(',')[0].trim()
-      const nc = '00000001'
-      const cnonce = crypto.randomBytes(8).toString('hex')
-      resp = md5(`${ha1}:${params.nonce}:${nc}:${cnonce}:${qop}:${ha2}`)
-      extra = `, qop=${qop}, nc=${nc}, cnonce="${cnonce}"`
-    } else {
-      resp = md5(`${ha1}:${params.nonce}:${ha2}`)
-    }
-    authHeader =
-      `Digest username="${username}", realm="${params.realm}", ` +
-      `nonce="${params.nonce}", uri="${uri}", response="${resp}"` +
-      extra +
-      (params.opaque ? `, opaque="${params.opaque}"` : '')
-  } else if (/^Basic/i.test(wwwAuth)) {
-    authHeader =
-      'Basic ' + Buffer.from(`${username}:${password}`).toString('base64')
-  }
-  if (authHeader === null) return response
-
-  return await fetch(url, {
-    headers: { Authorization: authHeader },
-    signal: AbortSignal.timeout(timeoutMs),
-  })
-}
-
-// add connection credentials to a stream URL when it has none
-function injectCredentials(uri, conn) {
-  try {
-    const u = new URL(uri)
-    if (conn.username && u.username === '') {
-      u.username = conn.username
-      u.password = conn.password || ''
-    }
-    return u.href
-  } catch (e) {
-    return uri
-  }
-}
-
-// hide credentials in URLs written to the log
-function maskUrl(uri) {
-  try {
-    const u = new URL(uri)
-    if (u.username !== '') u.username = '****'
-    if (u.password !== '') u.password = '****'
-    return u.href
-  } catch (e) {
-    return uri
-  }
-}
-
-// the WebSocket server port is taken from the port part of ipAddressLocalBind
-function parseWsPort(conn) {
-  if (typeof conn.ipAddressLocalBind !== 'string') return null
-  const parts = conn.ipAddressLocalBind.split(':')
-  const port = parseInt(parts.length > 1 ? parts[parts.length - 1] : parts[0])
-  if (isNaN(port) || port <= 0 || port > 65535) return null
-  return port
-}
-
-// ffmpeg options come from the connection's options field as a JSON string
-function parseFfmpegOptions(conn) {
-  let opts = DEFAULT_FFMPEG_OPTIONS
-  if (typeof conn.options === 'string' && conn.options.trim() !== '') {
-    const s = conn.options.trim()
-    try {
-      opts = JSON.parse(s)
-    } catch (e1) {
-      try {
-        // tolerate single-quoted pseudo-JSON from older configs
-        opts = JSON.parse(s.replace(/'/g, '"'))
-      } catch (e2) {
-        Log.log(
-          `${conn.name} - Invalid ffmpeg options (must be a valid JSON string), using defaults.`,
-          Log.levelError
-        )
-      }
-    }
-  }
-  return opts
 }
 
 // use the bundled ffmpeg executable when present, else rely on the PATH
@@ -717,3 +755,27 @@ async function checkConnectedMongo(client) {
   MongoStatus.HintMongoIsConnected = false
   return false
 }
+
+// the driver runs when executed directly; tests require this module to
+// exercise the camera lifecycle without MongoDB
+module.exports = {
+  snapshotDir: path.join(__dirname, 'snapshots'),
+  RETRY_DELAY_MS,
+  initConnState,
+  startCamera,
+  stopCamera,
+  stopAllCameras,
+  checkStreamStall,
+  stallTimeoutMs,
+  superviseCameras,
+  processCommand,
+  connStats,
+  MongoStatus,
+  setState(state) {
+    if ('connections' in state) Connections = state.connections
+    if ('camerasStarted' in state) CamerasStarted = state.camerasStarted
+    if ('shuttingDown' in state) ShuttingDown = state.shuttingDown
+  },
+}
+
+if (require.main === module) main()

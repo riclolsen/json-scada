@@ -88,9 +88,13 @@ func TestFindMappedPointSameEntry(t *testing.T) {
 }
 
 func singleCmd(t *testing.T, ioa int, sel bool, typ asdu.TypeID, tm time.Time) *asdu.ASDU {
+	return singleCmdVal(t, ioa, sel, typ, tm, true)
+}
+
+func singleCmdVal(t *testing.T, ioa int, sel bool, typ asdu.TypeID, tm time.Time, val bool) *asdu.ASDU {
 	return buildASDU(t, func(l asdu.Connect) error {
 		return asdu.SingleCmd(l, typ, asdu.CauseOfTransmission{Cause: asdu.Activation}, 1,
-			asdu.SingleCommandInfo{Ioa: asdu.InfoObjAddr(ioa), Value: true, Time: tm,
+			asdu.SingleCommandInfo{Ioa: asdu.InfoObjAddr(ioa), Value: val, Time: tm,
 				Qoc: asdu.QualifierOfCommand{InSelect: sel}})
 	})
 }
@@ -159,6 +163,16 @@ func TestCommandSelectBeforeOperate(t *testing.T) {
 	e.HandleCommandASDU(c, l3, singleCmd(t, 500, false, asdu.C_SC_NA_1, time.Time{}))
 	if got := confirmations(l3); len(got) != 3 || got[2] {
 		t.Fatalf("second execute: confirmations %v, want a negative third", got)
+	}
+	// an execute with another value than the select is refused
+	l4 := &fakeLink{}
+	e.HandleCommandASDU(c, l4, singleCmdVal(t, 500, true, asdu.C_SC_NA_1, time.Time{}, true))
+	e.HandleCommandASDU(c, l4, singleCmdVal(t, 500, false, asdu.C_SC_NA_1, time.Time{}, false))
+	if got := confirmations(l4); len(got) != 2 || !got[0] || got[1] {
+		t.Fatalf("select ON, execute OFF: confirmations %v, want [true false]", got)
+	}
+	if n := len(queued(t, db)); n != 1 {
+		t.Fatalf("%d commands queued, want 1", n)
 	}
 }
 

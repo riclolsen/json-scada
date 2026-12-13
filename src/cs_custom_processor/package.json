@@ -17,12 +17,12 @@
   "author": "Ricardo Lastra Olsen",
   "license": "GPL-3.0-or-later",
   "dependencies": {
-    "mongodb": "^7.0.0"
+    "mongodb": "^7.10.0"
   },
   "devDependencies": {
     "@types/mongodb": "^4.0.6",
-    "@types/node": "^25.0.8",
-    "tsx": "^4.21.0",
-    "typescript": "^5.9.3"
+    "@types/node": "^26.6.12",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2"
   }
 }

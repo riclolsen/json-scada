@@ -133,3 +133,36 @@ func TestConfigureRCB(t *testing.T) {
 		t.Errorf("ResyncEntryID = %x with nothing saved, want none", rcb.ResyncEntryID)
 	}
 }
+
+// Empty topics activates no report block (polling only); "*" activates every
+// block, and a listed block only itself (#431).
+func TestLoopbackTopicsSelectBlocks(t *testing.T) {
+	addr, _ := startTestIED(t)
+	redundancy.ForceActive(true)
+	defer redundancy.ForceActive(false)
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+
+	cases := []struct {
+		name   string
+		topics []string
+		want   int
+	}{
+		{"empty", nil, 0},
+		{"other block listed", []string{"simpleIOGenericIO/LLN0.BR.EventsBRCB02"}, 0},
+		{"block listed", []string{string(sampleBRCB)}, 1},
+		{"all", []string{topicsAll}, 1},
+	}
+	for _, c := range cases {
+		conn := newTestConnection(addr)
+		conn.Topics = c.topics
+		connectTest(t, conn)
+		drainQueue()
+		enableRCB(ctx, conn, sampleBRCB, true)
+		if len(conn.Subs) != c.want {
+			t.Errorf("%s: subscriptions = %d, want %d", c.name, len(conn.Subs), c.want)
+		}
+		closeConnection(conn)
+		drainQueue()
+	}
+}

@@ -121,31 +121,51 @@ export function registerCommandsTools(
           .getCommandsQueueCollection()
           .insertOne(command as any)
 
-        // register the action in the user actions log (audit trail)
-        await mgr.getUserActionsCollection().insertOne({
+        // The command is queued from here on: a later failure must not read as
+        // "not sent" (a retry would send it twice).
+        const id = result.insertedId
+        let auditNote = ''
+        try {
+          // register the action in the user actions log (audit trail)
+          await mgr.getUserActionsCollection().insertOne({
           username: 'MCP:' + username,
           pointKey: point._id,
           tag: point.tag,
           action: 'Command',
           properties: {
             value: new Double(value),
-            valueString: value.toString(),
-          },
-          timeTag: new Date(),
-        } as any)
+              valueString: value.toString(),
+            },
+            timeTag: new Date(),
+          } as any)
+        } catch (e) {
+          auditNote = ` WARNING: the command was queued but its audit record (userActions) could not be written: ${e instanceof Error ? e.message : String(e)}.`
+        }
 
         if (!waitSeconds)
           return textResult(
-            `Command queued. ID: ${result.insertedId}. Delivery not awaited.`
+            `Command queued. ID: ${id}. Delivery not awaited. Do not resend it.${auditNote}`
           )
 
-        // poll the queued command for delivery/ack by the protocol driver
+        // poll the queued command for delivery/ack (or a cancellation) by the protocol driver
         const deadline = Date.now() + waitSeconds * 1000
         while (Date.now() < deadline) {
           await new Promise((resolve) => setTimeout(resolve, 250))
-          const cmd = await mgr
-            .getCommandsQueueCollection()
-            .findOne({ _id: result.insertedId } as any)
+          let cmd: any
+          try {
+            cmd = await mgr.getCommandsQueueCollection().findOne({ _id: id } as any)
+          } catch (e) {
+            return textResult(
+              `Command queued (ID: ${id}); its delivery could not be checked: ` +
+                `${e instanceof Error ? e.message : String(e)}. Do not resend it; check the commandsQueue document.${auditNote}`,
+              true
+            )
+          }
+          if (typeof cmd?.['cancelReason'] === 'string' && cmd['cancelReason'] !== '')
+            return textResult(
+              `Command NOT sent: the protocol driver cancelled it (ID: ${id}). Reason: ${cmd['cancelReason']}.${auditNote}`,
+              true
+            )
           if (cmd?.['delivered'] === true) {
             const ack =
               cmd['ack'] === undefined
@@ -154,14 +174,15 @@ export function registerCommandsTools(
                   ? 'acknowledged (positive confirmation)'
                   : 'NEGATIVE acknowledge'
             return textResult(
-              `Command delivered to protocol driver. ID: ${result.insertedId}. Ack: ${ack}.`
+              `Command delivered to protocol driver. ID: ${id}. Ack: ${ack}.${auditNote}`
             )
           }
         }
 
         return textResult(
-          `Command queued (ID: ${result.insertedId}) but not confirmed as delivered ` +
-            `within ${waitSeconds}s. The protocol driver may be offline or the connection disabled.`
+          `Command queued (ID: ${id}) but not confirmed as delivered ` +
+            `within ${waitSeconds}s. The protocol driver may be offline or the connection disabled. ` +
+            `Do not resend it before checking the commandsQueue document.${auditNote}`
         )
       } catch (e) {
         return errorResult('Error sending command', e)

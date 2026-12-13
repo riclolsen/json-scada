@@ -72,6 +72,7 @@ const SETUP: Record<ProtocolDriverName, DriverSetup> = {
     checks: [
       'Set the MMS endpoint in ipAddresses. Specify the port explicitly for MMS over TLS and configure certificate trust for the IED.',
       'Use the MMS object reference for protocolSourceObjectAddress and the functional constraint (for example ST or MX) for protocolSourceCommonAddress. Verify report and poll behavior on known points.',
+      'List in topics the report control blocks reserved for JSON-SCADA (for example LD/LLN0.BR.brcb01). Empty topics activates no reports (polling only); ["*"] activates every block, which competes with any other SCADA or gateway using the IED.',
     ],
   },
   IEC61850_SERVER: {

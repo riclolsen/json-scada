@@ -52,6 +52,8 @@ const (
 	StageEndToEnd     = "endToEnd"     // driver timestamp -> realtimeData write completed
 	StageSoeWrite     = "soeWrite"     // duration of the soeData batched insert
 	StageHistWrite    = "histWrite"    // duration of the hist insert + SQL file write
+	// EXPERIMENTAL source data queue (sourcequeue.go, sourcequeue.js)
+	StageQueueLookup = "queueLookup" // duration of the per batch point lookup
 )
 
 // stageOrder fixes the order stages are reported in, for readable output.
@@ -64,6 +66,7 @@ var stageOrder = []string{
 	StageEndToEnd,
 	StageSoeWrite,
 	StageHistWrite,
+	StageQueueLookup,
 }
 
 // Counter names. Keep in sync with metrics.js.
@@ -83,6 +86,11 @@ const (
 	CntErrors            = "errors"
 	CntDropped           = "droppedOnBackpressure"
 	CntChangeStreamRetry = "changeStreamRetries"
+	CntRtCoalesced       = "rtCoalesced" // realtimeData updates merged (rtcoalesce.go)
+	// EXPERIMENTAL source data queue (sourcequeue.go, sourcequeue.js)
+	CntQueueOverlays     = "queueOverlays"
+	CntQueueUnknownPoint = "queueUnknownPoint"
+	CntQueueLate         = "queueLate"
 )
 
 var counterOrder = []string{
@@ -90,6 +98,8 @@ var counterOrder = []string{
 	CntNotChanged, CntIgnoredInactive, CntSoeInserted, CntHistQueued,
 	CntMongoBulkWrites, CntMongoDocsWritten, CntHistDocsWritten,
 	CntSQLFilesWritten, CntErrors, CntDropped, CntChangeStreamRetry,
+	CntRtCoalesced,
+	CntQueueOverlays, CntQueueUnknownPoint, CntQueueLate,
 }
 
 // ---------------------------------------------------------------------------

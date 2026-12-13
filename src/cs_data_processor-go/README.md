@@ -158,9 +158,17 @@ Same arguments as the Node.js version. The config file defaults to
 | `JS_CSDATAPROC_RT_WRITE_MAX_BATCH` | `2000` | Flush when the batch reaches this size |
 | `JS_CSDATAPROC_SOE_WRITE_LINGER_MS` | `20` | Same, for `soeData` |
 | `JS_CSDATAPROC_SOE_WRITE_MAX_BATCH` | `500` | Same, for `soeData` |
-| `JS_CSDATAPROC_HIST_WRITE_LINGER_MS` | `250` | Historian / SQL file flush period |
-| `JS_CSDATAPROC_HIST_WRITE_MAX_BATCH` | `5000` | Flush the historian early at this size |
+| `JS_CSDATAPROC_HIST_WRITE_LINGER_MS` | `2000` | Historian / SQL file flush period (`hist` inserts, `pg_hist_*.sql` and `pg_rtdata_*.sql` files). `hist` is a time-series collection with one bucket per tag: a longer period puts several values of a tag in one insert, so its bucket is written once per flush instead of once per value. With 10,000 tags, 250 ms dropped historian samples above ~6.5k values/s; 2 s dropped none at ~10k/s with one historian writer, and at ~13k/s with `HIST_WRITERS=2`. Lower it for fresher historian data at lower rates |
+| `JS_CSDATAPROC_HIST_WRITE_MAX_BATCH` | `100000` | Flush the historian early at this size |
 | `JS_CSDATAPROC_WORKERS` | `4` | Conversion goroutines |
+| `JS_CSDATAPROC_RT_WRITERS` | `1` | `realtimeData` writer goroutines, sharded by point `_id` (per point order kept) |
+| `JS_CSDATAPROC_RT_COALESCE` | `true` | latest-value coalescing `realtimeData` writer (see below); `false` selects the bounded FIFO writer, which drops updates when full |
+| `JS_CSDATAPROC_HIST_WRITERS` | `1` | Historian writer goroutines; above 1 the `pg_rtdata_*.sql` files get a writer of their own |
+| `JS_CSDATAPROC_ACK_WRITES` | `true` | `realtimeData`/`hist`/`soeData` writes acknowledged (w:1); `false` makes them unacknowledged (w:0). Unacknowledged writes of consecutive batches can run on different pooled connections and be applied out of order, leaving a point's older value in `realtimeData` under load; they also have no flow control (at several thousand updates/s pings time out and the process reconnects). Same variable in the Node.js processor |
+| `JS_CSDATAPROC_SOURCE_QUEUE` | `false` | EXPERIMENTAL: also consume the append-only `sourceDataQueue` (see below); not with `DIVIDE_EXP` |
+| `JS_CSDATAPROC_QUEUE_POLL_MS` | `20` | EXPERIMENTAL: poll period of `sourceDataQueue` |
+| `JS_CSDATAPROC_CS_BATCH_LOOKUP` | `false` | EXPERIMENTAL: watch `realtimeData` without `updateLookup`, read the point documents of each cursor batch with one `_id $in` query on a dedicated client (pending updates overlaid as for the source queue); not with `DIVIDE_EXP` |
+| `JS_CSDATAPROC_QUEUE_POLL_LAG_MS` | `1000` | EXPERIMENTAL: each poll re-reads this window before the newest time tag seen, for late commits; a value older than the newest time tag already handed over is counted as `queueLate`, one committed later than the whole window is not seen |
 | `JS_CSDATAPROC_CHANGE_QUEUE_SIZE` | `65536` | Change event channel capacity |
 | `JS_CSDATAPROC_WRITE_QUEUE_SIZE` | `65536` | Writer channel capacity |
 | `JS_CSDATAPROC_CS_BATCH_SIZE` | `1000` | Change stream cursor batch size |
@@ -169,6 +177,41 @@ Same arguments as the Node.js version. The config file defaults to
 | `JS_CSDATAPROC_METRICS_PORT` | `0` (off) | HTTP port for `/metrics` |
 | `JS_CSDATAPROC_METRICS_LOG_INTERVAL` | `60` | Seconds between metric log reports, `0` disables |
 | `JS_CSDATAPROC_METRICS_FILE` | – | Path to dump the metrics snapshot as JSON on every report |
+
+### Latest-value coalescing
+
+By default each `realtimeData` writer keeps at most
+one pending update per point instead of a bounded FIFO queue. An update for a
+point that is still waiting to be written is merged into the pending one:
+newer `$set` fields replace older ones, fields only the older one set are
+kept, and `$addToSet` values accumulate. Nothing is dropped on backpressure,
+and memory is bounded by the number of points rather than by the update rate.
+Under overload `realtimeData` skips intermediate states but always ends with
+the latest one; SOE, alarms and the historian still receive every value. A
+batch that fails on a connection error is merged back and retried. The
+`rtCoalesced` counter counts merged updates. The Node.js processor does the
+same (`../cs_data_processor/rtcoalesce.js`, same variable). With
+`JS_CSDATAPROC_RT_COALESCE=false` the Go writer uses a bounded FIFO queue
+(`JS_CSDATAPROC_WRITE_QUEUE_SIZE`) that drops updates when it is full; the
+Node.js FIFO queue is unbounded instead and grows under overload.
+
+### Source data queue (EXPERIMENTAL)
+
+With `JS_CSDATAPROC_SOURCE_QUEUE=true` the process also consumes
+`sourceDataQueue`, written by drivers in queue mode (so far only
+`iec104client` with `JS_IEC104_SOURCE_DATA_QUEUE`) as
+`{timeTag, pointKey, sourceDataUpdate}` instead of a `$set` of
+`realtimeData.sourceDataUpdate`. The process waits for the collection to
+exist (the driver creates it, with a TTL index on `timeTag`) and polls it on
+`timeTag` (`QUEUE_POLL_*` above): no oplog to scan, and
+lower latency than a change stream of the inserts in the measurements. The
+point documents of each poll batch are read with one `_id $in` query
+(retried on an error), and each queued value is turned into the event an
+update of `realtimeData.sourceDataUpdate` would have produced. The Node.js
+processor (`../cs_data_processor/sourcequeue.js`) behaves the same, with the
+same variables and metrics. Limits: queued points no longer get
+`realtimeData.sourceDataUpdate` updated; one instance only (no `DIVIDE_EXP`);
+the poll position lives in memory and starts at the current time.
 
 `RT_WRITE_LINGER_MS=0` gives the lowest possible latency at the cost of one
 bulk write per update; the default of 20 ms keeps most of the benefit with a

@@ -101,12 +101,13 @@ func TestHandleNotificationDropsFlood(t *testing.T) {
 	drainQueue()
 
 	before := CntFloodDropped.Load()
+	received := make(map[uint32]bool)
 	n := maxItemEventsPerSecond + 50
 	for i := 0; i < n; i++ {
 		handleNotification(conn, &ua.MonitoredItemNotification{
 			ClientHandle: it.Handle,
 			Value:        &ua.DataValue{EncodingMask: ua.DataValueValue, Value: ua.MustVariant(float64(i))},
-		})
+		}, received)
 	}
 	queued := 0
 	for {
@@ -120,5 +121,37 @@ func TestHandleNotificationDropsFlood(t *testing.T) {
 	}
 	if got := CntFloodDropped.Load() - before; got != 50 || it.Flooded.Load() != 50 {
 		t.Errorf("dropped %d (item %d), want 50", got, it.Flooded.Load())
+	}
+}
+
+// A stalled writer must not cause quiet points late in a startup burst to
+// miss their first value, even though repeats remain subject to backpressure.
+func TestInitialNotificationsSurviveFullQueue(t *testing.T) {
+	drainQueue()
+	t.Cleanup(func() { drainQueue() })
+	conn := testConn()
+	received := make(map[uint32]bool)
+	value := &ua.DataValue{EncodingMask: ua.DataValueValue, Value: ua.MustVariant(1.0)}
+
+	const points = 200000
+	for i := range points {
+		handle := conn.NewHandle(&monItem{PointKey: float64(i + 1)})
+		handleNotification(conn, &ua.MonitoredItemNotification{ClientHandle: handle, Value: value}, received)
+	}
+	if got := queueLen(); got != points {
+		t.Fatalf("queued %d initial values, want %d", got, points)
+	}
+
+	before := CntLostDataUpdates.Load()
+	handleNotification(conn, &ua.MonitoredItemNotification{ClientHandle: 1, Value: value}, received)
+	if got := CntLostDataUpdates.Load() - before; got != 1 || queueLen() != points {
+		t.Fatalf("lost %d repeats with %d values queued, want 1 drop and %d queued", got, queueLen(), points)
+	}
+
+	for i := range points {
+		ov, ok := dequeueValue()
+		if !ok || ov.PointKey != float64(i+1) {
+			t.Fatalf("value %d carried tag key %v", i, ov.PointKey)
+		}
 	}
 }

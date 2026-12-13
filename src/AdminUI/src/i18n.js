@@ -1,31 +1,33 @@
 import { createI18n } from 'vue-i18n'
 import { getUserSetting } from './lib/viewerHelpers'
 
-const loadLocaleMessages = async () => {
-  const locales = import.meta.glob('./locales/*.json')
-  const messages = {}
-  for (const path in locales) {
-    const matched = path.match(/([A-Za-z0-9-_]+)\./i)
-    if (matched && matched.length > 1) {
-      const locale = matched[1]
-      messages[locale] = await locales[path]()
-    }
-  }
-  return messages
+export const STORAGE_KEY = 'user-locale'
+const locales = import.meta.glob('./locales/*.json', { import: 'default' })
+const loader = (locale) => locales['./locales/' + locale + '.json']
+
+// Per user, or this browser's last choice before sign-in.
+export function getStoredLocale() {
+  const locale = getUserSetting(STORAGE_KEY)
+  return loader(locale) ? locale : 'en'
 }
 
-export const STORAGE_KEY = 'user-locale'
-
-// per user (the signed-in user's own choice, else this browser's last one)
-export const getStoredLocale = () => getUserSetting(STORAGE_KEY) || 'en'
-
-export const setupI18n = async () => {
-  const messages = await loadLocaleMessages()
-
+export async function setupI18n() {
+  const locale = getStoredLocale()
+  const languages = new Set(['en', locale])
+  const messages = await Promise.all(
+    [...languages].map(async (key) => [key, await loader(key)()])
+  )
+  document.documentElement.lang = locale
   return createI18n({
     legacy: false,
-    locale: getStoredLocale(),
+    locale,
     fallbackLocale: 'en',
-    messages,
+    messages: Object.fromEntries(messages),
   })
+}
+
+export async function ensureLocale(i18n, locale) {
+  if (!i18n.availableLocales.includes(locale)) {
+    i18n.setLocaleMessage(locale, await loader(locale)())
+  }
 }

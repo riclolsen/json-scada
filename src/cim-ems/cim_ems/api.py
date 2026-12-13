@@ -30,6 +30,7 @@ from .models import store as mstore
 log = logging.getLogger("CIM-EMS")
 
 STALE_SECONDS = 3600          # a request left `running` this long belonged to a node that died
+RERUN_WAIT_SECONDS = 600      # a rerun left `pending` this long has no instance running its connection
 CATALOG_KEEP = 5              # element catalogs kept per model (each listElements request writes one)
 LIST_LIMIT = 500              # unmatched/ambiguous ids kept in a request result
 
@@ -178,6 +179,8 @@ def do_save_bindings(db: Database, req: dict, fx: Effects) -> dict:
         except (TypeError, ValueError) as e:
             raise RequestError(f"binding {i}: {e}") from e
         bindings.append(b)
+    if not bindings:
+        raise RequestError("an empty binding set cannot be saved (save the bindings unapproved to disable them)")
     kept, own = bstore.drop_own_points(db, bindings)
     if own:
         raise RequestError(f"{len(own)} binding(s) refer to CIM-EMS result points, e.g. {own[0].tag}")
@@ -206,9 +209,15 @@ HANDLERS = {
 }
 
 
-def claim(db: Database, node: str) -> dict | None:
+def claim(db: Database, node: str, connections: set[int] | None = None) -> dict | None:
+    """Claim the oldest pending request. With `connections`, a rerun is claimed only for one of these connections
+    (the ones this node runs now), so it stays queued for the instance that runs it."""
+    query: dict = {"status": "pending"}
+    if connections is not None:
+        query["$or"] = [{"type": {"$ne": "rerun"}},
+                        {"params.connectionNumber": {"$in": sorted(connections)}}]
     return db[STUDY_REQUESTS].find_one_and_update(
-        {"status": "pending"},
+        query,
         {"$set": {"status": "running", "startedAt": _now(), "nodeName": node}},
         sort=[("createdAt", 1)],
         return_document=ReturnDocument.AFTER,
@@ -220,7 +229,13 @@ def fail_stale(db: Database, stale_seconds: float = STALE_SECONDS) -> int:
         {"status": "running", "startedAt": {"$lt": _now() - timedelta(seconds=stale_seconds)}},
         {"$set": {"status": "failed", "error": "interrupted (driver node stopped)", "finishedAt": _now()}},
     )
-    return r.modified_count
+    # a rerun no instance claimed: its connection is not run (disabled, other instance down, model not loaded)
+    r2 = db[STUDY_REQUESTS].update_many(
+        {"status": "pending", "type": "rerun", "createdAt": {"$lt": _now() - timedelta(seconds=RERUN_WAIT_SECONDS)}},
+        {"$set": {"status": "failed", "error": "no active CIM-EMS instance runs this connection",
+                  "finishedAt": _now()}},
+    )
+    return r.modified_count + r2.modified_count
 
 
 def execute(db: Database, req: dict, fx: Effects) -> None:
@@ -244,12 +259,17 @@ def execute(db: Database, req: dict, fx: Effects) -> None:
     db[STUDY_REQUESTS].update_one({"_id": req["_id"]}, {"$set": upd})
 
 
-def process_pending(db: Database, node: str, max_requests: int = 5) -> Effects:
-    """Execute up to `max_requests` pending requests, oldest first. Call on the active node only."""
+def process_pending(db: Database, node: str, max_requests: int = 5, still_active=None,
+                    connections: set[int] | None = None) -> Effects:
+    """Execute up to `max_requests` pending requests, oldest first. Call on the active node only: `still_active`
+    is checked before every claim (a long request may cost the role). `connections` are the connections this node
+    can run now; a rerun of another one is left queued (see `claim`)."""
     fx = Effects()
     fail_stale(db)
     for _ in range(max_requests):
-        req = claim(db, node)
+        if still_active is not None and not still_active():
+            break
+        req = claim(db, node, connections)
         if req is None:
             break
         execute(db, req, fx)

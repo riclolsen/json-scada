@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>KOR1 · 3D Substation</title>
+    <meta
+      name="description"
+      content="Live 230/23 kV yard with TR-1, feeder measurements, switch positions and protection indications."
+    />
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <header>
+      <svg
+        width="35"
+        height="35"
+        viewBox="0 0 36 36"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+      >
+        <path d="M18 2 33 10V26L18 34 3 26V10Z M3 10 18 18 33 10M18 18V34" />
+        <path d="M10 6 26 14v8" />
+      </svg>
+      <h1>KOR1</h1>
+      <span class="subtitle">3D Substation</span>
+      <div id="status" role="status">Connecting</div>
+      <time></time>
+    </header>
+    <main>
+      <div id="viewport">
+        <canvas aria-label="KOR1 three-phase switchyard"></canvas>
+        <div id="labels"></div>
+      </div>
+      <nav aria-label="Camera presets">
+        <button data-view="yard" class="active">Overview</button
+        ><button data-view="hv">230 kV</button
+        ><button data-view="lv">23 kV</button
+        ><button data-view="plan">Top view</button>
+      </nav>
+      <div id="tools">
+        <button id="switches" aria-pressed="false">Switchgear</button
+        ><button id="toggle" aria-pressed="true">Labels</button
+        ><button id="reset" title="Reset camera" aria-label="Reset camera">
+          ⟲</button
+        ><button id="plus" aria-label="Zoom in">+</button
+        ><button id="minus" aria-label="Zoom out">−</button>
+      </div>
+      <aside hidden>
+        <div class="heading">
+          <strong></strong><button aria-label="Close details">×</button>
+        </div>
+        <div id="detail"></div>
+      </aside>
+    </main>
+    <footer>
+      <span class="closed">Closed</span><span class="open">Open</span
+      ><span class="unknown">Unknown</span
+      ><span class="alarm">Operated / locked</span
+      ><small>Drag to orbit · Right-drag to pan · Scroll to zoom</small
+      ><button id="inspect">Station data ↗</button>
+    </footer>
+    <script type="module" src="./main.js"></script>
+  </body>
+</html>

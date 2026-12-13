@@ -134,6 +134,7 @@
     "panLeft": "左へパン",
     "panRight": "右にパンする",
     "center": "センター／フィット",
+    "moreTools": "その他のツール",
     "slideshow": "スライドショー",
     "silence": "サイレントビープ音",
     "timeMachine": "タイムマシン",
@@ -1494,6 +1495,24 @@
     "noData": "この期間のデータはありません",
     "noPoint": "ポイントが指定されていません（?point=<キーまたはタグ> を使用）",
     "notFound": "ポイントが見つかりません"
+  },
+  "workspace": {
+    "noHistory": "前回のログイン記録はありません",
+    "lastLogin": "前回のログイン",
+    "search": "移動…",
+    "displays": "画面一覧",
+    "searchDisplays": "画面を検索",
+    "pin": "画面を固定",
+    "unpin": "固定を解除",
+    "latest": "最新のアラーム",
+    "noAlarms": "発生中または未確認のアラームはありません",
+    "noDisplays": "利用可能な画面はありません",
+    "noResults": "一致する項目はありません",
+    "showPassword": "パスワードを表示",
+    "hidePassword": "パスワードを隠す",
+    "signIn": "ログイン",
+    "welcome": "ようこそ、{user} さん",
+    "updated": "{time} 更新"
   },
   "nav": {
     "home": "ホーム",

@@ -138,6 +138,71 @@ Inkscape+SAGE:
 
 -------------------------------------------------------------------
 
+Notes for version 0.75:
+
+!!! BREAKING CHANGE - IEC 61850 CLIENT CONNECTION CONFIGURATION !!!
+
+* An empty "topics" list no longer activates all report control blocks: it now activates NONE, and every point is only polled each giInterval. Before or right after upgrading, edit each IEC61850 connection that has empty topics:
+  - preferably, list the report control blocks reserved for JSON-SCADA, e.g. ["LD/LLN0.BR.brcb01"];
+  - or use ["*"] to activate every block, as before (this competes with any other SCADA or gateway using the IED).
+* Report control blocks held by another client are no longer taken over: they are skipped (their points are polled) and retried every 60 seconds. On Edition 1 IEDs, which do not report a block owner, an already enabled block is taken over only if it is listed explicitly in topics ("*" is not enough) or the driver has a saved entry ID for it.
+
+Other changes:
+
+* PLC Programs now has its own page in the AdminUI sidebar. Users with the iec61131Deploy role right can edit, save, deploy and roll back projects without administrator access. The Windows installer and the Docker demo deploy the IEC 61131-3 level control example during initial setup.
+* IEC 61131-3 deployments now guard against concurrent saves so the PLC runs the version that passed validation. MCP callers must pass the version returned by the deployment dry run when confirming deployment.
+* The soft PLC refreshes steady outputs to keep their tags valid, validates more project bindings and retained-state initial values, and reports a negative acknowledgment if a setpoint command was written but no scan confirmed it. Disabling a running connection stops its PLC.
+* The Go and Node.js data processors now merge pending realtime updates per point and use acknowledged MongoDB writes by default. The Go processor batches historian writes, and the Node.js processor batches sequence-of-events inserts.
+* Experimental realtime ingestion options include a TTL-backed source data queue for the IEC 104 client and both data processors, batched point lookups for change streams, and parallel MongoDB writers for IEC 104.
+* IEC 60870-5-101, 103 and 104 clients now wait for room in the acquisition buffer during large interrogations. If the buffer stays full for 10 seconds, the driver logs that it is dropping values.
+* One-way replication now supports bandwidth limits on the forwarder and batches point updates on the receiver. The forwarder can also read from the experimental source data queue.
+* The realtime benchmark in src/benchmark now measures IEC 104, DNP3 and OPC UA ingestion throughput, latency and final-value correctness with either data processor. It can compare MongoDB and Percona Server for MongoDB, including Percona's in-memory engine, or benchmark an existing replica set or sharded cluster.
+* DNP3 client 0.2.3 writes MongoDB updates in batches of up to 5,000 values and allows more time for startup integrity scans to recover from a missed unsolicited announcement. The benchmark verified 200,000 points across four TCP outstations.
+* OPC UA client 0.3.1 splits large groups of monitored items into subscriptions, preserves each point's first value during startup bursts, and uses the MongoDB _id index for preconfigured tags. The benchmark verified 200,000 preconfigured points on one OPC UA endpoint.
+* Docker builds can use Dockerfile.percona to bundle Percona Server for MongoDB 9.0. The standard image and Docker demos now use the installer's MongoDB tuning settings for journaling, snapshot history and transaction concurrency.
+* PLC4X now includes Allen-Bradley Ethernet (ab-eth), Mitsubishi SLMP (slmp), Schneider UMAS (umas) and the PLC4X proxy protocol (plc4x).
+* ONVIF camera driver 0.3.0 uses a managed ffmpeg WebSocket server. It restarts stalled streams, improves failover, redacts camera credentials from ffmpeg logs and requires trusted certificates for HTTPS cameras. ipAddressLocalBind now controls the stream listen address. Use 0.0.0.0 if browsers connect directly to the stream port. The options parameter accepts ffmpeg input options.
+* Modbus and SunSpec clients cap dial timeouts at 10 minutes. Updated dependencies include the Modbus library, DNP3 0.9.1, OPC UA client library 0.9.4 with an updated security-events fork, and SVG-Edit 7.5.0.
+* CIM-EMS rebuilds study cycles when the active model or bindings change, routes rerun requests to ready connections on the active node, and improves cache resync, result publication and failover during long-running studies.
+* MCP disables admin and CIM-EMS tools when it cannot read saved service settings, blocks collection queries that refer to credential fields and reports the ID of a queued command even if auditing or delivery confirmation fails. Project ZIP exports cover configuration and displays. CIM-EMS data, soft-PLC projects, history and sequence-of-events records require separate backups.
+* IEC 61850 client: on Edition 2 IEDs buffered report blocks stay reserved for the host after a lost connection. The class0ScanInterval parameter (report integrity period) now accepts 0 to 3600 seconds. 0 keeps the IED's own period; 300 is used if omitted. Installations not upgraded by a platform installer must update the protocolConnections validator (see mongo_seed/b_create-db.js).
+* Both IEC 61850 drivers use go-iec61850 0.9.2. The client can enable a buffered report block if the IED rejects the reservation-time (ResvTms) write with a type mismatch.
+* IEC 60870-5 drivers: command confirmations are matched to the command actually sent, select-before-operate executes must match the selected type and value, and servers refuse causes of transmission other than activation or deactivation. Library go-iecp5 updated to 0.5.1.
+* DNP3 drivers: commands of a connection are sent one at a time in queued order, command change stream resume points survive idle periods and MongoDB outages, a standby node writes no measurements, malformed command addresses are rejected, and auto-created tags no longer reuse an address between static and event groups.
+* ICCP drivers: TASE.2 library updated to 0.5.4.
+* AdminUI: quick navigation (Ctrl/Cmd+K), shared appearance controls, a new dashboard with previous sign-in time, latest alarms and searchable, pinnable displays, and improved responsive layout and session handling.
+* In the AdminUI, clicking outside the point information or command dialog closes the topmost dialog without a click animation. Escape still follows the Display Viewer's close order.
+* On narrow screens, the Display Viewer moves toolbar controls into a More menu as space runs out.
+* The ONVIF camera driver uses an updated ONVIF library for camera connections, stream and snapshot URLs, and pan, tilt and zoom commands. The driver requires Node.js 20.19.0 or later.
+* Updated JavaScript dependencies across the AdminUI and Node.js services. The OPC UA server now uses node-opcua 2.194.0 and updated MongoDB and PostgreSQL clients.
+* Updated Go dependencies across drivers and services, including the MongoDB driver to 2.11.0, the IEC 61131-3 Nautilus runtime to 0.23.2, and the Modbus and SunSpec serial dependency to go-serial 0.7.0.
+* New read-only 3D view of the KOR1 substation with live SCADA values in Custom Developments. It requires a browser with WebGL 2.
+* MongoDB updated to v9.0.9.
+* MongoDB Compass updated to v1.53.4.
+* Grafana updated to v13.4.0.
+* Nginx updated to v1.31.11.
+* Nodejs updated to v26.15.0.
+
+To quickly run the system after installed, open the JSON-SCADA desktop folder and:
+
+* On the JSON-SCADA desktop folder: execute "_Start_Services".
+* On the JSON-SCADA desktop folder: execute "_JSON SCADA WEB".
+* Default login credentials: username=admin password=jsonscada.
+* Metabase credentials: username=json@scada.com password=jsonscada123.
+* To access the MCP server: start the service (Admin > System > MCP server) and config your agent to access http://localhost:6001/mcp.
+
+Requirements and recommendations:
+
+* Windows 10/11 64 bits or Server >=2019, Windows PowerShell. At least 12GB RAM and 30GB of free space in the "C:" drive.
+* MongoDB requires AVX instructions on x86 CPU. Use a modern x86 CPU with 6 cores or more.
+* Administrative rights. Corporate Windows policies may cause problems with the creation of services and the opening of TCP ports.
+* Free TCP ports 6688, 6689, 27017, 5432, 80, 443, 8080, 3000, 3001, 9000, 20000. Other ports may be required for optional services and protocols.
+* If the server already has MongoDB, PostgreSQL, Grafana, Metabase, Nginx or another webserver, please uninstall, disable or watch out for possible conflicts.
+* To update previously installed JSON-SCADA, backup your current project before installing a new version.
+* If using VirtualBox configure "paravirtualization interface"=KVM, otherwise Nodejs errors may occur.
+
+-------------------------------------------------------------------
+
 Notes for version 0.74:
 
 * IEC 61131-3 soft PLC: the IEC61131 driver runs Structured Text, Ladder Diagram, Function Block Diagram and Sequential Function Chart tasks using the embedded Nautilus engine. Projects can read SCADA inputs with quality, publish variables as tags, define digital and analog alarms, and retain state and operator setpoints across restarts and failover.

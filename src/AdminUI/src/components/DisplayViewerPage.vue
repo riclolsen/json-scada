@@ -1,14 +1,17 @@
 <template>
-  <v-container ref="rootEl" fluid class="pa-0 display-root">
-    <!-- Toolbar -->
+  <v-container ref="rootEl" fluid class="pa-0 display-root" :class="{ 'alarmbox-off': !alarmBoxVisible }">
+    <!-- Toolbar. As the page narrows (fitBar), it first hides the alarm box,
+         then narrows the screen list, moves pan and then zoom into the "more"
+         menu, hides the clock, and finally moves slideshow / Time Machine too. -->
     <v-toolbar
       v-show="!barHidden"
       density="compact"
       color="surface"
-      class="px-2 display-bar"
-      :class="{ 'bar-alarmbox': alarmBoxShown }"
+      class="display-bar"
+      :style="{ paddingLeft: BAR_PAD_PX + 'px', paddingRight: barReserve + 'px' }"
       flat
     >
+      <div ref="toolsEl" class="bar-tools">
       <v-select
         v-model="selectedScreen"
         :items="screenItems"
@@ -16,8 +19,8 @@
         density="compact"
         variant="outlined"
         hide-details
-        style="max-width: 280px"
-        class="mr-2"
+        :style="{ width: selectWidth + 'px' }"
+        class="mr-2 bar-select"
         @update:model-value="onSelectScreen"
       ></v-select>
       <v-btn icon size="small" variant="text" :title="$t('displayViewer.prev')" @click="navAdjacent(-1)">
@@ -28,30 +31,35 @@
       </v-btn>
 
       <v-divider vertical class="mx-1"></v-divider>
-      <v-btn icon size="small" variant="text" :title="$t('displayViewer.zoomIn')" @click="zp('in')">
-        <v-icon>mdi-magnify-plus</v-icon>
+      <v-btn v-for="a in inlineViewActions" :key="a.op" icon size="small" variant="text" :title="$t(a.label)" @click="zp(a.op)">
+        <v-icon>{{ a.icon }}</v-icon>
       </v-btn>
-      <v-btn icon size="small" variant="text" :title="$t('displayViewer.zoomOut')" @click="zp('out')">
-        <v-icon>mdi-magnify-minus</v-icon>
-      </v-btn>
-      <v-btn icon size="small" variant="text" :title="$t('displayViewer.panUp')" @click="zp('up')">
-        <v-icon>mdi-arrow-up</v-icon>
-      </v-btn>
-      <v-btn icon size="small" variant="text" :title="$t('displayViewer.panDown')" @click="zp('down')">
-        <v-icon>mdi-arrow-down</v-icon>
-      </v-btn>
-      <v-btn icon size="small" variant="text" :title="$t('displayViewer.panLeft')" @click="zp('left')">
-        <v-icon>mdi-arrow-left</v-icon>
-      </v-btn>
-      <v-btn icon size="small" variant="text" :title="$t('displayViewer.panRight')" @click="zp('right')">
-        <v-icon>mdi-arrow-right</v-icon>
-      </v-btn>
-      <v-btn icon size="small" variant="text" :title="$t('displayViewer.center')" @click="zp('center')">
-        <v-icon>mdi-image-filter-center-focus</v-icon>
-      </v-btn>
+      <v-menu v-if="menuViewActions.length || playInMenu" location="bottom">
+        <template #activator="{ props: menuProps }">
+          <v-btn v-bind="menuProps" icon size="small" variant="text" :title="$t('displayViewer.moreTools')">
+            <v-icon>mdi-dots-vertical</v-icon>
+          </v-btn>
+        </template>
+        <v-list density="compact">
+          <v-list-item v-for="a in menuViewActions" :key="a.op" :prepend-icon="a.icon" :title="$t(a.label)" @click="zp(a.op)"></v-list-item>
+          <template v-if="playInMenu">
+            <v-list-item
+              :prepend-icon="slideshow ? 'mdi-pause' : 'mdi-play'"
+              :title="$t('displayViewer.slideshow')"
+              @click="toggleSlideshow"
+            ></v-list-item>
+            <v-list-item
+              prepend-icon="mdi-history"
+              :base-color="tmActive ? 'warning' : undefined"
+              :title="$t('displayViewer.timeMachine')"
+              @click="toggleTimeMachine"
+            ></v-list-item>
+          </template>
+        </v-list>
+      </v-menu>
 
       <v-divider vertical class="mx-1"></v-divider>
-      <v-btn icon size="small" variant="text" :title="$t('displayViewer.slideshow')" @click="toggleSlideshow">
+      <v-btn v-if="!playInMenu" icon size="small" variant="text" :title="$t('displayViewer.slideshow')" @click="toggleSlideshow">
         <v-progress-circular
           v-if="slideshow"
           :model-value="slideProgress"
@@ -64,6 +72,7 @@
         <v-icon v-else>mdi-play</v-icon>
       </v-btn>
       <v-btn
+        v-if="!playInMenu"
         icon
         size="small"
         variant="text"
@@ -84,6 +93,7 @@
       >
         <v-icon>mdi-bell-off</v-icon>
       </v-btn>
+      </div>
 
       <v-spacer></v-spacer>
       <span class="text-body-small mr-2 display-status">{{ statusMsg }}</span>
@@ -91,7 +101,12 @@
 
     <!-- Display update date/time, stacked (date over time); sits left of the alarm
          box when it is shown, otherwise moves all the way to the right -->
-    <div class="display-datetime" :class="{ 'tm-clock': tmActive, 'dt-no-alarmbox': !alarmBoxShown }">
+    <div
+      v-show="clockShown"
+      ref="clockEl"
+      class="display-datetime"
+      :class="{ 'tm-clock': tmActive, 'dt-no-alarmbox': !alarmBoxVisible }"
+    >
       <div class="dd-date">{{ dateStr }}</div>
       <div class="dd-time">{{ timeStr }}</div>
     </div>
@@ -128,12 +143,13 @@
 </template>
 
 <script setup>
-import { ref, computed, watch, inject, onMounted, onUnmounted } from 'vue'
+import { ref, computed, watch, inject, nextTick, onMounted, onUnmounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { loadViewersConfig, getViewersConfig } from '../lib/viewersConfig'
 import { onAccessDenied, writeAck } from '../lib/opcClient'
 import { OpcAcknowledge } from '../lib/opcCodes'
 import { SageEngine } from '../lib/sage/sageEngine'
+import { ALARM_BOX_WIDTH_PX } from '../lib/sage/sageAlarmBox'
 import { loadScreenList, screenUrl } from '../lib/screenList'
 import PointInfoDialog from './PointInfoDialog.vue'
 
@@ -154,6 +170,72 @@ const slideProgress = ref(0) // 0-100, time elapsed toward the next slideshow ad
 // ?embed=1 (hover preview, #foreign_object): no side panel and no toolbar
 const embedded = inject('embedded', ref(false))
 const barHidden = ref(embedded.value)
+
+// --- Toolbar fitting ---
+// The alarm box and the clock sit over the toolbar's right end. When the page
+// is too narrow for everything, fitBar raises `compact` one level at a time
+// until the toolbar fits:
+//   1 hide the alarm box   2 narrow the screen list   3 pan buttons -> menu
+//   4 zoom buttons -> menu  5 hide the clock   6 slideshow / Time Machine -> menu,
+//     narrowest screen list
+const BAR_PAD_PX = 8
+const CLOCK_GAP_PX = 16 // clock to toolbar content and to the alarm box
+const STATUS_MIN_PX = 8
+const MAX_COMPACT = 6
+const toolsEl = ref(null)
+const clockEl = ref(null)
+const compact = ref(0)
+const clockWidth = ref(70)
+const alarmBoxVisible = computed(() => alarmBoxShown.value && (barHidden.value || compact.value < 1))
+const clockShown = computed(() => barHidden.value || compact.value < 5)
+const selectWidth = computed(() => (compact.value < 2 ? 280 : compact.value < 6 ? 180 : 120))
+const playInMenu = computed(() => compact.value >= 6)
+const zoomActions = [
+  { op: 'in', icon: 'mdi-magnify-plus', label: 'displayViewer.zoomIn' },
+  { op: 'out', icon: 'mdi-magnify-minus', label: 'displayViewer.zoomOut' },
+]
+const panActions = [
+  { op: 'up', icon: 'mdi-arrow-up', label: 'displayViewer.panUp' },
+  { op: 'down', icon: 'mdi-arrow-down', label: 'displayViewer.panDown' },
+  { op: 'left', icon: 'mdi-arrow-left', label: 'displayViewer.panLeft' },
+  { op: 'right', icon: 'mdi-arrow-right', label: 'displayViewer.panRight' },
+  { op: 'center', icon: 'mdi-image-filter-center-focus', label: 'displayViewer.center' },
+]
+const inlineViewActions = computed(() => [
+  ...(compact.value < 4 ? zoomActions : []),
+  ...(compact.value < 3 ? panActions : []),
+])
+const menuViewActions = computed(() => [
+  ...(compact.value >= 4 ? zoomActions : []),
+  ...(compact.value >= 3 ? panActions : []),
+])
+// room kept free at the toolbar's right end for the clock and the alarm box
+const barReserve = computed(
+  () =>
+    (alarmBoxVisible.value ? ALARM_BOX_WIDTH_PX : 0) +
+    (clockShown.value ? clockWidth.value + CLOCK_GAP_PX : BAR_PAD_PX)
+)
+
+let fitSeq = 0
+async function fitBar() {
+  const seq = ++fitSeq
+  const root = rootEl.value?.$el
+  if (!root || barHidden.value) {
+    compact.value = 0
+    return
+  }
+  const width = root.clientWidth
+  for (let level = 0; level <= MAX_COMPACT; level++) {
+    compact.value = level
+    await nextTick()
+    if (seq !== fitSeq || disposed) return // a newer fit took over
+    if (clockShown.value && clockEl.value && clockEl.value.offsetWidth)
+      clockWidth.value = clockEl.value.offsetWidth
+    const needed = BAR_PAD_PX + (toolsEl.value?.scrollWidth || 0) + STATUS_MIN_PX + barReserve.value
+    if (needed <= width) return
+  }
+}
+let barObserver = null
 
 const infoOpen = ref(false)
 const infoKey = ref(0)
@@ -518,14 +600,23 @@ onMounted(async () => {
   if (initial) loadScreenByRef(initial)
 
   window.addEventListener('keydown', onKeydown)
+  if (typeof ResizeObserver !== 'undefined' && rootEl.value?.$el) {
+    barObserver = new ResizeObserver(() => fitBar())
+    barObserver.observe(rootEl.value.$el)
+  }
+  fitBar()
   // date/time is driven by the engine's onUpdateTime (server data timestamp), not a wall clock
   beepTimer = setInterval(() => {
     if (alarmBeep.value && nonCriticalSound.value) nonCriticalSound.value.play().catch(() => {})
   }, 1500)
 })
 
+// toolbar contents or the alarm box changed: fit again
+watch([alarmBoxShown, alarmBeep, barHidden, () => clockDate.value.length], () => fitBar())
+
 onUnmounted(() => {
   disposed = true
+  if (barObserver) barObserver.disconnect()
   if (engine) engine.dispose()
   clearInterval(beepTimer)
   clearInterval(slideTimer)
@@ -557,6 +648,9 @@ onUnmounted(() => {
 .tm-bar {
   display: flex;
   align-items: center;
+  overflow-x: auto;
+  scrollbar-width: thin;
+  white-space: nowrap;
   background-color: var(--tm-bg, #2e7d32);
   color: #fff;
   height: 40px;
@@ -585,13 +679,19 @@ onUnmounted(() => {
   color: #ffb74d;
   font-weight: 600;
 }
-/* keep the status text clear of the clock and of the alarm box,
-   which sit over the toolbar's right end */
-.display-bar {
-  padding-right: 80px !important;
+/* the toolbar's padding-right (barReserve) keeps the status text clear of the
+   clock and of the alarm box, which sit over the toolbar's right end */
+.bar-tools {
+  display: flex;
+  align-items: center;
+  flex: 0 0 auto;
 }
-.display-bar.bar-alarmbox {
-  padding-right: 450px !important;
+.bar-select {
+  flex: 0 0 auto;
+}
+/* hidden to give the toolbar room (fitBar) */
+.display-root.alarmbox-off :deep(.sage-alarm-box) {
+  display: none !important;
 }
 .display-status {
   min-width: 0;

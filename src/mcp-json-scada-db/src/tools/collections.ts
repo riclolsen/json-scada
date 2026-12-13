@@ -25,6 +25,7 @@ import {
   isConfidentialCollection,
   notConnectedResult,
   redactSensitiveArray,
+  referencesSensitive,
   textResult,
 } from './util.js'
 
@@ -98,9 +99,18 @@ export function registerCollectionsTools(
 
       try {
         const filter = query ? parseEjson(query, 'query') : {}
+        const proj = projection ? parseEjson(projection, 'projection') : undefined
+        const order = sort ? parseEjson(sort, 'sort') : undefined
+        // credentials are masked in the results; a filter, projection or sort
+        // on them could still reveal them, so it is refused
+        if ([filter, proj, order].some(referencesSensitive))
+          return textResult(
+            'The query, projection or sort refers to a credential field (password, secret, key...): not allowed through MCP.',
+            true
+          )
         let cursor = mgr.db.collection(collection).find(filter)
-        if (projection) cursor = cursor.project(parseEjson(projection, 'projection'))
-        if (sort) cursor = cursor.sort(parseEjson(sort, 'sort'))
+        if (proj) cursor = cursor.project(proj)
+        if (order) cursor = cursor.sort(order)
         const results = await cursor.skip(offset).limit(limit).toArray()
 
         return textResult(JSON.stringify(redactSensitiveArray(results), null, 2))

@@ -134,6 +134,7 @@
     "panLeft": "Schwenken Sie nach links",
     "panRight": "Schwenken Sie nach rechts",
     "center": "Zentrieren / Passform",
+    "moreTools": "Weitere Werkzeuge",
     "slideshow": "Diashow",
     "silence": "Stille-Piepton",
     "timeMachine": "Zeitmaschine",
@@ -1494,6 +1495,24 @@
     "noData": "Keine Daten in diesem Zeitraum",
     "noPoint": "Kein Punkt angegeben (?point=<Schlüssel oder Tag> verwenden)",
     "notFound": "Punkt nicht gefunden"
+  },
+  "workspace": {
+    "noHistory": "Keine vorherige Anmeldung erfasst",
+    "lastLogin": "Letzte Anmeldung",
+    "search": "Gehe zu…",
+    "displays": "Anlagenbilder",
+    "searchDisplays": "Anlagenbild suchen",
+    "pin": "Anheften",
+    "unpin": "Lösen",
+    "latest": "Neueste Alarme",
+    "noAlarms": "Keine aktiven oder unquittierten Alarme",
+    "noDisplays": "Keine Anlagenbilder verfügbar",
+    "noResults": "Keine Treffer",
+    "showPassword": "Passwort anzeigen",
+    "hidePassword": "Passwort verbergen",
+    "signIn": "Anmelden",
+    "welcome": "Hallo, {user}",
+    "updated": "Aktualisiert um {time}"
   },
   "nav": {
     "home": "Start",

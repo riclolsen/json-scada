@@ -29,6 +29,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -43,8 +44,26 @@ import (
 
 // StartWriters launches the writer goroutines.
 func (p *Processor) StartWriters(ctx context.Context) {
-	go p.rtDataWriter(ctx)
-	go p.histAndSQLWriter(ctx)
+	if p.rtPend != nil {
+		for _, pd := range p.rtPend {
+			go p.rtCoalescingWriter(ctx, pd)
+		}
+	} else {
+		for _, ch := range p.rtChs {
+			go p.rtDataWriter(ctx, ch)
+		}
+	}
+	// the realtime SQL files stay on one writer (their order matters); with
+	// more than one historian writer they get a writer of their own and the
+	// historian inserts are spread over the others
+	if p.cfg.HistWriters <= 1 {
+		go p.histAndSQLWriter(ctx, true, true)
+	} else {
+		go p.histAndSQLWriter(ctx, false, true)
+		for i := 0; i < p.cfg.HistWriters; i++ {
+			go p.histAndSQLWriter(ctx, true, false)
+		}
+	}
 	go p.soeWriter(ctx)
 	go p.alarmWriter(ctx)
 }
@@ -53,7 +72,7 @@ func (p *Processor) StartWriters(ctx context.Context) {
 // realtimeData writer
 // ---------------------------------------------------------------------------
 
-func (p *Processor) rtDataWriter(ctx context.Context) {
+func (p *Processor) rtDataWriter(ctx context.Context, rtCh chan *rtUpdate) {
 	batch := make([]*rtUpdate, 0, p.cfg.RtWriteMaxBatch)
 	timer := time.NewTimer(time.Hour)
 	if !timer.Stop() {
@@ -86,7 +105,7 @@ func (p *Processor) rtDataWriter(ctx context.Context) {
 		case <-ctx.Done():
 			flush()
 			return
-		case u := <-p.rtCh:
+		case u := <-rtCh:
 			batch = append(batch, u)
 			if len(batch) >= p.cfg.RtWriteMaxBatch {
 				flush()
@@ -107,13 +126,17 @@ func (p *Processor) rtDataWriter(ctx context.Context) {
 	}
 }
 
-func (p *Processor) flushRtBatch(ctx context.Context, batch []*rtUpdate) {
+// flushRtBatch writes a batch; false means it was not written (no
+// connection, or a connection level error) and may be retried. Errors of
+// single documents are logged and not retried, writing again would fail the
+// same way.
+func (p *Processor) flushRtBatch(ctx context.Context, batch []*rtUpdate) bool {
 	if !Mongo.WaitReady(ctx) {
-		return
+		return false
 	}
 	_, rtFast, _, _, _, ok := Mongo.Handles()
 	if !ok || rtFast == nil {
-		return
+		return false
 	}
 
 	flushStart := hrNow()
@@ -125,10 +148,10 @@ func (p *Processor) flushRtBatch(ctx context.Context, batch []*rtUpdate) {
 		models = append(models, mongo.NewUpdateOneModel().
 			SetFilter(filter).
 			SetUpdate(bson.D{{Key: "$set", Value: u.set}}))
-		if len(u.addToSet) > 0 {
+		for _, add := range rtAddModels(u) {
 			models = append(models, mongo.NewUpdateOneModel().
 				SetFilter(filter).
-				SetUpdate(bson.D{{Key: "$addToSet", Value: u.addToSet}}))
+				SetUpdate(bson.D{{Key: "$addToSet", Value: add}}))
 		}
 	}
 
@@ -139,7 +162,10 @@ func (p *Processor) flushRtBatch(ctx context.Context, batch []*rtUpdate) {
 	if err != nil && ctx.Err() == nil {
 		M.Inc(CntErrors, 1)
 		Log(LogLevelMin, "Error on Mongodb query! %v", err)
-		return
+		var bwe mongo.BulkWriteException
+		if !errors.As(err, &bwe) || bwe.WriteConcernError != nil {
+			return false
+		}
 	}
 	M.Inc(CntMongoBulkWrites, 1)
 	M.Inc(CntMongoDocsWritten, int64(len(models)))
@@ -151,19 +177,29 @@ func (p *Processor) flushRtBatch(ctx context.Context, batch []*rtUpdate) {
 		}
 	}
 	Log(LogLevelNormal, "Mongo Updates %d", len(models))
+	return true
 }
 
 // ---------------------------------------------------------------------------
 // historian + PostgreSQL SQL files writer
 // ---------------------------------------------------------------------------
 
-func (p *Processor) histAndSQLWriter(ctx context.Context) {
+func (p *Processor) histAndSQLWriter(ctx context.Context, withHist, withRtSQL bool) {
 	interval := p.cfg.HistWriteLinger
 	if interval <= 0 {
 		interval = 10 * time.Millisecond
 	}
 	ticker := time.NewTicker(interval)
 	defer ticker.Stop()
+
+	var histCh chan histEntry // nil: never selected
+	if withHist {
+		histCh = p.histCh
+	}
+	var sqlRtCh chan string // nil: never selected
+	if withRtSQL {
+		sqlRtCh = p.sqlRtCh
+	}
 
 	hist := make([]histEntry, 0, 256)
 	rtSQL := make([]string, 0, 256)
@@ -185,12 +221,12 @@ func (p *Processor) histAndSQLWriter(ctx context.Context) {
 		case <-ctx.Done():
 			flush()
 			return
-		case e := <-p.histCh:
+		case e := <-histCh:
 			hist = append(hist, e)
 			if len(hist) >= p.cfg.HistWriteMaxBatch {
 				flush()
 			}
-		case s := <-p.sqlRtCh:
+		case s := <-sqlRtCh:
 			rtSQL = append(rtSQL, s)
 			if len(rtSQL) >= p.cfg.HistWriteMaxBatch {
 				flush()

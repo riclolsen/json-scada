@@ -75,6 +75,7 @@ func Decode(a *cs103.ASDU, connNumber int) DecodeResult {
 			res.Acks = append(res.Acks, conv.IecCmdAck{
 				Ack:           a.Coa == cs103.CauseCommandAckPos,
 				ConnNumber:    connNumber,
+				CommonAddress: ca,
 				ObjectAddress: addr,
 				AckTimeTag:    now,
 			})

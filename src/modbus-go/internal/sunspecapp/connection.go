@@ -411,7 +411,7 @@ func (c *Connection) open(ctx context.Context) (*modbus.Client, *mbnet.Bridge, s
 	if timeout <= 0 {
 		timeout = time.Second
 	}
-	dialTimeout := max(3*time.Second, 3*timeout)
+	dialTimeout := min(modbus.MaxTimeout, max(3*time.Second, 3*timeout))
 	mc := modbus.Config{
 		Timeout:     timeout,
 		DialTimeout: dialTimeout,

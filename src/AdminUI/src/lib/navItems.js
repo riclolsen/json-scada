@@ -86,3 +86,23 @@ export function visibleGroups(isAdmin, rights = {}) {
     .map((g) => ({ ...g, items: g.items.filter(allowed) }))
     .filter((g) => g.items.length)
 }
+
+// Sections of the Admin page; the active one is kept in the URL (?tab=<key>)
+// so a section can be linked and survives a reload.
+export const adminSections = [
+  { key: 'users', icon: 'users', titleKey: 'admin.tabs.userManagement' },
+  { key: 'roles', icon: 'roles', titleKey: 'admin.tabs.rolesManagement' },
+  {
+    key: 'drivers',
+    icon: 'driverInstance',
+    titleKey: 'admin.tabs.protocolDriverInstances',
+  },
+  {
+    key: 'connections',
+    icon: 'connection',
+    titleKey: 'admin.tabs.protocolConnections',
+  },
+  { key: 'tags', icon: 'tag', titleKey: 'admin.tabs.tags' },
+  { key: 'userActions', icon: 'history', titleKey: 'admin.tabs.userActions' },
+  { key: 'system', icon: 'settings', titleKey: 'admin.tabs.systemSettings' },
+]

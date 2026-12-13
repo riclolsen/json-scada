@@ -27,21 +27,26 @@ func mkValue(group, address int, value float64, isEvent bool) Dnp3Value {
 // and because the same points arrive first on every poll, the same ones are
 // lost every time.
 func TestQueueKeepsEveryPoint(t *testing.T) {
-	const points = 15000
+	const connections = 4
+	const pointsPerConnection = 50000
 
 	q := NewValueQueue()
-	for i := 0; i < points; i++ {
-		q.Push(mkValue(1, i, float64(i), false))
+	for conn := 1; conn <= connections; conn++ {
+		for i := range pointsPerConnection {
+			v := mkValue(1, i, float64(i), false)
+			v.ConnNumber = conn
+			q.Push(v)
+		}
 	}
 
 	batch, _ := q.Drain()
-	seen := map[int]bool{}
+	seen := make(map[valueKey]bool, len(batch))
 	for _, v := range batch {
-		seen[v.Address] = true
+		seen[keyOf(v)] = true
 	}
-	if len(seen) != points {
+	if want := connections * pointsPerConnection; len(seen) != want {
 		t.Errorf("%d distinct points survived the queue, want %d (%d lost)",
-			len(seen), points, points-len(seen))
+			len(seen), want, want-len(seen))
 	}
 }
 

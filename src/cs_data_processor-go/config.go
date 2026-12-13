@@ -58,7 +58,11 @@ type Config struct {
 	// $match stage used to shard the load between several instances.
 	DivideProcessingExpression bson.D `json:"-"`
 
-	ReadFromSecondary bool `json:"-"`
+	ReadFromSecondary bool          `json:"-"`
+	SourceQueue       bool          `json:"-"` // EXPERIMENTAL sourceDataQueue consumer
+	CSBatchLookup     bool          `json:"-"` // EXPERIMENTAL batched point lookup instead of updateLookup
+	QueuePollPeriod   time.Duration `json:"-"` // EXPERIMENTAL source queue poll period
+	QueuePollLag      time.Duration `json:"-"` // EXPERIMENTAL source queue re-read window
 
 	// Latency tuning. The Node.js version drains its queues on fixed
 	// setTimeout cycles (150 ms for realtime data, 333 ms for historical);
@@ -66,6 +70,10 @@ type Config struct {
 	// expires, whichever comes first.
 	RtWriteLinger     time.Duration `json:"-"`
 	RtWriteMaxBatch   int           `json:"-"`
+	RtWriters         int           `json:"-"`
+	RtCoalesce        bool          `json:"-"` // latest-value coalescing realtimeData writer (default on)
+	HistWriters       int           `json:"-"`
+	AckWrites         bool          `json:"-"`
 	HistWriteLinger   time.Duration `json:"-"`
 	HistWriteMaxBatch int           `json:"-"`
 	SoeWriteLinger    time.Duration `json:"-"`
@@ -191,6 +199,29 @@ func LoadConfig() Config {
 		Log(LogLevelMin, "Read From Secondary (Preferred): TRUE")
 	}
 
+	// EXPERIMENTAL: consume the append-only sourceDataQueue
+	cfg.SourceQueue = envBool("SOURCE_QUEUE")
+	if cfg.SourceQueue && len(cfg.DivideProcessingExpression) > 0 {
+		Log(LogLevelMin, "Source queue: not supported with a Divide Processing Expression, disabled.")
+		cfg.SourceQueue = false
+	}
+	if cfg.SourceQueue {
+		Log(LogLevelMin, "Source queue: ENABLED (experimental)")
+	}
+	// EXPERIMENTAL: realtimeData change stream without updateLookup, the
+	// point documents read with one query per cursor batch
+	cfg.CSBatchLookup = envBool("CS_BATCH_LOOKUP")
+	if cfg.CSBatchLookup && len(cfg.DivideProcessingExpression) > 0 {
+		// the expression filters on fullDocument, absent without updateLookup
+		Log(LogLevelMin, "Change stream batch lookup: not supported with a Divide Processing Expression, disabled.")
+		cfg.CSBatchLookup = false
+	}
+	if cfg.CSBatchLookup {
+		Log(LogLevelMin, "Change stream batch lookup: ENABLED (experimental)")
+	}
+	cfg.QueuePollPeriod = envDurationMs("QUEUE_POLL_MS", 20*time.Millisecond)
+	cfg.QueuePollLag = envDurationMs("QUEUE_POLL_LAG_MS", 1000*time.Millisecond)
+
 	cfg.SQLFilesDir = envStr("SQL_FILES_PATH")
 	if cfg.SQLFilesDir == "" {
 		cfg.SQLFilesDir = findSQLDir()
@@ -199,8 +230,22 @@ func LoadConfig() Config {
 	// Latency tuning knobs
 	cfg.RtWriteLinger = envDurationMs("RT_WRITE_LINGER_MS", 20*time.Millisecond)
 	cfg.RtWriteMaxBatch = envInt("RT_WRITE_MAX_BATCH", 2000)
-	cfg.HistWriteLinger = envDurationMs("HIST_WRITE_LINGER_MS", 250*time.Millisecond)
-	cfg.HistWriteMaxBatch = envInt("HIST_WRITE_MAX_BATCH", 5000)
+	cfg.HistWriteLinger = envDurationMs("HIST_WRITE_LINGER_MS", 2000*time.Millisecond)
+	cfg.HistWriteMaxBatch = envInt("HIST_WRITE_MAX_BATCH", 100000)
+	cfg.RtWriters = max(envInt("RT_WRITERS", 1), 1)
+	// on unless explicitly disabled
+	cfg.RtCoalesce = !strings.EqualFold(envStr("RT_COALESCE"), "false")
+	if !cfg.RtCoalesce {
+		Log(LogLevelMin, "Config - realtimeData writer: FIFO queue, latest-value coalescing disabled")
+	}
+	cfg.HistWriters = max(envInt("HIST_WRITERS", 1), 1)
+	// acknowledged (w:1) unless explicitly disabled: unacknowledged writes
+	// of consecutive batches can run on different pooled connections and be
+	// applied out of order, leaving a point's older value in realtimeData
+	cfg.AckWrites = !strings.EqualFold(envStr("ACK_WRITES"), "false")
+	if !cfg.AckWrites {
+		Log(LogLevelMin, "Config - Unacknowledged (w:0) realtimeData/hist/soeData writes")
+	}
 	cfg.SoeWriteLinger = envDurationMs("SOE_WRITE_LINGER_MS", 20*time.Millisecond)
 	cfg.SoeWriteMaxBatch = envInt("SOE_WRITE_MAX_BATCH", 500)
 	cfg.Workers = envInt("WORKERS", 4)
@@ -221,8 +266,8 @@ func LoadConfig() Config {
 	Log(LogLevelMin, "Config - Instance: %d", cfg.Instance)
 	Log(LogLevelMin, "Config - Log level: %d", cfg.LogLevel)
 	Log(LogLevelMin, "Config - SQL files dir: %s", cfg.SQLFilesDir)
-	Log(LogLevelMin, "Config - Workers: %d, RT linger: %v, Hist linger: %v",
-		cfg.Workers, cfg.RtWriteLinger, cfg.HistWriteLinger)
+	Log(LogLevelMin, "Config - Workers: %d, RT linger: %v, Hist linger: %v, RT writers: %d, Hist writers: %d",
+		cfg.Workers, cfg.RtWriteLinger, cfg.HistWriteLinger, cfg.RtWriters, cfg.HistWriters)
 
 	return cfg
 }

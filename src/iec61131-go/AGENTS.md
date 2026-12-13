@@ -23,7 +23,7 @@ declares tag properties and alarms.
 ## Local Contracts
 
 - **Language:** Go 1.26, module `iec61131-go`, `cmd/` + `internal/` layout, listed in `src/go.work`
-- **Engine:** `github.com/joyautomation/nautilus` v0.23.1 (Apache-2.0), pinned; `cli.EngineVersion`
+- **Engine:** `github.com/joyautomation/nautilus` v0.23.2 (Apache-2.0), pinned; `cli.EngineVersion`
   must match `go.mod`. Only `internal/engine` (and `mongoio`, `retainstore` for the `io` and
   `retain` interfaces) import it; a bump is confined there and to its tests. Diff the runtime
   API and run every test before bumping.

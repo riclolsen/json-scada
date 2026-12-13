@@ -42,6 +42,13 @@ type Store struct {
 
 var _ retain.Store = (*Store)(nil)
 
+// SetProjectName changes the project name recorded with the next saves.
+func (s *Store) SetProjectName(name string) {
+	s.mu.Lock()
+	s.ProjectName = name
+	s.mu.Unlock()
+}
+
 type doc struct {
 	ID          int       `bson:"_id"`
 	ProjectName string    `bson:"projectName"`

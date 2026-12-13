@@ -19,6 +19,7 @@ One-way data replication receiver for air-gapped environments. Receives compress
   - `simple-logger.js` — logging utility
   - `redundancy.js` — high-availability support
   - `customized_module.js` — user-customizable processing module
+  - `batch-apply.js` — batched application of point records (coalescing, segments, `applyPointsBatch`), tested by `batch-apply.test.js`
   - `udp-auth.js` — verifies the UDP envelope and packet freshness
 - **Config:** JSON-SCADA config file (`JS_CONFIG_FILE`); instance/log level arguments or `JS_MONGOWR_*`
 - **UDP key:** raw 32-byte shared file set by `udpAuthKeyFile` or `JS_MONGOWR_UDP_KEY_FILE`
@@ -34,6 +35,10 @@ One-way data replication receiver for air-gapped environments. Receives compress
 - Integrity packets map the source point ID to a destination document in the indexed `replicatedSourceId` field. An existing tag can adopt the mapping while retaining its local `_id`
 - Applies explicit deletions only to mapped points. The writer needs permission to create the sparse unique index on `replicatedSourceId`
 - Applies MongoDB writes in arrival order, retains the failed tail for retry, and logs permanent per-operation failures before continuing past them
+- Drops a point update that the next record of the same point in the batch fully replaces (a plain update with a higher revision setting every field it sets). Applies runs of groups that write distinct points as one batch: updates and integrity records with one point lookup, one revision `$max`, one revision read and one `realtimeData` bulk write; historical values and security events (no revision) with one bulk write per collection, run concurrently with the point records. The revision `$max` and `realtimeData` writes are split into `WRITE_PARTS` (4) concurrent unordered bulk writes; this is safe only because a batch never holds two groups of one point. Deferred values, missing points, ambiguous tag adoptions and revisioned deletions use the one-by-one `applyPoint` path; a failed part of a batch is applied again one by one. Every step must stay idempotent under journal replay
+- Writes that apply packets (`realtimeData`, `secEvents`, `replicationPointRevisions`) are acknowledged by the primary (w:1). The receipt journal and its completion stay majority: majority commitment follows oplog order, so completing a batch's receipts commits its applying writes, and a rollback leaves the receipts pending for replay. Keep every applying step idempotent and complete receipts only after the batch
+- Requests a `UDP_RECV_BUFFER` socket receive buffer and logs the size granted (capped by `net.core.rmem_max`)
+- Runs write cycles back to back while packets wait and pauses `INTERVAL_AFTER_WRITE` only when idle or after a MongoDB error
 - Tracks sequence gaps and clears queued UDP packets when `MAX_QUEUE` is exceeded. A batch awaiting a MongoDB result is held separately
 - There is no reverse path: commands are never sent back to the source
 - The `customized_module.js` allows users to inject custom processing logic
@@ -42,5 +47,5 @@ One-way data replication receiver for air-gapped environments. Receives compress
 ## Verification
 
 - `npm install` — dependencies install cleanly
-- `npm test` — check sender/receiver envelope compatibility, signature validation and freshness
+- `npm test` — check sender/receiver envelope compatibility, signature validation and freshness, and the batched point application
 - Run `mongofw` against a test database and verify points, values and events appear on the receiver. Check BSON types and confirm that replay leaves the existing event intact

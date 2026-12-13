@@ -1,13 +1,21 @@
 """Active-node arbitration, as in docs/DEVELOPER_GUIDE.md (protocolDriverInstances keep-alive)."""
 from __future__ import annotations
 
+import logging
 import os
+import threading
+import time
 from datetime import datetime, timedelta, timezone
 
 from pymongo.database import Database
+from pymongo.errors import PyMongoError
 
 KEEPALIVE_TIMEOUT = timedelta(seconds=float(os.environ.get("CIM_EMS_KEEPALIVE_TIMEOUT", 30)))
+# the keep-alive thread stops renewing when the driver loop made no progress this long (hung, not just busy)
+MAX_BUSY_SECONDS = float(os.environ.get("CIM_EMS_MAX_BUSY_SECONDS", 1800))
 DRIVER_NAME = "CIM-EMS"
+
+log = logging.getLogger("CIM-EMS.redundancy")
 
 
 def utcnow() -> datetime:
@@ -29,6 +37,46 @@ class Redundancy:
         self.instance = instance
         self.timeout = timeout
         self.is_active = False
+        self._progress = time.monotonic()
+        self._halt = threading.Event()
+        self._thread: threading.Thread | None = None
+
+    # --- keep-alive thread: a long study or import must not cost the active role ---
+    def progress(self) -> None:
+        """The driver loop calls this every iteration."""
+        self._progress = time.monotonic()
+
+    def start_keepalive(self, period: float = 1.0, max_busy: float = MAX_BUSY_SECONDS) -> None:
+        self._progress = time.monotonic()
+        self._thread = threading.Thread(target=self._keepalive, args=(period, max_busy), name="cim-ems-keepalive",
+                                        daemon=True)
+        self._thread.start()
+
+    def stop_keepalive(self) -> None:
+        self._halt.set()
+        if self._thread:
+            self._thread.join(timeout=5)
+
+    def _keepalive(self, period: float, max_busy: float) -> None:
+        stalled = False
+        while True:
+            busy = time.monotonic() - self._progress
+            if busy < max_busy:
+                if stalled:
+                    log.warning("driver loop progressing again, keep-alive resumed")
+                    stalled = False
+                try:
+                    self.tick()
+                except PyMongoError as e:
+                    self.is_active = False
+                    log.error("keep-alive: %s", e)
+            else:
+                if not stalled:
+                    log.error("driver loop stalled for %.0f s, keep-alive stopped (a standby may take over)", busy)
+                    stalled = True
+                self.is_active = False
+            if self._halt.wait(period):
+                return
 
     def _key(self) -> dict:
         return {"protocolDriver": DRIVER_NAME, "protocolDriverInstanceNumber": self.instance}

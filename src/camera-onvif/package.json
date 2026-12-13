@@ -1,6 +1,6 @@
 {
   "name": "camera-onvif",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "ONVIF/RTSP camera protocol driver for JSON-SCADA",
   "license": "GPL-3.0-or-later",
   "author": "RLO",
@@ -8,14 +8,14 @@
   "main": "index.js",
   "scripts": {
     "start": "node index.js",
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "test": "node --test"
   },
   "engines": {
-    "node": ">=18.0.0"
+    "node": ">=20.19.0"
   },
   "dependencies": {
-    "mongodb": "^6.14.2",
-    "node-rtsp-stream": "^0.0.9",
-    "onvif": "^0.8.0"
+    "mongodb": "^7.10.0",
+    "onvif": "^1.1.1",
+    "ws": "^8.23.2"
   }
 }

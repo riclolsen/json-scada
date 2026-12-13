@@ -134,6 +134,7 @@
     "panLeft": "Deslizar hacia la izquierda",
     "panRight": "Desplazamiento a la derecha",
     "center": "Centro / ajuste",
+    "moreTools": "Más herramientas",
     "slideshow": "Presentación de diapositivas",
     "silence": "Silencio pitido",
     "timeMachine": "Máquina del tiempo",
@@ -1494,6 +1495,24 @@
     "noData": "Sin datos en este período",
     "noPoint": "No se indicó un punto (use ?point=<clave o tag>)",
     "notFound": "Punto no encontrado"
+  },
+  "workspace": {
+    "noHistory": "No hay inicios de sesión anteriores registrados",
+    "lastLogin": "Último inicio de sesión",
+    "search": "Ir a…",
+    "displays": "Pantallas",
+    "searchDisplays": "Buscar pantalla",
+    "pin": "Fijar pantalla",
+    "unpin": "Desfijar pantalla",
+    "latest": "Últimas alarmas",
+    "noAlarms": "No hay alarmas activas ni pendientes de reconocimiento",
+    "noDisplays": "No hay pantallas disponibles",
+    "noResults": "Sin resultados",
+    "showPassword": "Mostrar contraseña",
+    "hidePassword": "Ocultar contraseña",
+    "signIn": "Iniciar sesión",
+    "welcome": "Hola, {user}",
+    "updated": "Actualizado a las {time}"
   },
   "nav": {
     "home": "Inicio",

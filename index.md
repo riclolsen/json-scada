@@ -44,9 +44,13 @@ To provide an easy to use, fully-featured, scalable, and portable SCADA/EMS/IIoT
 
 ![screenshots](https://github.com/riclolsen/json-scada/raw/master/docs/screenshots/anim-screenshots.gif '{json:scada} Screenshots')
 
+## Demo Video
+
+[![{json:scada} demo video](https://img.youtube.com/vi/9bEVr504mMA/hqdefault.jpg)](https://www.youtube.com/watch?v=9bEVr504mMA)
+
 ## Running Via Docker
 
-    sudo docker run -p 80:80 -p 9000:9000 -p 4840:4840 -p 2404:2404 -p 20000:20000 -d --name=json_scada ricardolo/json-scada:latest
+    sudo docker run -p 80:80 -p 9000:9000 -p 4840:4840 -p 2404:2404 -p 20000:20000 -p 6001:6001 -d --name=json_scada ricardolo/json-scada:latest
 
 Open http://127.0.0.1 on a browser (user="admin" and password="jsonscada"). See details here: [Docker Image](docs/docker_image.md). Other installation options and instructions are available in the [Installation Guide](docs/install.md).
 
@@ -109,6 +113,7 @@ Open http://127.0.0.1 on a browser (user="admin" and password="jsonscada"). See 
 - [Schema Documentation](docs/schema.md)
 - [Security Events](docs/schema.md#secevents-collection)
 - [Developer Guide](docs/DEVELOPER_GUIDE.md)
+- [Realtime Data Path Benchmark](src/benchmark/README.md)
 - [Windows Build Instructions](docs/build_windows.md)
 - [Config File](conf/README.md)
 - [SVG Synoptic Display Editor](src/svg-display-editor/README.md)
@@ -145,7 +150,7 @@ Open http://127.0.0.1 on a browser (user="admin" and password="jsonscada"). See 
 - [Custom Data Processor](src/cs_custom_processor/README.md)
 - [Custom Developments](src/custom-developments/README.md)
 - [Realtime Data Server](src/server_realtime_auth/README.md)
-- `jscli` command line client for the HTTPS API and JSON, CSV, XLSX, and ODS data exchange. See `src/jscli/README.md`.
+- [Command line client - jscli](src/jscli/README.md)
 - [Report Generators](docs/report_generators.md)
 - [Deep Wiki](https://deepwiki.com/riclolsen/json-scada)
 
@@ -165,7 +170,6 @@ Open http://127.0.0.1 on a browser (user="admin" and password="jsonscada"). See 
 - [x] Modbus Client (native) TCP/TLS/RTU/RTU-over-TCP, all byte orders
 - [x] Modbus Server (native) TCP/TLS/RTU/RTU-over-TCP, all byte orders
 - [x] SunSpec Client (native) TCP/TLS/RTU/RTU-over-TCP, model discovery and automatic tags
-- [x] IEC 61131-3 soft-PLC (ST, LD, FBD, SFC)
 - [x] ICCP Client TCP/TLS
 - [x] ICCP Server TCP/TLS
 - [x] Telegraf Client (many data sources available such as MQTT, MODBUS, SNMP, ...)
@@ -177,6 +181,7 @@ Open http://127.0.0.1 on a browser (user="admin" and password="jsonscada"). See 
 - [x] OPC DA Client (Windows)
 - [x] OPC DA Server (Windows)
 - [x] ONVIF Camera control and streaming
+- [x] IEC 61131-3 soft-PLC (ST, LD, FBD, SFC)
 
 ## Features Roadmap
 
@@ -192,11 +197,8 @@ Open http://127.0.0.1 on a browser (user="admin" and password="jsonscada"). See 
 - [x] MCP Server to help with AI query, development and testing
 - [x] Template nodejs app with Typescript submodule to access JSON-SCADA data structures, manage connections and redundancy
 - [x] Compiled Cyclic Calculations Engine
-- [ ] Low-latency/Asynchronous Calculations Engine
 - [x] Customizable Change-Stream Processor (for user implemented scripts)
 - [x] Basic Alarms Processor
-- [ ] Advanced Alarms Processor
-- [ ] Receipt runtime/editor
 - [x] PostgreSQL/TimescaleDB Historian
 - [x] Grafana Integration
 - [x] Metabase Integration (via PostgreSQL/MongoDB connectors)
@@ -209,26 +211,24 @@ Open http://127.0.0.1 on a browser (user="admin" and password="jsonscada"). See 
 - [x] Install Script for Ubuntu 24.04/26.04 Linux x86-64 and arm64
 - [x] Online Demo
 - [x] Supervisor (Linux process manager) examples
-- [ ] InfluxDB Integration
 - [x] Telegraf Integration
 - [x] PowerBI Integration (via PostgreSQL connector)
-- [ ] Kafka/Redpanda/Benthos Integration
-- [ ] Eclipse 4diac
-- [ ] Supabase Integration
 - [x] Node-RED Integration (bidirectional driver + node-red-contrib-jsonscada)
 - [x] n8n Integration (bidirectional driver + n8n-nodes-jsonscada)
-- [ ] Alerta Integration (https://alerta.io/)
-- [ ] Open PLC Integration
-- [x] Example templates/API for fast AI-assisted custom app developments
 - [x] CIM/CGMES EMS
+- [x] Example templates/API for fast AI-assisted custom app developments
+- [ ] InfluxDB Integration
+- [ ] Kafka/Redpanda/Benthos Integration
+- [ ] target/GoAlert, keephq/Keep, robusta-dev/Robusta Integration
 
 ## Enterprise Services (available on request)
 
 - [x] Customizations 
-- [x] Linux Image / VM
+- [x] Linux Image / VM / Docker / Podman
 - [x] Managed Cloud Service
 - [x] Supported LTS versions
-- [x] Commercial Redistribution License (Dual Licensing)
+- [x] Commercial Redistribution License (Dual Licensing, GPL Waiver)
+- [X] Professional support, training
 
 ## Online Demo (substations simulation)
 

@@ -184,7 +184,7 @@ RUN cd src/cs_data_processor && npm install \
 # built on an x86-64 host) astro can hang for good after Vite finishes, so each
 # build runs with one libuv thread and is retried once after a 10-minute timeout.
 RUN export UV_THREADPOOL_SIZE=1 ASTRO_TELEMETRY_DISABLED=1 \
-    && for app in basic_bargraph advanced_dashboard transformer_with_command; do \
+    && for app in basic_bargraph advanced_dashboard transformer_with_command substation-3d-kor1; do \
          cd /app/json-scada/src/custom-developments/$app \
          && npm install \
          && { timeout -k 30 600 npm run build || timeout -k 30 600 npm run build; } \
@@ -525,6 +525,8 @@ EXPOSE 4840
 EXPOSE 2404
 # DNP3 Server
 EXPOSE 20000
+# MCP server for AI assistants
+EXPOSE 6001
 
 # ==============================================================================
 # VOLUMES

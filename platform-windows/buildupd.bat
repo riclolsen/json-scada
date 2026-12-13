@@ -270,6 +270,11 @@ call %NPM% i --package-lock-only
 call %NPM% update
 call %NPM% run build
 
+cd %SRCPATH%\custom-developments\substation-3d-kor1
+call %NPM% i --package-lock-only
+call %NPM% update
+call %NPM% run build
+
 cd %SRCPATH%\custom-developments\transformer_with_command
 call %NPM% i --package-lock-only
 call %NPM% update

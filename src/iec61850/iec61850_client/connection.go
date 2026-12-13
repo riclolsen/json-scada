@@ -118,6 +118,7 @@ func runConnection(ctx context.Context, conn *Iec61850Connection) error {
 		return fmt.Errorf("%s Connection error: %w", conn.Name, err)
 	}
 	conn.SetClient(cli)
+	conn.localIP = routeLocalIP(addr)
 
 	// MMS Identify is part of the peer identification: with it off the
 	// driver sends no identification request at all.
@@ -145,6 +146,7 @@ func runConnection(ctx context.Context, conn *Iec61850Connection) error {
 	conn.mu.Lock()
 	conn.RcbByRptID = map[string]*rcbState{}
 	conn.RcbByDataSet = map[string]*rcbState{}
+	conn.retryRCBs = nil
 	conn.mu.Unlock()
 
 	removeDiag := installReportDiagnostics(conn)
@@ -162,9 +164,16 @@ func runConnection(ctx context.Context, conn *Iec61850Connection) error {
 // inactive — the port of the C# read/wait loop.
 func pollLoop(ctx context.Context, conn *Iec61850Connection) error {
 	cli := conn.Client()
+	nextRetry := time.Now().Add(rcbRetryInterval)
 	for {
 		if err := pollSweep(ctx, conn); err != nil {
 			return err
+		}
+		// Report blocks another client held at discovery are tried again,
+		// e.g. those a redundant node that died still has reserved.
+		if !time.Now().Before(nextRetry) {
+			retryRCBs(ctx, conn)
+			nextRetry = time.Now().Add(rcbRetryInterval)
 		}
 
 		wait := time.Duration(conn.GiInterval * float64(time.Second))

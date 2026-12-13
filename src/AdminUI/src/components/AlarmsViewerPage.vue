@@ -90,20 +90,20 @@
         {{ sel.name }}
       </v-btn>
       <span class="chip-group">
-        <span v-for="pri in priorityChips" :key="'pri' + pri.id" class="alm-chip"
-          :style="{ opacity: filterOut[pri.id] ? 0.25 : 1 }" @click="toggleFilterOut(pri.id)">
+        <button v-for="pri in priorityChips" :key="'pri' + pri.id" class="alm-chip"
+          :aria-pressed="!filterOut[pri.id]" @click="toggleFilterOut(pri.id)">
           {{ pri.id }}
           <span class="badge" :style="badgeStyle(pri.minNack)">{{ pri.nack }}</span>
           <span class="badge ack" :style="badgeStyle(pri.minAck)">{{ pri.ack }}</span>
-        </span>
+        </button>
       </span>
       <span class="chip-group">
-        <span v-for="st in stationChips" :key="'st' + st.id" class="alm-chip"
-          :style="{ opacity: filterOut[st.id] ? 0.25 : 1 }" @click="toggleFilterOut(st.id)">
+        <button v-for="st in stationChips" :key="'st' + st.id" class="alm-chip"
+          :aria-pressed="!filterOut[st.id]" @click="toggleFilterOut(st.id)">
           {{ st.id }}
           <span class="badge" :style="badgeStyle(st.minNack)">{{ st.nack }}</span>
           <span class="badge ack" :style="badgeStyle(st.minAck)">{{ st.ack }}</span>
-        </span>
+        </button>
       </span>
     </div>
 
@@ -633,6 +633,7 @@ onUnmounted(() => {
 })
 </script>
 
+<style scoped src="../styles/alarmFilters.css"></style>
 <style scoped>
 .alarms-root {
   height: 100vh;
@@ -681,44 +682,6 @@ onUnmounted(() => {
 .fan {
   font-family: courier, monospace;
   font-weight: bold;
-}
-.chips-bar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 2px;
-  max-height: 72px;
-  overflow-y: auto;
-}
-.chip-group {
-  display: inline-flex;
-  flex-wrap: wrap;
-  gap: 3px;
-  margin-left: 6px;
-}
-.alm-chip {
-  cursor: pointer;
-  box-shadow: 1px 1px 1px #666;
-  min-width: 48px;
-  border-radius: 4px;
-  border: 1px solid #777;
-  padding: 2px 4px;
-  font-size: 13px;
-  text-align: center;
-  line-height: 1;
-}
-.alm-chip .badge {
-  display: inline-block;
-  font-size: 11px;
-  border-radius: 15px;
-  border: 2px solid silver;
-  background-color: silver;
-  margin: 1px;
-  min-width: 16px;
-  color: black;
-}
-.alm-chip .badge.ack {
-  filter: contrast(0.7);
 }
 .qualif {
   font-size: smaller;

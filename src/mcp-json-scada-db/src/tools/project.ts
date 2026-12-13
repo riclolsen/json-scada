@@ -36,7 +36,8 @@ export function registerProjectTools(server: McpServer, api: AdminApiClient) {
       description:
         'Back up the JSON-SCADA project (configuration collections such as connections, tags, drivers, users ' +
         'and roles, plus displays and settings, as the AdminUI Project export does) to a zip file saved on the ' +
-        'MCP server host in outDir. Do this before larger configuration changes.',
+        'MCP server host in outDir. Do this before larger configuration changes. CIM-EMS data (models, bindings, ' +
+        'runs, artifacts), soft-PLC projects, history and SOE are not in the export.',
       inputSchema: z.object({
         fileName: z.string().regex(ZIP_NAME).optional().describe('Plain zip name (default project_<timestamp>.zip)'),
         outDir: z.string().min(1).describe('Folder on the MCP server host to save the zip into'),
@@ -110,7 +111,8 @@ export function registerProjectTools(server: McpServer, api: AdminApiClient) {
         'displays shipped in the svg folder (kaw2, kik3, knh2, kor1*, svedala*; user displays stay). Driver ' +
         'instances, process instances, users, roles and system settings are kept; history and SOE records are ' +
         'not deleted. Each part can be skipped with false. Without confirm=true only reports what would be ' +
-        'removed. Not reversible: export_project first.',
+        'removed. Not reversible: export_project first, but the export does not hold CIM-EMS data: keep the CGMES ' +
+        'packages and binding sets elsewhere, or pass cimModels=false.',
       inputSchema: z.object({
         connections: z.boolean().optional().default(true).describe('Delete all protocol connections'),
         tags: z.boolean().optional().default(true).describe('Delete all non-system tags (false: only the tags of the pruned connections)'),
@@ -126,6 +128,10 @@ export function registerProjectTools(server: McpServer, api: AdminApiClient) {
         if (r && typeof r === 'object') {
           delete r.error
           if (r.dryRun) r.note = 'Dry run: nothing was removed. Pass confirm=true to prune (export_project first).'
+          if (cimModels)
+            r.cimEmsBackup =
+              'export_project does not back up CIM-EMS models, bindings, runs or artifacts: once pruned they can ' +
+              'only be restored by importing the CGMES packages and saving the bindings again. Pass cimModels=false to keep them.'
         }
         return jsonResult(r)
       } catch (e) {

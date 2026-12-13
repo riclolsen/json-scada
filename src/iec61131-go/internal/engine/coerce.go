@@ -80,10 +80,10 @@ func CoerceKind(k Kind, bits int, x any) (any, error) {
 		switch {
 		case r < lo:
 			return int64(lo), ErrClamped
+		case hi >= math.MaxInt64 && r >= hi:
+			// float64(MaxInt64) is 2^63, which int64 cannot hold
+			return int64(math.MaxInt64), ErrClamped
 		case r > hi:
-			if hi >= math.MaxInt64 {
-				return int64(math.MaxInt64), ErrClamped
-			}
 			return int64(hi), ErrClamped
 		}
 		return int64(r), nil

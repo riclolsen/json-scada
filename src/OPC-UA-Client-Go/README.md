@@ -449,7 +449,7 @@ db.realtimeData.updateOne({ tag: "Boiler.Temperature" }, { $set: {
 |---|---|
 | `protocolSourceConnectionNumber` | The connection that updates the tag. Only one connection may. |
 | `protocolSourceObjectAddress` | The OPC UA node id, such as `ns=2;s=Boiler.Temp`, `i=2258` or `ns=3;g=<guid>`. It is used exactly as written, so it must match what the server uses. Node ids contain namespace *indexes*, which can change if a server's namespace table changes. |
-| `protocolSourcePublishingInterval` | Seconds between the server's reports. Tags that share a value share one subscription, so give the same value to every tag that should be reported together. |
+| `protocolSourcePublishingInterval` | Seconds between the server's reports. Tags that share a value are grouped at the same interval, with up to 10,000 data items per subscription. |
 | `protocolSourceSamplingInterval` | Seconds between the server's samples. `0` lets the server choose. |
 | `protocolSourceQueueSize` | Changes the server buffers between reports. |
 | `kconv1`, `kconv2` | Scaling (multiplier and offset) applied by JSON-SCADA's data processor, not by this driver. |
@@ -690,8 +690,8 @@ The active node's log line shows the health of acquisition:
 Redundancy - This node is active. - Notification events: 183250 - Lost updates: 0 - Flood-dropped: 0
 ```
 
-`Lost updates` counts values dropped because the 50,000-entry queue was full. `Flood-dropped`
-counts values dropped because a single point reported more than 200 values in one second: that
+`Lost updates` counts repeat notifications dropped when the queue reaches 50,000 entries. The first
+notification with a value can exceed that threshold so quiet points are initialized. `Flood-dropped` counts values dropped because a single point reported more than 200 values in one second: that
 cap keeps one misbehaving node from filling the queue and starving every other point. The first
 time a point trips it the log says which one (`NAME - ns=2;s=X Y reports more than 200 values per
 second; the excess is dropped`). Fix the node or move it out of the subscription.
@@ -706,7 +706,7 @@ second; the excess is dropped`). Fix the node or move it out of the subscription
 | The server closes the connection, or a browse or read fails, during discovery | The driver does **not** publish a partial address space. It rebuilds the connection and discovers again, waiting 5 s, then 10 s, doubling up to 5 minutes between attempts. A node attribute read is tried twice first; a lost continuation point fails the browse. Before the rebuild the driver waits for the queued values to be written, so tags created by the partial pass are read back and monitored. |
 | The driver is stopped | The sessions are closed before the process exits (up to 10 s), so the server frees them at once. |
 | The server drops the connection when asked for many values at once | Each failed discovery halves the number of values requested per read, from 500 down to 10, and tries again (`Reading fewer values at a time from now on: 250`). It can take several attempts. |
-| MongoDB is unreachable | Each worker (data writer, command listener, redundancy) retries by itself. Received values keep queuing, up to 50,000; beyond that they are dropped and counted in `Lost updates`. |
+| MongoDB is unreachable | Each worker (data writer, command listener, redundancy) retries by itself. Repeat notifications above the 50,000-entry queue threshold are dropped and counted in `Lost updates`. First notifications can still be queued. |
 
 ## Logging and troubleshooting
 
@@ -755,12 +755,17 @@ written. Higher levels cost performance on large systems.
 |---|---|
 | Tags per connection | 1,000,000 (the key range of the connection) |
 | Nodes read per request during discovery | 500, falling to 10 if the server needs it |
+| Data items per subscription | 10,000, plus one heartbeat |
 | Monitored items per `CreateMonitoredItems` request | 1,000 |
-| Received values waiting to be written | 50,000; more are dropped and counted |
+| Received values waiting to be written | Repeat notifications are dropped at 50,000 queued values. The first valid value per monitored item is accepted during the startup burst. |
 | Size of one value update | 3 MB; larger updates are logged and discarded |
 | Database operations per bulk write | up to 6,000, at least every 750 ms while data is pending |
 | Command age limit | 10 s |
 | Time to connect, discover and answer a request | `timeoutMs` |
+
+The [realtime benchmark](../benchmark/README.md) verifies 200,000 preconfigured points on one
+OPC UA endpoint. The driver preloads the tag IDs and uses the MongoDB `_id` index when writing
+those values. Restart the driver after recreating tag documents so it loads their new IDs.
 
 Writes to `realtimeData` are unacknowledged: they favour throughput, and an individual failed
 update is not reported. Discovering a server of about 5,000 nodes took around a minute on the

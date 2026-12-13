@@ -1814,6 +1814,8 @@
       const r = await post('deployProject', {
         name: selected.value.name,
         comment: deployComment.value,
+        // only the saved version shown here
+        version: selected.value.version,
       })
       if (r.result) checkResult.value = r.result
       if (r.error) throw new Error(r.error)

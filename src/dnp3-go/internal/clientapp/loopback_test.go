@@ -2,6 +2,7 @@ package clientapp
 
 import (
 	"context"
+	"io"
 	"testing"
 	"time"
 
@@ -328,4 +329,55 @@ func drainAll(q *ValueQueue) []Dnp3Value {
 	batch := q.values
 	q.values = nil
 	return batch
+}
+
+// The bus can miss the outstation's first announcement before the station
+// attaches. The startup scan must survive the outstation's retry window.
+func TestStartupIntegrityAfterMissedUnsolicitedAnnouncement(t *testing.T) {
+	ctx := t.Context()
+	mch, och := channel.Pipe()
+	out := outstation.New(outstation.Config{
+		LocalAddr: 10, RemoteAddr: 1,
+		Database: outstation.DatabaseConfig{Binary: 1},
+		Unsolicited: outstation.UnsolicitedConfig{
+			Enabled: true, ConfirmTimeout: 6 * time.Second,
+		},
+	}, nil, nil)
+	out.Database().UpdateBinary(0, dnp3.Binary{Value: true, Flags: dnp3.Online})
+	go func() { _ = out.Run(ctx, skipFirstWriteChannel{och}) }()
+
+	queue := NewValueQueue()
+	conn := &Connection{Name: "TEST", ProtocolConnectionNumber: 7}
+	m := master.New(master.Config{
+		LocalAddr: 1, RemoteAddr: 10, IntegrityOnStartup: true,
+		UnsolClassMask: dnp3.Class123, ResponseTimeout: responseTimeout,
+	}, newSOEHandler(conn, queue))
+	go func() { _ = m.Run(ctx, mch) }()
+
+	waitFor(t, "startup integrity and unsolicited enable", func() bool {
+		return queue.Len() == 1 && m.Stats().TasksSucceeded == 3
+	})
+}
+
+type skipFirstWriteChannel struct{ channel.Channel }
+
+func (c skipFirstWriteChannel) Connect(ctx context.Context) (io.ReadWriteCloser, error) {
+	wire, err := c.Channel.Connect(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return &skipFirstWriteConn{ReadWriteCloser: wire}, nil
+}
+
+type skipFirstWriteConn struct {
+	io.ReadWriteCloser
+	skipped bool
+}
+
+func (c *skipFirstWriteConn) Write(p []byte) (int, error) {
+	if !c.skipped {
+		c.skipped = true
+		return len(p), nil
+	}
+	return c.ReadWriteCloser.Write(p)
 }

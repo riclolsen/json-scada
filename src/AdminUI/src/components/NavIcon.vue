@@ -106,6 +106,13 @@
       '<rect x="3" y="4" width="18" height="16" rx="1.75"/><path d="M3 8.5h18"/>' +
       '<path d="M7 12.5h3M7 16h3M14 12.5v3.5M17 12.5v3.5M14 14.2h3"/>',
     // utility icons
+    eye: '<path d="M2 12Q12 -3 22 12Q12 27 2 12Z"/><circle cx="12" cy="12" r="3"/>',
+    eyeOff: '<path d="M3 3l18 18M9 5q7-2 13 7l-3 4M5 8l-3 4q6 9 14 6"/>',
+    refresh: '<path d="M20 10a8 8 0 1 0-.8 6M20 4v6h-6"/>',
+    pulse: '<path d="M2 12h5l3.1-9 4.2 18 3.1-9H22" stroke-width="2.35"/>',
+    arrow: '<path d="M4 12h16m-7-7 7 7-7 7"/>',
+    search: '<circle cx="10.5" cy="10.5" r="6.75"/><path d="m16 16 5 5"/>',
+    star: '<path d="m12 2.75 3 6.1 6.7.96-4.85 4.72L18 21.2l-6-3.15-6 3.15 1.15-6.67L2.3 9.81 9 8.85Z"/>',
     openNew:
       '<path d="M14 4h6v6M20 4l-8.5 8.5"/><path d="M18 14v4.5a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 4 18.5v-11A1.5 1.5 0 0 1 5.5 6H10"/>',
     openHere: '<path d="M4 12h12M11 7l5 5-5 5"/><path d="M20 4v16"/>',

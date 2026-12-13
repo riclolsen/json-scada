@@ -51,6 +51,7 @@ class PointCache:
                  resync_seconds: float = 600.0):
         self.col = db["realtimeData"]
         self.tags = sorted(set(tags))
+        self._bound = set(self.tags)
         self.trigger_tags = set(trigger_tags or ())
         self.resync_seconds = resync_seconds
         self.trigger = threading.Event()      # set when a trigger tag (switch/tap) changes
@@ -106,12 +107,14 @@ class PointCache:
         return [
             {"$match": {"$or": [
                 {"operationType": {"$in": ["insert", "replace"]}},
+                {"operationType": "delete", "documentKey._id": {"$in": ids}},
                 {"operationType": "update",
                  "updateDescription.updatedFields.sourceDataUpdate": {"$exists": False},
                  "$or": [{"documentKey._id": {"$in": ids}},
                          {"updateDescription.updatedFields.tag": {"$exists": True}}]},
             ]}},
-            {"$match": {"fullDocument.tag": {"$in": self.tags}}},
+            # a bound tag, or a bound point gone (deleted, or renamed to another tag)
+            {"$match": {"$or": [{"fullDocument.tag": {"$in": self.tags}}, {"documentKey._id": {"$in": ids}}]}},
         ]
 
     def apply(self, doc: dict) -> None:
@@ -141,11 +144,14 @@ class PointCache:
                     self.ready.set()
                     while not self._stop.is_set() and not self._resync.is_set():
                         ev = stream.try_next()
-                        if ev is not None and ev.get("fullDocument"):
-                            self.apply(ev["fullDocument"])
+                        if ev is not None and (ev.get("operationType") == "delete" or not ev.get("fullDocument")):
+                            self._resync.set()            # a bound point is gone: reload without it
+                        elif ev is not None:
+                            if ev["fullDocument"].get("tag") in self._bound:
+                                self.apply(ev["fullDocument"])
                             if ev.get("operationType") == "insert" or \
                                     "tag" in (ev.get("updateDescription") or {}).get("updatedFields", {}):
-                                self._resync.set()        # a new bound point: rebuild the _id filter
+                                self._resync.set()        # a point renamed to or from a bound tag: rebuild
                         elif ev is None and time.monotonic() - last_full > self.resync_seconds:
                             break                         # periodic safety resync
                     if self._resync.is_set():
