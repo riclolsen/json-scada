@@ -57,7 +57,7 @@ Vue.js single-page application (SPA) for the JSON-SCADA web administration inter
 
 - Use upright text throughout the Alarms Viewer grid in both realtime and historical modes
 - The Alarms Viewer always shows Description, Value (recorded alarm value), and Priority. Its column menu saves the optional columns per user across modes. Without a selection, Historical adds return and acknowledgment details to the realtime defaults. A saved legacy Key toggle maps to all optional columns when enabled.
-- Keep new screens consistent with the light and dark themes, keyboard accessible, and responsive on mobile/tablet/desktop. Dense viewer toolbars scroll independently of the grid. Preserve virtual row heights and site-defined alarm colors.
+- Keep new screens consistent with the light and dark themes, keyboard accessible, and responsive on mobile/tablet/desktop. Fit controls to the available page width, including when the sidebar changes. Use `components/ViewerToolbar.vue` for compact mode or range selectors and the More tools menu in Alarms, Events, Tabular and Trend. Keep primary controls visible, retain selections across resizing, and let query fields wrap and scroll independently of the grid. Preserve virtual row heights and site-defined alarm colors.
 - Use existing components and patterns when adding features
 - SVG synoptic displays use the `svg-scada` skill conventions (JSON in `inkscape:label`)
 - Internationalization (i18n): use established patterns in the codebase

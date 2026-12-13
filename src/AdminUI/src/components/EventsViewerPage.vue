@@ -1,16 +1,8 @@
 <template>
   <v-container fluid class="pa-1 events-root" :style="rootStyle">
     <!-- Toolbar -->
-    <v-toolbar density="compact" color="surface" class="mb-1 px-2" flat>
-      <v-btn-toggle v-model="mode" mandatory density="compact" variant="outlined" divided class="mr-2"
-        @update:model-value="onModeChange">
-        <v-btn :value="0" size="small">{{ $t('eventsViewer.modes.normal') }}</v-btn>
-        <v-btn :value="1" size="small">{{ $t('eventsViewer.modes.aggregated') }}</v-btn>
-        <v-btn :value="2" size="small">{{ $t('eventsViewer.modes.panic') }}</v-btn>
-        <v-btn :value="3" size="small">{{ $t('eventsViewer.modes.frozen') }}</v-btn>
-        <v-btn :value="4" size="small">{{ $t('eventsViewer.modes.historical') }}</v-btn>
-      </v-btn-toggle>
-
+    <ViewerToolbar class="mb-1" :choices="modes" v-model="mode" @update:model-value="onModeChange"
+      :compact-below="1100" :more-below="850">
       <v-btn v-if="gpsToggleVisible" size="small" variant="tonal" class="mr-2"
         :title="$t('eventsViewer.toolbar.gpsTime')" @click="toggleGpsTime">
         <v-icon start>{{ gpsTime ? 'mdi-satellite-variant' : 'mdi-clock-outline' }}</v-icon>
@@ -37,48 +29,47 @@
         @click="ackAll">
         {{ $t('eventsViewer.toolbar.ackAll') }} (F8)
       </v-btn>
-      <v-btn size="small" variant="tonal" color="error" class="mr-1" :disabled="!userHasRight('ackEvents')"
-        @click="removeAll">
-        {{ $t('eventsViewer.toolbar.removeAll') }} (F2)
-      </v-btn>
       <v-btn v-if="alarmBeep" icon size="small" variant="text" color="error" :title="$t('eventsViewer.toolbar.silence')"
         @click="silenceBeep">
         <v-icon>mdi-bell-off</v-icon>
       </v-btn>
-
-      <v-btn icon size="small" variant="text" :title="$t('eventsViewer.toolbar.toggleKeyCols')"
-        @click="showKeyCols = !showKeyCols">
-        <v-icon>mdi-key</v-icon>
-      </v-btn>
-      <v-btn icon size="small" variant="text" :title="$t('eventsViewer.toolbar.fontUp')" @click="fontInc(1)">
-        <v-icon>mdi-format-font-size-increase</v-icon>
-      </v-btn>
-      <v-btn icon size="small" variant="text" :title="$t('eventsViewer.toolbar.fontDown')" @click="fontInc(-1)">
-        <v-icon>mdi-format-font-size-decrease</v-icon>
-      </v-btn>
-      <v-btn icon size="small" variant="text" :title="$t('eventsViewer.toolbar.copy')" @click="copyGrid">
-        <v-icon>mdi-content-copy</v-icon>
-      </v-btn>
-
-      <v-spacer></v-spacer>
-      <span class="text-body-small mr-2"><b>{{ rows.length }}</b> {{ $t('eventsViewer.events') }}{{ filterText }}</span>
-      <span class="text-body-small fan">{{ fanState }}</span>
-    </v-toolbar>
+      <template #tools>
+        <v-btn size="small" variant="tonal" color="error" class="mr-1" :disabled="!userHasRight('ackEvents')"
+          @click="removeAll">
+          {{ $t('eventsViewer.toolbar.removeAll') }} (F2)
+        </v-btn>
+        <v-btn icon size="small" variant="text" :title="$t('eventsViewer.toolbar.toggleKeyCols')"
+          @click="showKeyCols = !showKeyCols">
+          <v-icon>mdi-key</v-icon>
+        </v-btn>
+        <v-btn icon size="small" variant="text" :title="$t('eventsViewer.toolbar.fontUp')" @click="fontInc(1)">
+          <v-icon>mdi-format-font-size-increase</v-icon>
+        </v-btn>
+        <v-btn icon size="small" variant="text" :title="$t('eventsViewer.toolbar.fontDown')" @click="fontInc(-1)">
+          <v-icon>mdi-format-font-size-decrease</v-icon>
+        </v-btn>
+        <v-btn icon size="small" variant="text" :title="$t('eventsViewer.toolbar.copy')" @click="copyGrid">
+          <v-icon>mdi-content-copy</v-icon>
+        </v-btn>
+      </template>
+      <template #status>
+        <v-spacer></v-spacer>
+        <span class="text-body-small mr-2"><b>{{ rows.length }}</b> {{ $t('eventsViewer.events') }}{{ filterText }}</span>
+        <span class="text-body-small fan">{{ fanState }}</span>
+      </template>
+    </ViewerToolbar>
 
     <!-- Historical controls -->
-    <v-toolbar v-if="mode === 4" density="compact" color="surface" class="mb-1 px-2" flat>
-      <span class="text-body-small mr-1">{{ $t('eventsViewer.hist.date') }}</span>
-      <v-text-field v-model="histDate" type="date" density="compact" variant="outlined" hide-details class="mr-2"
+    <div v-if="mode === 4" class="viewer-query bg-surface mb-1 px-2">
+      <v-text-field :label="$t('eventsViewer.hist.date')" v-model="histDate" type="date" density="compact" variant="outlined" hide-details class="mr-2"
         style="max-width: 170px"></v-text-field>
-      <span class="text-body-small mr-1">{{ $t('eventsViewer.hist.time') }}</span>
-      <v-text-field v-model="histTime" type="time" step="1" density="compact" variant="outlined" hide-details
-        class="mr-2" style="max-width: 140px"></v-text-field>
-      <span class="text-body-small mr-1">{{ $t('eventsViewer.hist.filter') }}</span>
-      <v-text-field v-model="histFilter" density="compact" variant="outlined" hide-details class="mr-2"
+      <v-text-field :label="$t('eventsViewer.hist.time')" v-model="histTime" type="time" step="1" density="compact" variant="outlined" hide-details
+        class="mr-2" style="max-width: 160px"></v-text-field>
+      <v-text-field :label="$t('eventsViewer.hist.filter')" v-model="histFilter" density="compact" variant="outlined" hide-details class="mr-2"
         style="max-width: 160px"></v-text-field>
       <v-btn size="small" color="primary" variant="tonal" @click="histSearch">{{ $t('eventsViewer.toolbar.find')
         }}</v-btn>
-    </v-toolbar>
+    </div>
 
     <!-- Grid -->
     <v-data-table-virtual :headers="headers" :items="visibleRows"
@@ -123,6 +114,7 @@
 </template>
 
 <script setup>
+import ViewerToolbar from './ViewerToolbar.vue'
 import { ref, reactive, computed, onMounted, onUnmounted, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
@@ -156,6 +148,10 @@ const cfg = ref(getViewersConfig())
 const rows = ref([])
 const group1List = ref([])
 const stationChecked = reactive({})
+const modes = computed(() => ['normal', 'aggregated', 'panic', 'frozen', 'historical'].map((key, index) => ({
+  title: t('eventsViewer.modes.' + key),
+  value: index,
+})))
 const mode = ref(props.mode || 0)
 const gpsTime = ref(1)
 const histDate = ref('')

@@ -205,6 +205,7 @@ onUnmounted(() => {
 
 <style scoped>
 .workspace {
+  container-type: inline-size;
   max-width: 1520px;
   margin: auto;
   padding: clamp(20px, 3vw, 48px);
@@ -353,15 +354,17 @@ input::placeholder { color: var(--ui-muted); }
   font-size: .9rem;
   text-align: center;
 }
-@media (max-width: 1300px) {
+@container (max-width: 1020px) {
   .shortcuts a { flex-wrap: wrap; gap: 10px; padding: 16px; }
   .shortcuts a span:nth-child(2) { order: 3; width: 100%; }
 }
-@media (max-width: 1090px) {
+@container (max-width: 810px) {
   .panels { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 700px) {
   .workspace { padding: 14px; }
+}
+@container (max-width: 660px) {
   .shortcuts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .greeting { padding: 36px 20px 20px; max-width: 100%; }
   .today { padding-right: 36px; }

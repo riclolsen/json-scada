@@ -1,6 +1,8 @@
 <template>
   <div class="user-actions-tab">
     <div class="admin-toolbar">
+      <v-select v-model="period" :items="periods" class="ua-period-select" density="compact"
+        variant="outlined" hide-details :label="t('admin.userActions.searchDateRange')" />
       <v-btn-toggle v-model="period" mandatory density="compact" variant="outlined" divided color="primary" class="ua-periods">
         <v-btn v-for="p in periods" :key="p.value" :value="p.value" size="small">{{ p.title }}</v-btn>
       </v-btn-toggle>
@@ -468,6 +470,21 @@
   .ua-periods {
     flex-wrap: wrap;
     height: auto !important;
+  }
+  .ua-period-select {
+    display: none;
+  }
+  @container (max-width: 600px) {
+    .admin-toolbar {
+      padding-top: 8px;
+    }
+    .ua-periods {
+      display: none;
+    }
+    .ua-period-select {
+      display: grid;
+      flex: 1 1 150px;
+    }
   }
   .ua-time {
     white-space: nowrap;

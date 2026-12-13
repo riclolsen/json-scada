@@ -10,7 +10,7 @@
       {{ t('admin.cimEms.readOnly') }}
     </v-alert>
 
-    <v-tabs v-model="sub" density="compact" color="primary">
+    <v-tabs show-arrows v-model="sub" density="compact" color="primary">
       <v-tab value="models"
         ><v-icon start>mdi-transmission-tower</v-icon
         >{{ t('admin.cimEms.models') }}</v-tab
@@ -147,7 +147,7 @@
 
       <!-- BINDINGS -->
       <v-window-item value="bindings">
-        <v-toolbar flat density="compact" class="flex-wrap">
+        <v-toolbar flat density="compact">
           <v-select
             v-model="bModelId"
             :items="modelIds"
@@ -946,3 +946,16 @@
 
   defineExpose({ fetchModels })
 </script>
+
+<style scoped>
+  :deep(.v-toolbar__content) {
+    flex-wrap: wrap;
+    height: auto !important;
+    min-height: 48px;
+    padding-block: 4px;
+    row-gap: 6px;
+  }
+  :deep(.v-toolbar__content > .v-input) {
+    flex: 1 1 180px;
+  }
+</style>

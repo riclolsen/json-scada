@@ -1,55 +1,58 @@
 <template>
   <v-container fluid class="pa-1 tabular-root" :style="rootStyle">
     <!-- Toolbar -->
-    <v-toolbar density="compact" color="surface" class="mb-1 px-2" flat>
+    <ViewerToolbar :more-below="isAlarmsViewer ? 620 : 1100" class="mb-1"
+      :tools-active="!isAlarmsViewer && (showOnlyCommandable || showOnlyAbnormal)">
       <template v-if="!isAlarmsViewer">
-        <span class="text-body-small mr-1">{{ $t('tabularViewer.station') }}</span>
-        <v-select v-model="filterStation" :items="group1List" density="compact" variant="outlined" hide-details
+        <v-select :label="$t('tabularViewer.station')" v-model="filterStation" :items="group1List" density="compact" variant="outlined" hide-details
           class="mr-2" style="max-width: 200px" @update:model-value="onStationChange"></v-select>
-        <span class="text-body-small mr-1">{{ $t('tabularViewer.bay') }}</span>
-        <v-select v-model="filterBay" :items="bayList" density="compact" variant="outlined" hide-details class="mr-2"
+        <v-select :label="$t('tabularViewer.bay')" v-model="filterBay" :items="bayList" density="compact" variant="outlined" hide-details class="mr-2"
           style="max-width: 200px" @update:model-value="onFilterChange"></v-select>
-        <v-checkbox v-model="showOnlyCommandable" :label="$t('tabularViewer.showCommandable')" density="compact"
-          hide-details class="mr-2"></v-checkbox>
-        <v-checkbox v-model="showOnlyAbnormal" :label="$t('tabularViewer.showAbnormal')" density="compact" hide-details
-          class="mr-2"></v-checkbox>
       </template>
 
       <v-btn v-if="isAlarmsViewer" size="small" variant="tonal" color="warning" class="mr-2"
         :disabled="!userHasRight('ackAlarms')" @click="ackAll">
         {{ $t('tabularViewer.ackAll') }} (F8)
       </v-btn>
-
-      <v-btn icon size="small" variant="text" :title="$t('tabularViewer.toggleKeyCols')"
-        @click="showKeyCols = !showKeyCols">
-        <v-icon>mdi-key</v-icon>
-      </v-btn>
-      <v-btn icon size="small" variant="text" :title="$t('tabularViewer.fontUp')" @click="fontInc(1)">
-        <v-icon>mdi-format-font-size-increase</v-icon>
-      </v-btn>
-      <v-btn icon size="small" variant="text" :title="$t('tabularViewer.fontDown')" @click="fontInc(-1)">
-        <v-icon>mdi-format-font-size-decrease</v-icon>
-      </v-btn>
-      <v-btn icon size="small" variant="text" :title="$t('tabularViewer.copy')" @click="copyGrid">
-        <v-icon>mdi-content-copy</v-icon>
-      </v-btn>
-      <v-btn v-if="isAlarmsViewer" icon size="small" variant="text" :title="$t('tabularViewer.beep')"
-        @click="toggleBeep">
-        <v-icon>{{ beepOn ? 'mdi-volume-high' : 'mdi-volume-off' }}</v-icon>
-      </v-btn>
       <v-btn v-if="alarmBeep && isAlarmsViewer" icon size="small" variant="text" color="error"
         :title="$t('tabularViewer.silenceBeep')" @click="silenceBeep">
         <v-icon>mdi-bell-off</v-icon>
       </v-btn>
-
-      <v-spacer></v-spacer>
-      <v-checkbox v-model="blockUpdates" :label="$t('tabularViewer.blockUpdates')" density="compact" hide-details
-        class="mr-2"></v-checkbox>
-      <span class="text-body-small mr-2">
-        <b>{{ visibleRows.length }}</b> / {{ rows.length }} — {{ lastUpdate }}
-      </span>
-      <span class="text-body-small fan">{{ fanState }}</span>
-    </v-toolbar>
+      <template #tools>
+        <template v-if="!isAlarmsViewer">
+          <v-checkbox v-model="showOnlyCommandable" :label="$t('tabularViewer.showCommandable')" density="compact"
+            hide-details class="mr-2"></v-checkbox>
+          <v-checkbox v-model="showOnlyAbnormal" :label="$t('tabularViewer.showAbnormal')" density="compact" hide-details
+            class="mr-2"></v-checkbox>
+        </template>
+        <v-btn icon size="small" variant="text" :title="$t('tabularViewer.toggleKeyCols')"
+          @click="showKeyCols = !showKeyCols">
+          <v-icon>mdi-key</v-icon>
+        </v-btn>
+        <v-btn icon size="small" variant="text" :title="$t('tabularViewer.fontUp')" @click="fontInc(1)">
+          <v-icon>mdi-format-font-size-increase</v-icon>
+        </v-btn>
+        <v-btn icon size="small" variant="text" :title="$t('tabularViewer.fontDown')" @click="fontInc(-1)">
+          <v-icon>mdi-format-font-size-decrease</v-icon>
+        </v-btn>
+        <v-btn icon size="small" variant="text" :title="$t('tabularViewer.copy')" @click="copyGrid">
+          <v-icon>mdi-content-copy</v-icon>
+        </v-btn>
+        <v-btn v-if="isAlarmsViewer" icon size="small" variant="text" :title="$t('tabularViewer.beep')"
+          @click="toggleBeep">
+          <v-icon>{{ beepOn ? 'mdi-volume-high' : 'mdi-volume-off' }}</v-icon>
+        </v-btn>
+      </template>
+      <template #status>
+        <v-spacer></v-spacer>
+        <v-checkbox v-model="blockUpdates" :label="$t('tabularViewer.blockUpdates')" density="compact" hide-details
+          class="mr-2"></v-checkbox>
+        <span class="text-body-small mr-2">
+          <b>{{ visibleRows.length }}</b> / {{ rows.length }} — {{ lastUpdate }}
+        </span>
+        <span class="text-body-small fan">{{ fanState }}</span>
+      </template>
+    </ViewerToolbar>
 
     <!-- Alarms-viewer filter chips -->
     <div v-if="isAlarmsViewer" class="chips-bar mb-1">
@@ -128,6 +131,7 @@
 </template>
 
 <script setup>
+import ViewerToolbar from './ViewerToolbar.vue'
 import { ref, reactive, computed, onMounted, onUnmounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'

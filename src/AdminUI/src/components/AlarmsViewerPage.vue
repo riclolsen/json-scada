@@ -1,14 +1,8 @@
 <template>
   <v-container fluid class="pa-1 alarms-root" :style="rootStyle">
     <!-- Toolbar -->
-    <v-toolbar density="compact" color="surface" class="mb-1 px-2" flat>
-      <v-btn-toggle :model-value="mode" mandatory density="compact" variant="outlined" divided class="mr-2"
-        @update:model-value="onModeChange">
-        <v-btn value="realtime" size="small">{{ $t('alarmsViewer.modes.normal') }}</v-btn>
-        <v-btn value="aggregated" size="small">{{ $t('alarmsViewer.modes.aggregated') }}</v-btn>
-        <v-btn value="historical" size="small">{{ $t('alarmsViewer.modes.historical') }}</v-btn>
-      </v-btn-toggle>
-
+    <ViewerToolbar class="mb-1" :choices="modes" :model-value="mode" @update:model-value="onModeChange"
+      :compact-below="650" :more-below="900">
       <template v-if="isRealtime">
         <v-btn size="small" variant="tonal" color="warning" class="mr-2" :disabled="!userHasRight('ackAlarms')"
           @click="ackAll">
@@ -24,49 +18,48 @@
           <v-icon>mdi-bell-off</v-icon>
         </v-btn>
       </template>
-
-      <v-menu :close-on-content-click="false" location="bottom end">
-        <template #activator="{ props }">
-          <v-btn v-bind="props" icon size="small" variant="text" :disabled="!prefsReady"
-            :title="$t('admin.common.columns')" :aria-label="$t('admin.common.columns')">
-            <v-icon>mdi-view-column-outline</v-icon>
-          </v-btn>
-        </template>
-        <v-list density="compact" min-width="220" role="menu" :aria-label="$t('admin.common.columns')">
-          <v-list-item v-for="column in optionalColumns" :key="column.key" :title="column.title" link
-            :prepend-icon="visibleColumns.includes(column.key) ? 'mdi-checkbox-marked' : 'mdi-checkbox-blank-outline'"
-            role="menuitemcheckbox" :aria-checked="visibleColumns.includes(column.key)"
-            @click="toggleColumn(column.key)" />
-        </v-list>
-      </v-menu>
-      <v-btn icon size="small" variant="text" :title="$t('tabularViewer.fontUp')" @click="fontInc(1)">
-        <v-icon>mdi-format-font-size-increase</v-icon>
-      </v-btn>
-      <v-btn icon size="small" variant="text" :title="$t('tabularViewer.fontDown')" @click="fontInc(-1)">
-        <v-icon>mdi-format-font-size-decrease</v-icon>
-      </v-btn>
-      <v-btn icon size="small" variant="text" :title="$t('tabularViewer.copy')" @click="copyGrid">
-        <v-icon>mdi-content-copy</v-icon>
-      </v-btn>
-
-      <v-spacer></v-spacer>
-      <span class="text-body-small mr-2">
-        <b>{{ visibleRows.length }}</b> / {{ modeRows.length }} {{ $t('alarmsViewer.alarms') }}
-        <template v-if="lastUpdate"> — {{ lastUpdate }}</template>
-      </span>
-      <span class="text-body-small fan">{{ fanState }}</span>
-    </v-toolbar>
+      <template #tools>
+        <v-menu :close-on-content-click="false" location="bottom end">
+          <template #activator="{ props }">
+            <v-btn v-bind="props" icon size="small" variant="text" :disabled="!prefsReady"
+              :title="$t('admin.common.columns')" :aria-label="$t('admin.common.columns')">
+              <v-icon>mdi-view-column-outline</v-icon>
+            </v-btn>
+          </template>
+          <v-list density="compact" min-width="220" role="menu" :aria-label="$t('admin.common.columns')">
+            <v-list-item v-for="column in optionalColumns" :key="column.key" :title="column.title" link
+              :prepend-icon="visibleColumns.includes(column.key) ? 'mdi-checkbox-marked' : 'mdi-checkbox-blank-outline'"
+              role="menuitemcheckbox" :aria-checked="visibleColumns.includes(column.key)"
+              @click="toggleColumn(column.key)" />
+          </v-list>
+        </v-menu>
+        <v-btn icon size="small" variant="text" :title="$t('tabularViewer.fontUp')" @click="fontInc(1)">
+          <v-icon>mdi-format-font-size-increase</v-icon>
+        </v-btn>
+        <v-btn icon size="small" variant="text" :title="$t('tabularViewer.fontDown')" @click="fontInc(-1)">
+          <v-icon>mdi-format-font-size-decrease</v-icon>
+        </v-btn>
+        <v-btn icon size="small" variant="text" :title="$t('tabularViewer.copy')" @click="copyGrid">
+          <v-icon>mdi-content-copy</v-icon>
+        </v-btn>
+      </template>
+      <template #status>
+        <v-spacer></v-spacer>
+        <span class="text-body-small mr-2">
+          <b>{{ visibleRows.length }}</b> / {{ modeRows.length }} {{ $t('alarmsViewer.alarms') }}
+          <template v-if="lastUpdate"> — {{ lastUpdate }}</template>
+        </span>
+        <span class="text-body-small fan">{{ fanState }}</span>
+      </template>
+    </ViewerToolbar>
 
     <!-- Historical query -->
-    <v-toolbar v-if="mode === 'historical'" density="compact" color="surface" class="mb-1 px-2" flat>
-      <span class="text-body-small mr-1">{{ $t('alarmsViewer.hist.from') }}</span>
-      <v-text-field v-model="histFrom" type="datetime-local" step="1" density="compact" variant="outlined"
-        hide-details class="mr-2" style="max-width: 230px"></v-text-field>
-      <span class="text-body-small mr-1">{{ $t('alarmsViewer.hist.to') }}</span>
-      <v-text-field v-model="histTo" type="datetime-local" step="1" density="compact" variant="outlined"
-        hide-details class="mr-2" style="max-width: 230px"></v-text-field>
-      <span class="text-body-small mr-1">{{ $t('alarmsViewer.hist.filter') }}</span>
-      <v-text-field v-model="histText" density="compact" variant="outlined" hide-details clearable class="mr-2"
+    <div v-if="mode === 'historical'" class="viewer-query bg-surface mb-1 px-2">
+      <v-text-field :label="$t('alarmsViewer.hist.from')" v-model="histFrom" type="datetime-local" step="1" density="compact" variant="outlined"
+        hide-details class="mr-2" style="max-width: 270px"></v-text-field>
+      <v-text-field :label="$t('alarmsViewer.hist.to')" v-model="histTo" type="datetime-local" step="1" density="compact" variant="outlined"
+        hide-details class="mr-2" style="max-width: 270px"></v-text-field>
+      <v-text-field :label="$t('alarmsViewer.hist.filter')" v-model="histText" density="compact" variant="outlined" hide-details clearable class="mr-2"
         style="max-width: 200px" :placeholder="$t('alarmsViewer.hist.filterHint')"
         @keydown.enter="histSearch"></v-text-field>
       <v-btn size="small" color="primary" variant="tonal" :loading="histLoading" @click="histSearch">
@@ -75,7 +68,7 @@
       <span v-if="histLimited" class="text-body-small text-warning ml-2">
         {{ $t('alarmsViewer.hist.limited', { n: rows.length }) }}
       </span>
-    </v-toolbar>
+    </div>
 
     <!-- Station / priority filter chips -->
     <div class="chips-bar mb-1">
@@ -147,6 +140,7 @@
 </template>
 
 <script setup>
+import ViewerToolbar from './ViewerToolbar.vue'
 // Alarms Viewer: Normal shows unacknowledged or active alarms. Aggregated
 // shows the latest of these per tag. Historical shows occurrences in a period.
 // A click acknowledges one occurrence in Normal and the whole point in
@@ -178,6 +172,10 @@ const vuetifyTheme = useTheme()
 const cfg = ref(getViewersConfig())
 const rows = ref([])
 const group1List = ref([])
+const modes = computed(() => ['normal', 'aggregated', 'historical'].map((key) => ({
+  title: t('alarmsViewer.modes.' + key),
+  value: key === 'normal' ? 'realtime' : key,
+})))
 const mode = ref('realtime')
 const isRealtime = computed(() => mode.value !== 'historical')
 const unackedOnly = ref(false)
