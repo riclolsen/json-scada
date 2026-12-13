@@ -1091,6 +1091,9 @@
       }
     },
     "systemSettings": {
+      "servicesTab": "الخدمات",
+      "dataTab": "المشروع والبيانات",
+      "integrationsTab": "MCP و CIM-EMS",
       "title": "إعدادات النظام / المشروع",
       "siteName": "اسم الموقع",
       "defaultLanguage": "اللغة الافتراضية",

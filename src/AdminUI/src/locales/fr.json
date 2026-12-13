@@ -1091,6 +1091,9 @@
       }
     },
     "systemSettings": {
+      "servicesTab": "Services",
+      "dataTab": "Projet et données",
+      "integrationsTab": "MCP et CIM-EMS",
       "title": "Paramètres système / Projet",
       "siteName": "Nom du site",
       "defaultLanguage": "Langue par défaut",

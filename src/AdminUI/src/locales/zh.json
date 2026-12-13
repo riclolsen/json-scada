@@ -1091,6 +1091,9 @@
       }
     },
     "systemSettings": {
+      "servicesTab": "服务",
+      "dataTab": "项目与数据",
+      "integrationsTab": "MCP 和 CIM-EMS",
       "title": "系统设置/项目",
       "siteName": "网站名称",
       "defaultLanguage": "默认语言",

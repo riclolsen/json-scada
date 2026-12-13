@@ -1091,6 +1091,9 @@
       }
     },
     "systemSettings": {
+      "servicesTab": "サービス",
+      "dataTab": "プロジェクトとデータ",
+      "integrationsTab": "MCP と CIM-EMS",
       "title": "システム設定 / プロジェクト",
       "siteName": "サイト名",
       "defaultLanguage": "デフォルト言語",

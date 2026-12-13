@@ -1091,6 +1091,9 @@
       }
     },
     "systemSettings": {
+      "servicesTab": "خدمتونه",
+      "dataTab": "پروژه او معلومات",
+      "integrationsTab": "MCP او CIM-EMS",
       "title": "د سیسټم ترتیبات / پروژه",
       "siteName": "د سایټ نوم",
       "defaultLanguage": "ډیفالټ ژبه",

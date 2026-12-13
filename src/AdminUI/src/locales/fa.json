@@ -1091,6 +1091,9 @@
       }
     },
     "systemSettings": {
+      "servicesTab": "سرویس‌ها",
+      "dataTab": "پروژه و داده‌ها",
+      "integrationsTab": "MCP و CIM-EMS",
       "title": "تنظیمات سیستم / پروژه",
       "siteName": "نام سایت",
       "defaultLanguage": "زبان پیش فرض",

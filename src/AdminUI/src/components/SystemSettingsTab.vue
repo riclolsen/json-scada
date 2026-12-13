@@ -2,253 +2,283 @@
   <div class="system-tab">
     <AdminSummary :tiles="overviewTiles" />
 
-    <div class="sys-grid">
-      <!-- project backup: export and import -->
-      <v-card variant="outlined" class="sys-card">
-        <v-card-item prepend-icon="mdi-archive-arrow-down-outline">
-          <v-card-title>{{ $t('admin.systemSettings.backupTitle') }}</v-card-title>
-          <v-card-subtitle class="sys-wrap">{{ $t('admin.systemSettings.exportHint') }}</v-card-subtitle>
-        </v-card-item>
-        <v-card-text>
-          <v-form ref="exportForm" class="sys-row" @submit.prevent="exportProject">
-            <v-text-field
-              v-model="projectName"
-              :label="$t('admin.systemSettings.projectName')"
-              :rules="[rules.projectName]"
-              suffix=".zip"
-              prepend-inner-icon="mdi-folder-zip-outline"
-              variant="outlined"
-              density="comfortable"
-            ></v-text-field>
-            <v-btn
-              type="submit"
-              color="primary"
-              variant="flat"
-              size="large"
-              prepend-icon="mdi-download"
-              :loading="exporting"
-              :disabled="!projectNameValid"
-            >
-              {{ $t('admin.systemSettings.exportProject') }}
-            </v-btn>
-          </v-form>
+    <v-tabs
+      v-model="section"
+      :aria-label="$t('admin.tabs.systemSettings')"
+      color="primary"
+      density="compact"
+      show-arrows
+      class="sys-tabs mb-4"
+    >
+      <v-tab id="sys-services" value="services" aria-controls="panel-services" prepend-icon="mdi-cog-sync-outline">
+        {{ $t('admin.systemSettings.servicesTab') }}
+      </v-tab>
+      <v-tab id="sys-data" value="data" aria-controls="panel-data" prepend-icon="mdi-database-outline">
+        {{ $t('admin.systemSettings.dataTab') }}
+      </v-tab>
+      <v-tab id="sys-integrations" value="integrations" aria-controls="panel-integrations" prepend-icon="mdi-puzzle-outline">
+        {{ $t('admin.systemSettings.integrationsTab') }}
+      </v-tab>
+    </v-tabs>
 
-          <v-divider class="my-4"></v-divider>
-
-          <div class="text-title-small mb-1">{{ $t('admin.systemSettings.importProject') }}</div>
-          <div class="text-body-small text-medium-emphasis mb-3 sys-wrap">{{ $t('admin.systemSettings.importHint') }}</div>
-          <div
-            class="drop-zone"
-            :class="{ 'drop-zone-over': isDragging, 'drop-zone-file': !!file }"
-            role="button"
-            tabindex="0"
-            @click="fileInput?.click()"
-            @keyup.enter="fileInput?.click()"
-            @dragenter.prevent="isDragging = true"
-            @dragleave.prevent="isDragging = false"
-            @dragover.prevent
-            @drop.prevent="handleDrop"
-          >
-            <v-icon size="32" :color="file ? 'primary' : undefined">
-              {{ file ? 'mdi-folder-zip' : 'mdi-cloud-upload-outline' }}
-            </v-icon>
-            <div v-if="file">
-              <div class="font-weight-medium">{{ file.name }}</div>
-              <div class="text-body-small text-medium-emphasis">{{ formatSize(file.size) }}</div>
-            </div>
-            <div v-else class="text-body-medium">{{ $t('admin.systemSettings.dragDropHere') }}</div>
-            <v-btn v-if="file" icon variant="text" size="small" class="drop-clear" :title="$t('common.cancel')" @click.stop="file = null">
-              <v-icon>mdi-close</v-icon>
-            </v-btn>
-            <input ref="fileInput" type="file" accept=".zip" hidden @change="handleFileUpload" />
-          </div>
-          <v-alert v-if="fileError" type="error" variant="tonal" density="compact" class="mt-3">{{ fileError }}</v-alert>
-          <v-alert v-if="importSuccessful" type="success" variant="tonal" density="compact" class="mt-3">
-            {{ $t('admin.systemSettings.importSuccessful') }}
-          </v-alert>
-          <div class="d-flex mt-3">
-            <v-spacer></v-spacer>
-            <v-btn
-              color="warning"
-              variant="flat"
-              prepend-icon="mdi-upload"
-              :disabled="!file"
-              :loading="importing"
-              @click="importDialog = true"
-            >
-              {{ $t('admin.systemSettings.importProject') }}
-            </v-btn>
-          </div>
-        </v-card-text>
-      </v-card>
-
-      <!-- OS service management -->
-      <v-card variant="outlined" class="sys-card">
-        <v-card-item prepend-icon="mdi-cog-sync-outline">
-          <v-card-title>{{ $t('admin.systemSettings.processManagement') }}</v-card-title>
-          <template #append>
-            <v-chip size="small" label variant="tonal" :color="processManagementEnabled ? 'success' : undefined">
-              {{ processManagementEnabled ? $t('admin.systemSettings.on') : $t('admin.systemSettings.off') }}
-            </v-chip>
-          </template>
-        </v-card-item>
-        <v-card-text>
-          <v-alert v-if="!processManagementEnabled" type="info" variant="tonal" density="compact" class="mb-3">
-            {{ $t('admin.systemSettings.processManagementDisabled') }}
-          </v-alert>
-          <div class="sys-setting">
-            <div>
-              <div class="text-body-medium font-weight-medium">{{ $t('admin.systemSettings.autoManageServices') }}</div>
-              <div class="text-body-small text-medium-emphasis">{{ $t('admin.systemSettings.autoManageServicesHint') }}</div>
-            </div>
-            <v-switch
-              v-model="settings.autoManageServices"
-              inset
-              color="primary"
-              hide-details
-              :loading="savingSettings"
-              @update:model-value="saveSystemSettings"
-            ></v-switch>
-          </div>
-          <v-divider class="my-2"></v-divider>
-          <div class="sys-setting">
-            <div>
-              <div class="text-body-medium font-weight-medium">{{ $t('admin.systemSettings.autoRestartOnConnectionChange') }}</div>
-              <div class="text-body-small text-medium-emphasis">{{ $t('admin.systemSettings.autoRestartHint') }}</div>
-            </div>
-            <v-switch
-              v-model="settings.autoRestartOnConnectionChange"
-              inset
-              color="primary"
-              hide-details
-              :loading="savingSettings"
-              @update:model-value="saveSystemSettings"
-            ></v-switch>
-          </div>
-          <div v-if="localNode" class="text-body-small text-medium-emphasis mt-3">
-            <v-icon size="14" class="me-1">mdi-server-outline</v-icon>
-            {{ $t('admin.systemSettings.localNode') }}: <span class="admin-mono">{{ localNode }}</span>
-          </div>
-        </v-card-text>
-      </v-card>
-
-      <!-- data retention: soeData, alarmsData, secEvents and hist, cleaned once a day by cs_data_processor -->
-      <v-card variant="outlined" class="sys-card">
-        <v-card-item prepend-icon="mdi-database-clock-outline">
-          <v-card-title>{{ $t('admin.systemSettings.retentionTitle') }}</v-card-title>
-          <v-card-subtitle class="sys-wrap">{{ $t('admin.systemSettings.retentionHint') }}</v-card-subtitle>
-        </v-card-item>
-        <v-card-text>
-          <v-form ref="retentionForm" @submit.prevent="saveRetention">
-            <v-text-field
-              v-for="f in retentionFieldList"
-              :key="f.key"
-              v-model.number="retention[f.key]"
-              type="number"
-              :min="retentionLimits.min"
-              :max="retentionLimits.max"
-              step="1"
-              :label="f.label"
-              :suffix="$t('admin.systemSettings.retentionDays')"
-              :prepend-inner-icon="f.icon"
-              :rules="[rules.retention]"
-              variant="outlined"
-              density="comfortable"
-              class="mb-1"
-            ></v-text-field>
-            <div class="d-flex">
-              <v-spacer></v-spacer>
-              <v-btn
-                type="submit"
-                color="primary"
-                variant="flat"
-                prepend-icon="mdi-content-save-outline"
-                :loading="savingRetention"
-                :disabled="!retentionValid"
-              >
-                {{ $t('common.save') }}
-              </v-btn>
-            </div>
-          </v-form>
-        </v-card-text>
-      </v-card>
-
-      <!-- restarts -->
-      <v-card variant="outlined" class="sys-card">
-        <v-card-item prepend-icon="mdi-restart">
-          <v-card-title>{{ $t('admin.systemSettings.maintenanceTitle') }}</v-card-title>
-        </v-card-item>
-        <v-card-text>
-          <div v-for="a in restartActions" :key="a.key" class="sys-setting">
-            <div>
-              <div class="text-body-medium font-weight-medium">{{ a.title }}</div>
-              <div class="text-body-small text-medium-emphasis">{{ a.hint }}</div>
-            </div>
-            <v-btn color="warning" variant="tonal" :prepend-icon="a.icon" :loading="restarting === a.key" @click="confirmAction = a">
-              {{ $t('admin.systemSettings.restart') }}
-            </v-btn>
-          </div>
-        </v-card-text>
-      </v-card>
-
-      <!-- configuration clean-up (pruneConfiguration) -->
-      <v-card variant="outlined" class="sys-card sys-danger">
-        <v-card-item prepend-icon="mdi-broom">
-          <v-card-title>{{ $t('admin.systemSettings.pruneTitle') }}</v-card-title>
-          <v-card-subtitle class="sys-wrap">{{ $t('admin.systemSettings.pruneHint') }}</v-card-subtitle>
-        </v-card-item>
-        <v-card-text>
-          <div class="prune-parts">
-            <v-checkbox
-              v-for="p in pruneParts"
-              :key="p.key"
-              v-model="pruneSel[p.key]"
-              :label="p.label"
-              density="compact"
-              hide-details
-              color="error"
-              @update:model-value="pruneReport = null"
-            ></v-checkbox>
-          </div>
-          <div v-if="pruneReport" class="prune-report mt-3">
-            <div class="text-label-medium text-uppercase">
-              {{ pruneReport.dryRun ? $t('admin.systemSettings.pruneWillDelete') : $t('admin.systemSettings.pruneDeleted') }}
-            </div>
-            <dl class="admin-kv">
-              <template v-for="row in pruneRows" :key="row.label">
-                <dt>{{ row.label }}</dt>
-                <dd>
-                  <span class="font-weight-medium">{{ row.count }}</span>
-                  <span v-if="row.detail" class="text-body-small text-medium-emphasis"> — {{ row.detail }}</span>
-                </dd>
+    <v-tabs-window v-model="section">
+      <v-tabs-window-item id="panel-services" value="services" role="tabpanel" aria-labelledby="sys-services">
+        <div class="sys-grid">
+          <!-- OS service management -->
+          <v-card variant="outlined" class="sys-card">
+            <v-card-item prepend-icon="mdi-cog-sync-outline">
+              <v-card-title>{{ $t('admin.systemSettings.processManagement') }}</v-card-title>
+              <template #append>
+                <v-chip size="small" label variant="tonal" :color="processManagementEnabled ? 'success' : undefined">
+                  {{ processManagementEnabled ? $t('admin.systemSettings.on') : $t('admin.systemSettings.off') }}
+                </v-chip>
               </template>
-            </dl>
-            <v-alert v-for="w in pruneReport.warnings || []" :key="w" type="warning" variant="tonal" density="compact" class="mt-2">
-              {{ w }}
-            </v-alert>
-          </div>
-          <div class="d-flex flex-wrap ga-2 mt-3">
-            <v-spacer></v-spacer>
-            <v-btn variant="tonal" prepend-icon="mdi-eye-outline" :loading="pruning === 'preview'" :disabled="!pruneAny" @click="prunePreview">
-              {{ $t('admin.systemSettings.prunePreview') }}
-            </v-btn>
-            <v-btn
-              color="error"
-              variant="flat"
-              prepend-icon="mdi-delete-sweep-outline"
-              :disabled="!pruneReport || !pruneReport.dryRun || !pruneAny"
-              @click="openPruneConfirm"
-            >
-              {{ $t('admin.systemSettings.pruneExecute') }}
-            </v-btn>
-          </div>
-        </v-card-text>
-      </v-card>
+            </v-card-item>
+            <v-card-text>
+              <v-alert v-if="!processManagementEnabled" type="info" variant="tonal" density="compact" class="mb-3">
+                {{ $t('admin.systemSettings.processManagementDisabled') }}
+              </v-alert>
+              <div class="sys-setting">
+                <div>
+                  <div class="text-body-medium font-weight-medium">{{ $t('admin.systemSettings.autoManageServices') }}</div>
+                  <div class="text-body-small text-medium-emphasis">{{ $t('admin.systemSettings.autoManageServicesHint') }}</div>
+                </div>
+                <v-switch
+                  v-model="settings.autoManageServices"
+                  inset
+                  color="primary"
+                  hide-details
+                  :loading="savingSettings"
+                  @update:model-value="saveSystemSettings"
+                ></v-switch>
+              </div>
+              <v-divider class="my-2"></v-divider>
+              <div class="sys-setting">
+                <div>
+                  <div class="text-body-medium font-weight-medium">{{ $t('admin.systemSettings.autoRestartOnConnectionChange') }}</div>
+                  <div class="text-body-small text-medium-emphasis">{{ $t('admin.systemSettings.autoRestartHint') }}</div>
+                </div>
+                <v-switch
+                  v-model="settings.autoRestartOnConnectionChange"
+                  inset
+                  color="primary"
+                  hide-details
+                  :loading="savingSettings"
+                  @update:model-value="saveSystemSettings"
+                ></v-switch>
+              </div>
+              <div v-if="localNode" class="text-body-small text-medium-emphasis mt-3">
+                <v-icon size="14" class="me-1">mdi-server-outline</v-icon>
+                {{ $t('admin.systemSettings.localNode') }}: <span class="admin-mono">{{ localNode }}</span>
+              </div>
+            </v-card-text>
+          </v-card>
 
-      <!-- MCP server (AI assistants) and CIM-EMS services -->
-      <McpServerCard ref="mcpRef" :active="active" />
-      <CimEmsServiceCard ref="cimRef" :active="active" />
-    </div>
+          <!-- restarts -->
+          <v-card variant="outlined" class="sys-card">
+            <v-card-item prepend-icon="mdi-restart">
+              <v-card-title>{{ $t('admin.systemSettings.maintenanceTitle') }}</v-card-title>
+            </v-card-item>
+            <v-card-text>
+              <div v-for="a in restartActions" :key="a.key" class="sys-setting">
+                <div>
+                  <div class="text-body-medium font-weight-medium">{{ a.title }}</div>
+                  <div class="text-body-small text-medium-emphasis">{{ a.hint }}</div>
+                </div>
+                <v-btn color="warning" variant="tonal" :prepend-icon="a.icon" :loading="restarting === a.key" @click="confirmAction = a">
+                  {{ $t('admin.systemSettings.restart') }}
+                </v-btn>
+              </div>
+            </v-card-text>
+          </v-card>
+        </div>
+      </v-tabs-window-item>
+
+      <v-tabs-window-item id="panel-data" value="data" role="tabpanel" aria-labelledby="sys-data">
+        <div class="sys-grid">
+          <!-- project backup: export and import -->
+          <v-card variant="outlined" class="sys-card">
+            <v-card-item prepend-icon="mdi-archive-arrow-down-outline">
+              <v-card-title>{{ $t('admin.systemSettings.backupTitle') }}</v-card-title>
+              <v-card-subtitle class="sys-wrap">{{ $t('admin.systemSettings.exportHint') }}</v-card-subtitle>
+            </v-card-item>
+            <v-card-text>
+              <v-form ref="exportForm" class="sys-row" @submit.prevent="exportProject">
+                <v-text-field
+                  v-model="projectName"
+                  :label="$t('admin.systemSettings.projectName')"
+                  :rules="[rules.projectName]"
+                  suffix=".zip"
+                  prepend-inner-icon="mdi-folder-zip-outline"
+                  variant="outlined"
+                  density="comfortable"
+                ></v-text-field>
+                <v-btn
+                  type="submit"
+                  color="primary"
+                  variant="flat"
+                  size="large"
+                  prepend-icon="mdi-download"
+                  :loading="exporting"
+                  :disabled="!projectNameValid"
+                >
+                  {{ $t('admin.systemSettings.exportProject') }}
+                </v-btn>
+              </v-form>
+
+              <v-divider class="my-4"></v-divider>
+
+              <div class="text-title-small mb-1">{{ $t('admin.systemSettings.importProject') }}</div>
+              <div class="text-body-small text-medium-emphasis mb-3 sys-wrap">{{ $t('admin.systemSettings.importHint') }}</div>
+              <div
+                class="drop-zone"
+                :class="{ 'drop-zone-over': isDragging, 'drop-zone-file': !!file }"
+                role="button"
+                tabindex="0"
+                @click="fileInput?.click()"
+                @keyup.enter="fileInput?.click()"
+                @dragenter.prevent="isDragging = true"
+                @dragleave.prevent="isDragging = false"
+                @dragover.prevent
+                @drop.prevent="handleDrop"
+              >
+                <v-icon size="32" :color="file ? 'primary' : undefined">
+                  {{ file ? 'mdi-folder-zip' : 'mdi-cloud-upload-outline' }}
+                </v-icon>
+                <div v-if="file">
+                  <div class="font-weight-medium">{{ file.name }}</div>
+                  <div class="text-body-small text-medium-emphasis">{{ formatSize(file.size) }}</div>
+                </div>
+                <div v-else class="text-body-medium">{{ $t('admin.systemSettings.dragDropHere') }}</div>
+                <v-btn v-if="file" icon variant="text" size="small" class="drop-clear" :title="$t('common.cancel')" @click.stop="file = null">
+                  <v-icon>mdi-close</v-icon>
+                </v-btn>
+                <input ref="fileInput" type="file" accept=".zip" hidden @change="handleFileUpload" />
+              </div>
+              <v-alert v-if="fileError" type="error" variant="tonal" density="compact" class="mt-3">{{ fileError }}</v-alert>
+              <v-alert v-if="importSuccessful" type="success" variant="tonal" density="compact" class="mt-3">
+                {{ $t('admin.systemSettings.importSuccessful') }}
+              </v-alert>
+              <div class="d-flex mt-3">
+                <v-spacer></v-spacer>
+                <v-btn
+                  color="warning"
+                  variant="flat"
+                  prepend-icon="mdi-upload"
+                  :disabled="!file"
+                  :loading="importing"
+                  @click="importDialog = true"
+                >
+                  {{ $t('admin.systemSettings.importProject') }}
+                </v-btn>
+              </div>
+            </v-card-text>
+          </v-card>
+
+          <!-- data retention: soeData, alarmsData, secEvents and hist, cleaned once a day by cs_data_processor -->
+          <v-card variant="outlined" class="sys-card">
+            <v-card-item prepend-icon="mdi-database-clock-outline">
+              <v-card-title>{{ $t('admin.systemSettings.retentionTitle') }}</v-card-title>
+              <v-card-subtitle class="sys-wrap">{{ $t('admin.systemSettings.retentionHint') }}</v-card-subtitle>
+            </v-card-item>
+            <v-card-text>
+              <v-form ref="retentionForm" @submit.prevent="saveRetention">
+                <v-text-field
+                  v-for="f in retentionFieldList"
+                  :key="f.key"
+                  v-model.number="retention[f.key]"
+                  type="number"
+                  :min="retentionLimits.min"
+                  :max="retentionLimits.max"
+                  step="1"
+                  :label="f.label"
+                  :suffix="$t('admin.systemSettings.retentionDays')"
+                  :prepend-inner-icon="f.icon"
+                  :rules="[rules.retention]"
+                  variant="outlined"
+                  density="comfortable"
+                  class="mb-1"
+                ></v-text-field>
+                <div class="d-flex">
+                  <v-spacer></v-spacer>
+                  <v-btn
+                    type="submit"
+                    color="primary"
+                    variant="flat"
+                    prepend-icon="mdi-content-save-outline"
+                    :loading="savingRetention"
+                    :disabled="!retentionValid"
+                  >
+                    {{ $t('common.save') }}
+                  </v-btn>
+                </div>
+              </v-form>
+            </v-card-text>
+          </v-card>
+
+          <!-- configuration clean-up (pruneConfiguration) -->
+          <v-card variant="outlined" class="sys-card sys-danger">
+            <v-card-item prepend-icon="mdi-broom">
+              <v-card-title>{{ $t('admin.systemSettings.pruneTitle') }}</v-card-title>
+              <v-card-subtitle class="sys-wrap">{{ $t('admin.systemSettings.pruneHint') }}</v-card-subtitle>
+            </v-card-item>
+            <v-card-text>
+              <div class="prune-parts">
+                <v-checkbox
+                  v-for="p in pruneParts"
+                  :key="p.key"
+                  v-model="pruneSel[p.key]"
+                  :label="p.label"
+                  density="compact"
+                  hide-details
+                  color="error"
+                  @update:model-value="pruneReport = null"
+                ></v-checkbox>
+              </div>
+              <div v-if="pruneReport" class="prune-report mt-3">
+                <div class="text-label-medium text-uppercase">
+                  {{ pruneReport.dryRun ? $t('admin.systemSettings.pruneWillDelete') : $t('admin.systemSettings.pruneDeleted') }}
+                </div>
+                <dl class="admin-kv">
+                  <template v-for="row in pruneRows" :key="row.label">
+                    <dt>{{ row.label }}</dt>
+                    <dd>
+                      <span class="font-weight-medium">{{ row.count }}</span>
+                      <span v-if="row.detail" class="text-body-small text-medium-emphasis"> — {{ row.detail }}</span>
+                    </dd>
+                  </template>
+                </dl>
+                <v-alert v-for="w in pruneReport.warnings || []" :key="w" type="warning" variant="tonal" density="compact" class="mt-2">
+                  {{ w }}
+                </v-alert>
+              </div>
+              <div class="d-flex flex-wrap ga-2 mt-3">
+                <v-spacer></v-spacer>
+                <v-btn variant="tonal" prepend-icon="mdi-eye-outline" :loading="pruning === 'preview'" :disabled="!pruneAny" @click="prunePreview">
+                  {{ $t('admin.systemSettings.prunePreview') }}
+                </v-btn>
+                <v-btn
+                  color="error"
+                  variant="flat"
+                  prepend-icon="mdi-delete-sweep-outline"
+                  :disabled="!pruneReport || !pruneReport.dryRun || !pruneAny"
+                  @click="openPruneConfirm"
+                >
+                  {{ $t('admin.systemSettings.pruneExecute') }}
+                </v-btn>
+              </div>
+            </v-card-text>
+          </v-card>
+        </div>
+      </v-tabs-window-item>
+
+      <v-tabs-window-item id="panel-integrations" value="integrations" role="tabpanel" aria-labelledby="sys-integrations">
+        <div class="sys-grid">
+          <McpServerCard :active="active && section === 'integrations'" />
+          <CimEmsServiceCard :active="active && section === 'integrations'" />
+        </div>
+      </v-tabs-window-item>
+    </v-tabs-window>
 
     <!-- confirm a restart -->
     <v-dialog :model-value="!!confirmAction" max-width="460" @update:model-value="(v) => !v && (confirmAction = null)">
@@ -323,8 +353,7 @@
 
   const { t } = useI18n()
   defineProps({ active: { type: Boolean, default: true } })
-  const mcpRef = ref(null)
-  const cimRef = ref(null)
+  const section = ref('services')
 
   const snackbar = ref({ show: false, text: '', color: undefined })
   function notify(text, color) {
@@ -452,8 +481,6 @@
   function refresh() {
     fetchSystemSettings()
     fetchCounts()
-    mcpRef.value?.refresh?.()
-    cimRef.value?.refresh?.()
   }
   onMounted(refresh)
   defineExpose({ refresh })
@@ -681,6 +708,13 @@
 </script>
 
 <style scoped>
+  .sys-tabs {
+    border-bottom: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
+  }
+  .sys-tabs :deep(.v-tab) {
+    text-transform: none;
+    letter-spacing: normal;
+  }
   .sys-grid {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 440px), 1fr));
@@ -693,6 +727,7 @@
   .sys-danger {
     border-color: rgba(var(--v-theme-error), 0.45);
   }
+  .sys-card .v-card-title,
   .sys-wrap {
     white-space: normal;
   }
@@ -707,6 +742,13 @@
   .sys-row .v-btn {
     margin-top: 2px;
   }
+  .sys-setting > div:first-child {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .sys-setting > .v-switch {
+    flex: 0 0 auto;
+  }
   .sys-setting {
     display: flex;
     align-items: center;
@@ -718,6 +760,7 @@
     position: relative;
     display: flex;
     align-items: center;
+    overflow-wrap: anywhere;
     gap: 14px;
     padding: 18px 16px;
     border: 2px dashed rgba(var(--v-border-color), 0.35);

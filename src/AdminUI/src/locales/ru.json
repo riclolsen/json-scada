@@ -1091,6 +1091,9 @@
       }
     },
     "systemSettings": {
+      "servicesTab": "Службы",
+      "dataTab": "Проект и данные",
+      "integrationsTab": "MCP и CIM-EMS",
       "title": "Системные настройки / Проект",
       "siteName": "Название сайта",
       "defaultLanguage": "Язык по умолчанию",
