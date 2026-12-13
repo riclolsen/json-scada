@@ -138,6 +138,20 @@ Inkscape+SAGE:
 
 -------------------------------------------------------------------
 
+Notes for version 0.76:
+
+* LDAP and Active Directory sign-in can now be configured in the AdminUI (Admin > System > LDAP / AD), with group to role mapping and a connection test that saves nothing. Saved settings override the environment variables and configuration file, and apply at the next directory sign-in without a restart. A bind password entered there is stored in MongoDB in recoverable form: restrict access to the database and its backups.
+* The web-based SVG Editor has a redesigned workspace consistent with the AdminUI, a searchable SCADA binding inspector and tag widgets.
+* The SVG Editor now preserves Inkscape layer hierarchy, names, locks and paint order when displays are opened and saved.
+* The SVG Editor can save large displays, up to 100 MiB, without truncating fields.
+* The Display Viewer, Events Viewer, Alarms Viewer and Tabular Viewer start and refresh faster.
+* The controls of the AdminUI viewers and pages adjust to the available width, with a compact mode selector and a More menu on narrow screens.
+* Admin > System is now organized in tabs: Services, Project and data, MCP and CIM-EMS, and LDAP / AD.
+* New example display for arrays, strings and structured OPC UA values (conf-templates/opcua2_complex_data.svg). The "!JSON" tag references and the "$J()" script function for structured values are now documented.
+* Retuned the initial Kp and Ti values of the IEC 61131-3 level control example.
+
+-------------------------------------------------------------------
+
 Notes for version 0.75:
 
 !!! BREAKING CHANGE - IEC 61850 CLIENT CONNECTION CONFIGURATION !!!
