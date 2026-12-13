@@ -183,6 +183,7 @@ export class SageEngine {
   // Evaluate a screen expression and return its value (for !EVAL). Returns
   // undefined on error. `el` is exposed as `thisobj`.
   evalValue(expr, el) {
+    if (this.editorPreview) return undefined
     try {
       const { names, args } = this.scriptScope(el)
       // eslint-disable-next-line no-new-func
@@ -194,6 +195,7 @@ export class SageEngine {
 
   // Run a screen script snippet (statements) with the compat API in scope.
   runScript(src, el) {
+    if (this.editorPreview) return
     try {
       const { names, args } = this.scriptScope(el)
       // eslint-disable-next-line no-new-func
@@ -375,14 +377,31 @@ export class SageEngine {
     this.pass = 0
     this.valueByKey.clear()
     this.keyByTag.clear()
-    const resp = await fetch(svgUrl)
-    const text = await resp.text()
-    if (stale()) return
+    this.editorPreview = !!opts.previewSvg
+    let text
+    if (!this.editorPreview) {
+      const resp = await fetch(svgUrl)
+      if (stale()) return
+      text = await resp.text()
+      if (stale()) return
+    }
     // Measure the viewport before insertion to avoid laying out the whole
     // authored SVG only to invalidate it immediately with the fitted viewBox.
     const width = this.container.clientWidth
     const height = this.container.clientHeight
-    this.container.innerHTML = text
+    if (this.editorPreview) {
+      // Import a detached copy. Keep preview passive even for authored events.
+      const svg = document.importNode(opts.previewSvg, true)
+      svg.querySelectorAll('script,foreignObject,animate,animateMotion,animateTransform,set').forEach(el => el.remove())
+      for (const el of [svg, ...svg.querySelectorAll('*')]) {
+        for (const attr of [...el.attributes]) {
+          if (/^on/i.test(attr.localName)) el.removeAttributeNode(attr)
+        }
+      }
+      this.container.replaceChildren(svg)
+    } else {
+      this.container.innerHTML = text
+    }
     this.svgEl = this.container.querySelector('svg')
     if (!this.svgEl) throw new Error('No <svg> root in ' + svgUrl)
 
@@ -397,7 +416,7 @@ export class SageEngine {
     // scoped to this engine's SVG.
     window.ShowHideTranslate = (idorobj, xd, yd) => this.showHideTranslate(idorobj, xd, yd)
 
-    await this.runEmbeddedScripts()
+    if (!this.editorPreview) await this.runEmbeddedScripts()
     if (stale()) return
     this.parse()
     await this.refresh()
@@ -487,7 +506,7 @@ export class SageEngine {
     // Fit to width for readability (matches the legacy viewer): make the viewBox
     // aspect match the container so content fills the width; taller content is
     // pannable downward. Falls back to the authored box if the container is unsized.
-    if (width > 0 && height > 0) {
+    if (!this.editorPreview && width > 0 && height > 0) {
       h = w * (height / width)
     }
     this.fitZoom = { x, y, w, h }
@@ -593,6 +612,11 @@ export class SageEngine {
     for (const tagObj of vec) {
       tagObj.parent = el
       if (tagObj.tag !== undefined) tagObj.tag = this.resolveCloneTag(el, tagObj.tag)
+      if (this.editorPreview) {
+        const chart = tagObj.attr === 'set' && ['#arc', '#radar'].includes(tagObj.tag)
+        const plot = tagObj.attr === 'open' && Number(tagObj.istag) === 1
+        if (!chart && !plot && !['get', 'color', 'bar', 'opac', 'rotate', 'slider', 'text'].includes(tagObj.attr)) continue
+      }
       switch (tagObj.attr) {
         case 'get':
           this.parseGet(el, tagObj)
@@ -696,6 +720,7 @@ export class SageEngine {
       entry.cattrib = ''
       entry.cattribval = ''
       const param = entry.param || ''
+      if (this.editorPreview && /^(attrib|script):/.test(param)) return
       if (param.indexOf('attrib: ') === 0) {
         const arr = param.substr(8).split('=')
         if (arr.length > 1) {
@@ -1375,7 +1400,7 @@ export class SageEngine {
       const full = this.pass === 0
       const [points, beep] = await Promise.all([
         opc.readPoints(keys, full, this.cfg, this.jsonKeys),
-        opc.readPoints([opc.BEEP_POINTKEY], true, this.cfg),
+        this.editorPreview ? [] : opc.readPoints([opc.BEEP_POINTKEY], true, this.cfg),
       ])
       if (stale()) return
       if (keys.length > 0) {
@@ -1395,7 +1420,7 @@ export class SageEngine {
       this.updateAnnotations()
       this.refreshAlarmBox() // fire-and-forget; current alarms for the #set_filter group1
       this.pass++
-      this.onStatus('')
+      this.onStatus(this.editorPreview && keys.length && !points.length ? 'No point data received' : '')
     } catch (e) {
       if (!stale()) this.onStatus('Server error')
     }
