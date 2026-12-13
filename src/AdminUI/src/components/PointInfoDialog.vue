@@ -229,15 +229,21 @@ let cooldownTimer = null
 // Load the point whenever the dialog opens with a key
 watch(
   () => [props.modelValue, props.pointKey],
-  ([isOpen, key]) => {
-    if (isOpen && key) loadPoint(key)
-    if (!isOpen) clearInterval(infoTimer)
-  }
+  ([isOpen, key], _, onCleanup) => {
+    if (!isOpen || !key) return
+    let stale = false
+    onCleanup(() => {
+      stale = true
+      clearInterval(infoTimer)
+    })
+    loadPoint(key, () => stale)
+  },
+  { immediate: true }
 )
 
-async function loadPoint(pointKey) {
+async function loadPoint(pointKey, stale) {
   const pts = await opc.readPoints([pointKey], true, cfg())
-  if (pts.length === 0) return
+  if (stale() || pts.length === 0) return
   const p = pts[0]
   info.point = p
   info.isAnalog = (p.flags & Flags.ANALOG) !== 0
@@ -256,7 +262,7 @@ async function loadPoint(pointKey) {
   infoTimer = setInterval(async () => {
     if (!props.modelValue || !info.point) return
     const upd = await opc.readPoints([info.point.key], true, cfg())
-    if (upd.length) {
+    if (!stale() && upd.length) {
       info.point.valueStr = upd[0].valueStr
       info.point.alarmRange = upd[0].alarmRange
       info.qualityText = decodeQuality(upd[0].flags, qmsg())

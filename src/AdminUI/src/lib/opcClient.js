@@ -601,11 +601,26 @@ export async function writeProperties({ pointKey, props }) {
 
 // --- SOE history feed (events viewer) ----------------------------------------
 
+// Reuse formatters across the whole result. Preserve the Date methods' special
+// defaults and fallback behavior for custom site options and invalid locales.
+function soeFormatter(locale, options, time) {
+  if (!options || !Object.keys(options).length) {
+    try {
+      const fields = time ? { hour: 'numeric', minute: 'numeric', second: 'numeric' } : {}
+      const formatter = new Intl.DateTimeFormat(locale || undefined, fields)
+      return (date) => isNaN(date.getTime()) ? '' : formatter.format(date)
+    } catch {
+      // Use the same locale fallback as other viewer timestamps.
+    }
+  }
+  const format = time ? formatTime : formatDate
+  return (date) => format(date, locale, options)
+}
+
 // Normalize one HistoryReadResponse node into an event row.
-function normalizeSoeRow(node, cfg, useSourceTime, firstDate) {
+function normalizeSoeRow(node, date, useSourceTime, firstDate, dateText, timeText) {
   const prop = node._Properties || {}
   const hd = node.HistoryData[0]
-  const date = new Date(useSourceTime ? hd.SourceTimestamp : hd.ServerTimestamp)
   const acked = !(hd.Acknowledge === 0 || hd.Acknowledge === false)
   const failed = hd.Value.Quality !== OpcStatusCodes.Good
   const badTime = useSourceTime && hd.SourceTimestampOk !== true
@@ -620,8 +635,8 @@ function normalizeSoeRow(node, cfg, useSourceTime, firstDate) {
 
   return {
     rowId: prop.event_id ?? `${prop.pointKey}-${date.getTime()}`,
-    dateStr: formatDate(date, cfg.EventsViewer_LocaleDate, cfg.EventsViewer_LocaleDateOptions),
-    timeStr: formatTime(date, cfg.EventsViewer_LocaleTime, cfg.EventsViewer_LocaleTimeOptions),
+    dateStr: dateText(date),
+    timeStr: timeText(date),
     ms: utcMillis(date),
     pointKey: prop.pointKey,
     tag: node.NodeId.Id,
@@ -705,13 +720,15 @@ export async function readSoe(
   if (typeof data.Body.Results !== 'object' || data.Body.Results.length === 0) return []
 
   const rows = []
+  const dateText = soeFormatter(cfg.EventsViewer_LocaleDate, cfg.EventsViewer_LocaleDateOptions, false)
+  const timeText = soeFormatter(cfg.EventsViewer_LocaleTime, cfg.EventsViewer_LocaleTimeOptions, true)
   let firstDate = null
   data.Body.Results.forEach((node) => {
     if (!node.HistoryData || !node.HistoryData[0]) return
     const hd = node.HistoryData[0]
     const date = new Date(useSourceTime ? hd.SourceTimestamp : hd.ServerTimestamp)
     if (firstDate === null) firstDate = date
-    rows.push(normalizeSoeRow(node, cfg, useSourceTime, firstDate))
+    rows.push(normalizeSoeRow(node, date, useSourceTime, firstDate, dateText, timeText))
   })
   return rows
 }

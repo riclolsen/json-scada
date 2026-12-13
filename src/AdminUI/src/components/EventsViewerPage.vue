@@ -76,36 +76,27 @@
       :no-data-text="failed ? $t('eventsViewer.serverFail') : $t('eventsViewer.noData')" density="compact" fixed-header
       :height="'100%'" :item-height="rowHeight" item-value="rowId" class="events-grid"
       :style="{ '--row-height': rowHeight + 'px' }" :row-props="rowProps" @click:row="onRowClick">
-      <template #[`item.qualifier`]="{ item }">
-        <span class="qualif" :style="qualifPillStyle(item)">{{ item.qualifier }}</span>
+      <!-- Native cells follow headers order. Keep itemRef for virtual row measurement. -->
+      <template #item="{ item, itemRef, props: row }">
+        <tr :ref="itemRef" class="v-data-table__tr v-data-table__tr--clickable"
+          :style="row.style" @click="row.onClick">
+          <td>{{ item.dateStr }}</td>
+          <td>{{ item.timeStr }}</td>
+          <td v-if="gpsTime">{{ item.ms }}</td>
+          <template v-if="showKeyCols">
+            <td>{{ item.pointKey }}</td>
+            <td>{{ item.tag }}</td>
+          </template>
+          <td><span class="station d-inline-block text-truncate" :style="{ color: colorOfStation(item.station) }">{{ item.station }}</span></td>
+          <td>{{ item.descr }}</td>
+          <td><span class="event-text d-inline-block text-truncate">{{ item.event }}</span></td>
+          <td><span class="qualif" :style="qualifPillStyle(item)">{{ item.qualifier }}</span></td>
+        </tr>
       </template>
-      <template #[`item.station`]="{ item }">
-        <span class="d-inline-block text-truncate"
-          :style="{ maxWidth: '100px', color: colorOfStation(item.station) }">{{ item.station }}</span>
-      </template>
-      <template #[`item.location`]="{ item }">
-        <span class="d-inline-block text-truncate"
-          :style="{ maxWidth: '100px'}">
-          {{ item.location }}
-        </span>
-      </template>
-      <template #[`item.description`]="{ item }">
-        <span class="d-inline-block text-truncate"
-          :style="{ maxWidth: '800px'}">
-          {{ item.description }}
-        </span>
-      </template>
-      <template #[`item.event`]="{ item }">
-        <span class="d-inline-block text-truncate"
-          :style="{ maxWidth: '300px'}">
-          {{ item.event }}
-        </span>
-      </template>
-
     </v-data-table-virtual>
 
     <!-- Point Info + Command dialogs (shared component) -->
-    <PointInfoDialog v-model="infoOpen" :point-key="infoKey" />
+    <PointInfoDialog v-if="infoOpen" v-model="infoOpen" :point-key="infoKey" />
 
     <!-- Beep sounds -->
     <audio ref="criticalSound" src="/sounds/critical.wav"></audio>
@@ -115,14 +106,13 @@
 
 <script setup>
 import ViewerToolbar from './ViewerToolbar.vue'
-import { ref, reactive, computed, onMounted, onUnmounted, watch } from 'vue'
+import { ref, shallowRef, defineAsyncComponent, reactive, computed, onMounted, onUnmounted, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import { useTheme } from 'vuetify'
 import { loadViewersConfig, getViewersConfig } from '../lib/viewersConfig'
 import * as opc from '../lib/opcClient'
 import { onAccessDenied } from '../lib/opcClient'
-import PointInfoDialog from './PointInfoDialog.vue'
 import { OpcAcknowledge, BEEP_POINTKEY, CNTUPDATES_POINTKEY } from '../lib/opcCodes'
 import {
   userHasRight,
@@ -133,6 +123,8 @@ import {
   copyRowsToClipboard,
   getUserGroup1List,
 } from '../lib/viewerHelpers'
+
+const PointInfoDialog = defineAsyncComponent(() => import('./PointInfoDialog.vue'))
 
 const props = defineProps({
   mode: { type: Number, default: 0 },
@@ -145,8 +137,8 @@ const vuetifyTheme = useTheme()
 
 // --- state -------------------------------------------------------------------
 const cfg = ref(getViewersConfig())
-const rows = ref([])
-const group1List = ref([])
+const rows = shallowRef([])
+const group1List = shallowRef([])
 const stationChecked = reactive({})
 const modes = computed(() => ['normal', 'aggregated', 'panic', 'frozen', 'historical'].map((key, index) => ({
   title: t('eventsViewer.modes.' + key),
@@ -214,21 +206,28 @@ const filterText = computed(() => {
   return ' — ' + checked.slice(0, 4).join(' ') + (checked.length > 4 ? ' ...' : '')
 })
 
-// --- visible rows: apply station filter + compute time-gap border ------------
-const visibleRows = computed(() => {
-  const checkedStations = group1List.value.filter((s) => stationChecked[s])
-  const allChecked = checkedStations.length === group1List.value.length
-  let prevDiff = 0
-  return rows.value
-    .filter((r) => mode.value === 4 || allChecked || stationChecked[r.station])
-    .map((r) => {
-      let gap = (r.timeDiffSec - prevDiff) / 60
-      prevDiff = r.timeDiffSec
-      if (gap > 30) gap = 30
-      if (gap < 1) gap = 0
-      return { ...r, gapPx: Math.round(gap) }
-    })
-})
+// Keep the snapshot intact when all stations are visible. Only rendered rows
+// need a gap border, based on the preceding row in the filtered result.
+const visibleRows = computed(() =>
+  mode.value === 4 || !hasStationFilter.value
+    ? rows.value
+    : rows.value.filter((r) => stationChecked[r.station])
+)
+
+// An unchanged poll must still update server health and process notifications,
+// but avoid rebuilding the virtual table. IDs alone miss acknowledgements,
+// aggregate counts and edits to point descriptions.
+function setRows(data) {
+  const old = rows.value
+  if (data.length === old.length && data.every((r, i) => {
+    const prev = old[i]
+    return r.rowId === prev.rowId && r.eventId === prev.eventId && r.pointKey === prev.pointKey && r.tag === prev.tag &&
+      r.station === prev.station && r.descr === prev.descr && r.event === prev.event &&
+      r.qualifier === prev.qualifier && r.date.getTime() === prev.date.getTime() &&
+      r.dateStr === prev.dateStr && r.timeStr === prev.timeStr
+  })) return
+  rows.value = data
+}
 
 // --- styling -----------------------------------------------------------------
 const isDark = computed(() => vuetifyTheme.global.current.value.dark)
@@ -295,7 +294,7 @@ function colorOfStation(station) {
   return isDark.value ? lightenColor(color) : color
 }
 
-function rowProps({ item }) {
+function rowProps({ item, index }) {
   const q = item.qualifier
   const pri = parseInt(q.charAt(0))
   const acked = q.indexOf('L') === -1
@@ -314,8 +313,10 @@ function rowProps({ item }) {
   if (q.indexOf('F') !== -1) color = failTxtColor.value
   if (pri === 0) fontWeight = 'bold'
   const style = { color, fontWeight, cursor: 'pointer' }
-  if (item.gapPx > 0)
-    style.borderTop = item.gapPx + 'px solid ' + cfg.value.EventsViewer_GridColor
+  const prevDiff = visibleRows.value[index - 1]?.timeDiffSec ?? 0
+  const gap = (item.timeDiffSec - prevDiff) / 60
+  if (gap >= 1)
+    style.borderTop = Math.min(30, Math.round(gap)) + 'px solid ' + cfg.value.EventsViewer_GridColor
   return { style }
 }
 
@@ -324,11 +325,7 @@ function qualifPillStyle(item) {
   const bgColor = colorOfPriority(pri)
   return {
     backgroundColor: bgColor,
-    borderRadius: '10px',
     color: getPillTextColor(bgColor),
-    fontWeight: 'bold',
-    textAlign: 'center',
-    padding: '0 6px',
     opacity: item.qualifier.indexOf('L') !== -1 ? 1 : 0.55,
   }
 }
@@ -348,37 +345,44 @@ function modeToAggregate(m) {
   return 0
 }
 
+let querySeq = 0
+let polling = false
+let refreshPending = false
 async function pollTick() {
-  if (disposed) return
-  if (mode.value !== 3 && mode.value !== 4) {
-    fanState.value = '.'
-    try {
-      const data = await opc.readSoe(
-        {
-          group1Filter: activeStationFilter(),
-          useSourceTime: gpsTime.value === 1,
-          aggregate: modeToAggregate(mode.value),
-          limit: cfg.value.EventsViewer_MaxRealtimeEvents,
-          panicPriorityLimit: cfg.value.EventsViewer_PanicModePriorityLimit,
-        },
-        cfg.value
-      )
-      rows.value = data
-      lastSuccess = Date.now()
-      failed.value = false
-      if (cfg.value.EventsViewer_Notific) processNotifications(data)
-      fanState.value = '.'
-    } catch (e) {
-      fanState.value = 'E'
-    }
+  if (disposed || mode.value >= 3) return
+  const seq = ++querySeq
+  polling = true
+  refreshPending = false
+  fanState.value = '.'
+  try {
+    const data = await opc.readSoe(
+      {
+        group1Filter: activeStationFilter(),
+        useSourceTime: gpsTime.value === 1,
+        aggregate: modeToAggregate(mode.value),
+        limit: cfg.value.EventsViewer_MaxRealtimeEvents,
+        panicPriorityLimit: cfg.value.EventsViewer_PanicModePriorityLimit,
+      },
+      cfg.value
+    )
+    if (disposed || seq !== querySeq) return
+    setRows(data)
+    lastSuccess = Date.now()
+    failed.value = false
+    if (cfg.value.EventsViewer_Notific) processNotifications(data)
+  } catch (e) {
+    if (disposed || seq !== querySeq) return
+    fanState.value = 'E'
+  } finally {
+    if (seq === querySeq) polling = false
   }
-  if (Date.now() - lastSuccess > 30000 && mode.value !== 3 && mode.value !== 4) {
+  if (Date.now() - lastSuccess > 30000) {
     rows.value = []
     failed.value = true
   }
   if (disposed) return
   clearTimeout(pollTimer) // a status change, ack or mode change meanwhile scheduled one
-  pollTimer = setTimeout(pollTick, cfg.value.EventsViewer_RefreshTime * 1000)
+  pollTimer = setTimeout(pollTick, refreshPending ? 100 : cfg.value.EventsViewer_RefreshTime * 1000)
 }
 
 function activeStationFilter() {
@@ -407,8 +411,12 @@ async function statusTick() {
     if (cnt) {
       const v = cnt.valueRaw
       if (lastCntUpdates !== -1 && v !== lastCntUpdates && mode.value < 3) {
-        clearTimeout(pollTimer)
-        pollTimer = setTimeout(pollTick, 100)
+        // Coalesce counter changes during a slow read without losing the update.
+        if (polling) refreshPending = true
+        else {
+          clearTimeout(pollTimer)
+          pollTimer = setTimeout(pollTick, 100)
+        }
       }
       lastCntUpdates = v
     }
@@ -434,6 +442,7 @@ watch(histFilter, () => {
 })
 
 async function histSearch() {
+  const seq = ++querySeq
   const filter = histFilter.value.trim() !== '' ? [histFilter.value.trim()] : []
   const startTime = histTime.value
   const [hours, minutes, seconds] = [0, 1, 2].map((i) => Number(startTime.split(':')[i]) || 0)
@@ -462,7 +471,8 @@ async function histSearch() {
       },
       cfg.value
     )
-    rows.value = data
+    if (disposed || seq !== querySeq) return
+    setRows(data)
     // continue-from-last paging seed
     if (data.length >= cfg.value.EventsViewer_MaxHistoricalEvents && data.length > 1) {
       const base = histSeed && histSeed.time === startTime ? histSeed.base : startTime
@@ -471,7 +481,7 @@ async function histSearch() {
     }
     fanState.value = '.'
   } catch (e) {
-    fanState.value = 'E'
+    if (!disposed && seq === querySeq) fanState.value = 'E'
   }
 }
 
@@ -493,7 +503,9 @@ function onRowClick(event, { item }) {
       eventId: item.eventId,
       action: opc.eventAction(0, aggregate, item.tag),
     })
-    item.qualifier = item.qualifier.replace('L', '')
+    rows.value = rows.value.map((r) =>
+      r === item ? { ...r, qualifier: r.qualifier.replace('L', ''), acked: true } : r
+    )
   } else {
     opc.writeEventAck({
       pointId: item.tag,
@@ -609,8 +621,10 @@ watch([mode, histFilter, showKeyCols, () => ({ ...stationChecked })], savePrefs,
 
 // --- toolbar helpers ---------------------------------------------------------
 function onModeChange() {
-  if (mode.value !== 3 && mode.value !== 4) {
-    clearTimeout(pollTimer)
+  querySeq++
+  polling = false
+  clearTimeout(pollTimer)
+  if (mode.value < 3) {
     pollTimer = setTimeout(pollTick, 100)
   }
   if (mode.value === 4) {
@@ -622,6 +636,8 @@ function onModeChange() {
   setBeforeUnload(mode.value !== 4)
 }
 function toggleGpsTime() {
+  querySeq++
+  polling = false
   gpsTime.value = gpsTime.value ? 0 : 1
   setUserSetting('gpstime', gpsTime.value)
   if (mode.value !== 3 && mode.value !== 4) {
@@ -677,8 +693,9 @@ function setBeforeUnload(on) {
 // --- lifecycle ---------------------------------------------------------------
 onMounted(async () => {
   onAccessDenied(() => router.push('/login'))
-  cfg.value = await loadViewersConfig()
+  const [config, stations] = await Promise.all([loadViewersConfig(), opc.getGroup1List()])
   if (disposed) return
+  cfg.value = config
 
   // GPS/local initialization per config
   const tg = cfg.value.EventsViewer_TimeGPSorLocal
@@ -697,8 +714,7 @@ onMounted(async () => {
     if (!isNaN(fs) && fs >= 10 && fs <= 30) fontScale.value = fs
   }
 
-  group1List.value = (await opc.getGroup1List()).filter((s) => s !== '')
-  if (disposed) return
+  group1List.value = stations.filter((s) => s !== '')
   group1List.value.forEach((s) => (stationChecked[s] = true))
 
   // stored settings; a mode in the URL or route props wins. Frozen (3) comes
@@ -725,6 +741,11 @@ onMounted(async () => {
     Notification.requestPermission()
   pollTick()
   statusTick()
+})
+
+watch(alarmBeep, (active) => {
+  clearInterval(beepTimer)
+  if (!active || disposed) return
   beepTimer = setInterval(() => {
     if (alarmBeep.value) {
       const el = alarmBeepType.value === 2 ? criticalSound.value : nonCriticalSound.value
@@ -792,7 +813,19 @@ onUnmounted(() => {
   font-weight: bold;
 }
 
+.station {
+  max-width: 100px;
+}
+
+.event-text {
+  max-width: 300px;
+}
+
 .qualif {
   font-size: smaller;
+  font-weight: bold;
+  border-radius: 10px;
+  text-align: center;
+  padding: 0 6px;
 }
 </style>
