@@ -34,13 +34,13 @@
     },
     {
       "variable": "Kp",
-      "init": 6,
+      "init": 35,
       "retain": true,
       "operatorWritable": true
     },
     {
       "variable": "Ti",
-      "init": 45,
+      "init": 15,
       "retain": true,
       "operatorWritable": true
     },
