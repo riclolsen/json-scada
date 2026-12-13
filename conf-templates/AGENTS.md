@@ -21,6 +21,7 @@ Template configuration files for all JSON-SCADA services: Nginx web server, Mong
 - `swarm-postgres.yml` — separate historian stack for the three-node Docker Swarm. Keep each Patroni and etcd member pinned to its host and persistent volume. The HMI and loaders use the HAProxy service alias `pg-primary` on `scada-net`.
 - `swarm-patroni.yml` and `swarm-postgres-haproxy.cfg` — synchronous TimescaleDB replication and primary-only SQL routing. Mount site credentials as Swarm secrets. Deployment and failover checks are in the [Swarm guide](../docs/docker_image.md#three-node-redundant-docker-swarm).
 - `screen_list.js` — SVG screen definitions
+- `scada_lib_*.svg` — copy the nine animated symbol sheets from `svg/` without changes.
 - `scada_anim_*.svg` — copy the six Animation Lab displays from `svg/` without changes.
 - `config_viewers.js` — viewer configuration
 - `customized_module.js` — custom module configuration

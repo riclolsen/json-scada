@@ -1,0 +1,258 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" width="1440" height="940" viewBox="0 0 1440 940" font-family="DejaVu Sans, sans-serif" stroke-linecap="round" stroke-linejoin="round">
+<title>Electric power • SCADA symbol library</title>
+<rect x="0" y="0" width="1440" height="940" rx="0" fill="#edf3f6" stroke="none" stroke-width="3" />
+<rect x="0" y="0" width="1440" height="158" rx="0" fill="#203b50" stroke="none" stroke-width="3" />
+<text x="38" y="31" fill="#8be2d3" stroke="none" font-size="14" font-weight="700" text-anchor="start"><tspan>SCADA   /   SYMBOL LIBRARY                                     02   OF   09</tspan></text>
+<text x="36" y="79" fill="#ffffff" stroke="none" font-size="37" font-weight="700" text-anchor="start"><tspan>Electric power</tspan></text>
+<text x="1398" y="36" fill="#8be2d3" stroke="none" font-size="14" font-weight="700" text-anchor="end"><tspan>DEMO INPUTS    /    LEVEL CONTROL</tspan></text>
+<text x="1398" y="74" fill="#ffffff" stroke="none" font-size="18" font-weight="500" text-anchor="end"><tspan>Copy the artwork group. Change the tag after %n= in its map.</tspan></text>
+<g inkscape:label="{&quot;attr&quot;:&quot;open&quot;,&quot;istag&quot;:0,&quot;src&quot;:&quot;scada_lib_pid&quot;,&quot;type&quot;:&quot;_self&quot;,&quot;x&quot;:0,&quot;y&quot;:0,&quot;width&quot;:900,&quot;height&quot;:600}">
+<rect x="36" y="100" width="144" height="41" rx="7" fill="#345268" stroke="none" stroke-width="3" />
+<text x="108" y="126" fill="#ffffff" stroke="none" font-size="16" font-weight="700" text-anchor="middle"><tspan>P&amp;ID</tspan></text>
+</g>
+<g>
+<rect x="189" y="100" width="144" height="41" rx="7" fill="#8be2d3" stroke="none" stroke-width="3" />
+<text x="261" y="126" fill="#203b50" stroke="none" font-size="16" font-weight="700" text-anchor="middle"><tspan>Electrical</tspan></text>
+</g>
+<g inkscape:label="{&quot;attr&quot;:&quot;open&quot;,&quot;istag&quot;:0,&quot;src&quot;:&quot;scada_lib_water&quot;,&quot;type&quot;:&quot;_self&quot;,&quot;x&quot;:0,&quot;y&quot;:0,&quot;width&quot;:900,&quot;height&quot;:600}">
+<rect x="342" y="100" width="144" height="41" rx="7" fill="#345268" stroke="none" stroke-width="3" />
+<text x="414" y="126" fill="#ffffff" stroke="none" font-size="16" font-weight="700" text-anchor="middle"><tspan>Water</tspan></text>
+</g>
+<g inkscape:label="{&quot;attr&quot;:&quot;open&quot;,&quot;istag&quot;:0,&quot;src&quot;:&quot;scada_lib_wind&quot;,&quot;type&quot;:&quot;_self&quot;,&quot;x&quot;:0,&quot;y&quot;:0,&quot;width&quot;:900,&quot;height&quot;:600}">
+<rect x="495" y="100" width="144" height="41" rx="7" fill="#345268" stroke="none" stroke-width="3" />
+<text x="567" y="126" fill="#ffffff" stroke="none" font-size="16" font-weight="700" text-anchor="middle"><tspan>Wind</tspan></text>
+</g>
+<g inkscape:label="{&quot;attr&quot;:&quot;open&quot;,&quot;istag&quot;:0,&quot;src&quot;:&quot;scada_lib_solar&quot;,&quot;type&quot;:&quot;_self&quot;,&quot;x&quot;:0,&quot;y&quot;:0,&quot;width&quot;:900,&quot;height&quot;:600}">
+<rect x="648" y="100" width="144" height="41" rx="7" fill="#345268" stroke="none" stroke-width="3" />
+<text x="720" y="126" fill="#ffffff" stroke="none" font-size="16" font-weight="700" text-anchor="middle"><tspan>Solar</tspan></text>
+</g>
+<g inkscape:label="{&quot;attr&quot;:&quot;open&quot;,&quot;istag&quot;:0,&quot;src&quot;:&quot;scada_lib_oil_gas&quot;,&quot;type&quot;:&quot;_self&quot;,&quot;x&quot;:0,&quot;y&quot;:0,&quot;width&quot;:900,&quot;height&quot;:600}">
+<rect x="801" y="100" width="144" height="41" rx="7" fill="#345268" stroke="none" stroke-width="3" />
+<text x="873" y="126" fill="#ffffff" stroke="none" font-size="16" font-weight="700" text-anchor="middle"><tspan>Oil &amp; gas</tspan></text>
+</g>
+<g inkscape:label="{&quot;attr&quot;:&quot;open&quot;,&quot;istag&quot;:0,&quot;src&quot;:&quot;scada_lib_industry&quot;,&quot;type&quot;:&quot;_self&quot;,&quot;x&quot;:0,&quot;y&quot;:0,&quot;width&quot;:900,&quot;height&quot;:600}">
+<rect x="954" y="100" width="144" height="41" rx="7" fill="#345268" stroke="none" stroke-width="3" />
+<text x="1026" y="126" fill="#ffffff" stroke="none" font-size="16" font-weight="700" text-anchor="middle"><tspan>Industry</tspan></text>
+</g>
+<g inkscape:label="{&quot;attr&quot;:&quot;open&quot;,&quot;istag&quot;:0,&quot;src&quot;:&quot;scada_lib_building&quot;,&quot;type&quot;:&quot;_self&quot;,&quot;x&quot;:0,&quot;y&quot;:0,&quot;width&quot;:900,&quot;height&quot;:600}">
+<rect x="1107" y="100" width="144" height="41" rx="7" fill="#345268" stroke="none" stroke-width="3" />
+<text x="1179" y="126" fill="#ffffff" stroke="none" font-size="16" font-weight="700" text-anchor="middle"><tspan>Building</tspan></text>
+</g>
+<g inkscape:label="{&quot;attr&quot;:&quot;open&quot;,&quot;istag&quot;:0,&quot;src&quot;:&quot;scada_lib_floor_plan&quot;,&quot;type&quot;:&quot;_self&quot;,&quot;x&quot;:0,&quot;y&quot;:0,&quot;width&quot;:900,&quot;height&quot;:600}">
+<rect x="1260" y="100" width="144" height="41" rx="7" fill="#345268" stroke="none" stroke-width="3" />
+<text x="1332" y="126" fill="#ffffff" stroke="none" font-size="16" font-weight="700" text-anchor="middle"><tspan>Floor plan</tspan></text>
+</g>
+<g id="card-electrical-circuit-breaker" transform="translate(36 180)">
+<rect x="0" y="0" width="330" height="205" rx="12" fill="#ffffff" stroke="none" stroke-width="3" />
+<text x="18" y="30" fill="#637e8f" stroke="none" font-size="14" font-weight="700" text-anchor="start"><tspan>01</tspan></text>
+<text x="165" y="31" fill="#203b50" stroke="none" font-size="19" font-weight="600" text-anchor="middle"><tspan>Circuit breaker</tspan></text>
+<g id="electrical-circuit-breaker" transform="translate(165 99)" font-family="DejaVu Sans, sans-serif" stroke-linecap="round" stroke-linejoin="round" inkscape:label="{&quot;attr&quot;:&quot;clone&quot;,&quot;map&quot;:[&quot;%n=P102.RUNNING&quot;]}">
+<title>Circuit breaker • Digital state</title>
+<path d="M-86 0H-31 M31 0H86" fill="none" stroke="#203b50" stroke-width="3" />
+<rect x="-31" y="-20" width="62" height="40" rx="0" fill="#b5c6cf" stroke="#203b50" stroke-width="3" inkscape:label="{&quot;attr&quot;:&quot;color&quot;,&quot;tag&quot;:&quot;%n&quot;,&quot;list&quot;:[{&quot;tag&quot;:&quot;%n&quot;,&quot;data&quot;:&quot;1&quot;,&quot;param&quot;:&quot;#b5c6cf|&quot;},{&quot;tag&quot;:&quot;%n&quot;,&quot;data&quot;:&quot;2&quot;,&quot;param&quot;:&quot;#008775|&quot;},{&quot;tag&quot;:&quot;%n&quot;,&quot;data&quot;:&quot;a&quot;,&quot;param&quot;:&quot;#e39422|&quot;},{&quot;tag&quot;:&quot;%n&quot;,&quot;data&quot;:&quot;f&quot;,&quot;param&quot;:&quot;#c14657|&quot;}]}" />
+<path d="M-11 -11L11 11 M11 -11L-11 11" fill="none" stroke="#203b50" stroke-width="3" />
+</g>
+<path d="M18 160H312" fill="none" stroke="#e0ebf0" stroke-width="1" />
+<text x="18" y="188" fill="#637e8f" stroke="none" font-size="14" font-weight="600" text-anchor="start"><tspan>P102.RUNNING</tspan></text>
+<g>
+<circle cx="249" cy="182" r="5" fill="#b5c6cf" stroke="none" stroke-width="0" inkscape:label="{&quot;attr&quot;:&quot;color&quot;,&quot;tag&quot;:&quot;P102.RUNNING&quot;,&quot;list&quot;:[{&quot;tag&quot;:&quot;P102.RUNNING&quot;,&quot;data&quot;:&quot;1&quot;,&quot;param&quot;:&quot;#b5c6cf|&quot;},{&quot;tag&quot;:&quot;P102.RUNNING&quot;,&quot;data&quot;:&quot;2&quot;,&quot;param&quot;:&quot;#008775|&quot;},{&quot;tag&quot;:&quot;P102.RUNNING&quot;,&quot;data&quot;:&quot;a&quot;,&quot;param&quot;:&quot;#e39422|&quot;},{&quot;tag&quot;:&quot;P102.RUNNING&quot;,&quot;data&quot;:&quot;f&quot;,&quot;param&quot;:&quot;#c14657|&quot;}]}" />
+<text x="311" y="188" fill="#203b50" stroke="none" font-size="14" font-weight="700" text-anchor="end" inkscape:label="{&quot;attr&quot;:&quot;text&quot;,&quot;tag&quot;:&quot;P102.RUNNING&quot;,&quot;map&quot;:[&quot;1=OFF&quot;,&quot;2=ON&quot;,&quot;a=ALM&quot;,&quot;f=BAD&quot;]}"><tspan>—</tspan></text>
+</g></g>
+<g id="card-electrical-disconnector" transform="translate(382 180)">
+<rect x="0" y="0" width="330" height="205" rx="12" fill="#ffffff" stroke="none" stroke-width="3" />
+<text x="18" y="30" fill="#637e8f" stroke="none" font-size="14" font-weight="700" text-anchor="start"><tspan>02</tspan></text>
+<text x="165" y="31" fill="#203b50" stroke="none" font-size="19" font-weight="600" text-anchor="middle"><tspan>Disconnector</tspan></text>
+<g id="electrical-disconnector" transform="translate(165 99)" font-family="DejaVu Sans, sans-serif" stroke-linecap="round" stroke-linejoin="round" inkscape:label="{&quot;attr&quot;:&quot;clone&quot;,&quot;map&quot;:[&quot;%n=P102.TRIP&quot;]}">
+<title>Disconnector • Digital state</title>
+<path d="M-86 0H-31 M31 0H86" fill="none" stroke="#203b50" stroke-width="3" />
+<path d="M-27 0 h54" fill="none" stroke="#203b50" stroke-width="4" inkscape:label="{&quot;attr&quot;:&quot;color&quot;,&quot;tag&quot;:&quot;%n&quot;,&quot;list&quot;:[{&quot;tag&quot;:&quot;%n&quot;,&quot;data&quot;:&quot;1&quot;,&quot;param&quot;:&quot;attrib: transform=rotate(-35 -27 0)&quot;},{&quot;tag&quot;:&quot;%n&quot;,&quot;data&quot;:&quot;2&quot;,&quot;param&quot;:&quot;attrib: transform=rotate(0)&quot;},{&quot;tag&quot;:&quot;%n&quot;,&quot;data&quot;:&quot;f&quot;,&quot;param&quot;:&quot;attrib: transform=rotate(-35 -27 0)&quot;}]}" transform="rotate(-35 -27 0)"/>
+<circle cx="-27" cy="0" r="5" fill="#b5c6cf" stroke="#203b50" stroke-width="3" inkscape:label="{&quot;attr&quot;:&quot;color&quot;,&quot;tag&quot;:&quot;%n&quot;,&quot;list&quot;:[{&quot;tag&quot;:&quot;%n&quot;,&quot;data&quot;:&quot;1&quot;,&quot;param&quot;:&quot;#b5c6cf|&quot;},{&quot;tag&quot;:&quot;%n&quot;,&quot;data&quot;:&quot;2&quot;,&quot;param&quot;:&quot;#008775|&quot;},{&quot;tag&quot;:&quot;%n&quot;,&quot;data&quot;:&quot;a&quot;,&quot;param&quot;:&quot;#e39422|&quot;},{&quot;tag&quot;:&quot;%n&quot;,&quot;data&quot;:&quot;f&quot;,&quot;param&quot;:&quot;#c14657|&quot;}]}" />
+<circle cx="27" cy="0" r="5" fill="#b5c6cf" stroke="#203b50" stroke-width="3" inkscape:label="{&quot;attr&quot;:&quot;color&quot;,&quot;tag&quot;:&quot;%n&quot;,&quot;list&quot;:[{&quot;tag&quot;:&quot;%n&quot;,&quot;data&quot;:&quot;1&quot;,&quot;param&quot;:&quot;#b5c6cf|&quot;},{&quot;tag&quot;:&quot;%n&quot;,&quot;data&quot;:&quot;2&quot;,&quot;param&quot;:&quot;#008775|&quot;},{&quot;tag&quot;:&quot;%n&quot;,&quot;data&quot;:&quot;a&quot;,&quot;param&quot;:&quot;#e39422|&quot;},{&quot;tag&quot;:&quot;%n&quot;,&quot;data&quot;:&quot;f&quot;,&quot;param&quot;:&quot;#c14657|&quot;}]}" />
+<circle cx="86" cy="-38" r="5" fill="#b5c6cf" stroke="none" stroke-width="0" inkscape:label="{&quot;attr&quot;:&quot;color&quot;,&quot;tag&quot;:&quot;%n&quot;,&quot;list&quot;:[{&quot;tag&quot;:&quot;%n&quot;,&quot;data&quot;:&quot;1&quot;,&quot;param&quot;:&quot;#b5c6cf|&quot;},{&quot;tag&quot;:&quot;%n&quot;,&quot;data&quot;:&quot;2&quot;,&quot;param&quot;:&quot;#008775|&quot;},{&quot;tag&quot;:&quot;%n&quot;,&quot;data&quot;:&quot;a&quot;,&quot;param&quot;:&quot;#e39422|&quot;},{&quot;tag&quot;:&quot;%n&quot;,&quot;data&quot;:&quot;f&quot;,&quot;param&quot;:&quot;#c14657|&quot;}]}" />
+</g>
+<path d="M18 160H312" fill="none" stroke="#e0ebf0" stroke-width="1" />
+<text x="18" y="188" fill="#637e8f" stroke="none" font-size="14" font-weight="600" text-anchor="start"><tspan>P102.TRIP</tspan></text>
+<g>
+<circle cx="249" cy="182" r="5" fill="#b5c6cf" stroke="none" stroke-width="0" inkscape:label="{&quot;attr&quot;:&quot;color&quot;,&quot;tag&quot;:&quot;P102.TRIP&quot;,&quot;list&quot;:[{&quot;tag&quot;:&quot;P102.TRIP&quot;,&quot;data&quot;:&quot;1&quot;,&quot;param&quot;:&quot;#b5c6cf|&quot;},{&quot;tag&quot;:&quot;P102.TRIP&quot;,&quot;data&quot;:&quot;2&quot;,&quot;param&quot;:&quot;#008775|&quot;},{&quot;tag&quot;:&quot;P102.TRIP&quot;,&quot;data&quot;:&quot;a&quot;,&quot;param&quot;:&quot;#e39422|&quot;},{&quot;tag&quot;:&quot;P102.TRIP&quot;,&quot;data&quot;:&quot;f&quot;,&quot;param&quot;:&quot;#c14657|&quot;}]}" />
+<text x="311" y="188" fill="#203b50" stroke="none" font-size="14" font-weight="700" text-anchor="end" inkscape:label="{&quot;attr&quot;:&quot;text&quot;,&quot;tag&quot;:&quot;P102.TRIP&quot;,&quot;map&quot;:[&quot;1=OFF&quot;,&quot;2=ON&quot;,&quot;a=ALM&quot;,&quot;f=BAD&quot;]}"><tspan>—</tspan></text>
+</g></g>
+<g id="card-electrical-earth-switch" transform="translate(728 180)">
+<rect x="0" y="0" width="330" height="205" rx="12" fill="#ffffff" stroke="none" stroke-width="3" />
+<text x="18" y="30" fill="#637e8f" stroke="none" font-size="14" font-weight="700" text-anchor="start"><tspan>03</tspan></text>
+<text x="165" y="31" fill="#203b50" stroke="none" font-size="19" font-weight="600" text-anchor="middle"><tspan>Earth switch</tspan></text>
+<g id="electrical-earth-switch" transform="translate(165 99)" font-family="DejaVu Sans, sans-serif" stroke-linecap="round" stroke-linejoin="round" inkscape:label="{&quot;attr&quot;:&quot;clone&quot;,&quot;map&quot;:[&quot;%n=P102.RUNNING&quot;]}">
+<title>Earth switch • Digital state</title>
+<path d="M-75 0H-27 M27 0H54V23 M34 23H74 M41 31H67 M48 39H60" fill="none" stroke="#203b50" stroke-width="3" />
+<path d="M-27 0 h54" fill="none" stroke="#203b50" stroke-width="4" inkscape:label="{&quot;attr&quot;:&quot;color&quot;,&quot;tag&quot;:&quot;%n&quot;,&quot;list&quot;:[{&quot;tag&quot;:&quot;%n&quot;,&quot;data&quot;:&quot;1&quot;,&quot;param&quot;:&quot;attrib: transform=rotate(-35 -27 0)&quot;},{&quot;tag&quot;:&quot;%n&quot;,&quot;data&quot;:&quot;2&quot;,&quot;param&quot;:&quot;attrib: transform=rotate(0)&quot;},{&quot;tag&quot;:&quot;%n&quot;,&quot;data&quot;:&quot;f&quot;,&quot;param&quot;:&quot;attrib: transform=rotate(-35 -27 0)&quot;}]}" transform="rotate(-35 -27 0)"/>
+<circle cx="-27" cy="0" r="5" fill="#b5c6cf" stroke="#203b50" stroke-width="3" inkscape:label="{&quot;attr&quot;:&quot;color&quot;,&quot;tag&quot;:&quot;%n&quot;,&quot;list&quot;:[{&quot;tag&quot;:&quot;%n&quot;,&quot;data&quot;:&quot;1&quot;,&quot;param&quot;:&quot;#b5c6cf|&quot;},{&quot;tag&quot;:&quot;%n&quot;,&quot;data&quot;:&quot;2&quot;,&quot;param&quot;:&quot;#008775|&quot;},{&quot;tag&quot;:&quot;%n&quot;,&quot;data&quot;:&quot;a&quot;,&quot;param&quot;:&quot;#e39422|&quot;},{&quot;tag&quot;:&quot;%n&quot;,&quot;data&quot;:&quot;f&quot;,&quot;param&quot;:&quot;#c14657|&quot;}]}" />
+<circle cx="27" cy="0" r="5" fill="#b5c6cf" stroke="#203b50" stroke-width="3" inkscape:label="{&quot;attr&quot;:&quot;color&quot;,&quot;tag&quot;:&quot;%n&quot;,&quot;list&quot;:[{&quot;tag&quot;:&quot;%n&quot;,&quot;data&quot;:&quot;1&quot;,&quot;param&quot;:&quot;#b5c6cf|&quot;},{&quot;tag&quot;:&quot;%n&quot;,&quot;data&quot;:&quot;2&quot;,&quot;param&quot;:&quot;#008775|&quot;},{&quot;tag&quot;:&quot;%n&quot;,&quot;data&quot;:&quot;a&quot;,&quot;param&quot;:&quot;#e39422|&quot;},{&quot;tag&quot;:&quot;%n&quot;,&quot;data&quot;:&quot;f&quot;,&quot;param&quot;:&quot;#c14657|&quot;}]}" />
+<circle cx="86" cy="-38" r="5" fill="#b5c6cf" stroke="none" stroke-width="0" inkscape:label="{&quot;attr&quot;:&quot;color&quot;,&quot;tag&quot;:&quot;%n&quot;,&quot;list&quot;:[{&quot;tag&quot;:&quot;%n&quot;,&quot;data&quot;:&quot;1&quot;,&quot;param&quot;:&quot;#b5c6cf|&quot;},{&quot;tag&quot;:&quot;%n&quot;,&quot;data&quot;:&quot;2&quot;,&quot;param&quot;:&quot;#008775|&quot;},{&quot;tag&quot;:&quot;%n&quot;,&quot;data&quot;:&quot;a&quot;,&quot;param&quot;:&quot;#e39422|&quot;},{&quot;tag&quot;:&quot;%n&quot;,&quot;data&quot;:&quot;f&quot;,&quot;param&quot;:&quot;#c14657|&quot;}]}" />
+</g>
+<path d="M18 160H312" fill="none" stroke="#e0ebf0" stroke-width="1" />
+<text x="18" y="188" fill="#637e8f" stroke="none" font-size="14" font-weight="600" text-anchor="start"><tspan>P102.RUNNING</tspan></text>
+<g>
+<circle cx="249" cy="182" r="5" fill="#b5c6cf" stroke="none" stroke-width="0" inkscape:label="{&quot;attr&quot;:&quot;color&quot;,&quot;tag&quot;:&quot;P102.RUNNING&quot;,&quot;list&quot;:[{&quot;tag&quot;:&quot;P102.RUNNING&quot;,&quot;data&quot;:&quot;1&quot;,&quot;param&quot;:&quot;#b5c6cf|&quot;},{&quot;tag&quot;:&quot;P102.RUNNING&quot;,&quot;data&quot;:&quot;2&quot;,&quot;param&quot;:&quot;#008775|&quot;},{&quot;tag&quot;:&quot;P102.RUNNING&quot;,&quot;data&quot;:&quot;a&quot;,&quot;param&quot;:&quot;#e39422|&quot;},{&quot;tag&quot;:&quot;P102.RUNNING&quot;,&quot;data&quot;:&quot;f&quot;,&quot;param&quot;:&quot;#c14657|&quot;}]}" />
+<text x="311" y="188" fill="#203b50" stroke="none" font-size="14" font-weight="700" text-anchor="end" inkscape:label="{&quot;attr&quot;:&quot;text&quot;,&quot;tag&quot;:&quot;P102.RUNNING&quot;,&quot;map&quot;:[&quot;1=OFF&quot;,&quot;2=ON&quot;,&quot;a=ALM&quot;,&quot;f=BAD&quot;]}"><tspan>—</tspan></text>
+</g></g>
+<g id="card-electrical-fuse" transform="translate(1074 180)">
+<rect x="0" y="0" width="330" height="205" rx="12" fill="#ffffff" stroke="none" stroke-width="3" />
+<text x="18" y="30" fill="#637e8f" stroke="none" font-size="14" font-weight="700" text-anchor="start"><tspan>04</tspan></text>
+<text x="165" y="31" fill="#203b50" stroke="none" font-size="19" font-weight="600" text-anchor="middle"><tspan>Fuse</tspan></text>
+<g id="electrical-fuse" transform="translate(165 99)" font-family="DejaVu Sans, sans-serif" stroke-linecap="round" stroke-linejoin="round" inkscape:label="{&quot;attr&quot;:&quot;clone&quot;,&quot;map&quot;:[&quot;%n=P102.RUNNING&quot;]}">
+<title>Fuse • Digital state</title>
+<path d="M-86 0H-31 M31 0H86" fill="none" stroke="#203b50" stroke-width="3" />
+<rect x="-35" y="-12" width="70" height="24" rx="0" fill="#b5c6cf" stroke="#203b50" stroke-width="3" inkscape:label="{&quot;attr&quot;:&quot;color&quot;,&quot;tag&quot;:&quot;%n&quot;,&quot;list&quot;:[{&quot;tag&quot;:&quot;%n&quot;,&quot;data&quot;:&quot;1&quot;,&quot;param&quot;:&quot;#b5c6cf|&quot;},{&quot;tag&quot;:&quot;%n&quot;,&quot;data&quot;:&quot;2&quot;,&quot;param&quot;:&quot;#008775|&quot;},{&quot;tag&quot;:&quot;%n&quot;,&quot;data&quot;:&quot;a&quot;,&quot;param&quot;:&quot;#e39422|&quot;},{&quot;tag&quot;:&quot;%n&quot;,&quot;data&quot;:&quot;f&quot;,&quot;param&quot;:&quot;#c14657|&quot;}]}" />
+<path d="M-34 0H34" fill="none" stroke="#203b50" stroke-width="3" />
+</g>
+<path d="M18 160H312" fill="none" stroke="#e0ebf0" stroke-width="1" />
+<text x="18" y="188" fill="#637e8f" stroke="none" font-size="14" font-weight="600" text-anchor="start"><tspan>P102.RUNNING</tspan></text>
+<g>
+<circle cx="249" cy="182" r="5" fill="#b5c6cf" stroke="none" stroke-width="0" inkscape:label="{&quot;attr&quot;:&quot;color&quot;,&quot;tag&quot;:&quot;P102.RUNNING&quot;,&quot;list&quot;:[{&quot;tag&quot;:&quot;P102.RUNNING&quot;,&quot;data&quot;:&quot;1&quot;,&quot;param&quot;:&quot;#b5c6cf|&quot;},{&quot;tag&quot;:&quot;P102.RUNNING&quot;,&quot;data&quot;:&quot;2&quot;,&quot;param&quot;:&quot;#008775|&quot;},{&quot;tag&quot;:&quot;P102.RUNNING&quot;,&quot;data&quot;:&quot;a&quot;,&quot;param&quot;:&quot;#e39422|&quot;},{&quot;tag&quot;:&quot;P102.RUNNING&quot;,&quot;data&quot;:&quot;f&quot;,&quot;param&quot;:&quot;#c14657|&quot;}]}" />
+<text x="311" y="188" fill="#203b50" stroke="none" font-size="14" font-weight="700" text-anchor="end" inkscape:label="{&quot;attr&quot;:&quot;text&quot;,&quot;tag&quot;:&quot;P102.RUNNING&quot;,&quot;map&quot;:[&quot;1=OFF&quot;,&quot;2=ON&quot;,&quot;a=ALM&quot;,&quot;f=BAD&quot;]}"><tspan>—</tspan></text>
+</g></g>
+<g id="card-electrical-power-transformer" transform="translate(36 401)">
+<rect x="0" y="0" width="330" height="205" rx="12" fill="#ffffff" stroke="none" stroke-width="3" />
+<text x="18" y="30" fill="#637e8f" stroke="none" font-size="14" font-weight="700" text-anchor="start"><tspan>05</tspan></text>
+<text x="165" y="31" fill="#203b50" stroke="none" font-size="19" font-weight="600" text-anchor="middle"><tspan>Power transformer</tspan></text>
+<g id="electrical-power-transformer" transform="translate(165 99)" font-family="DejaVu Sans, sans-serif" stroke-linecap="round" stroke-linejoin="round" inkscape:label="{&quot;attr&quot;:&quot;clone&quot;,&quot;map&quot;:[&quot;%n=P102.RUNNING&quot;]}">
+<title>Power transformer • Digital state</title>
+<path d="M-86 0H-31 M31 0H86" fill="none" stroke="#203b50" stroke-width="3" />
+<circle cx="-20" cy="0" r="29" fill="none" stroke="#b5c6cf" stroke-width="5" inkscape:label="{&quot;attr&quot;:&quot;color&quot;,&quot;tag&quot;:&quot;%n&quot;,&quot;list&quot;:[{&quot;tag&quot;:&quot;%n&quot;,&quot;data&quot;:&quot;1&quot;,&quot;param&quot;:&quot;|#b5c6cf&quot;},{&quot;tag&quot;:&quot;%n&quot;,&quot;data&quot;:&quot;2&quot;,&quot;param&quot;:&quot;|#008775&quot;},{&quot;tag&quot;:&quot;%n&quot;,&quot;data&quot;:&quot;a&quot;,&quot;param&quot;:&quot;|#e39422&quot;},{&quot;tag&quot;:&quot;%n&quot;,&quot;data&quot;:&quot;f&quot;,&quot;param&quot;:&quot;|#c14657&quot;}]}" />
+<circle cx="20" cy="0" r="29" fill="none" stroke="#b5c6cf" stroke-width="5" inkscape:label="{&quot;attr&quot;:&quot;color&quot;,&quot;tag&quot;:&quot;%n&quot;,&quot;list&quot;:[{&quot;tag&quot;:&quot;%n&quot;,&quot;data&quot;:&quot;1&quot;,&quot;param&quot;:&quot;|#b5c6cf&quot;},{&quot;tag&quot;:&quot;%n&quot;,&quot;data&quot;:&quot;2&quot;,&quot;param&quot;:&quot;|#008775&quot;},{&quot;tag&quot;:&quot;%n&quot;,&quot;data&quot;:&quot;a&quot;,&quot;param&quot;:&quot;|#e39422&quot;},{&quot;tag&quot;:&quot;%n&quot;,&quot;data&quot;:&quot;f&quot;,&quot;param&quot;:&quot;|#c14657&quot;}]}" />
+</g>
+<path d="M18 160H312" fill="none" stroke="#e0ebf0" stroke-width="1" />
+<text x="18" y="188" fill="#637e8f" stroke="none" font-size="14" font-weight="600" text-anchor="start"><tspan>P102.RUNNING</tspan></text>
+<g>
+<circle cx="249" cy="182" r="5" fill="#b5c6cf" stroke="none" stroke-width="0" inkscape:label="{&quot;attr&quot;:&quot;color&quot;,&quot;tag&quot;:&quot;P102.RUNNING&quot;,&quot;list&quot;:[{&quot;tag&quot;:&quot;P102.RUNNING&quot;,&quot;data&quot;:&quot;1&quot;,&quot;param&quot;:&quot;#b5c6cf|&quot;},{&quot;tag&quot;:&quot;P102.RUNNING&quot;,&quot;data&quot;:&quot;2&quot;,&quot;param&quot;:&quot;#008775|&quot;},{&quot;tag&quot;:&quot;P102.RUNNING&quot;,&quot;data&quot;:&quot;a&quot;,&quot;param&quot;:&quot;#e39422|&quot;},{&quot;tag&quot;:&quot;P102.RUNNING&quot;,&quot;data&quot;:&quot;f&quot;,&quot;param&quot;:&quot;#c14657|&quot;}]}" />
+<text x="311" y="188" fill="#203b50" stroke="none" font-size="14" font-weight="700" text-anchor="end" inkscape:label="{&quot;attr&quot;:&quot;text&quot;,&quot;tag&quot;:&quot;P102.RUNNING&quot;,&quot;map&quot;:[&quot;1=OFF&quot;,&quot;2=ON&quot;,&quot;a=ALM&quot;,&quot;f=BAD&quot;]}"><tspan>—</tspan></text>
+</g></g>
+<g id="card-electrical-current-transformer" transform="translate(382 401)">
+<rect x="0" y="0" width="330" height="205" rx="12" fill="#ffffff" stroke="none" stroke-width="3" />
+<text x="18" y="30" fill="#637e8f" stroke="none" font-size="14" font-weight="700" text-anchor="start"><tspan>06</tspan></text>
+<text x="165" y="31" fill="#203b50" stroke="none" font-size="19" font-weight="600" text-anchor="middle"><tspan>Current transformer</tspan></text>
+<g id="electrical-current-transformer" transform="translate(165 99)" font-family="DejaVu Sans, sans-serif" stroke-linecap="round" stroke-linejoin="round" inkscape:label="{&quot;attr&quot;:&quot;clone&quot;,&quot;map&quot;:[&quot;%n=P102.TRIP&quot;]}">
+<title>Current transformer • Digital state</title>
+<path d="M-86 0H-31 M31 0H86" fill="none" stroke="#203b50" stroke-width="3" />
+<circle cx="0" cy="0" r="27" fill="none" stroke="#b5c6cf" stroke-width="5" inkscape:label="{&quot;attr&quot;:&quot;color&quot;,&quot;tag&quot;:&quot;%n&quot;,&quot;list&quot;:[{&quot;tag&quot;:&quot;%n&quot;,&quot;data&quot;:&quot;1&quot;,&quot;param&quot;:&quot;|#b5c6cf&quot;},{&quot;tag&quot;:&quot;%n&quot;,&quot;data&quot;:&quot;2&quot;,&quot;param&quot;:&quot;|#008775&quot;},{&quot;tag&quot;:&quot;%n&quot;,&quot;data&quot;:&quot;a&quot;,&quot;param&quot;:&quot;|#e39422&quot;},{&quot;tag&quot;:&quot;%n&quot;,&quot;data&quot;:&quot;f&quot;,&quot;param&quot;:&quot;|#c14657&quot;}]}" />
+<path d="M-42 0H42 M-16 22V43H16V22" fill="none" stroke="#203b50" stroke-width="3" />
+</g>
+<path d="M18 160H312" fill="none" stroke="#e0ebf0" stroke-width="1" />
+<text x="18" y="188" fill="#637e8f" stroke="none" font-size="14" font-weight="600" text-anchor="start"><tspan>P102.TRIP</tspan></text>
+<g>
+<circle cx="249" cy="182" r="5" fill="#b5c6cf" stroke="none" stroke-width="0" inkscape:label="{&quot;attr&quot;:&quot;color&quot;,&quot;tag&quot;:&quot;P102.TRIP&quot;,&quot;list&quot;:[{&quot;tag&quot;:&quot;P102.TRIP&quot;,&quot;data&quot;:&quot;1&quot;,&quot;param&quot;:&quot;#b5c6cf|&quot;},{&quot;tag&quot;:&quot;P102.TRIP&quot;,&quot;data&quot;:&quot;2&quot;,&quot;param&quot;:&quot;#008775|&quot;},{&quot;tag&quot;:&quot;P102.TRIP&quot;,&quot;data&quot;:&quot;a&quot;,&quot;param&quot;:&quot;#e39422|&quot;},{&quot;tag&quot;:&quot;P102.TRIP&quot;,&quot;data&quot;:&quot;f&quot;,&quot;param&quot;:&quot;#c14657|&quot;}]}" />
+<text x="311" y="188" fill="#203b50" stroke="none" font-size="14" font-weight="700" text-anchor="end" inkscape:label="{&quot;attr&quot;:&quot;text&quot;,&quot;tag&quot;:&quot;P102.TRIP&quot;,&quot;map&quot;:[&quot;1=OFF&quot;,&quot;2=ON&quot;,&quot;a=ALM&quot;,&quot;f=BAD&quot;]}"><tspan>—</tspan></text>
+</g></g>
+<g id="card-electrical-ac-generator" transform="translate(728 401)">
+<rect x="0" y="0" width="330" height="205" rx="12" fill="#ffffff" stroke="none" stroke-width="3" />
+<text x="18" y="30" fill="#637e8f" stroke="none" font-size="14" font-weight="700" text-anchor="start"><tspan>07</tspan></text>
+<text x="165" y="31" fill="#203b50" stroke="none" font-size="19" font-weight="600" text-anchor="middle"><tspan>AC generator</tspan></text>
+<g id="electrical-ac-generator" transform="translate(165 99)" font-family="DejaVu Sans, sans-serif" stroke-linecap="round" stroke-linejoin="round" inkscape:label="{&quot;attr&quot;:&quot;clone&quot;,&quot;map&quot;:[&quot;%n=P102.RUNNING&quot;]}">
+<title>AC generator • Digital state</title>
+<path d="M-86 0H-31 M31 0H86" fill="none" stroke="#203b50" stroke-width="3" />
+<circle cx="0" cy="0" r="35" fill="#b5c6cf" stroke="#203b50" stroke-width="3" inkscape:label="{&quot;attr&quot;:&quot;color&quot;,&quot;tag&quot;:&quot;%n&quot;,&quot;list&quot;:[{&quot;tag&quot;:&quot;%n&quot;,&quot;data&quot;:&quot;1&quot;,&quot;param&quot;:&quot;#b5c6cf|&quot;},{&quot;tag&quot;:&quot;%n&quot;,&quot;data&quot;:&quot;2&quot;,&quot;param&quot;:&quot;#008775|&quot;},{&quot;tag&quot;:&quot;%n&quot;,&quot;data&quot;:&quot;a&quot;,&quot;param&quot;:&quot;#e39422|&quot;},{&quot;tag&quot;:&quot;%n&quot;,&quot;data&quot;:&quot;f&quot;,&quot;param&quot;:&quot;#c14657|&quot;}]}" />
+<text x="0" y="5" fill="#ffffff" stroke="none" font-size="27" font-weight="600" text-anchor="middle"><tspan>G</tspan></text>
+<text x="0" y="23" fill="#ffffff" stroke="none" font-size="19" font-weight="600" text-anchor="middle"><tspan>~</tspan></text>
+</g>
+<path d="M18 160H312" fill="none" stroke="#e0ebf0" stroke-width="1" />
+<text x="18" y="188" fill="#637e8f" stroke="none" font-size="14" font-weight="600" text-anchor="start"><tspan>P102.RUNNING</tspan></text>
+<g>
+<circle cx="249" cy="182" r="5" fill="#b5c6cf" stroke="none" stroke-width="0" inkscape:label="{&quot;attr&quot;:&quot;color&quot;,&quot;tag&quot;:&quot;P102.RUNNING&quot;,&quot;list&quot;:[{&quot;tag&quot;:&quot;P102.RUNNING&quot;,&quot;data&quot;:&quot;1&quot;,&quot;param&quot;:&quot;#b5c6cf|&quot;},{&quot;tag&quot;:&quot;P102.RUNNING&quot;,&quot;data&quot;:&quot;2&quot;,&quot;param&quot;:&quot;#008775|&quot;},{&quot;tag&quot;:&quot;P102.RUNNING&quot;,&quot;data&quot;:&quot;a&quot;,&quot;param&quot;:&quot;#e39422|&quot;},{&quot;tag&quot;:&quot;P102.RUNNING&quot;,&quot;data&quot;:&quot;f&quot;,&quot;param&quot;:&quot;#c14657|&quot;}]}" />
+<text x="311" y="188" fill="#203b50" stroke="none" font-size="14" font-weight="700" text-anchor="end" inkscape:label="{&quot;attr&quot;:&quot;text&quot;,&quot;tag&quot;:&quot;P102.RUNNING&quot;,&quot;map&quot;:[&quot;1=OFF&quot;,&quot;2=ON&quot;,&quot;a=ALM&quot;,&quot;f=BAD&quot;]}"><tspan>—</tspan></text>
+</g></g>
+<g id="card-electrical-induction-motor" transform="translate(1074 401)">
+<rect x="0" y="0" width="330" height="205" rx="12" fill="#ffffff" stroke="none" stroke-width="3" />
+<text x="18" y="30" fill="#637e8f" stroke="none" font-size="14" font-weight="700" text-anchor="start"><tspan>08</tspan></text>
+<text x="165" y="31" fill="#203b50" stroke="none" font-size="19" font-weight="600" text-anchor="middle"><tspan>Induction motor</tspan></text>
+<g id="electrical-induction-motor" transform="translate(165 99)" font-family="DejaVu Sans, sans-serif" stroke-linecap="round" stroke-linejoin="round" inkscape:label="{&quot;attr&quot;:&quot;clone&quot;,&quot;map&quot;:[&quot;%n=P102.RUNNING&quot;]}">
+<title>Induction motor • Digital state</title>
+<path d="M-86 0H-31 M31 0H86" fill="none" stroke="#203b50" stroke-width="3" />
+<circle cx="0" cy="0" r="35" fill="#b5c6cf" stroke="#203b50" stroke-width="3" inkscape:label="{&quot;attr&quot;:&quot;color&quot;,&quot;tag&quot;:&quot;%n&quot;,&quot;list&quot;:[{&quot;tag&quot;:&quot;%n&quot;,&quot;data&quot;:&quot;1&quot;,&quot;param&quot;:&quot;#b5c6cf|&quot;},{&quot;tag&quot;:&quot;%n&quot;,&quot;data&quot;:&quot;2&quot;,&quot;param&quot;:&quot;#008775|&quot;},{&quot;tag&quot;:&quot;%n&quot;,&quot;data&quot;:&quot;a&quot;,&quot;param&quot;:&quot;#e39422|&quot;},{&quot;tag&quot;:&quot;%n&quot;,&quot;data&quot;:&quot;f&quot;,&quot;param&quot;:&quot;#c14657|&quot;}]}" />
+<text x="0" y="5" fill="#ffffff" stroke="none" font-size="27" font-weight="600" text-anchor="middle"><tspan>M</tspan></text>
+<text x="0" y="23" fill="#ffffff" stroke="none" font-size="19" font-weight="600" text-anchor="middle"><tspan>~</tspan></text>
+</g>
+<path d="M18 160H312" fill="none" stroke="#e0ebf0" stroke-width="1" />
+<text x="18" y="188" fill="#637e8f" stroke="none" font-size="14" font-weight="600" text-anchor="start"><tspan>P102.RUNNING</tspan></text>
+<g>
+<circle cx="249" cy="182" r="5" fill="#b5c6cf" stroke="none" stroke-width="0" inkscape:label="{&quot;attr&quot;:&quot;color&quot;,&quot;tag&quot;:&quot;P102.RUNNING&quot;,&quot;list&quot;:[{&quot;tag&quot;:&quot;P102.RUNNING&quot;,&quot;data&quot;:&quot;1&quot;,&quot;param&quot;:&quot;#b5c6cf|&quot;},{&quot;tag&quot;:&quot;P102.RUNNING&quot;,&quot;data&quot;:&quot;2&quot;,&quot;param&quot;:&quot;#008775|&quot;},{&quot;tag&quot;:&quot;P102.RUNNING&quot;,&quot;data&quot;:&quot;a&quot;,&quot;param&quot;:&quot;#e39422|&quot;},{&quot;tag&quot;:&quot;P102.RUNNING&quot;,&quot;data&quot;:&quot;f&quot;,&quot;param&quot;:&quot;#c14657|&quot;}]}" />
+<text x="311" y="188" fill="#203b50" stroke="none" font-size="14" font-weight="700" text-anchor="end" inkscape:label="{&quot;attr&quot;:&quot;text&quot;,&quot;tag&quot;:&quot;P102.RUNNING&quot;,&quot;map&quot;:[&quot;1=OFF&quot;,&quot;2=ON&quot;,&quot;a=ALM&quot;,&quot;f=BAD&quot;]}"><tspan>—</tspan></text>
+</g></g>
+<g id="card-electrical-capacitor-bank" transform="translate(36 622)">
+<rect x="0" y="0" width="330" height="205" rx="12" fill="#ffffff" stroke="none" stroke-width="3" />
+<text x="18" y="30" fill="#637e8f" stroke="none" font-size="14" font-weight="700" text-anchor="start"><tspan>09</tspan></text>
+<text x="165" y="31" fill="#203b50" stroke="none" font-size="19" font-weight="600" text-anchor="middle"><tspan>Capacitor bank</tspan></text>
+<g id="electrical-capacitor-bank" transform="translate(165 99)" font-family="DejaVu Sans, sans-serif" stroke-linecap="round" stroke-linejoin="round" inkscape:label="{&quot;attr&quot;:&quot;clone&quot;,&quot;map&quot;:[&quot;%n=P102.RUNNING&quot;]}">
+<title>Capacitor bank • Digital state</title>
+<path d="M-74 0H-9 M9 0H74" fill="none" stroke="#203b50" stroke-width="3" />
+<path d="M-9 -35V35 M9 -35V35" fill="none" stroke="#b5c6cf" stroke-width="6" inkscape:label="{&quot;attr&quot;:&quot;color&quot;,&quot;tag&quot;:&quot;%n&quot;,&quot;list&quot;:[{&quot;tag&quot;:&quot;%n&quot;,&quot;data&quot;:&quot;1&quot;,&quot;param&quot;:&quot;|#b5c6cf&quot;},{&quot;tag&quot;:&quot;%n&quot;,&quot;data&quot;:&quot;2&quot;,&quot;param&quot;:&quot;|#008775&quot;},{&quot;tag&quot;:&quot;%n&quot;,&quot;data&quot;:&quot;a&quot;,&quot;param&quot;:&quot;|#e39422&quot;},{&quot;tag&quot;:&quot;%n&quot;,&quot;data&quot;:&quot;f&quot;,&quot;param&quot;:&quot;|#c14657&quot;}]}" />
+</g>
+<path d="M18 160H312" fill="none" stroke="#e0ebf0" stroke-width="1" />
+<text x="18" y="188" fill="#637e8f" stroke="none" font-size="14" font-weight="600" text-anchor="start"><tspan>P102.RUNNING</tspan></text>
+<g>
+<circle cx="249" cy="182" r="5" fill="#b5c6cf" stroke="none" stroke-width="0" inkscape:label="{&quot;attr&quot;:&quot;color&quot;,&quot;tag&quot;:&quot;P102.RUNNING&quot;,&quot;list&quot;:[{&quot;tag&quot;:&quot;P102.RUNNING&quot;,&quot;data&quot;:&quot;1&quot;,&quot;param&quot;:&quot;#b5c6cf|&quot;},{&quot;tag&quot;:&quot;P102.RUNNING&quot;,&quot;data&quot;:&quot;2&quot;,&quot;param&quot;:&quot;#008775|&quot;},{&quot;tag&quot;:&quot;P102.RUNNING&quot;,&quot;data&quot;:&quot;a&quot;,&quot;param&quot;:&quot;#e39422|&quot;},{&quot;tag&quot;:&quot;P102.RUNNING&quot;,&quot;data&quot;:&quot;f&quot;,&quot;param&quot;:&quot;#c14657|&quot;}]}" />
+<text x="311" y="188" fill="#203b50" stroke="none" font-size="14" font-weight="700" text-anchor="end" inkscape:label="{&quot;attr&quot;:&quot;text&quot;,&quot;tag&quot;:&quot;P102.RUNNING&quot;,&quot;map&quot;:[&quot;1=OFF&quot;,&quot;2=ON&quot;,&quot;a=ALM&quot;,&quot;f=BAD&quot;]}"><tspan>—</tspan></text>
+</g></g>
+<g id="card-electrical-reactor" transform="translate(382 622)">
+<rect x="0" y="0" width="330" height="205" rx="12" fill="#ffffff" stroke="none" stroke-width="3" />
+<text x="18" y="30" fill="#637e8f" stroke="none" font-size="14" font-weight="700" text-anchor="start"><tspan>10</tspan></text>
+<text x="165" y="31" fill="#203b50" stroke="none" font-size="19" font-weight="600" text-anchor="middle"><tspan>Reactor</tspan></text>
+<g id="electrical-reactor" transform="translate(165 99)" font-family="DejaVu Sans, sans-serif" stroke-linecap="round" stroke-linejoin="round" inkscape:label="{&quot;attr&quot;:&quot;clone&quot;,&quot;map&quot;:[&quot;%n=P102.TRIP&quot;]}">
+<title>Reactor • Digital state</title>
+<path d="M-78 0H-48 M48 0H78" fill="none" stroke="#203b50" stroke-width="3" />
+<path d="M-48 0a12 18 0 0 1 24 0a12 18 0 0 1 24 0a12 18 0 0 1 24 0a12 18 0 0 1 24 0" fill="none" stroke="#b5c6cf" stroke-width="5" inkscape:label="{&quot;attr&quot;:&quot;color&quot;,&quot;tag&quot;:&quot;%n&quot;,&quot;list&quot;:[{&quot;tag&quot;:&quot;%n&quot;,&quot;data&quot;:&quot;1&quot;,&quot;param&quot;:&quot;|#b5c6cf&quot;},{&quot;tag&quot;:&quot;%n&quot;,&quot;data&quot;:&quot;2&quot;,&quot;param&quot;:&quot;|#008775&quot;},{&quot;tag&quot;:&quot;%n&quot;,&quot;data&quot;:&quot;a&quot;,&quot;param&quot;:&quot;|#e39422&quot;},{&quot;tag&quot;:&quot;%n&quot;,&quot;data&quot;:&quot;f&quot;,&quot;param&quot;:&quot;|#c14657&quot;}]}" />
+</g>
+<path d="M18 160H312" fill="none" stroke="#e0ebf0" stroke-width="1" />
+<text x="18" y="188" fill="#637e8f" stroke="none" font-size="14" font-weight="600" text-anchor="start"><tspan>P102.TRIP</tspan></text>
+<g>
+<circle cx="249" cy="182" r="5" fill="#b5c6cf" stroke="none" stroke-width="0" inkscape:label="{&quot;attr&quot;:&quot;color&quot;,&quot;tag&quot;:&quot;P102.TRIP&quot;,&quot;list&quot;:[{&quot;tag&quot;:&quot;P102.TRIP&quot;,&quot;data&quot;:&quot;1&quot;,&quot;param&quot;:&quot;#b5c6cf|&quot;},{&quot;tag&quot;:&quot;P102.TRIP&quot;,&quot;data&quot;:&quot;2&quot;,&quot;param&quot;:&quot;#008775|&quot;},{&quot;tag&quot;:&quot;P102.TRIP&quot;,&quot;data&quot;:&quot;a&quot;,&quot;param&quot;:&quot;#e39422|&quot;},{&quot;tag&quot;:&quot;P102.TRIP&quot;,&quot;data&quot;:&quot;f&quot;,&quot;param&quot;:&quot;#c14657|&quot;}]}" />
+<text x="311" y="188" fill="#203b50" stroke="none" font-size="14" font-weight="700" text-anchor="end" inkscape:label="{&quot;attr&quot;:&quot;text&quot;,&quot;tag&quot;:&quot;P102.TRIP&quot;,&quot;map&quot;:[&quot;1=OFF&quot;,&quot;2=ON&quot;,&quot;a=ALM&quot;,&quot;f=BAD&quot;]}"><tspan>—</tspan></text>
+</g></g>
+<g id="card-electrical-bus-coupler" transform="translate(728 622)">
+<rect x="0" y="0" width="330" height="205" rx="12" fill="#ffffff" stroke="none" stroke-width="3" />
+<text x="18" y="30" fill="#637e8f" stroke="none" font-size="14" font-weight="700" text-anchor="start"><tspan>11</tspan></text>
+<text x="165" y="31" fill="#203b50" stroke="none" font-size="19" font-weight="600" text-anchor="middle"><tspan>Bus coupler</tspan></text>
+<g id="electrical-bus-coupler" transform="translate(165 99)" font-family="DejaVu Sans, sans-serif" stroke-linecap="round" stroke-linejoin="round" inkscape:label="{&quot;attr&quot;:&quot;clone&quot;,&quot;map&quot;:[&quot;%n=P102.RUNNING&quot;]}">
+<title>Bus coupler • Digital state</title>
+<path d="M-86 0H-31 M31 0H86" fill="none" stroke="#203b50" stroke-width="3" />
+<path d="M-50 -40V40 M50 -40V40" fill="none" stroke="#203b50" stroke-width="6" />
+<path d="M-27 0 h54" fill="none" stroke="#203b50" stroke-width="4" inkscape:label="{&quot;attr&quot;:&quot;color&quot;,&quot;tag&quot;:&quot;%n&quot;,&quot;list&quot;:[{&quot;tag&quot;:&quot;%n&quot;,&quot;data&quot;:&quot;1&quot;,&quot;param&quot;:&quot;attrib: transform=rotate(-35 -27 0)&quot;},{&quot;tag&quot;:&quot;%n&quot;,&quot;data&quot;:&quot;2&quot;,&quot;param&quot;:&quot;attrib: transform=rotate(0)&quot;},{&quot;tag&quot;:&quot;%n&quot;,&quot;data&quot;:&quot;f&quot;,&quot;param&quot;:&quot;attrib: transform=rotate(-35 -27 0)&quot;}]}" transform="rotate(-35 -27 0)"/>
+<circle cx="-27" cy="0" r="5" fill="#b5c6cf" stroke="#203b50" stroke-width="3" inkscape:label="{&quot;attr&quot;:&quot;color&quot;,&quot;tag&quot;:&quot;%n&quot;,&quot;list&quot;:[{&quot;tag&quot;:&quot;%n&quot;,&quot;data&quot;:&quot;1&quot;,&quot;param&quot;:&quot;#b5c6cf|&quot;},{&quot;tag&quot;:&quot;%n&quot;,&quot;data&quot;:&quot;2&quot;,&quot;param&quot;:&quot;#008775|&quot;},{&quot;tag&quot;:&quot;%n&quot;,&quot;data&quot;:&quot;a&quot;,&quot;param&quot;:&quot;#e39422|&quot;},{&quot;tag&quot;:&quot;%n&quot;,&quot;data&quot;:&quot;f&quot;,&quot;param&quot;:&quot;#c14657|&quot;}]}" />
+<circle cx="27" cy="0" r="5" fill="#b5c6cf" stroke="#203b50" stroke-width="3" inkscape:label="{&quot;attr&quot;:&quot;color&quot;,&quot;tag&quot;:&quot;%n&quot;,&quot;list&quot;:[{&quot;tag&quot;:&quot;%n&quot;,&quot;data&quot;:&quot;1&quot;,&quot;param&quot;:&quot;#b5c6cf|&quot;},{&quot;tag&quot;:&quot;%n&quot;,&quot;data&quot;:&quot;2&quot;,&quot;param&quot;:&quot;#008775|&quot;},{&quot;tag&quot;:&quot;%n&quot;,&quot;data&quot;:&quot;a&quot;,&quot;param&quot;:&quot;#e39422|&quot;},{&quot;tag&quot;:&quot;%n&quot;,&quot;data&quot;:&quot;f&quot;,&quot;param&quot;:&quot;#c14657|&quot;}]}" />
+<circle cx="86" cy="-38" r="5" fill="#b5c6cf" stroke="none" stroke-width="0" inkscape:label="{&quot;attr&quot;:&quot;color&quot;,&quot;tag&quot;:&quot;%n&quot;,&quot;list&quot;:[{&quot;tag&quot;:&quot;%n&quot;,&quot;data&quot;:&quot;1&quot;,&quot;param&quot;:&quot;#b5c6cf|&quot;},{&quot;tag&quot;:&quot;%n&quot;,&quot;data&quot;:&quot;2&quot;,&quot;param&quot;:&quot;#008775|&quot;},{&quot;tag&quot;:&quot;%n&quot;,&quot;data&quot;:&quot;a&quot;,&quot;param&quot;:&quot;#e39422|&quot;},{&quot;tag&quot;:&quot;%n&quot;,&quot;data&quot;:&quot;f&quot;,&quot;param&quot;:&quot;#c14657|&quot;}]}" />
+</g>
+<path d="M18 160H312" fill="none" stroke="#e0ebf0" stroke-width="1" />
+<text x="18" y="188" fill="#637e8f" stroke="none" font-size="14" font-weight="600" text-anchor="start"><tspan>P102.RUNNING</tspan></text>
+<g>
+<circle cx="249" cy="182" r="5" fill="#b5c6cf" stroke="none" stroke-width="0" inkscape:label="{&quot;attr&quot;:&quot;color&quot;,&quot;tag&quot;:&quot;P102.RUNNING&quot;,&quot;list&quot;:[{&quot;tag&quot;:&quot;P102.RUNNING&quot;,&quot;data&quot;:&quot;1&quot;,&quot;param&quot;:&quot;#b5c6cf|&quot;},{&quot;tag&quot;:&quot;P102.RUNNING&quot;,&quot;data&quot;:&quot;2&quot;,&quot;param&quot;:&quot;#008775|&quot;},{&quot;tag&quot;:&quot;P102.RUNNING&quot;,&quot;data&quot;:&quot;a&quot;,&quot;param&quot;:&quot;#e39422|&quot;},{&quot;tag&quot;:&quot;P102.RUNNING&quot;,&quot;data&quot;:&quot;f&quot;,&quot;param&quot;:&quot;#c14657|&quot;}]}" />
+<text x="311" y="188" fill="#203b50" stroke="none" font-size="14" font-weight="700" text-anchor="end" inkscape:label="{&quot;attr&quot;:&quot;text&quot;,&quot;tag&quot;:&quot;P102.RUNNING&quot;,&quot;map&quot;:[&quot;1=OFF&quot;,&quot;2=ON&quot;,&quot;a=ALM&quot;,&quot;f=BAD&quot;]}"><tspan>—</tspan></text>
+</g></g>
+<g id="card-electrical-surge-arrester" transform="translate(1074 622)">
+<rect x="0" y="0" width="330" height="205" rx="12" fill="#ffffff" stroke="none" stroke-width="3" />
+<text x="18" y="30" fill="#637e8f" stroke="none" font-size="14" font-weight="700" text-anchor="start"><tspan>12</tspan></text>
+<text x="165" y="31" fill="#203b50" stroke="none" font-size="19" font-weight="600" text-anchor="middle"><tspan>Surge arrester</tspan></text>
+<g id="electrical-surge-arrester" transform="translate(165 99)" font-family="DejaVu Sans, sans-serif" stroke-linecap="round" stroke-linejoin="round" inkscape:label="{&quot;attr&quot;:&quot;clone&quot;,&quot;map&quot;:[&quot;%n=P102.RUNNING&quot;]}">
+<title>Surge arrester • Digital state</title>
+<path d="M0 -48V-28 M0 28V38 M-18 38H18 M-9 46H9" fill="none" stroke="#203b50" stroke-width="3" />
+<rect x="-17" y="-28" width="34" height="56" rx="0" fill="#b5c6cf" stroke="#203b50" stroke-width="3" inkscape:label="{&quot;attr&quot;:&quot;color&quot;,&quot;tag&quot;:&quot;%n&quot;,&quot;list&quot;:[{&quot;tag&quot;:&quot;%n&quot;,&quot;data&quot;:&quot;1&quot;,&quot;param&quot;:&quot;#b5c6cf|&quot;},{&quot;tag&quot;:&quot;%n&quot;,&quot;data&quot;:&quot;2&quot;,&quot;param&quot;:&quot;#008775|&quot;},{&quot;tag&quot;:&quot;%n&quot;,&quot;data&quot;:&quot;a&quot;,&quot;param&quot;:&quot;#e39422|&quot;},{&quot;tag&quot;:&quot;%n&quot;,&quot;data&quot;:&quot;f&quot;,&quot;param&quot;:&quot;#c14657|&quot;}]}" />
+<path d="M8 -21L-6 1H6L-8 21" fill="none" stroke="#ffffff" stroke-width="3" />
+</g>
+<path d="M18 160H312" fill="none" stroke="#e0ebf0" stroke-width="1" />
+<text x="18" y="188" fill="#637e8f" stroke="none" font-size="14" font-weight="600" text-anchor="start"><tspan>P102.RUNNING</tspan></text>
+<g>
+<circle cx="249" cy="182" r="5" fill="#b5c6cf" stroke="none" stroke-width="0" inkscape:label="{&quot;attr&quot;:&quot;color&quot;,&quot;tag&quot;:&quot;P102.RUNNING&quot;,&quot;list&quot;:[{&quot;tag&quot;:&quot;P102.RUNNING&quot;,&quot;data&quot;:&quot;1&quot;,&quot;param&quot;:&quot;#b5c6cf|&quot;},{&quot;tag&quot;:&quot;P102.RUNNING&quot;,&quot;data&quot;:&quot;2&quot;,&quot;param&quot;:&quot;#008775|&quot;},{&quot;tag&quot;:&quot;P102.RUNNING&quot;,&quot;data&quot;:&quot;a&quot;,&quot;param&quot;:&quot;#e39422|&quot;},{&quot;tag&quot;:&quot;P102.RUNNING&quot;,&quot;data&quot;:&quot;f&quot;,&quot;param&quot;:&quot;#c14657|&quot;}]}" />
+<text x="311" y="188" fill="#203b50" stroke="none" font-size="14" font-weight="700" text-anchor="end" inkscape:label="{&quot;attr&quot;:&quot;text&quot;,&quot;tag&quot;:&quot;P102.RUNNING&quot;,&quot;map&quot;:[&quot;1=OFF&quot;,&quot;2=ON&quot;,&quot;a=ALM&quot;,&quot;f=BAD&quot;]}"><tspan>—</tspan></text>
+</g></g>
+<text x="38" y="871" fill="#637e8f" stroke="none" font-size="14" font-weight="700" text-anchor="start"><tspan>INPUT KEY</tspan></text>
+<circle cx="165" cy="866" r="6" fill="#008775" stroke="none" stroke-width="3" />
+<text x="180" y="872" fill="#203b50" stroke="none" font-size="16" font-weight="500" text-anchor="start"><tspan>On</tspan></text>
+<circle cx="250" cy="866" r="6" fill="#b5c6cf" stroke="none" stroke-width="3" />
+<text x="265" y="872" fill="#203b50" stroke="none" font-size="16" font-weight="500" text-anchor="start"><tspan>Off</tspan></text>
+<circle cx="335" cy="866" r="6" fill="#e39422" stroke="none" stroke-width="3" />
+<text x="350" y="872" fill="#203b50" stroke="none" font-size="16" font-weight="500" text-anchor="start"><tspan>Alarm</tspan></text>
+<circle cx="454" cy="866" r="6" fill="#c14657" stroke="none" stroke-width="3" />
+<text x="469" y="872" fill="#203b50" stroke="none" font-size="16" font-weight="500" text-anchor="start"><tspan>Bad quality</tspan></text>
+<circle cx="623" cy="866" r="6" fill="#3175ba" stroke="none" stroke-width="3" />
+<text x="638" y="872" fill="#203b50" stroke="none" font-size="16" font-weight="500" text-anchor="start"><tspan>Analog 0–100%</tspan></text>
+<text x="1400" y="872" fill="#637e8f" stroke="none" font-size="16" font-weight="600" text-anchor="end"><tspan>Sample signals only   /   No control commands</tspan></text>
+<text x="38" y="912" fill="#637e8f" stroke="none" font-size="14" font-weight="700" text-anchor="start"><tspan>REUSE</tspan></text>
+<text x="156" y="912" fill="#203b50" stroke="none" font-size="16" font-weight="500" text-anchor="start"><tspan>Select the artwork inside a card. The name and sample reading stay on this sheet. Adapt states and ranges to your plant.</tspan></text>
+</svg>

@@ -1,0 +1,266 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" width="1440" height="940" viewBox="0 0 1440 940" font-family="DejaVu Sans, sans-serif" stroke-linecap="round" stroke-linejoin="round">
+<title>Water treatment • SCADA symbol library</title>
+<rect x="0" y="0" width="1440" height="940" rx="0" fill="#edf3f6" stroke="none" stroke-width="3" />
+<rect x="0" y="0" width="1440" height="158" rx="0" fill="#203b50" stroke="none" stroke-width="3" />
+<text x="38" y="31" fill="#8be2d3" stroke="none" font-size="14" font-weight="700" text-anchor="start"><tspan>SCADA   /   SYMBOL LIBRARY                                     03   OF   09</tspan></text>
+<text x="36" y="79" fill="#ffffff" stroke="none" font-size="37" font-weight="700" text-anchor="start"><tspan>Water treatment</tspan></text>
+<text x="1398" y="36" fill="#8be2d3" stroke="none" font-size="14" font-weight="700" text-anchor="end"><tspan>DEMO INPUTS    /    LEVEL CONTROL</tspan></text>
+<text x="1398" y="74" fill="#ffffff" stroke="none" font-size="18" font-weight="500" text-anchor="end"><tspan>Copy the artwork group. Change the tag after %n= in its map.</tspan></text>
+<g inkscape:label="{&quot;attr&quot;:&quot;open&quot;,&quot;istag&quot;:0,&quot;src&quot;:&quot;scada_lib_pid&quot;,&quot;type&quot;:&quot;_self&quot;,&quot;x&quot;:0,&quot;y&quot;:0,&quot;width&quot;:900,&quot;height&quot;:600}">
+<rect x="36" y="100" width="144" height="41" rx="7" fill="#345268" stroke="none" stroke-width="3" />
+<text x="108" y="126" fill="#ffffff" stroke="none" font-size="16" font-weight="700" text-anchor="middle"><tspan>P&amp;ID</tspan></text>
+</g>
+<g inkscape:label="{&quot;attr&quot;:&quot;open&quot;,&quot;istag&quot;:0,&quot;src&quot;:&quot;scada_lib_electrical&quot;,&quot;type&quot;:&quot;_self&quot;,&quot;x&quot;:0,&quot;y&quot;:0,&quot;width&quot;:900,&quot;height&quot;:600}">
+<rect x="189" y="100" width="144" height="41" rx="7" fill="#345268" stroke="none" stroke-width="3" />
+<text x="261" y="126" fill="#ffffff" stroke="none" font-size="16" font-weight="700" text-anchor="middle"><tspan>Electrical</tspan></text>
+</g>
+<g>
+<rect x="342" y="100" width="144" height="41" rx="7" fill="#8be2d3" stroke="none" stroke-width="3" />
+<text x="414" y="126" fill="#203b50" stroke="none" font-size="16" font-weight="700" text-anchor="middle"><tspan>Water</tspan></text>
+</g>
+<g inkscape:label="{&quot;attr&quot;:&quot;open&quot;,&quot;istag&quot;:0,&quot;src&quot;:&quot;scada_lib_wind&quot;,&quot;type&quot;:&quot;_self&quot;,&quot;x&quot;:0,&quot;y&quot;:0,&quot;width&quot;:900,&quot;height&quot;:600}">
+<rect x="495" y="100" width="144" height="41" rx="7" fill="#345268" stroke="none" stroke-width="3" />
+<text x="567" y="126" fill="#ffffff" stroke="none" font-size="16" font-weight="700" text-anchor="middle"><tspan>Wind</tspan></text>
+</g>
+<g inkscape:label="{&quot;attr&quot;:&quot;open&quot;,&quot;istag&quot;:0,&quot;src&quot;:&quot;scada_lib_solar&quot;,&quot;type&quot;:&quot;_self&quot;,&quot;x&quot;:0,&quot;y&quot;:0,&quot;width&quot;:900,&quot;height&quot;:600}">
+<rect x="648" y="100" width="144" height="41" rx="7" fill="#345268" stroke="none" stroke-width="3" />
+<text x="720" y="126" fill="#ffffff" stroke="none" font-size="16" font-weight="700" text-anchor="middle"><tspan>Solar</tspan></text>
+</g>
+<g inkscape:label="{&quot;attr&quot;:&quot;open&quot;,&quot;istag&quot;:0,&quot;src&quot;:&quot;scada_lib_oil_gas&quot;,&quot;type&quot;:&quot;_self&quot;,&quot;x&quot;:0,&quot;y&quot;:0,&quot;width&quot;:900,&quot;height&quot;:600}">
+<rect x="801" y="100" width="144" height="41" rx="7" fill="#345268" stroke="none" stroke-width="3" />
+<text x="873" y="126" fill="#ffffff" stroke="none" font-size="16" font-weight="700" text-anchor="middle"><tspan>Oil &amp; gas</tspan></text>
+</g>
+<g inkscape:label="{&quot;attr&quot;:&quot;open&quot;,&quot;istag&quot;:0,&quot;src&quot;:&quot;scada_lib_industry&quot;,&quot;type&quot;:&quot;_self&quot;,&quot;x&quot;:0,&quot;y&quot;:0,&quot;width&quot;:900,&quot;height&quot;:600}">
+<rect x="954" y="100" width="144" height="41" rx="7" fill="#345268" stroke="none" stroke-width="3" />
+<text x="1026" y="126" fill="#ffffff" stroke="none" font-size="16" font-weight="700" text-anchor="middle"><tspan>Industry</tspan></text>
+</g>
+<g inkscape:label="{&quot;attr&quot;:&quot;open&quot;,&quot;istag&quot;:0,&quot;src&quot;:&quot;scada_lib_building&quot;,&quot;type&quot;:&quot;_self&quot;,&quot;x&quot;:0,&quot;y&quot;:0,&quot;width&quot;:900,&quot;height&quot;:600}">
+<rect x="1107" y="100" width="144" height="41" rx="7" fill="#345268" stroke="none" stroke-width="3" />
+<text x="1179" y="126" fill="#ffffff" stroke="none" font-size="16" font-weight="700" text-anchor="middle"><tspan>Building</tspan></text>
+</g>
+<g inkscape:label="{&quot;attr&quot;:&quot;open&quot;,&quot;istag&quot;:0,&quot;src&quot;:&quot;scada_lib_floor_plan&quot;,&quot;type&quot;:&quot;_self&quot;,&quot;x&quot;:0,&quot;y&quot;:0,&quot;width&quot;:900,&quot;height&quot;:600}">
+<rect x="1260" y="100" width="144" height="41" rx="7" fill="#345268" stroke="none" stroke-width="3" />
+<text x="1332" y="126" fill="#ffffff" stroke="none" font-size="16" font-weight="700" text-anchor="middle"><tspan>Floor plan</tspan></text>
+</g>
+<g id="card-water-storage-tank" transform="translate(36 180)">
+<rect x="0" y="0" width="330" height="205" rx="12" fill="#ffffff" stroke="none" stroke-width="3" />
+<text x="18" y="30" fill="#637e8f" stroke="none" font-size="14" font-weight="700" text-anchor="start"><tspan>01</tspan></text>
+<text x="165" y="31" fill="#203b50" stroke="none" font-size="19" font-weight="600" text-anchor="middle"><tspan>Storage tank</tspan></text>
+<g id="water-storage-tank" transform="translate(165 99)" font-family="DejaVu Sans, sans-serif" stroke-linecap="round" stroke-linejoin="round" inkscape:label="{&quot;attr&quot;:&quot;clone&quot;,&quot;map&quot;:[&quot;%n=TK101.LEVEL&quot;]}">
+<title>Storage tank • Analog 0–100</title>
+<rect x="-52" y="-40" width="104" height="81" rx="8" fill="#e0ebf0" stroke="#203b50" stroke-width="3" />
+<rect x="-48" y="0" width="96" height="73" rx="0" fill="#3175ba" stroke="none" stroke-width="0" inkscape:label="{&quot;attr&quot;:&quot;bar&quot;,&quot;tag&quot;:&quot;%n&quot;,&quot;min&quot;:0,&quot;max&quot;:100}" transform="translate(0 37) scale(1 -1)"/>
+<path d="M-27 -40V-48H27V-40" fill="none" stroke="#203b50" stroke-width="3" />
+</g>
+<path d="M18 160H312" fill="none" stroke="#e0ebf0" stroke-width="1" />
+<text x="18" y="188" fill="#637e8f" stroke="none" font-size="14" font-weight="600" text-anchor="start"><tspan>TK101.LEVEL</tspan></text>
+<g>
+<text x="311" y="188" fill="#3175ba" stroke="none" font-size="15" font-weight="700" text-anchor="end" inkscape:label="{&quot;attr&quot;:&quot;get&quot;,&quot;tag&quot;:&quot;TK101.LEVEL&quot;,&quot;align&quot;:&quot;Right&quot;,&quot;type&quot;:&quot;Good&quot;}"><tspan>%.1f %%</tspan></text>
+</g></g>
+<g id="card-water-elevated-tower" transform="translate(382 180)">
+<rect x="0" y="0" width="330" height="205" rx="12" fill="#ffffff" stroke="none" stroke-width="3" />
+<text x="18" y="30" fill="#637e8f" stroke="none" font-size="14" font-weight="700" text-anchor="start"><tspan>02</tspan></text>
+<text x="165" y="31" fill="#203b50" stroke="none" font-size="19" font-weight="600" text-anchor="middle"><tspan>Elevated tower</tspan></text>
+<g id="water-elevated-tower" transform="translate(165 99)" font-family="DejaVu Sans, sans-serif" stroke-linecap="round" stroke-linejoin="round" inkscape:label="{&quot;attr&quot;:&quot;clone&quot;,&quot;map&quot;:[&quot;%n=TK101.LEVEL&quot;]}">
+<title>Elevated tower • Analog 0–100</title>
+<path d="M-33 45L-22 -6H22L33 45 M-28 37L24 0 M28 37L-24 0" fill="none" stroke="#203b50" stroke-width="3" />
+<path d="M-49 -31L0 -47L49 -31V-5L25 4H-25L-49 -5Z" fill="#e0ebf0" stroke="#203b50" stroke-width="3" />
+<rect x="-45" y="0" width="90" height="25" rx="0" fill="#3175ba" stroke="none" stroke-width="0" inkscape:label="{&quot;attr&quot;:&quot;bar&quot;,&quot;tag&quot;:&quot;%n&quot;,&quot;min&quot;:0,&quot;max&quot;:100}" transform="translate(0 -5) scale(1 -1)"/>
+</g>
+<path d="M18 160H312" fill="none" stroke="#e0ebf0" stroke-width="1" />
+<text x="18" y="188" fill="#637e8f" stroke="none" font-size="14" font-weight="600" text-anchor="start"><tspan>TK101.LEVEL</tspan></text>
+<g>
+<text x="311" y="188" fill="#3175ba" stroke="none" font-size="15" font-weight="700" text-anchor="end" inkscape:label="{&quot;attr&quot;:&quot;get&quot;,&quot;tag&quot;:&quot;TK101.LEVEL&quot;,&quot;align&quot;:&quot;Right&quot;,&quot;type&quot;:&quot;Good&quot;}"><tspan>%.1f %%</tspan></text>
+</g></g>
+<g id="card-water-wet-well" transform="translate(728 180)">
+<rect x="0" y="0" width="330" height="205" rx="12" fill="#ffffff" stroke="none" stroke-width="3" />
+<text x="18" y="30" fill="#637e8f" stroke="none" font-size="14" font-weight="700" text-anchor="start"><tspan>03</tspan></text>
+<text x="165" y="31" fill="#203b50" stroke="none" font-size="19" font-weight="600" text-anchor="middle"><tspan>Wet well</tspan></text>
+<g id="water-wet-well" transform="translate(165 99)" font-family="DejaVu Sans, sans-serif" stroke-linecap="round" stroke-linejoin="round" inkscape:label="{&quot;attr&quot;:&quot;clone&quot;,&quot;map&quot;:[&quot;%n=TK101.LEVEL&quot;]}">
+<title>Wet well • Analog 0–100</title>
+<path d="M-70 -41V42H70V-41 M-82 -23H-45V-6" fill="none" stroke="#203b50" stroke-width="3" />
+<rect x="-66" y="0" width="132" height="75" rx="0" fill="#3175ba" stroke="none" stroke-width="0" inkscape:label="{&quot;attr&quot;:&quot;bar&quot;,&quot;tag&quot;:&quot;%n&quot;,&quot;min&quot;:0,&quot;max&quot;:100}" transform="translate(0 38) scale(1 -1)"/>
+<path d="M40 -46V21H23" fill="none" stroke="#203b50" stroke-width="3" />
+<rect x="14" y="14" width="28" height="21" rx="0" fill="#e0ebf0" stroke="#203b50" stroke-width="3" />
+</g>
+<path d="M18 160H312" fill="none" stroke="#e0ebf0" stroke-width="1" />
+<text x="18" y="188" fill="#637e8f" stroke="none" font-size="14" font-weight="600" text-anchor="start"><tspan>TK101.LEVEL</tspan></text>
+<g>
+<text x="311" y="188" fill="#3175ba" stroke="none" font-size="15" font-weight="700" text-anchor="end" inkscape:label="{&quot;attr&quot;:&quot;get&quot;,&quot;tag&quot;:&quot;TK101.LEVEL&quot;,&quot;align&quot;:&quot;Right&quot;,&quot;type&quot;:&quot;Good&quot;}"><tspan>%.1f %%</tspan></text>
+</g></g>
+<g id="card-water-submersible-pump" transform="translate(1074 180)">
+<rect x="0" y="0" width="330" height="205" rx="12" fill="#ffffff" stroke="none" stroke-width="3" />
+<text x="18" y="30" fill="#637e8f" stroke="none" font-size="14" font-weight="700" text-anchor="start"><tspan>04</tspan></text>
+<text x="165" y="31" fill="#203b50" stroke="none" font-size="19" font-weight="600" text-anchor="middle"><tspan>Submersible pump</tspan></text>
+<g id="water-submersible-pump" transform="translate(165 99)" font-family="DejaVu Sans, sans-serif" stroke-linecap="round" stroke-linejoin="round" inkscape:label="{&quot;attr&quot;:&quot;clone&quot;,&quot;map&quot;:[&quot;%n=P102.RUNNING&quot;]}">
+<title>Submersible pump • Digital state</title>
+<path d="M-63 -34V43H63V-34 M0 -5V-42H79" fill="none" stroke="#203b50" stroke-width="3" />
+<rect x="-21" y="-9" width="42" height="43" rx="7" fill="#b5c6cf" stroke="#203b50" stroke-width="3" inkscape:label="{&quot;attr&quot;:&quot;color&quot;,&quot;tag&quot;:&quot;%n&quot;,&quot;list&quot;:[{&quot;tag&quot;:&quot;%n&quot;,&quot;data&quot;:&quot;1&quot;,&quot;param&quot;:&quot;#b5c6cf|&quot;},{&quot;tag&quot;:&quot;%n&quot;,&quot;data&quot;:&quot;2&quot;,&quot;param&quot;:&quot;#008775|&quot;},{&quot;tag&quot;:&quot;%n&quot;,&quot;data&quot;:&quot;a&quot;,&quot;param&quot;:&quot;#e39422|&quot;},{&quot;tag&quot;:&quot;%n&quot;,&quot;data&quot;:&quot;f&quot;,&quot;param&quot;:&quot;#c14657|&quot;}]}" />
+<path d="M-12 12H12 M0 0V24" fill="none" stroke="#ffffff" stroke-width="3" />
+</g>
+<path d="M18 160H312" fill="none" stroke="#e0ebf0" stroke-width="1" />
+<text x="18" y="188" fill="#637e8f" stroke="none" font-size="14" font-weight="600" text-anchor="start"><tspan>P102.RUNNING</tspan></text>
+<g>
+<circle cx="249" cy="182" r="5" fill="#b5c6cf" stroke="none" stroke-width="0" inkscape:label="{&quot;attr&quot;:&quot;color&quot;,&quot;tag&quot;:&quot;P102.RUNNING&quot;,&quot;list&quot;:[{&quot;tag&quot;:&quot;P102.RUNNING&quot;,&quot;data&quot;:&quot;1&quot;,&quot;param&quot;:&quot;#b5c6cf|&quot;},{&quot;tag&quot;:&quot;P102.RUNNING&quot;,&quot;data&quot;:&quot;2&quot;,&quot;param&quot;:&quot;#008775|&quot;},{&quot;tag&quot;:&quot;P102.RUNNING&quot;,&quot;data&quot;:&quot;a&quot;,&quot;param&quot;:&quot;#e39422|&quot;},{&quot;tag&quot;:&quot;P102.RUNNING&quot;,&quot;data&quot;:&quot;f&quot;,&quot;param&quot;:&quot;#c14657|&quot;}]}" />
+<text x="311" y="188" fill="#203b50" stroke="none" font-size="14" font-weight="700" text-anchor="end" inkscape:label="{&quot;attr&quot;:&quot;text&quot;,&quot;tag&quot;:&quot;P102.RUNNING&quot;,&quot;map&quot;:[&quot;1=OFF&quot;,&quot;2=ON&quot;,&quot;a=ALM&quot;,&quot;f=BAD&quot;]}"><tspan>—</tspan></text>
+</g></g>
+<g id="card-water-sand-filter" transform="translate(36 401)">
+<rect x="0" y="0" width="330" height="205" rx="12" fill="#ffffff" stroke="none" stroke-width="3" />
+<text x="18" y="30" fill="#637e8f" stroke="none" font-size="14" font-weight="700" text-anchor="start"><tspan>05</tspan></text>
+<text x="165" y="31" fill="#203b50" stroke="none" font-size="19" font-weight="600" text-anchor="middle"><tspan>Sand filter</tspan></text>
+<g id="water-sand-filter" transform="translate(165 99)" font-family="DejaVu Sans, sans-serif" stroke-linecap="round" stroke-linejoin="round" inkscape:label="{&quot;attr&quot;:&quot;clone&quot;,&quot;map&quot;:[&quot;%n=TK101.LEVEL&quot;]}">
+<title>Sand filter • Analog 0–100</title>
+<rect x="-40" y="-42" width="80" height="84" rx="9" fill="#e0ebf0" stroke="#203b50" stroke-width="3" />
+<rect x="-36" y="0" width="72" height="44" rx="0" fill="#3175ba" stroke="none" stroke-width="0" inkscape:label="{&quot;attr&quot;:&quot;bar&quot;,&quot;tag&quot;:&quot;%n&quot;,&quot;min&quot;:0,&quot;max&quot;:100}" transform="translate(0 7) scale(1 -1)"/>
+<rect x="-36" y="8" width="72" height="19" rx="0" fill="#e9c078" stroke="none" stroke-width="3" />
+<path d="M-34 31H34 M0 42V50" fill="none" stroke="#203b50" stroke-width="3" />
+</g>
+<path d="M18 160H312" fill="none" stroke="#e0ebf0" stroke-width="1" />
+<text x="18" y="188" fill="#637e8f" stroke="none" font-size="14" font-weight="600" text-anchor="start"><tspan>TK101.LEVEL</tspan></text>
+<g>
+<text x="311" y="188" fill="#3175ba" stroke="none" font-size="15" font-weight="700" text-anchor="end" inkscape:label="{&quot;attr&quot;:&quot;get&quot;,&quot;tag&quot;:&quot;TK101.LEVEL&quot;,&quot;align&quot;:&quot;Right&quot;,&quot;type&quot;:&quot;Good&quot;}"><tspan>%.1f %%</tspan></text>
+</g></g>
+<g id="card-water-clarifier" transform="translate(382 401)">
+<rect x="0" y="0" width="330" height="205" rx="12" fill="#ffffff" stroke="none" stroke-width="3" />
+<text x="18" y="30" fill="#637e8f" stroke="none" font-size="14" font-weight="700" text-anchor="start"><tspan>06</tspan></text>
+<text x="165" y="31" fill="#203b50" stroke="none" font-size="19" font-weight="600" text-anchor="middle"><tspan>Clarifier</tspan></text>
+<g id="water-clarifier" transform="translate(165 99)" font-family="DejaVu Sans, sans-serif" stroke-linecap="round" stroke-linejoin="round" inkscape:label="{&quot;attr&quot;:&quot;clone&quot;,&quot;map&quot;:[&quot;%n=P102.TRIP&quot;]}">
+<title>Clarifier • Digital state</title>
+<path d="M-74 -26V9L0 42L74 9V-26Z" fill="#e0ebf0" stroke="#203b50" stroke-width="3" />
+<path d="M0 -44V30 M-70 -29H70" fill="none" stroke="#203b50" stroke-width="3" />
+<path d="M-54 0L0 22L54 0" fill="none" stroke="#b5c6cf" stroke-width="5" inkscape:label="{&quot;attr&quot;:&quot;color&quot;,&quot;tag&quot;:&quot;%n&quot;,&quot;list&quot;:[{&quot;tag&quot;:&quot;%n&quot;,&quot;data&quot;:&quot;1&quot;,&quot;param&quot;:&quot;|#b5c6cf&quot;},{&quot;tag&quot;:&quot;%n&quot;,&quot;data&quot;:&quot;2&quot;,&quot;param&quot;:&quot;|#008775&quot;},{&quot;tag&quot;:&quot;%n&quot;,&quot;data&quot;:&quot;a&quot;,&quot;param&quot;:&quot;|#e39422&quot;},{&quot;tag&quot;:&quot;%n&quot;,&quot;data&quot;:&quot;f&quot;,&quot;param&quot;:&quot;|#c14657&quot;}]}" />
+</g>
+<path d="M18 160H312" fill="none" stroke="#e0ebf0" stroke-width="1" />
+<text x="18" y="188" fill="#637e8f" stroke="none" font-size="14" font-weight="600" text-anchor="start"><tspan>P102.TRIP</tspan></text>
+<g>
+<circle cx="249" cy="182" r="5" fill="#b5c6cf" stroke="none" stroke-width="0" inkscape:label="{&quot;attr&quot;:&quot;color&quot;,&quot;tag&quot;:&quot;P102.TRIP&quot;,&quot;list&quot;:[{&quot;tag&quot;:&quot;P102.TRIP&quot;,&quot;data&quot;:&quot;1&quot;,&quot;param&quot;:&quot;#b5c6cf|&quot;},{&quot;tag&quot;:&quot;P102.TRIP&quot;,&quot;data&quot;:&quot;2&quot;,&quot;param&quot;:&quot;#008775|&quot;},{&quot;tag&quot;:&quot;P102.TRIP&quot;,&quot;data&quot;:&quot;a&quot;,&quot;param&quot;:&quot;#e39422|&quot;},{&quot;tag&quot;:&quot;P102.TRIP&quot;,&quot;data&quot;:&quot;f&quot;,&quot;param&quot;:&quot;#c14657|&quot;}]}" />
+<text x="311" y="188" fill="#203b50" stroke="none" font-size="14" font-weight="700" text-anchor="end" inkscape:label="{&quot;attr&quot;:&quot;text&quot;,&quot;tag&quot;:&quot;P102.TRIP&quot;,&quot;map&quot;:[&quot;1=OFF&quot;,&quot;2=ON&quot;,&quot;a=ALM&quot;,&quot;f=BAD&quot;]}"><tspan>—</tspan></text>
+</g></g>
+<g id="card-water-aeration-basin" transform="translate(728 401)">
+<rect x="0" y="0" width="330" height="205" rx="12" fill="#ffffff" stroke="none" stroke-width="3" />
+<text x="18" y="30" fill="#637e8f" stroke="none" font-size="14" font-weight="700" text-anchor="start"><tspan>07</tspan></text>
+<text x="165" y="31" fill="#203b50" stroke="none" font-size="19" font-weight="600" text-anchor="middle"><tspan>Aeration basin</tspan></text>
+<g id="water-aeration-basin" transform="translate(165 99)" font-family="DejaVu Sans, sans-serif" stroke-linecap="round" stroke-linejoin="round" inkscape:label="{&quot;attr&quot;:&quot;clone&quot;,&quot;map&quot;:[&quot;%n=TK101.LEVEL&quot;]}">
+<title>Aeration basin • Analog 0–100</title>
+<path d="M-79 -31V38H79V-31" fill="none" stroke="#203b50" stroke-width="3" />
+<rect x="-75" y="0" width="150" height="63" rx="0" fill="#3175ba" stroke="none" stroke-width="0" inkscape:label="{&quot;attr&quot;:&quot;bar&quot;,&quot;tag&quot;:&quot;%n&quot;,&quot;min&quot;:0,&quot;max&quot;:100}" transform="translate(0 34) scale(1 -1)"/>
+<circle cx="-48" cy="23" r="4" fill="none" stroke="#ffffff" stroke-width="2" />
+<circle cx="-41" cy="5" r="4" fill="none" stroke="#ffffff" stroke-width="2" />
+<circle cx="-48" cy="-13" r="4" fill="none" stroke="#ffffff" stroke-width="2" />
+<circle cx="0" cy="23" r="4" fill="none" stroke="#ffffff" stroke-width="2" />
+<circle cx="7" cy="5" r="4" fill="none" stroke="#ffffff" stroke-width="2" />
+<circle cx="0" cy="-13" r="4" fill="none" stroke="#ffffff" stroke-width="2" />
+<circle cx="48" cy="23" r="4" fill="none" stroke="#ffffff" stroke-width="2" />
+<circle cx="55" cy="5" r="4" fill="none" stroke="#ffffff" stroke-width="2" />
+<circle cx="48" cy="-13" r="4" fill="none" stroke="#ffffff" stroke-width="2" />
+</g>
+<path d="M18 160H312" fill="none" stroke="#e0ebf0" stroke-width="1" />
+<text x="18" y="188" fill="#637e8f" stroke="none" font-size="14" font-weight="600" text-anchor="start"><tspan>TK101.LEVEL</tspan></text>
+<g>
+<text x="311" y="188" fill="#3175ba" stroke="none" font-size="15" font-weight="700" text-anchor="end" inkscape:label="{&quot;attr&quot;:&quot;get&quot;,&quot;tag&quot;:&quot;TK101.LEVEL&quot;,&quot;align&quot;:&quot;Right&quot;,&quot;type&quot;:&quot;Good&quot;}"><tspan>%.1f %%</tspan></text>
+</g></g>
+<g id="card-water-dosing-pump" transform="translate(1074 401)">
+<rect x="0" y="0" width="330" height="205" rx="12" fill="#ffffff" stroke="none" stroke-width="3" />
+<text x="18" y="30" fill="#637e8f" stroke="none" font-size="14" font-weight="700" text-anchor="start"><tspan>08</tspan></text>
+<text x="165" y="31" fill="#203b50" stroke="none" font-size="19" font-weight="600" text-anchor="middle"><tspan>Dosing pump</tspan></text>
+<g id="water-dosing-pump" transform="translate(165 99)" font-family="DejaVu Sans, sans-serif" stroke-linecap="round" stroke-linejoin="round" inkscape:label="{&quot;attr&quot;:&quot;clone&quot;,&quot;map&quot;:[&quot;%n=P102.RUNNING&quot;]}">
+<title>Dosing pump • Digital state</title>
+<path d="M-86 0H-31 M31 0H86" fill="none" stroke="#203b50" stroke-width="3" />
+<rect x="-32" y="-27" width="64" height="54" rx="7" fill="#b5c6cf" stroke="#203b50" stroke-width="3" inkscape:label="{&quot;attr&quot;:&quot;color&quot;,&quot;tag&quot;:&quot;%n&quot;,&quot;list&quot;:[{&quot;tag&quot;:&quot;%n&quot;,&quot;data&quot;:&quot;1&quot;,&quot;param&quot;:&quot;#b5c6cf|&quot;},{&quot;tag&quot;:&quot;%n&quot;,&quot;data&quot;:&quot;2&quot;,&quot;param&quot;:&quot;#008775|&quot;},{&quot;tag&quot;:&quot;%n&quot;,&quot;data&quot;:&quot;a&quot;,&quot;param&quot;:&quot;#e39422|&quot;},{&quot;tag&quot;:&quot;%n&quot;,&quot;data&quot;:&quot;f&quot;,&quot;param&quot;:&quot;#c14657|&quot;}]}" />
+<path d="M-18 0H-9L-4 -13L5 13L11 0H19" fill="none" stroke="#ffffff" stroke-width="3" />
+</g>
+<path d="M18 160H312" fill="none" stroke="#e0ebf0" stroke-width="1" />
+<text x="18" y="188" fill="#637e8f" stroke="none" font-size="14" font-weight="600" text-anchor="start"><tspan>P102.RUNNING</tspan></text>
+<g>
+<circle cx="249" cy="182" r="5" fill="#b5c6cf" stroke="none" stroke-width="0" inkscape:label="{&quot;attr&quot;:&quot;color&quot;,&quot;tag&quot;:&quot;P102.RUNNING&quot;,&quot;list&quot;:[{&quot;tag&quot;:&quot;P102.RUNNING&quot;,&quot;data&quot;:&quot;1&quot;,&quot;param&quot;:&quot;#b5c6cf|&quot;},{&quot;tag&quot;:&quot;P102.RUNNING&quot;,&quot;data&quot;:&quot;2&quot;,&quot;param&quot;:&quot;#008775|&quot;},{&quot;tag&quot;:&quot;P102.RUNNING&quot;,&quot;data&quot;:&quot;a&quot;,&quot;param&quot;:&quot;#e39422|&quot;},{&quot;tag&quot;:&quot;P102.RUNNING&quot;,&quot;data&quot;:&quot;f&quot;,&quot;param&quot;:&quot;#c14657|&quot;}]}" />
+<text x="311" y="188" fill="#203b50" stroke="none" font-size="14" font-weight="700" text-anchor="end" inkscape:label="{&quot;attr&quot;:&quot;text&quot;,&quot;tag&quot;:&quot;P102.RUNNING&quot;,&quot;map&quot;:[&quot;1=OFF&quot;,&quot;2=ON&quot;,&quot;a=ALM&quot;,&quot;f=BAD&quot;]}"><tspan>—</tspan></text>
+</g></g>
+<g id="card-water-uv-reactor" transform="translate(36 622)">
+<rect x="0" y="0" width="330" height="205" rx="12" fill="#ffffff" stroke="none" stroke-width="3" />
+<text x="18" y="30" fill="#637e8f" stroke="none" font-size="14" font-weight="700" text-anchor="start"><tspan>09</tspan></text>
+<text x="165" y="31" fill="#203b50" stroke="none" font-size="19" font-weight="600" text-anchor="middle"><tspan>UV reactor</tspan></text>
+<g id="water-uv-reactor" transform="translate(165 99)" font-family="DejaVu Sans, sans-serif" stroke-linecap="round" stroke-linejoin="round" inkscape:label="{&quot;attr&quot;:&quot;clone&quot;,&quot;map&quot;:[&quot;%n=P102.RUNNING&quot;]}">
+<title>UV reactor • Digital state</title>
+<path d="M-86 0H-31 M31 0H86" fill="none" stroke="#203b50" stroke-width="3" />
+<rect x="-61" y="-28" width="122" height="56" rx="17" fill="#e0ebf0" stroke="#203b50" stroke-width="3" />
+<path d="M-43 -13H43" fill="none" stroke="#b5c6cf" stroke-width="6" inkscape:label="{&quot;attr&quot;:&quot;color&quot;,&quot;tag&quot;:&quot;%n&quot;,&quot;list&quot;:[{&quot;tag&quot;:&quot;%n&quot;,&quot;data&quot;:&quot;1&quot;,&quot;param&quot;:&quot;|#b5c6cf&quot;},{&quot;tag&quot;:&quot;%n&quot;,&quot;data&quot;:&quot;2&quot;,&quot;param&quot;:&quot;|#008775&quot;},{&quot;tag&quot;:&quot;%n&quot;,&quot;data&quot;:&quot;a&quot;,&quot;param&quot;:&quot;|#e39422&quot;},{&quot;tag&quot;:&quot;%n&quot;,&quot;data&quot;:&quot;f&quot;,&quot;param&quot;:&quot;|#c14657&quot;}]}" />
+<path d="M-43 0H43" fill="none" stroke="#b5c6cf" stroke-width="6" inkscape:label="{&quot;attr&quot;:&quot;color&quot;,&quot;tag&quot;:&quot;%n&quot;,&quot;list&quot;:[{&quot;tag&quot;:&quot;%n&quot;,&quot;data&quot;:&quot;1&quot;,&quot;param&quot;:&quot;|#b5c6cf&quot;},{&quot;tag&quot;:&quot;%n&quot;,&quot;data&quot;:&quot;2&quot;,&quot;param&quot;:&quot;|#008775&quot;},{&quot;tag&quot;:&quot;%n&quot;,&quot;data&quot;:&quot;a&quot;,&quot;param&quot;:&quot;|#e39422&quot;},{&quot;tag&quot;:&quot;%n&quot;,&quot;data&quot;:&quot;f&quot;,&quot;param&quot;:&quot;|#c14657&quot;}]}" />
+<path d="M-43 13H43" fill="none" stroke="#b5c6cf" stroke-width="6" inkscape:label="{&quot;attr&quot;:&quot;color&quot;,&quot;tag&quot;:&quot;%n&quot;,&quot;list&quot;:[{&quot;tag&quot;:&quot;%n&quot;,&quot;data&quot;:&quot;1&quot;,&quot;param&quot;:&quot;|#b5c6cf&quot;},{&quot;tag&quot;:&quot;%n&quot;,&quot;data&quot;:&quot;2&quot;,&quot;param&quot;:&quot;|#008775&quot;},{&quot;tag&quot;:&quot;%n&quot;,&quot;data&quot;:&quot;a&quot;,&quot;param&quot;:&quot;|#e39422&quot;},{&quot;tag&quot;:&quot;%n&quot;,&quot;data&quot;:&quot;f&quot;,&quot;param&quot;:&quot;|#c14657&quot;}]}" />
+</g>
+<path d="M18 160H312" fill="none" stroke="#e0ebf0" stroke-width="1" />
+<text x="18" y="188" fill="#637e8f" stroke="none" font-size="14" font-weight="600" text-anchor="start"><tspan>P102.RUNNING</tspan></text>
+<g>
+<circle cx="249" cy="182" r="5" fill="#b5c6cf" stroke="none" stroke-width="0" inkscape:label="{&quot;attr&quot;:&quot;color&quot;,&quot;tag&quot;:&quot;P102.RUNNING&quot;,&quot;list&quot;:[{&quot;tag&quot;:&quot;P102.RUNNING&quot;,&quot;data&quot;:&quot;1&quot;,&quot;param&quot;:&quot;#b5c6cf|&quot;},{&quot;tag&quot;:&quot;P102.RUNNING&quot;,&quot;data&quot;:&quot;2&quot;,&quot;param&quot;:&quot;#008775|&quot;},{&quot;tag&quot;:&quot;P102.RUNNING&quot;,&quot;data&quot;:&quot;a&quot;,&quot;param&quot;:&quot;#e39422|&quot;},{&quot;tag&quot;:&quot;P102.RUNNING&quot;,&quot;data&quot;:&quot;f&quot;,&quot;param&quot;:&quot;#c14657|&quot;}]}" />
+<text x="311" y="188" fill="#203b50" stroke="none" font-size="14" font-weight="700" text-anchor="end" inkscape:label="{&quot;attr&quot;:&quot;text&quot;,&quot;tag&quot;:&quot;P102.RUNNING&quot;,&quot;map&quot;:[&quot;1=OFF&quot;,&quot;2=ON&quot;,&quot;a=ALM&quot;,&quot;f=BAD&quot;]}"><tspan>—</tspan></text>
+</g></g>
+<g id="card-water-flow-channel" transform="translate(382 622)">
+<rect x="0" y="0" width="330" height="205" rx="12" fill="#ffffff" stroke="none" stroke-width="3" />
+<text x="18" y="30" fill="#637e8f" stroke="none" font-size="14" font-weight="700" text-anchor="start"><tspan>10</tspan></text>
+<text x="165" y="31" fill="#203b50" stroke="none" font-size="19" font-weight="600" text-anchor="middle"><tspan>Flow channel</tspan></text>
+<g id="water-flow-channel" transform="translate(165 99)" font-family="DejaVu Sans, sans-serif" stroke-linecap="round" stroke-linejoin="round" inkscape:label="{&quot;attr&quot;:&quot;clone&quot;,&quot;map&quot;:[&quot;%n=P102.TRIP&quot;]}">
+<title>Flow channel • Digital state</title>
+<path d="M-86 -34L-56 37H56L86 -34" fill="none" stroke="#203b50" stroke-width="3" />
+<path d="M-51 12H49" fill="none" stroke="#e0ebf0" stroke-width="9" />
+<path d="M-51 12H49" fill="none" stroke="#008775" stroke-width="4" inkscape:label="{&quot;attr&quot;:&quot;color&quot;,&quot;tag&quot;:&quot;%n&quot;,&quot;list&quot;:[{&quot;tag&quot;:&quot;%n&quot;,&quot;data&quot;:&quot;1&quot;,&quot;param&quot;:&quot;script: $W.RemoveAnimate(thisobj)&quot;},{&quot;tag&quot;:&quot;%n&quot;,&quot;data&quot;:&quot;2&quot;,&quot;param&quot;:&quot;script: if(!thisobj.querySelector(&#x27;animate&#x27;)) $W.Animate(thisobj,&#x27;animate&#x27;,{\&quot;attributeName\&quot;:\&quot;stroke-dashoffset\&quot;,\&quot;values\&quot;:\&quot;48;0\&quot;,\&quot;dur\&quot;:\&quot;1.4s\&quot;,\&quot;repeatCount\&quot;:\&quot;indefinite\&quot;})&quot;},{&quot;tag&quot;:&quot;%n&quot;,&quot;data&quot;:&quot;f&quot;,&quot;param&quot;:&quot;script: $W.RemoveAnimate(thisobj)&quot;}]}" stroke-dasharray="7 9"/>
+<path d="M32 -2L50 12L32 26" fill="none" stroke="#203b50" stroke-width="3" />
+<circle cx="86" cy="-38" r="5" fill="#b5c6cf" stroke="none" stroke-width="0" inkscape:label="{&quot;attr&quot;:&quot;color&quot;,&quot;tag&quot;:&quot;%n&quot;,&quot;list&quot;:[{&quot;tag&quot;:&quot;%n&quot;,&quot;data&quot;:&quot;1&quot;,&quot;param&quot;:&quot;#b5c6cf|&quot;},{&quot;tag&quot;:&quot;%n&quot;,&quot;data&quot;:&quot;2&quot;,&quot;param&quot;:&quot;#008775|&quot;},{&quot;tag&quot;:&quot;%n&quot;,&quot;data&quot;:&quot;a&quot;,&quot;param&quot;:&quot;#e39422|&quot;},{&quot;tag&quot;:&quot;%n&quot;,&quot;data&quot;:&quot;f&quot;,&quot;param&quot;:&quot;#c14657|&quot;}]}" />
+</g>
+<path d="M18 160H312" fill="none" stroke="#e0ebf0" stroke-width="1" />
+<text x="18" y="188" fill="#637e8f" stroke="none" font-size="14" font-weight="600" text-anchor="start"><tspan>P102.TRIP</tspan></text>
+<g>
+<circle cx="249" cy="182" r="5" fill="#b5c6cf" stroke="none" stroke-width="0" inkscape:label="{&quot;attr&quot;:&quot;color&quot;,&quot;tag&quot;:&quot;P102.TRIP&quot;,&quot;list&quot;:[{&quot;tag&quot;:&quot;P102.TRIP&quot;,&quot;data&quot;:&quot;1&quot;,&quot;param&quot;:&quot;#b5c6cf|&quot;},{&quot;tag&quot;:&quot;P102.TRIP&quot;,&quot;data&quot;:&quot;2&quot;,&quot;param&quot;:&quot;#008775|&quot;},{&quot;tag&quot;:&quot;P102.TRIP&quot;,&quot;data&quot;:&quot;a&quot;,&quot;param&quot;:&quot;#e39422|&quot;},{&quot;tag&quot;:&quot;P102.TRIP&quot;,&quot;data&quot;:&quot;f&quot;,&quot;param&quot;:&quot;#c14657|&quot;}]}" />
+<text x="311" y="188" fill="#203b50" stroke="none" font-size="14" font-weight="700" text-anchor="end" inkscape:label="{&quot;attr&quot;:&quot;text&quot;,&quot;tag&quot;:&quot;P102.TRIP&quot;,&quot;map&quot;:[&quot;1=OFF&quot;,&quot;2=ON&quot;,&quot;a=ALM&quot;,&quot;f=BAD&quot;]}"><tspan>—</tspan></text>
+</g></g>
+<g id="card-water-screen-rake" transform="translate(728 622)">
+<rect x="0" y="0" width="330" height="205" rx="12" fill="#ffffff" stroke="none" stroke-width="3" />
+<text x="18" y="30" fill="#637e8f" stroke="none" font-size="14" font-weight="700" text-anchor="start"><tspan>11</tspan></text>
+<text x="165" y="31" fill="#203b50" stroke="none" font-size="19" font-weight="600" text-anchor="middle"><tspan>Screen rake</tspan></text>
+<g id="water-screen-rake" transform="translate(165 99)" font-family="DejaVu Sans, sans-serif" stroke-linecap="round" stroke-linejoin="round" inkscape:label="{&quot;attr&quot;:&quot;clone&quot;,&quot;map&quot;:[&quot;%n=P102.RUNNING&quot;]}">
+<title>Screen rake • Digital state</title>
+<path d="M-73 -30V38H73V-30" fill="none" stroke="#203b50" stroke-width="3" />
+<path d="M-40 32l24 -68" fill="none" stroke="#b5c6cf" stroke-width="4" inkscape:label="{&quot;attr&quot;:&quot;color&quot;,&quot;tag&quot;:&quot;%n&quot;,&quot;list&quot;:[{&quot;tag&quot;:&quot;%n&quot;,&quot;data&quot;:&quot;1&quot;,&quot;param&quot;:&quot;|#b5c6cf&quot;},{&quot;tag&quot;:&quot;%n&quot;,&quot;data&quot;:&quot;2&quot;,&quot;param&quot;:&quot;|#008775&quot;},{&quot;tag&quot;:&quot;%n&quot;,&quot;data&quot;:&quot;a&quot;,&quot;param&quot;:&quot;|#e39422&quot;},{&quot;tag&quot;:&quot;%n&quot;,&quot;data&quot;:&quot;f&quot;,&quot;param&quot;:&quot;|#c14657&quot;}]}" />
+<path d="M-30 32l24 -68" fill="none" stroke="#b5c6cf" stroke-width="4" inkscape:label="{&quot;attr&quot;:&quot;color&quot;,&quot;tag&quot;:&quot;%n&quot;,&quot;list&quot;:[{&quot;tag&quot;:&quot;%n&quot;,&quot;data&quot;:&quot;1&quot;,&quot;param&quot;:&quot;|#b5c6cf&quot;},{&quot;tag&quot;:&quot;%n&quot;,&quot;data&quot;:&quot;2&quot;,&quot;param&quot;:&quot;|#008775&quot;},{&quot;tag&quot;:&quot;%n&quot;,&quot;data&quot;:&quot;a&quot;,&quot;param&quot;:&quot;|#e39422&quot;},{&quot;tag&quot;:&quot;%n&quot;,&quot;data&quot;:&quot;f&quot;,&quot;param&quot;:&quot;|#c14657&quot;}]}" />
+<path d="M-20 32l24 -68" fill="none" stroke="#b5c6cf" stroke-width="4" inkscape:label="{&quot;attr&quot;:&quot;color&quot;,&quot;tag&quot;:&quot;%n&quot;,&quot;list&quot;:[{&quot;tag&quot;:&quot;%n&quot;,&quot;data&quot;:&quot;1&quot;,&quot;param&quot;:&quot;|#b5c6cf&quot;},{&quot;tag&quot;:&quot;%n&quot;,&quot;data&quot;:&quot;2&quot;,&quot;param&quot;:&quot;|#008775&quot;},{&quot;tag&quot;:&quot;%n&quot;,&quot;data&quot;:&quot;a&quot;,&quot;param&quot;:&quot;|#e39422&quot;},{&quot;tag&quot;:&quot;%n&quot;,&quot;data&quot;:&quot;f&quot;,&quot;param&quot;:&quot;|#c14657&quot;}]}" />
+<path d="M-10 32l24 -68" fill="none" stroke="#b5c6cf" stroke-width="4" inkscape:label="{&quot;attr&quot;:&quot;color&quot;,&quot;tag&quot;:&quot;%n&quot;,&quot;list&quot;:[{&quot;tag&quot;:&quot;%n&quot;,&quot;data&quot;:&quot;1&quot;,&quot;param&quot;:&quot;|#b5c6cf&quot;},{&quot;tag&quot;:&quot;%n&quot;,&quot;data&quot;:&quot;2&quot;,&quot;param&quot;:&quot;|#008775&quot;},{&quot;tag&quot;:&quot;%n&quot;,&quot;data&quot;:&quot;a&quot;,&quot;param&quot;:&quot;|#e39422&quot;},{&quot;tag&quot;:&quot;%n&quot;,&quot;data&quot;:&quot;f&quot;,&quot;param&quot;:&quot;|#c14657&quot;}]}" />
+<path d="M0 32l24 -68" fill="none" stroke="#b5c6cf" stroke-width="4" inkscape:label="{&quot;attr&quot;:&quot;color&quot;,&quot;tag&quot;:&quot;%n&quot;,&quot;list&quot;:[{&quot;tag&quot;:&quot;%n&quot;,&quot;data&quot;:&quot;1&quot;,&quot;param&quot;:&quot;|#b5c6cf&quot;},{&quot;tag&quot;:&quot;%n&quot;,&quot;data&quot;:&quot;2&quot;,&quot;param&quot;:&quot;|#008775&quot;},{&quot;tag&quot;:&quot;%n&quot;,&quot;data&quot;:&quot;a&quot;,&quot;param&quot;:&quot;|#e39422&quot;},{&quot;tag&quot;:&quot;%n&quot;,&quot;data&quot;:&quot;f&quot;,&quot;param&quot;:&quot;|#c14657&quot;}]}" />
+<path d="M10 32l24 -68" fill="none" stroke="#b5c6cf" stroke-width="4" inkscape:label="{&quot;attr&quot;:&quot;color&quot;,&quot;tag&quot;:&quot;%n&quot;,&quot;list&quot;:[{&quot;tag&quot;:&quot;%n&quot;,&quot;data&quot;:&quot;1&quot;,&quot;param&quot;:&quot;|#b5c6cf&quot;},{&quot;tag&quot;:&quot;%n&quot;,&quot;data&quot;:&quot;2&quot;,&quot;param&quot;:&quot;|#008775&quot;},{&quot;tag&quot;:&quot;%n&quot;,&quot;data&quot;:&quot;a&quot;,&quot;param&quot;:&quot;|#e39422&quot;},{&quot;tag&quot;:&quot;%n&quot;,&quot;data&quot;:&quot;f&quot;,&quot;param&quot;:&quot;|#c14657&quot;}]}" />
+<path d="M20 32l24 -68" fill="none" stroke="#b5c6cf" stroke-width="4" inkscape:label="{&quot;attr&quot;:&quot;color&quot;,&quot;tag&quot;:&quot;%n&quot;,&quot;list&quot;:[{&quot;tag&quot;:&quot;%n&quot;,&quot;data&quot;:&quot;1&quot;,&quot;param&quot;:&quot;|#b5c6cf&quot;},{&quot;tag&quot;:&quot;%n&quot;,&quot;data&quot;:&quot;2&quot;,&quot;param&quot;:&quot;|#008775&quot;},{&quot;tag&quot;:&quot;%n&quot;,&quot;data&quot;:&quot;a&quot;,&quot;param&quot;:&quot;|#e39422&quot;},{&quot;tag&quot;:&quot;%n&quot;,&quot;data&quot;:&quot;f&quot;,&quot;param&quot;:&quot;|#c14657&quot;}]}" />
+<path d="M30 32l24 -68" fill="none" stroke="#b5c6cf" stroke-width="4" inkscape:label="{&quot;attr&quot;:&quot;color&quot;,&quot;tag&quot;:&quot;%n&quot;,&quot;list&quot;:[{&quot;tag&quot;:&quot;%n&quot;,&quot;data&quot;:&quot;1&quot;,&quot;param&quot;:&quot;|#b5c6cf&quot;},{&quot;tag&quot;:&quot;%n&quot;,&quot;data&quot;:&quot;2&quot;,&quot;param&quot;:&quot;|#008775&quot;},{&quot;tag&quot;:&quot;%n&quot;,&quot;data&quot;:&quot;a&quot;,&quot;param&quot;:&quot;|#e39422&quot;},{&quot;tag&quot;:&quot;%n&quot;,&quot;data&quot;:&quot;f&quot;,&quot;param&quot;:&quot;|#c14657&quot;}]}" />
+<path d="M40 32l24 -68" fill="none" stroke="#b5c6cf" stroke-width="4" inkscape:label="{&quot;attr&quot;:&quot;color&quot;,&quot;tag&quot;:&quot;%n&quot;,&quot;list&quot;:[{&quot;tag&quot;:&quot;%n&quot;,&quot;data&quot;:&quot;1&quot;,&quot;param&quot;:&quot;|#b5c6cf&quot;},{&quot;tag&quot;:&quot;%n&quot;,&quot;data&quot;:&quot;2&quot;,&quot;param&quot;:&quot;|#008775&quot;},{&quot;tag&quot;:&quot;%n&quot;,&quot;data&quot;:&quot;a&quot;,&quot;param&quot;:&quot;|#e39422&quot;},{&quot;tag&quot;:&quot;%n&quot;,&quot;data&quot;:&quot;f&quot;,&quot;param&quot;:&quot;|#c14657&quot;}]}" />
+</g>
+<path d="M18 160H312" fill="none" stroke="#e0ebf0" stroke-width="1" />
+<text x="18" y="188" fill="#637e8f" stroke="none" font-size="14" font-weight="600" text-anchor="start"><tspan>P102.RUNNING</tspan></text>
+<g>
+<circle cx="249" cy="182" r="5" fill="#b5c6cf" stroke="none" stroke-width="0" inkscape:label="{&quot;attr&quot;:&quot;color&quot;,&quot;tag&quot;:&quot;P102.RUNNING&quot;,&quot;list&quot;:[{&quot;tag&quot;:&quot;P102.RUNNING&quot;,&quot;data&quot;:&quot;1&quot;,&quot;param&quot;:&quot;#b5c6cf|&quot;},{&quot;tag&quot;:&quot;P102.RUNNING&quot;,&quot;data&quot;:&quot;2&quot;,&quot;param&quot;:&quot;#008775|&quot;},{&quot;tag&quot;:&quot;P102.RUNNING&quot;,&quot;data&quot;:&quot;a&quot;,&quot;param&quot;:&quot;#e39422|&quot;},{&quot;tag&quot;:&quot;P102.RUNNING&quot;,&quot;data&quot;:&quot;f&quot;,&quot;param&quot;:&quot;#c14657|&quot;}]}" />
+<text x="311" y="188" fill="#203b50" stroke="none" font-size="14" font-weight="700" text-anchor="end" inkscape:label="{&quot;attr&quot;:&quot;text&quot;,&quot;tag&quot;:&quot;P102.RUNNING&quot;,&quot;map&quot;:[&quot;1=OFF&quot;,&quot;2=ON&quot;,&quot;a=ALM&quot;,&quot;f=BAD&quot;]}"><tspan>—</tspan></text>
+</g></g>
+<g id="card-water-overflow-weir" transform="translate(1074 622)">
+<rect x="0" y="0" width="330" height="205" rx="12" fill="#ffffff" stroke="none" stroke-width="3" />
+<text x="18" y="30" fill="#637e8f" stroke="none" font-size="14" font-weight="700" text-anchor="start"><tspan>12</tspan></text>
+<text x="165" y="31" fill="#203b50" stroke="none" font-size="19" font-weight="600" text-anchor="middle"><tspan>Overflow weir</tspan></text>
+<g id="water-overflow-weir" transform="translate(165 99)" font-family="DejaVu Sans, sans-serif" stroke-linecap="round" stroke-linejoin="round" inkscape:label="{&quot;attr&quot;:&quot;clone&quot;,&quot;map&quot;:[&quot;%n=TK101.LEVEL&quot;]}">
+<title>Overflow weir • Analog 0–100</title>
+<path d="M-80 -36V38H80V-36 M13 38V-7H26V38" fill="none" stroke="#203b50" stroke-width="3" />
+<rect x="-76" y="0" width="85" height="66" rx="0" fill="#3175ba" stroke="none" stroke-width="0" inkscape:label="{&quot;attr&quot;:&quot;bar&quot;,&quot;tag&quot;:&quot;%n&quot;,&quot;min&quot;:0,&quot;max&quot;:100}" transform="translate(0 34) scale(1 -1)"/>
+<path d="M28 25H76" fill="none" stroke="#3175ba" stroke-width="7" />
+</g>
+<path d="M18 160H312" fill="none" stroke="#e0ebf0" stroke-width="1" />
+<text x="18" y="188" fill="#637e8f" stroke="none" font-size="14" font-weight="600" text-anchor="start"><tspan>TK101.LEVEL</tspan></text>
+<g>
+<text x="311" y="188" fill="#3175ba" stroke="none" font-size="15" font-weight="700" text-anchor="end" inkscape:label="{&quot;attr&quot;:&quot;get&quot;,&quot;tag&quot;:&quot;TK101.LEVEL&quot;,&quot;align&quot;:&quot;Right&quot;,&quot;type&quot;:&quot;Good&quot;}"><tspan>%.1f %%</tspan></text>
+</g></g>
+<text x="38" y="871" fill="#637e8f" stroke="none" font-size="14" font-weight="700" text-anchor="start"><tspan>INPUT KEY</tspan></text>
+<circle cx="165" cy="866" r="6" fill="#008775" stroke="none" stroke-width="3" />
+<text x="180" y="872" fill="#203b50" stroke="none" font-size="16" font-weight="500" text-anchor="start"><tspan>On</tspan></text>
+<circle cx="250" cy="866" r="6" fill="#b5c6cf" stroke="none" stroke-width="3" />
+<text x="265" y="872" fill="#203b50" stroke="none" font-size="16" font-weight="500" text-anchor="start"><tspan>Off</tspan></text>
+<circle cx="335" cy="866" r="6" fill="#e39422" stroke="none" stroke-width="3" />
+<text x="350" y="872" fill="#203b50" stroke="none" font-size="16" font-weight="500" text-anchor="start"><tspan>Alarm</tspan></text>
+<circle cx="454" cy="866" r="6" fill="#c14657" stroke="none" stroke-width="3" />
+<text x="469" y="872" fill="#203b50" stroke="none" font-size="16" font-weight="500" text-anchor="start"><tspan>Bad quality</tspan></text>
+<circle cx="623" cy="866" r="6" fill="#3175ba" stroke="none" stroke-width="3" />
+<text x="638" y="872" fill="#203b50" stroke="none" font-size="16" font-weight="500" text-anchor="start"><tspan>Analog 0–100%</tspan></text>
+<text x="1400" y="872" fill="#637e8f" stroke="none" font-size="16" font-weight="600" text-anchor="end"><tspan>Sample signals only   /   No control commands</tspan></text>
+<text x="38" y="912" fill="#637e8f" stroke="none" font-size="14" font-weight="700" text-anchor="start"><tspan>REUSE</tspan></text>
+<text x="156" y="912" fill="#203b50" stroke="none" font-size="16" font-weight="500" text-anchor="start"><tspan>Select the artwork inside a card. The name and sample reading stay on this sheet. Adapt states and ranges to your plant.</tspan></text>
+</svg>
