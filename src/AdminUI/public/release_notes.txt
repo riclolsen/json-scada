@@ -144,10 +144,14 @@ Notes for version 0.76:
 * The web-based SVG Editor has a redesigned workspace consistent with the AdminUI, a searchable SCADA binding inspector and tag widgets.
 * The SVG Editor now preserves Inkscape layer hierarchy, names, locks and paint order when displays are opened and saved.
 * The SVG Editor can save large displays, up to 100 MiB, without truncating fields.
+* The SVG Editor previews unsaved displays with live data, without saving them. Display scripts run isolated with read-only access to points, and operator commands are disabled.
+* The SVG Editor has more SCADA widgets, including ring gauges and trend plots, improved document and element source editors with search and replace, and buttons to create linked clones.
+* The SVG Editor now opens and saves server displays from the header buttons, with a file picker that filters and sorts. Selections can be moved in finer steps with Ctrl+Alt+Arrow, and text alignment stays in step with the SCADA Get binding.
+* New example displays: nine animated symbol libraries (P&ID, electrical, water, wind, solar, oil and gas, industry, building and floor plan) and a six screen Animation Lab. The camera example of the Animation Lab requires Internet access.
 * The Display Viewer, Events Viewer, Alarms Viewer and Tabular Viewer start and refresh faster.
 * The controls of the AdminUI viewers and pages adjust to the available width, with a compact mode selector and a More menu on narrow screens.
 * Admin > System is now organized in tabs: Services, Project and data, MCP and CIM-EMS, and LDAP / AD.
-* New example display for arrays, strings and structured OPC UA values (conf-templates/opcua2_complex_data.svg). The "!JSON" tag references and the "$J()" script function for structured values are now documented.
+* New example display for arrays, strings and structured OPC UA values (opcua2_complex_data.svg). The "!JSON" tag references and the "$J()" script function for structured values are now documented.
 * Retuned the initial Kp and Ti values of the IEC 61131-3 level control example.
 
 -------------------------------------------------------------------
