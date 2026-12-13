@@ -1,6 +1,6 @@
 <?xml version="1.0"?>
 <svg width="1600" height="1170" xmlns="http://www.w3.org/2000/svg" xmlns:svg="http://www.w3.org/2000/svg" xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape">
-  <g inkscape:label="Layer 1" inkscape:groupmode="layer" id="layer1" class="layer">
+  <g inkscape:label="Layer 1" inkscape:groupmode="layer" id="layer1" class="layer" display="inline">
     <title>Layer 1</title>
     <text x="40" y="58" xml:space="preserve" fill="#0f4c81" font-weight="bold" font-size="30px" font-family="&#x27;DejaVu Sans&#x27;,sans-serif" id="svg_1"><tspan x="40" y="58" id="svg_2">OPC UA — complex data types</tspan></text>
     <text x="40" y="86" xml:space="preserve" fill="#475569" font-weight="normal" font-size="14px" font-family="&#x27;DejaVu Sans&#x27;,sans-serif" id="svg_3"><tspan x="40" y="86" id="svg_4">Live members from the OPCUA2 connection: arrays, strings, dates and structured values bound with !JSON / !STR.</tspan></text>
@@ -189,9 +189,5 @@
       <text x="1220" y="1118" xml:space="preserve" inkscape:label="{&quot;align&quot;:&quot;Left&quot;,&quot;attr&quot;:&quot;get&quot;,&quot;tag&quot;:&quot;!JSON OPCUA2;i=2256 $.State&quot;,&quot;type&quot;:&quot;Good&quot;}" fill="#0f172a" font-weight="bold" font-size="16px" font-family="&#x27;DejaVu Sans Mono&#x27;,monospace" id="svg_295"><tspan x="1220" y="1118" id="svg_296">%d</tspan></text>
       <rect x="1430" y="1104" width="18" height="18" rx="4" fill="#e2e8f0" stroke="#94a3b8" inkscape:label="{&quot;attr&quot;:&quot;color&quot;,&quot;tag&quot;:&quot;!JSON OPCUA2;i=2256 $.State&quot;,&quot;list&quot;:[{&quot;data&quot;:&quot;-1&quot;,&quot;param&quot;:&quot;#86efac|#22c55e&quot;,&quot;tag&quot;:&quot;!JSON OPCUA2;i=2256 $.State&quot;},{&quot;data&quot;:&quot;1&quot;,&quot;param&quot;:&quot;#fde68a|#f59e0b&quot;,&quot;tag&quot;:&quot;!JSON OPCUA2;i=2256 $.State&quot;},{&quot;data&quot;:&quot;2&quot;,&quot;param&quot;:&quot;#fca5a5|#ef4444&quot;,&quot;tag&quot;:&quot;!JSON OPCUA2;i=2256 $.State&quot;}]}" id="svg_297"/>
     </g>
-  </g>
-  <g inkscape:groupmode="layer" inkscape:label="Layer 2" class="layer">
-    <title>Layer 2</title>
-    <rect x="0" y="0" width="1600" height="1170" fill="#eef2f6" id="svg_298"/>
   </g>
 </svg>
