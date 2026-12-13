@@ -40,8 +40,7 @@ function newHandle() {
 }
 
 // Low-level invoke with timeout via AbortController.
-async function invoke(body, timeoutMs = 3000) {
-  const controller = new AbortController()
+async function invoke(body, timeoutMs = 3000, controller = new AbortController()) {
   const timer = setTimeout(() => controller.abort(), timeoutMs)
   try {
     const resp = await fetch('/Invoke/', {
@@ -162,7 +161,7 @@ export function alarmRangeLabel(range) {
 }
 
 // Convert one OPC read Result element + its _Properties into a normalized point.
-function normalizePoint(element, cfg) {
+function normalizePoint(element, cfg, gridOnly = false) {
   const prop = element._Properties || {}
   const key = prop._id
   const valType = element.Value.Type
@@ -218,19 +217,31 @@ function normalizePoint(element, cfg) {
       prop.ungroupedDescription
     : prop.description || '')
 
-  return {
+  const row = {
     key,
     tag: element.NodeId.Id,
     station: prop.group1 || '',
     bay: prop.group2 || '',
     descr,
-    type: prop.type,
     value: typeof body === 'number' ? body : parseFloat(body),
     valueStr,
-    unit: prop.unit || '',
     flags,
     qualifier,
     priority: prop.priority,
+    commandKey: prop.commandOfSupervised || 0,
+  }
+  // The tabular grid formats timestamps on demand. The point dialog reads
+  // full metadata independently, as do the Display Viewer's filtered reads.
+  const alarmTime = prop.alarmed && prop.timeTagAlarm != null ? prop.timeTagAlarm : null
+  if (gridOnly) {
+    row.timeTagAlarm = alarmTime
+    row.sourceTimestamp = element.SourceTimestamp
+    return row
+  }
+  return {
+    ...row,
+    type: prop.type,
+    unit: prop.unit || '',
     alarmed: !!prop.alarmed,
     persistent: persistent === 'P',
     annotation: typeof prop.annotation === 'string' ? prop.annotation : '',
@@ -239,7 +250,6 @@ function normalizePoint(element, cfg) {
     frozen: prop.frozen === true,
     manual: prop.origin === 'manual',
     isEvent: !!prop.isEvent,
-    commandKey: prop.commandOfSupervised || 0,
     supervisedOfCommand: prop.supervisedOfCommand || 0,
     // out-of-range alarm limits: Infinity / -Infinity when not set
     ...limitsOf(prop),
@@ -251,7 +261,7 @@ function normalizePoint(element, cfg) {
     origin: prop.origin,
     group1: prop.group1 || '',
     alarmTime: formatAlarmTime(
-      prop.alarmed && prop.timeTagAlarm != null ? prop.timeTagAlarm : null,
+      alarmTime,
       cfg.TabularViewer_LocaleDateTime,
       cfg.TabularViewer_LocaleDateTimeOptions
     ),
@@ -274,7 +284,7 @@ function normalizePoint(element, cfg) {
 
 // --- the main grid feed ------------------------------------------------------
 
-export async function readFiltered({ station, bay, onlyAlarms }, cfg) {
+export async function readFiltered({ station, bay, onlyAlarms, gridOnly = false }, cfg, controller) {
   const handle = newHandle()
   const req = {
     ServiceId: OpcServiceCode.ReadRequest,
@@ -292,7 +302,7 @@ export async function readFiltered({ station, bay, onlyAlarms }, cfg) {
       TimestampsToReturn: TimestampsToReturn.Both,
     },
   }
-  const data = await invoke(req, 3000)
+  const data = await invoke(req, 3000, controller)
   if (
     !isValidResponse(data, handle, [
       OpcServiceCode.ReadResponse,
@@ -316,7 +326,7 @@ export async function readFiltered({ station, bay, onlyAlarms }, cfg) {
       // exclude command points; keep _System pseudo-points
       if (prop.origin === 'command') return
       if (!(prop._id > 0 || station === '_System')) return
-      rows.push(normalizePoint(el, cfg))
+      rows.push(normalizePoint(el, cfg, gridOnly))
     })
   return rows
 }

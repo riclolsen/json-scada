@@ -1,4 +1,4 @@
-// Shared production-build harness for the Events and Alarms viewers.
+// Shared production-build harness for the virtual grid viewers.
 import { createRequire } from 'node:module'
 import { existsSync, readFileSync } from 'node:fs'
 import { resolve, sep } from 'node:path'
@@ -26,7 +26,7 @@ async function measure(browser, build, viewer, fixture) {
     return metrics.find((m) => m.name === 'TaskDuration').value * 1000
   }
   let jsBytes = 0
-  const { respond, exercise } = fixture()
+  const { respond, exercise, query = '', firstText = 'Measurement 0' } = fixture()
   await page.route('**/*', async (route) => {
     const req = route.request()
     const url = new URL(req.url())
@@ -55,11 +55,11 @@ async function measure(browser, build, viewer, fixture) {
     })
     observer.observe(document, { childList: true, subtree: true })
   }, viewer)
-  await page.goto(origin + '/#/' + viewer + '-viewer')
+  await page.goto(origin + '/#/' + viewer + '-viewer' + query)
   const grid = page.locator('.' + viewer + '-grid .v-table__wrapper')
   await page.waitForFunction(() => window.firstGridFrame)
   const firstFrameMs = await page.evaluate(() => window.firstGridFrame)
-  await grid.getByText('Measurement 0', { exact: true }).waitFor()
+  await grid.getByText(firstText, { exact: true }).waitFor()
   const firstLoadTaskMs = await taskMs()
   const initialJs = jsBytes
   // Collect garbage only in a separate run so it cannot skew refresh timings.
@@ -76,7 +76,7 @@ async function measure(browser, build, viewer, fixture) {
   return { firstFrameMs, firstLoadTaskMs, initialJs, ...metrics }
 }
 
-export async function scrollGrid(grid, frame, taskMs) {
+export async function scrollGrid(grid, frame, taskMs, first = 'Measurement -1') {
   const before = await taskMs()
   await grid.evaluate(async (el) => {
     for (let i = 1; i <= 20; i++) {
@@ -86,7 +86,8 @@ export async function scrollGrid(grid, frame, taskMs) {
   })
   await frame()
   const scrollMs = await taskMs() - before
-  assert(await grid.evaluate((el) => el.scrollTop >= 5900 && !el.textContent.includes('Measurement -1')))
+  assert(await grid.evaluate((el) => el.scrollTop >= 5900))
+  assert.equal(await grid.getByText(first, { exact: true }).count(), 0)
   return scrollMs
 }
 

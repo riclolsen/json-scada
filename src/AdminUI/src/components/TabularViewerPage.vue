@@ -99,51 +99,48 @@
       :no-data-text="failed ? $t('tabularViewer.serverFail') : $t('tabularViewer.noData')" density="compact"
       fixed-header :height="'100%'" :item-height="rowHeight" item-value="key" class="tabular-grid"
       :style="{ '--row-height': rowHeight + 'px' }" :row-props="rowProps" @click:row="onRowClick">
-      <template #[`item.descr`]="{ item }">
-        <span class="d-block text-truncate" :title="item.descr">{{ item.descr }}</span>
-      </template>
-      <template #[`item.value`]="{ item }">
-        <span class="d-inline-block text-truncate" :title="item.valueStr"
-          :style="{ maxWidth: '500px', textAlign: (item.flags & 0x20) ? 'right' : 'left', paddingRight: (item.flags & 0x20) ? '20px' : '0' }">
-          {{ item.valueStr }}
-        </span>
-      </template>
-      <template #[`item.qualifier`]="{ item }">
-        <span :class="['qualif', qualifPillClass(item)]" :style="qualifPillStyle(item)">
-          {{ item.qualifier }}
-        </span>
-      </template>
-      <template #[`item.station`]="{ item }">
-        <span class="d-inline-block text-truncate"
-          :style="isAlarmsViewer ? { maxWidth: '100px', color: colorOfStation(item.station) } : { maxWidth: '100px' }">
-          {{ item.station }}
-        </span>
+      <!-- Keep the virtual scroller's row measurements and click handling. -->
+      <template #item="{ item, itemRef, props: row }">
+        <tr :ref="itemRef" class="v-data-table__tr v-data-table__tr--clickable"
+          :style="row.style" @click="row.onClick">
+          <template v-if="showKeyCols">
+            <td>{{ item.key }}</td>
+            <td>{{ item.tag }}</td>
+          </template>
+          <td><span class="station d-inline-block text-truncate"
+            :style="isAlarmsViewer ? { color: colorOfStation(item.station) } : undefined">{{ item.station }}</span></td>
+          <td class="descr-cell"><span class="d-block text-truncate" :title="item.descr">{{ item.descr }}</span></td>
+          <td><span class="reading d-inline-block text-truncate" :title="item.valueStr"
+            :class="{ analog: item.flags & Flags.ANALOG }">{{ item.valueStr }}</span></td>
+          <td class="nowrap-cell"><span :class="['qualif', qualifPillClass(item)]"
+            :style="qualifPillStyle(item)">{{ item.qualifier }}</span></td>
+          <td class="nowrap-cell">{{ alarmTime(item) }}</td>
+          <td class="nowrap-cell">{{ fieldTime(item) }}</td>
+        </tr>
       </template>
     </v-data-table-virtual>
 
     <!-- Point Info + Command dialogs (shared component) -->
-    <PointInfoDialog v-model="infoOpen" :point-key="infoKey" />
+    <PointInfoDialog v-if="infoOpen" v-model="infoOpen" :point-key="infoKey" />
 
     <!-- Beep sounds -->
-    <audio ref="criticalSound" src="/sounds/critical.wav"></audio>
-    <audio ref="nonCriticalSound" src="/sounds/noncritical.wav"></audio>
+    <audio v-if="isAlarmsViewer" ref="criticalSound" src="/sounds/critical.wav"></audio>
+    <audio v-if="isAlarmsViewer" ref="nonCriticalSound" src="/sounds/noncritical.wav"></audio>
   </v-container>
 </template>
 
 <script setup>
 import ViewerToolbar from './ViewerToolbar.vue'
-import { ref, reactive, computed, onMounted, onUnmounted } from 'vue'
+import { ref, shallowRef, defineAsyncComponent, reactive, computed, watch, onMounted, onUnmounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import { loadViewersConfig, getViewersConfig } from '../lib/viewersConfig'
 import * as opc from '../lib/opcClient'
 import { onAccessDenied } from '../lib/opcClient'
-import PointInfoDialog from './PointInfoDialog.vue'
 import {
   OpcAcknowledge,
   Flags,
   BEEP_POINTKEY,
-  CNTUPDATES_POINTKEY,
 } from '../lib/opcCodes'
 import {
   userHasRight,
@@ -151,7 +148,11 @@ import {
   setUserSetting,
   copyRowsToClipboard,
   getUserGroup1List,
+  formatDateTime,
+  formatAlarmTime,
 } from '../lib/viewerHelpers'
+
+const PointInfoDialog = defineAsyncComponent(() => import('./PointInfoDialog.vue'))
 
 const props = defineProps({
   mode: { type: String, default: '' },
@@ -160,24 +161,23 @@ const props = defineProps({
 const { t } = useI18n()
 const router = useRouter()
 const route = router.currentRoute
+const pageRecord = route.value.matched.at(-1)
 
 const isAlarmsViewer = computed(
   () => props.mode === 'ALARMS_VIEWER' || route.value.query.mode === 'ALARMS_VIEWER'
 )
 
 // --- config & state ----------------------------------------------------------
-const cfg = ref(getViewersConfig())
-const rows = ref([])
-const pointsById = new Map()
-const group1List = ref([''])
-const bayList = ref([''])
+const cfg = shallowRef(getViewersConfig())
+const rows = shallowRef([])
+const group1List = shallowRef([''])
+const bayList = shallowRef([''])
 const filterStation = ref('')
 const filterBay = ref('')
 const showOnlyCommandable = ref(false)
 const showOnlyAbnormal = ref(false)
 const blockUpdates = ref(false)
 const filterOut = reactive({})
-const alarmInfo = ref({})
 const beepOn = ref(false)
 const alarmBeep = ref(0)
 const alarmBeepType = ref(0)
@@ -227,27 +227,46 @@ const headers = computed(() => {
   // qualifier and the two timestamps size themselves to their content (no fixed
   // width, never wrap) - locale formats vary a lot in length
   h.push({ title: t('tabularViewer.columns.qualifier'), key: 'qualifier', sortable: false, ...nowrapCol })
-  h.push({ title: t('tabularViewer.columns.alarmTime'), key: 'alarmTime', sortable: false, ...nowrapCol })
-  h.push({ title: t('tabularViewer.columns.sourceTime'), key: 'fieldTime', sortable: false, ...nowrapCol })
+  h.push({ title: t('tabularViewer.columns.alarmTime'), key: 'alarmTime', value: 'timeTagAlarm', sortable: false, ...nowrapCol })
+  h.push({ title: t('tabularViewer.columns.sourceTime'), key: 'fieldTime', value: 'sourceTimestamp', sortable: false, ...nowrapCol })
   return h
 })
 
 // --- visible rows (client-side filters) --------------------------------------
+const excluded = computed(() => new Set(Object.keys(filterOut).filter((id) => filterOut[id])))
 const visibleRows = computed(() => {
+  const skip = isAlarmsViewer.value ? excluded.value : null
+  const commands = showOnlyCommandable.value
+  const abnormal = showOnlyAbnormal.value
+  if (!skip?.size && !commands && !abnormal) return rows.value
   return rows.value.filter((r) => {
-    if (isAlarmsViewer.value) {
-      if (filterOut[r.station]) return false
-      if (filterOut[String(r.priority)]) return false
-    }
-    if (showOnlyCommandable.value && !r.commandKey) return false
-    if (showOnlyAbnormal.value && !(r.flags & (Flags.ABNORMAL | Flags.ALARMED))) return false
+    if (skip && (skip.has(r.station) || skip.has(String(r.priority)))) return false
+    if (commands && !r.commandKey) return false
+    if (abnormal && !(r.flags & (Flags.ABNORMAL | Flags.ALARMED))) return false
     return true
   })
 })
 
+// Vuetify indexes the raw timestamps. Format only visible or copied cells,
+// keeping the distinct alarm and field time rules (including milliseconds).
+const timeOptions = computed(() => {
+  const options = cfg.value.TabularViewer_LocaleDateTimeOptions
+  return options && Object.keys(options).length ? options : undefined
+})
+function timeColumn(key, format) {
+  const cache = new WeakMap()
+  return (row) => {
+    if (!cache.has(row))
+      cache.set(row, format(row[key], cfg.value.TabularViewer_LocaleDateTime, timeOptions.value))
+    return cache.get(row)
+  }
+}
+const alarmTime = timeColumn('timeTagAlarm', formatAlarmTime)
+const fieldTime = timeColumn('sourceTimestamp', formatDateTime)
+
 // --- row & cell styling ------------------------------------------------------
 function brighten(color) {
-  // lighten an rgb()/named color toward white (~40%); fallback returns input
+  // Lighten an rgb()/named color toward white.
   const ctx = document.createElement('canvas').getContext('2d')
   ctx.fillStyle = color
   const hex = ctx.fillStyle // normalized to #rrggbb
@@ -258,13 +277,15 @@ function brighten(color) {
   return `rgb(${mix(r)},${mix(g)},${mix(b)})`
 }
 
+const inhibitedColor = computed(() => brighten(cfg.value.TabularViewer_AckTxtColor))
+
 function rowProps({ item }) {
   const q = item.qualifier
   const pri = parseInt(q.charAt(0))
   let color
   const acked = q.indexOf('L') === -1
   if (acked) {
-    color = q.indexOf('I') !== -1 ? brighten(cfg.value.TabularViewer_AckTxtColor) : cfg.value.TabularViewer_AckTxtColor
+    color = q.indexOf('I') !== -1 ? inhibitedColor.value : cfg.value.TabularViewer_AckTxtColor
   } else {
     color = pri === 0 ? cfg.value.ColorOfPriority[0] : cfg.value.TabularViewer_AlmTxtColor
   }
@@ -323,58 +344,75 @@ const rootStyle = computed(() => ({
 }))
 
 // --- data fetch / polling ----------------------------------------------------
+let activeRead = null
+let ready = false
+
+function samePoint(r, prev) {
+  return r.key === prev.key && r.tag === prev.tag && r.station === prev.station &&
+    r.bay === prev.bay && r.descr === prev.descr && Object.is(r.value, prev.value) &&
+    r.valueStr === prev.valueStr && r.flags === prev.flags && r.qualifier === prev.qualifier &&
+    r.priority === prev.priority && r.commandKey === prev.commandKey &&
+    r.sourceTimestamp === prev.sourceTimestamp && r.timeTagAlarm === prev.timeTagAlarm
+}
+
+function setPoints(data, alarms) {
+  const prev = rows.value
+  if (data.length === prev.length && data.every((r, i) => samePoint(r, prev[i]))) return
+  rows.value = data
+  if (alarms) return
+  const bays = new Set([''])
+  for (const row of data) if (row.bay) bays.add(row.bay)
+  if (bays.size !== bayList.value.length || !bayList.value.every((bay) => bays.has(bay)))
+    bayList.value = [...bays].sort()
+}
+
 async function pollTick() {
-  if (disposed) return
-  // Tabular mode requires a station filter before querying (legacy mudaFiltro).
-  const skip = !isAlarmsViewer.value && filterStation.value === ''
-  if (!blockUpdates.value && !skip) {
-    fanState.value = '.'
-    try {
-      const data = await opc.readFiltered(
-        {
-          station: isAlarmsViewer.value ? '' : filterStation.value,
-          bay: isAlarmsViewer.value ? '' : filterBay.value,
-          onlyAlarms: isAlarmsViewer.value,
-        },
-        cfg.value
-      )
-      rows.value = data
-      data.forEach((r) => pointsById.set(r.key, r))
-      lastSuccess = Date.now()
-      failed.value = false
-      if (!isAlarmsViewer.value) recomputeBayList()
-      if (isAlarmsViewer.value) recomputeAlarmInfo()
-      if (isAlarmsViewer.value) await pollBeepStatus()
-      lastUpdate.value = new Date().toLocaleTimeString()
-    } catch (e) {
-      fanState.value = 'E'
-    }
-  } else if (skip) {
-    rows.value = []
+  const alarms = isAlarmsViewer.value
+  if (disposed || blockUpdates.value || (!alarms && !filterStation.value)) return
+  const read = new AbortController()
+  activeRead = read
+  fanState.value = '.'
+  try {
+    const data = await opc.readFiltered({
+      station: alarms ? '' : filterStation.value,
+      bay: alarms ? '' : filterBay.value,
+      onlyAlarms: alarms,
+      gridOnly: true,
+    }, cfg.value, read)
+    if (disposed || read !== activeRead) return
+    setPoints(data, alarms)
     lastSuccess = Date.now()
+    failed.value = false
+    if (alarms) await pollBeepStatus(read)
+    if (disposed || read !== activeRead) return
+    lastUpdate.value = new Date().toLocaleTimeString()
+  } catch (e) {
+    if (disposed || read !== activeRead) return
+    fanState.value = 'E'
   }
-  // failsafe: blank grid if server stalled
+  activeRead = null
   if (Date.now() - lastSuccess > 15000) {
     rows.value = []
     failed.value = true
   }
+  clearTimeout(pollTimer)
   const base = cfg.value.TabularViewer_RefreshTime * 1000
-  const interval = isAlarmsViewer.value ? base / 1.5 : base
-  if (disposed) return
-  pollTimer = setTimeout(pollTick, interval)
+  pollTimer = setTimeout(pollTick, alarms ? base / 1.5 : base)
 }
 
-function recomputeBayList() {
-  const set = new Set([''])
-  rows.value.forEach((r) => {
-    const m = (r.descr || '').split(' | ')[0]
-    if (m) set.add(m)
-  })
-  bayList.value = [...set].sort()
+// Invalidate in-flight reads before changing the selection or pausing. A
+// paused grid keeps its snapshot and does not run the server-stall timeout.
+function restartPolling() {
+  activeRead?.abort()
+  activeRead = null
+  clearTimeout(pollTimer)
+  lastSuccess = Date.now()
+  if (ready && !blockUpdates.value) pollTick()
 }
+watch(blockUpdates, restartPolling)
 
-function recomputeAlarmInfo() {
-  const info = {}
+const alarmInfo = computed(() => {
+  const info = Object.create(null)
   const ensure = (id, isSubst) => {
     if (!info[id]) info[id] = { ack: 0, nack: 0, minAck: 10, minNack: 10, isSubst }
     return info[id]
@@ -396,8 +434,8 @@ function recomputeAlarmInfo() {
       p.minAck = pri
     }
   })
-  alarmInfo.value = info
-}
+  return info
+})
 
 const stationChips = computed(() =>
   Object.keys(alarmInfo.value)
@@ -412,8 +450,9 @@ const priorityChips = computed(() =>
     .map((k) => ({ id: k, ...alarmInfo.value[k] }))
 )
 
-async function pollBeepStatus() {
-  const pts = await opc.readPoints([BEEP_POINTKEY, CNTUPDATES_POINTKEY], true, cfg.value)
+async function pollBeepStatus(read) {
+  const pts = await opc.readPoints([BEEP_POINTKEY], true, cfg.value)
+  if (disposed || read !== activeRead) return
   const beep = pts.find((p) => p.key === BEEP_POINTKEY)
   if (beep) {
     alarmBeepType.value = beep.beepType || 0
@@ -438,6 +477,7 @@ function onRowClick(event, { item }) {
     if (item.flags & Flags.ALARMED) {
       opc.writeAck({ pointId: item.key, action: OpcAcknowledge.AckOneAlarm | OpcAcknowledge.SilenceBeep })
       item.qualifier = item.qualifier.replace('L', '')
+      rows.value = rows.value.slice()
     }
   } else {
     infoKey.value = item.key
@@ -489,10 +529,14 @@ function loadFilters() {
 // --- filters / font ----------------------------------------------------------
 function onStationChange() {
   filterBay.value = ''
+  bayList.value = ['']
   onFilterChange()
 }
 function onFilterChange() {
   rows.value = []
+  failed.value = false
+  lastUpdate.value = ''
+  restartPolling()
 }
 function fontInc(dir) {
   const v = fontScale.value + dir
@@ -502,7 +546,9 @@ function fontInc(dir) {
   }
 }
 function copyGrid() {
-  copyRowsToClipboard(headers.value, visibleRows.value)
+  copyRowsToClipboard(headers.value, visibleRows.value.map((row) => ({
+    ...row, alarmTime: alarmTime(row), fieldTime: fieldTime(row),
+  })))
 }
 
 // --- keyboard ----------------------------------------------------------------
@@ -537,34 +583,49 @@ function beforeUnloadGuard(e) {
 // --- lifecycle ---------------------------------------------------------------
 onMounted(async () => {
   onAccessDenied(() => router.push('/login'))
-  cfg.value = await loadViewersConfig()
+  const [config, stations] = await Promise.all([loadViewersConfig(), opc.getGroup1List()])
   if (disposed) return
+  cfg.value = config
   {
     const fs = parseInt(getUserSetting('tab_fontsize'))
     if (!isNaN(fs) && fs >= 10 && fs <= 30) fontScale.value = fs
   }
-  group1List.value = await opc.getGroup1List()
-  if (disposed) return
-  // initial filter from query (tabular mode)
-  if (!isAlarmsViewer.value) {
-    if (route.value.query.subst) filterStation.value = route.value.query.subst
-    if (route.value.query.bay) filterBay.value = route.value.query.bay
-  } else {
+  group1List.value = stations
+  window.addEventListener('keydown', onKeydown)
+  ready = true
+  applyRoute()
+})
+
+// Query-only navigation reuses the mounted page, including an idle grid
+// with no station selected and therefore no scheduled poll.
+function applyRoute() {
+  if (!ready || disposed || route.value.matched.at(-1) !== pageRecord) return
+  window.removeEventListener('beforeunload', beforeUnloadGuard)
+  if (isAlarmsViewer.value) {
     loadFilters()
     window.addEventListener('beforeunload', beforeUnloadGuard)
-    beepTimer = setInterval(() => {
-      if (beepOn.value && alarmBeep.value) {
-        const el = alarmBeepType.value === 2 ? criticalSound.value : nonCriticalSound.value
-        if (el) el.play().catch(() => { })
-      }
-    }, 1500)
+  } else {
+    filterStation.value = route.value.query.subst || ''
+    filterBay.value = route.value.query.bay || ''
+    bayList.value = ['']
+    alarmBeep.value = 0
   }
-  window.addEventListener('keydown', onKeydown)
-  pollTick()
+  onFilterChange()
+}
+watch([isAlarmsViewer, () => route.value.query.subst, () => route.value.query.bay], applyRoute)
+
+watch([beepOn, alarmBeep, isAlarmsViewer], () => {
+  clearInterval(beepTimer)
+  if (disposed || !isAlarmsViewer.value || !beepOn.value || !alarmBeep.value) return
+  beepTimer = setInterval(() => {
+    const el = alarmBeepType.value === 2 ? criticalSound.value : nonCriticalSound.value
+    if (el) el.play().catch(() => { })
+  }, 1500)
 })
 
 onUnmounted(() => {
   disposed = true
+  activeRead?.abort()
   clearTimeout(pollTimer)
   clearInterval(beepTimer)
   window.removeEventListener('keydown', onKeydown)
@@ -640,6 +701,10 @@ onUnmounted(() => {
   font-family: courier, monospace;
   font-weight: bold;
 }
+
+.station { max-width: 100px; }
+.reading { max-width: 500px; text-align: left; }
+.reading.analog { text-align: right; padding-right: 20px; }
 
 .qualif {
   font-size: smaller;
