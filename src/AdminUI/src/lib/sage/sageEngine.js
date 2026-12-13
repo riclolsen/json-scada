@@ -17,7 +17,6 @@ import * as opc from '../opcClient'
 import { OpcStatusCodes, OpcValueTypes } from '../opcCodes'
 import { buildColorTable, traduzCor } from './sageColors'
 import { printf } from './sageFormat'
-import { initVegaChart, updateVegaChart } from './sageVega'
 import { initRadarChart, drawRadar, initArcChart, drawArc } from './sageCharts'
 import { PreviewOverlay } from './sagePreview'
 import { PinnedAnnotationsPanel } from './sagePinned'
@@ -86,6 +85,7 @@ export class SageEngine {
 
     this.svgEl = null
     this.bindings = []
+    this.liveBindings = []
     this.plotBindings = []
     this.annotEls = [] // elements anchoring a pinned-annotation badge
     this._plotsFilled = false
@@ -116,7 +116,8 @@ export class SageEngine {
     this.refreshTimer = null
     this.blinkTimer = null
     this.blinkOn = true
-    this.blinkList = []
+    this.blinkList = new Set()
+    this.blinkOpacity = new Map()
     this.disposed = false
     this.loadSeq = 0 // bumped per loadScreen: a superseded load stops at its next await
     this.pass = 0
@@ -351,6 +352,7 @@ export class SageEngine {
     const stale = () => this.disposed || seq !== this.loadSeq
     this.stop()
     this.bindings = []
+    this.liveBindings = []
     this.plotBindings = []
     this.annotEls = []
     this.execOnUpdate = []
@@ -376,12 +378,16 @@ export class SageEngine {
     const resp = await fetch(svgUrl)
     const text = await resp.text()
     if (stale()) return
+    // Measure the viewport before insertion to avoid laying out the whole
+    // authored SVG only to invalidate it immediately with the fitted viewBox.
+    const width = this.container.clientWidth
+    const height = this.container.clientHeight
     this.container.innerHTML = text
     this.svgEl = this.container.querySelector('svg')
     if (!this.svgEl) throw new Error('No <svg> root in ' + svgUrl)
 
     // initial viewBox from authored size (read BEFORE overriding width/height)
-    this.computeInitialZoom(opts)
+    this.computeInitialZoom(opts, width, height)
     this.svgEl.setAttribute('width', '100%')
     this.svgEl.setAttribute('height', '100%')
     this.applyViewBox()
@@ -394,7 +400,6 @@ export class SageEngine {
     await this.runEmbeddedScripts()
     if (stale()) return
     this.parse()
-    this.startBlink()
     await this.refresh()
     if (stale()) return
     this.startPinnedAnnotations()
@@ -452,7 +457,7 @@ export class SageEngine {
   // Determine the initial viewBox: explicit opts.zoom, else the SVG's authored
   // viewBox or width/height, else the configured max canvas. Caches it as fitZoom
   // so the "center/fit" control returns here.
-  computeInitialZoom(opts) {
+  computeInitialZoom(opts, width, height) {
     let x = 0
     let y = 0
     let w = 0
@@ -482,10 +487,8 @@ export class SageEngine {
     // Fit to width for readability (matches the legacy viewer): make the viewBox
     // aspect match the container so content fills the width; taller content is
     // pannable downward. Falls back to the authored box if the container is unsized.
-    const cw = this.container ? this.container.clientWidth : 0
-    const ch = this.container ? this.container.clientHeight : 0
-    if (cw > 0 && ch > 0) {
-      h = w * (ch / cw)
+    if (width > 0 && height > 0) {
+      h = w * (height / width)
     }
     this.fitZoom = { x, y, w, h }
     this.zoom = opts && opts.zoom ? { ...opts.zoom } : { ...this.fitZoom }
@@ -530,7 +533,7 @@ export class SageEngine {
 
   // --- tag parsing -----------------------------------------------------------
   parse() {
-    const all = this.svgEl.querySelectorAll('*')
+    const all = this.svgEl.querySelectorAll('[inkscape\\:label], [*|label]')
     all.forEach((el) => this.parseElement(el))
   }
 
@@ -632,13 +635,17 @@ export class SageEngine {
           break
         case 'set':
         case 'script':
-          // DEFERRED: vega/radar/camera/foreign-object/exec — recognized, basic exec only
           this.parseSetScript(el, tagObj)
           break
         default:
           break
       }
       this.bindings.push(tagObj)
+      // Keep every binding for highlightByKey, but skip setup-only work on polls.
+      if (['get', 'color', 'bar', 'opac', 'rotate', 'slider', 'text'].includes(tagObj.attr) ||
+          tagObj.poly || tagObj._vega ||
+          (tagObj.attr === 'set' && ['#radar', '#arc', '#exec_on_update'].includes(tagObj.tag)))
+        this.liveBindings.push(tagObj)
     }
     // Faceplate: a clone group carries ONE pinned tag for the whole symbol (its
     // primary %-variable point); its internal objects don't get their own (see
@@ -681,6 +688,8 @@ export class SageEngine {
     if (!Array.isArray(tagObj.list)) return
     tagObj.list.forEach((entry, j) => {
       entry.tag = this.resolveCloneTag(el, entry.tag)
+      entry.digitalLimit = parseInt(entry.data)
+      entry.analogLimit = parseFloat(entry.data)
       entry.cfill = ''
       entry.cstroke = ''
       entry.cscript = ''
@@ -838,6 +847,21 @@ export class SageEngine {
     })
   }
 
+  async loadVegaChart(binding, el) {
+    const seq = this.loadSeq
+    try {
+      const { initVegaChart, updateVegaChart } = await import('./sageVega')
+      if (this.disposed || seq !== this.loadSeq) return
+      await initVegaChart(this, binding, el)
+      if (this.disposed || seq !== this.loadSeq || !binding.vw) return
+      binding.updateChart = () => updateVegaChart(this, binding)
+      // The first point read may have finished while the chart code loaded.
+      if (binding.pendingUpdate) binding.updateChart()
+    } catch (e) {
+      if (!this.disposed && seq === this.loadSeq) this.onStatus('Vega load error: ' + e.message)
+    }
+  }
+
   parseSetScript(el, tagObj) {
     // script: attach DOM event handlers (mouseup/down/over/out/move, keydown) that
     // run the param with `thisobj`=element; exec_once runs once at parse. Used e.g.
@@ -859,7 +883,7 @@ export class SageEngine {
           tagObj._vega = true
           tagObj.isVegaLite = evt === 'vega-lite'
           tagObj.vegaPoints.forEach((p) => this.collectPoint(p))
-          initVegaChart(this, tagObj, el)
+          this.loadVegaChart(tagObj, el)
         } else if (mouseEvts.includes(evt) || evt === 'keydown') {
           el.addEventListener(evt, (event) => {
             try {
@@ -1318,11 +1342,9 @@ export class SageEngine {
     return RETNOK
   }
 
-  interpretaFormatoC(fmt, tag, obj) {
-    const valr = this.valorTagueado(tag, obj)
+  interpretaFormatoC(fmt, valr, flg) {
     if (valr === RETNOK) return valr
     if (fmt === undefined || fmt === '') fmt = isNaN(parseFloat(valr)) ? '%s' : '%1.1f'
-    const flg = this.getFlags(tag)
     if (typeof flg !== 'undefined' && flg & 0x20) {
       // directional arrow codes for analogs
       if (/[udrla]\^/.test(fmt)) {
@@ -1345,14 +1367,18 @@ export class SageEngine {
 
   // --- refresh loop ----------------------------------------------------------
   async refresh() {
-    if (this.disposed || this.timeMachine) return // paused during historical replay
+    const seq = this.loadSeq
+    const stale = () => this.disposed || seq !== this.loadSeq || this.timeMachine
+    if (stale()) return
     try {
       const keys = [...this.queryKeys]
+      const full = this.pass === 0
+      const [points, beep] = await Promise.all([
+        opc.readPoints(keys, full, this.cfg, this.jsonKeys),
+        opc.readPoints([opc.BEEP_POINTKEY], true, this.cfg),
+      ])
+      if (stale()) return
       if (keys.length > 0) {
-        // read full properties (group1/group2/descr/stateText/limits) on the first
-        // pass only, values-only after (legacy: askinfo = Pass===0)
-        const full = this.pass === 0
-        const points = await opc.readPoints(keys, full, this.cfg, this.jsonKeys)
         this.ingest(points, full)
         // report the server's data timestamp so the display clock updates only
         // on a real data update, using the server time (not the client clock)
@@ -1364,7 +1390,6 @@ export class SageEngine {
         this.fillAllPlots()
       }
       // beep status
-      const beep = await opc.readPoints([opc.BEEP_POINTKEY], true, this.cfg)
       this.onAlarmBeep(beep.length && beep[0].valueRaw ? 1 : 0)
       this.applyBindings()
       this.updateAnnotations()
@@ -1372,10 +1397,9 @@ export class SageEngine {
       this.pass++
       this.onStatus('')
     } catch (e) {
-      this.onStatus('Server error')
+      if (!stale()) this.onStatus('Server error')
     }
-    // left the page or entered replay while the reads were pending
-    if (this.disposed || this.timeMachine) return
+    if (stale()) return
     clearTimeout(this.refreshTimer) // a refresh started meanwhile scheduled one
     this.refreshTimer = setTimeout(
       () => this.refresh(),
@@ -1589,8 +1613,9 @@ export class SageEngine {
   }
 
   applyBindings() {
-    this.blinkList = []
-    for (const b of this.bindings) {
+    const previous = this.blinkList
+    this.blinkList = new Set()
+    for (const b of this.liveBindings) {
       const el = b.parent
       if (!el) continue
       let vt = RETNOK
@@ -1602,6 +1627,20 @@ export class SageEngine {
         /* keep animating other elements */
       }
     }
+    // Restore elements that left alarm while dimmed. Only wake the browser
+    // every 500 ms when at least one element actually needs to blink.
+    for (const el of previous) {
+      if (this.blinkList.has(el) || !this.blinkOpacity.has(el)) continue
+      const opacity = this.blinkOpacity.get(el)
+      if (opacity === null) el.removeAttribute('opacity')
+      else el.setAttribute('opacity', opacity)
+      this.blinkOpacity.delete(el)
+    }
+    if (this.blinkList.size && !this.blinkTimer) this.startBlink()
+    if (!this.blinkList.size && this.blinkTimer) {
+      clearInterval(this.blinkTimer)
+      this.blinkTimer = null
+    }
     // per-refresh screen scripts and live !EVAL tooltips
     for (const e of this.execOnUpdate) this.runScript(e.src, e.el)
     this.updateDynamicTooltips()
@@ -1610,7 +1649,7 @@ export class SageEngine {
   applyOne(b, el, vt) {
     switch (b.attr) {
       case 'get':
-        this.applyGet(b, el)
+        this.applyGet(b, el, vt)
         break
       case 'color':
         this.applyColor(b, el)
@@ -1619,7 +1658,7 @@ export class SageEngine {
         let h = (b.initheight * (vt - b.min)) / (b.max - b.min)
         if (h < 0) h = 0
         if (h > b.initheight) h = b.initheight
-        el.setAttributeNS(null, 'height', h)
+        if (el.getAttribute('height') !== String(h)) el.setAttribute('height', h)
         this.blinkIfAlarmed(b.tag, el)
         break
       }
@@ -1636,7 +1675,8 @@ export class SageEngine {
         const xcen = bb.x + bb.width / 2 + tcx
         const ycen = bb.y + bb.height / 2 - tcy
         const ang = ((vt - b.min) / (b.max - b.min)) * 360
-        el.setAttributeNS(null, 'transform', `${b.inittransform} rotate(${ang} ${xcen} ${ycen}) `)
+        const transform = `${b.inittransform} rotate(${ang} ${xcen} ${ycen}) `
+        if (el.getAttribute('transform') !== transform) el.setAttribute('transform', transform)
         this.blinkIfAlarmed(b.tag, el)
         break
       }
@@ -1645,7 +1685,8 @@ export class SageEngine {
         if (v > b.max) v = b.max
         if (v < b.min) v = b.min
         const prop = (v - b.min) / (b.max - b.min)
-        el.setAttributeNS(null, 'transform', `${b.inittransform} translate(${prop * b.rangex} ${prop * b.rangey}) `)
+        const transform = `${b.inittransform} translate(${prop * b.rangex} ${prop * b.rangey}) `
+        if (el.getAttribute('transform') !== transform) el.setAttribute('transform', transform)
         this.blinkIfAlarmed(b.tag, el)
         break
       }
@@ -1657,7 +1698,8 @@ export class SageEngine {
         break
       case 'script':
         // vega chart: re-render with current data each refresh
-        if (b._vega) updateVegaChart(this, b)
+        if (b.updateChart) b.updateChart()
+        else b.pendingUpdate = true
         break
       case 'set':
         if (b.tag === '#radar') {
@@ -1685,9 +1727,12 @@ export class SageEngine {
 
   // --- live trend plots ------------------------------------------------------
   fillAllPlots() {
+    const seq = this.loadSeq
     this.plotBindings.forEach((b, i) => {
       // stagger the historian queries slightly
-      setTimeout(() => this.fillPlotHistory(b), 200 * i)
+      setTimeout(() => {
+        if (!this.disposed && seq === this.loadSeq) this.fillPlotHistory(b)
+      }, 200 * i)
     })
   }
 
@@ -1739,20 +1784,18 @@ export class SageEngine {
     b.poly.setAttribute('points', pts)
   }
 
-  applyGet(b, el) {
-    let val
-    if (b.txtOFFON !== undefined) {
-      val = this.valorTagueado(b.tag, el) === 0 ? b.txtOFFON[1] : b.txtOFFON[0]
-    } else {
-      val = this.interpretaFormatoC(b.formatoC, b.tag, el)
+  applyGet(b, el, vt) {
+    const flags = this.getFlags(b.tag)
+    if (!Object.is(vt, b.lastValue) || flags !== b.lastFlags || b.formatted === undefined) {
+      b.formatted = b.txtOFFON !== undefined
+        ? b.txtOFFON[vt === 0 ? 1 : 0]
+        : this.interpretaFormatoC(b.formatoC, vt, flags)
+      b.lastValue = vt
+      b.lastFlags = flags
     }
-    if (val === RETNOK) return
-    if (val !== el.textContent) {
-      if (el.firstElementChild && el.firstElementChild.nodeName === 'tspan')
-        el.firstElementChild.textContent = val
-      else el.textContent = val
-    }
-    this.blinkIfAlarmed(b.tag, el)
+    const target = el.firstElementChild?.nodeName === 'tspan' ? el.firstElementChild : el
+    if (target.textContent !== b.formatted) target.textContent = b.formatted
+    this.blinkIfAlarmed(b.tag, el, flags)
   }
 
   applyTextMap(b, el, vt) {
@@ -1773,74 +1816,43 @@ export class SageEngine {
         if (vt >= val || (ch === 'a' && ft & 0x100) || (ch === 'f' && ft & 0x80)) txt = rhs
       }
     }
-    if (txt !== el.textContent) {
-      if (el.firstChild && el.firstChild.tagName === 'tspan') el.firstChild.textContent = txt
-      else el.textContent = txt
-    }
+    const target = el.firstChild?.tagName === 'tspan' ? el.firstChild : el
+    if (target.textContent !== txt) target.textContent = txt
     this.blinkIfAlarmed(b.tag, el)
   }
 
   applyColor(b, el) {
-    let fill = ''
-    let stroke = ''
-    let attrib = ''
-    let attribval = ''
-    let script = ''
-    let tag = ''
-    let vt = 0
     if (!Array.isArray(b.list)) return
+    let tag, vt, ft
+    let match, next, value
     for (let j = 0; j < b.list.length; j++) {
       const entry = b.list[j]
-      if (tag !== entry.tag) {
+      if (j === 0 || tag !== entry.tag) {
         tag = entry.tag
         vt = this.valorTagueado(tag, el)
+        ft = this.getFlags(tag) ?? 0x20
+        if (vt !== RETNOK) this.blinkIfAlarmed(tag, el, ft)
       }
-      let ft = this.getFlags(tag)
-      if (ft === undefined) ft = vt === RETNOK ? 0x80 | 0x20 : 0x20
-      const digital = (ft & 0x20) === 0
       if (vt === RETNOK) continue
       const ch = entry.data
-      if (digital) {
-        const val = parseInt(ch)
-        if (
-          (!isNaN(val) && (ft & 0x03) >= val) ||
-          (!isNaN(val) && (ft & 0x83) >= (val | 0x80)) ||
-          (ch === 'a' && ft & 0x100) ||
-          (ch === 'f' && ft & 0x80)
-        ) {
-          fill = entry.cfill
-          stroke = entry.cstroke
-          script = entry.cscript
-          attrib = entry.cattrib
-          attribval = entry.cattribval
-        }
-      } else {
-        const val = parseFloat(ch)
-        if (
-          (ch === 'n' && ft & 0x800) ||
-          (ch === 'c' && ft & 0x1000) ||
-          (ch === 'a' && ft & 0x100) ||
-          (ch === 'f' && ft & 0x80) ||
-          (!isNaN(val) && vt >= val)
-        ) {
-          const next = b.list[j + 1]
-          if (next) {
-            fill = this.interpColor(entry.cfill, next.cfill, vt, val, parseFloat(next.data))
-            stroke = this.interpColor(entry.cstroke, next.cstroke, vt, val, parseFloat(next.data))
-          } else {
-            fill = entry.cfill.replace(/^@/, '')
-            stroke = entry.cstroke.replace(/^@/, '')
-          }
-          script = entry.cscript
-          attrib = entry.cattrib
-          attribval = entry.cattribval
-        }
+      const digital = (ft & 0x20) === 0
+      const limit = entry.digitalLimit
+      const matches = digital
+        ? !isNaN(limit) && ((ft & 0x03) >= limit || (ft & 0x83) >= (limit | 0x80))
+        : (ch === 'n' && ft & 0x800) || (ch === 'c' && ft & 0x1000) || vt >= entry.analogLimit
+      if (matches || (ch === 'a' && ft & 0x100) || (ch === 'f' && ft & 0x80)) {
+        // Last match wins. Only interpolate its colors, even for long ramps.
+        match = entry
+        next = digital ? null : b.list[j + 1]
+        value = vt
       }
-      this.blinkIfAlarmed(tag, el)
     }
 
+    const attrib = match?.cattrib || ''
+    const attribval = match?.cattribval
+    const script = match?.cscript || ''
     if (attrib !== '') {
-      el.setAttributeNS(null, attrib, attribval)
+      if (el.getAttributeNS(null, attrib) !== attribval) el.setAttributeNS(null, attrib, attribval)
     } else if (script !== '') {
       // per-color inline script: reset to authored colors, then run the snippet
       // (e.g. $W.Animate(thisobj, ...)) with thisobj = element.
@@ -1850,8 +1862,17 @@ export class SageEngine {
       }
       this.runScript(script, el)
     } else if (el.style) {
-      el.style.fill = fill !== '' ? fill : b.initfill
-      el.style.stroke = stroke !== '' ? stroke : b.initstroke
+      let fill = match?.cfill || ''
+      let stroke = match?.cstroke || ''
+      if (next) {
+        fill = this.interpColor(fill, next.cfill, value, match.analogLimit, next.analogLimit)
+        stroke = this.interpColor(stroke, next.cstroke, value, match.analogLimit, next.analogLimit)
+      } else if (match && next !== null) {
+        if (fill[0] === '@') fill = fill.slice(1)
+        if (stroke[0] === '@') stroke = stroke.slice(1)
+      }
+      el.style.fill = fill || b.initfill
+      el.style.stroke = stroke || b.initstroke
     }
   }
 
@@ -1862,19 +1883,21 @@ export class SageEngine {
       const t = (vt - val) / (proxval - val)
       return rgbMix(a, b, t)
     }
-    return curr.replace(/^@/, '')
+    return curr[0] === '@' ? curr.slice(1) : curr
   }
 
   // --- blink -----------------------------------------------------------------
-  blinkIfAlarmed(tag, el) {
-    const f = this.getFlags(tag)
-    if (f !== undefined && f & 0x100 && !(f & 0x400)) this.blinkList.push(el)
+  blinkIfAlarmed(tag, el, f = this.getFlags(tag)) {
+    if (f !== undefined && f & 0x100 && !(f & 0x400)) this.blinkList.add(el)
   }
   startBlink() {
-    clearInterval(this.blinkTimer)
+    this.blinkOn = true
     this.blinkTimer = setInterval(() => {
       this.blinkOn = !this.blinkOn
-      this.blinkList.forEach((el) => el.setAttributeNS(null, 'opacity', this.blinkOn ? 1 : 0.25))
+      for (const el of this.blinkList) {
+        if (!this.blinkOpacity.has(el)) this.blinkOpacity.set(el, el.getAttribute('opacity'))
+        el.setAttribute('opacity', this.blinkOn ? 1 : 0.25)
+      }
     }, 500)
   }
 
@@ -1949,6 +1972,8 @@ export class SageEngine {
     clearInterval(this.pinnedTimer)
     this.refreshTimer = null
     this.blinkTimer = null
+    this.blinkList.clear()
+    this.blinkOpacity.clear()
     this.pinnedTimer = null
   }
   dispose() {

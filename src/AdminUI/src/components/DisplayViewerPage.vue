@@ -571,10 +571,9 @@ function onKeydown(e) {
 
 onMounted(async () => {
   onAccessDenied(() => router.push('/login'))
-  const cfg = await loadViewersConfig()
+  const [cfg, screens] = await Promise.all([loadViewersConfig(), loadScreenList()])
   if (disposed) return
-  screenItems.value = await loadScreenList()
-  if (disposed) return
+  screenItems.value = screens
 
   engine = new SageEngine({
     container: svgContainer.value,
@@ -605,7 +604,11 @@ onMounted(async () => {
     barObserver.observe(rootEl.value.$el)
   }
   fitBar()
-  // date/time is driven by the engine's onUpdateTime (server data timestamp), not a wall clock
+})
+
+watch(alarmBeep, (active) => {
+  clearInterval(beepTimer)
+  if (!active || disposed) return
   beepTimer = setInterval(() => {
     if (alarmBeep.value && nonCriticalSound.value) nonCriticalSound.value.play().catch(() => {})
   }, 1500)
