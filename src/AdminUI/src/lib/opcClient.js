@@ -418,6 +418,21 @@ export async function writeAck({ pointId, action, alarmId }) {
 
 // --- alarm list (alarmsData) ---------------------------------------------------
 
+// Cache only the timestamps actually shown or copied, for this result only.
+// The dashboard and hidden grid columns never need most of these strings.
+function alarmFormatter(cfg) {
+  const cache = new Map()
+  const locale = cfg.TabularViewer_LocaleDateTime
+  const options = cfg.TabularViewer_LocaleDateTimeOptions
+  // Omit empty options so browsers can reuse their default locale formatter.
+  const settings = options && Object.keys(options).length ? options : undefined
+  return (value) => {
+    if (value == null || value === '') return ''
+    if (!cache.has(value)) cache.set(value, formatDateTime(value, locale, settings))
+    return cache.get(value)
+  }
+}
+
 // Reads the alarm list (server_realtime_auth auth/listAlarms).
 // params: { mode: 'realtime' | 'historical', timeBegin, timeEnd (Date),
 // group1: [station], text, unackedOnly, limit }.
@@ -446,8 +461,7 @@ export async function readAlarms(params, cfg, timeoutMs = 10000) {
     throw new Error(json.message || 'access denied')
   }
   if (json?.error || !Array.isArray(json?.alarms)) throw new Error(json?.error || 'invalid answer')
-  const fmt = (v) =>
-    formatDateTime(v, cfg.TabularViewer_LocaleDateTime, cfg.TabularViewer_LocaleDateTimeOptions)
+  const fmt = alarmFormatter(cfg)
   return {
     limited: !!json.limited,
     alarms: json.alarms.map((a) => ({
@@ -461,10 +475,10 @@ export async function readAlarms(params, cfg, timeoutMs = 10000) {
       acked: a.ack !== 0,
       rangeLabel: a.type === 'analog' ? alarmRangeLabel(a.alarmRange) : '',
       date: new Date(a.timeTag),
-      timeStr: fmt(a.timeTag),
-      sourceTimeStr: a.timeTagAtSource ? fmt(a.timeTagAtSource) : '',
-      ackTimeStr: a.timeTagAck ? fmt(a.timeTagAck) : '',
-      normalTimeStr: a.timeTagNormal ? fmt(a.timeTagNormal) : '',
+      get timeStr() { return fmt(this.timeTag) },
+      get sourceTimeStr() { return this.timeTagAtSource ? fmt(this.timeTagAtSource) : '' },
+      get ackTimeStr() { return this.timeTagAck ? fmt(this.timeTagAck) : '' },
+      get normalTimeStr() { return this.timeTagNormal ? fmt(this.timeTagNormal) : '' },
     })),
   }
 }
