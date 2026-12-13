@@ -1,0 +1,96 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" xmlns:xlink="http://www.w3.org/1999/xlink" width="1360" height="850" viewBox="0 0 1360 850" font-family="DejaVu Sans, sans-serif">
+<title>Animation lab • Add interaction</title>
+<rect x="0" y="0" width="1360" height="850" rx="0" fill="#eef4f4" />
+<rect x="0" y="0" width="1360" height="154" rx="0" fill="#152e41" />
+<text x="38" y="37" font-size="15" font-weight="700" fill="#83e2d4" text-anchor="start" ><tspan>SVG   /   ANIMATION LAB                                      LESSON   05   OF   06</tspan></text>
+<text x="36" y="89" font-size="42" font-weight="700" fill="#ffffff" text-anchor="start" ><tspan>Add interaction</tspan></text>
+<text x="38" y="127" font-size="18" font-weight="500" fill="#d5e4eb" text-anchor="start" ><tspan>Try the controls. Scripts change only this display. Use the numbered tabs to switch lessons.</tspan></text>
+<g inkscape:label="{&quot;attr&quot;:&quot;open&quot;,&quot;src&quot;:&quot;scada_anim_01_signals&quot;,&quot;width&quot;:800,&quot;height&quot;:500,&quot;x&quot;:0,&quot;y&quot;:0,&quot;istag&quot;:0,&quot;type&quot;:&quot;_self&quot;}">
+<rect x="642" y="51" width="106" height="57" rx="9" fill="#2a475b" />
+<text x="695" y="85" font-size="15" font-weight="700" fill="#ffffff" text-anchor="middle" ><tspan>01  Signal</tspan></text>
+</g>
+<g inkscape:label="{&quot;attr&quot;:&quot;open&quot;,&quot;src&quot;:&quot;scada_anim_02_motion&quot;,&quot;width&quot;:800,&quot;height&quot;:500,&quot;x&quot;:0,&quot;y&quot;:0,&quot;istag&quot;:0,&quot;type&quot;:&quot;_self&quot;}">
+<rect x="758" y="51" width="106" height="57" rx="9" fill="#2a475b" />
+<text x="811" y="85" font-size="15" font-weight="700" fill="#ffffff" text-anchor="middle" ><tspan>02  Motion</tspan></text>
+</g>
+<g inkscape:label="{&quot;attr&quot;:&quot;open&quot;,&quot;src&quot;:&quot;scada_anim_03_data&quot;,&quot;width&quot;:800,&quot;height&quot;:500,&quot;x&quot;:0,&quot;y&quot;:0,&quot;istag&quot;:0,&quot;type&quot;:&quot;_self&quot;}">
+<rect x="874" y="51" width="106" height="57" rx="9" fill="#2a475b" />
+<text x="927" y="85" font-size="15" font-weight="700" fill="#ffffff" text-anchor="middle" ><tspan>03  Data</tspan></text>
+</g>
+<g inkscape:label="{&quot;attr&quot;:&quot;open&quot;,&quot;src&quot;:&quot;scada_anim_04_charts&quot;,&quot;width&quot;:800,&quot;height&quot;:500,&quot;x&quot;:0,&quot;y&quot;:0,&quot;istag&quot;:0,&quot;type&quot;:&quot;_self&quot;}">
+<rect x="990" y="51" width="106" height="57" rx="9" fill="#2a475b" />
+<text x="1043" y="85" font-size="15" font-weight="700" fill="#ffffff" text-anchor="middle" ><tspan>04  Charts</tspan></text>
+</g>
+<g>
+<rect x="1106" y="51" width="106" height="57" rx="9" fill="#85e1d4" />
+<text x="1159" y="85" font-size="15" font-weight="700" fill="#152e41" text-anchor="middle" ><tspan>05  Actions</tspan></text>
+</g>
+<g inkscape:label="{&quot;attr&quot;:&quot;open&quot;,&quot;src&quot;:&quot;scada_anim_06_views&quot;,&quot;width&quot;:800,&quot;height&quot;:500,&quot;x&quot;:0,&quot;y&quot;:0,&quot;istag&quot;:0,&quot;type&quot;:&quot;_self&quot;}">
+<rect x="1222" y="51" width="106" height="57" rx="9" fill="#2a475b" />
+<text x="1275" y="85" font-size="15" font-weight="700" fill="#ffffff" text-anchor="middle" ><tspan>06  Views</tspan></text>
+</g>
+<g id="lesson5-1" transform="translate(36,177)">
+<rect x="0" y="0" width="416" height="295" rx="15" fill="#ffffff" />
+<text x="21" y="35" font-size="22" font-weight="700" fill="#152e41" text-anchor="start" ><tspan>Live tooltip</tspan></text>
+<text x="21" y="62" font-size="15" font-weight="500" fill="#3263ab" text-anchor="start" font-family="DejaVu Sans Mono, monospace"><tspan>tooltips   •   !EVAL … !END</tspan></text>
+<rect x="20" y="210" width="376" height="1" rx="0" fill="#d4e6e8" />
+<text x="20" y="242" font-size="16" font-weight="500" fill="#496374" text-anchor="start" ><tspan>Hover the disk to read point text and</tspan></text>
+<text x="20" y="268" font-size="16" font-weight="500" fill="#496374" text-anchor="start" ><tspan>the namespace count via $S and $J.</tspan></text>
+<circle cx="208" cy="138" r="55" fill="#007b76" inkscape:label="{&quot;attr&quot;:&quot;tooltips&quot;,&quot;param&quot;:[&quot;Generator 1&quot;,&quot;Power: !EVAL $S(&#x27;U1-MTWT&#x27;) !END&quot;,&quot;Namespaces: !EVAL $J(&#x27;OPCUA1;i=2255&#x27;,&#x27;$.length&#x27;) !END&quot;],&quot;size&quot;:14,&quot;style&quot;:&quot;&quot;}" />
+<text x="208" y="147" font-size="22" font-weight="700" fill="#ffffff" text-anchor="middle" pointer-events="none"><tspan>Hover</tspan></text>
+</g>
+<g id="lesson5-2" transform="translate(472,177)">
+<rect x="0" y="0" width="416" height="295" rx="15" fill="#ffffff" />
+<text x="21" y="35" font-size="22" font-weight="700" fill="#152e41" text-anchor="start" ><tspan>Point access</tspan></text>
+<text x="21" y="62" font-size="15" font-weight="500" fill="#3263ab" text-anchor="start" font-family="DejaVu Sans Mono, monospace"><tspan>popup   •   tag / block / notrace</tspan></text>
+<rect x="20" y="210" width="376" height="1" rx="0" fill="#d4e6e8" />
+<text x="20" y="242" font-size="16" font-weight="500" fill="#496374" text-anchor="start" ><tspan>Click a disk. Block disables the dialog.</tspan></text>
+<text x="20" y="268" font-size="16" font-weight="500" fill="#496374" text-anchor="start" ><tspan>No trace skips highlighting the point.</tspan></text>
+<circle cx="82" cy="128" r="33" fill="#007b76" inkscape:label="{&quot;attr&quot;:&quot;popup&quot;,&quot;src&quot;:&quot;U1-MTWT&quot;,&quot;width&quot;:800,&quot;height&quot;:500,&quot;x&quot;:0,&quot;y&quot;:0},{&quot;attr&quot;:&quot;color&quot;,&quot;tag&quot;:&quot;U1-MTWT&quot;,&quot;list&quot;:[{&quot;tag&quot;:&quot;U1-MTWT&quot;,&quot;data&quot;:&quot;0&quot;,&quot;param&quot;:&quot;#007b76|&quot;}]}" />
+<text x="82" y="192" font-size="16" font-weight="500" fill="#152e41" text-anchor="middle" ><tspan>Point</tspan></text>
+<circle cx="208" cy="128" r="33" fill="#496374" inkscape:label="{&quot;attr&quot;:&quot;popup&quot;,&quot;src&quot;:&quot;block&quot;,&quot;width&quot;:800,&quot;height&quot;:500,&quot;x&quot;:0,&quot;y&quot;:0},{&quot;attr&quot;:&quot;color&quot;,&quot;tag&quot;:&quot;U1-MTWT&quot;,&quot;list&quot;:[{&quot;tag&quot;:&quot;U1-MTWT&quot;,&quot;data&quot;:&quot;0&quot;,&quot;param&quot;:&quot;#496374|&quot;}]}" />
+<text x="208" y="192" font-size="16" font-weight="500" fill="#152e41" text-anchor="middle" ><tspan>Block</tspan></text>
+<circle cx="334" cy="128" r="33" fill="#3263ab" inkscape:label="{&quot;attr&quot;:&quot;popup&quot;,&quot;src&quot;:&quot;notrace&quot;,&quot;width&quot;:800,&quot;height&quot;:500,&quot;x&quot;:0,&quot;y&quot;:0},{&quot;attr&quot;:&quot;color&quot;,&quot;tag&quot;:&quot;U1-MTWT&quot;,&quot;list&quot;:[{&quot;tag&quot;:&quot;U1-MTWT&quot;,&quot;data&quot;:&quot;0&quot;,&quot;param&quot;:&quot;#3263ab|&quot;}]}" />
+<text x="334" y="192" font-size="16" font-weight="500" fill="#152e41" text-anchor="middle" ><tspan>No trace</tspan></text>
+</g>
+<g id="lesson5-3" transform="translate(908,177)">
+<rect x="0" y="0" width="416" height="295" rx="15" fill="#ffffff" />
+<text x="21" y="35" font-size="22" font-weight="700" fill="#152e41" text-anchor="start" ><tspan>Pointer and keyboard</tspan></text>
+<text x="21" y="62" font-size="15" font-weight="500" fill="#3263ab" text-anchor="start" font-family="DejaVu Sans Mono, monospace"><tspan>script   •   mouse events / keydown</tspan></text>
+<rect x="20" y="210" width="376" height="1" rx="0" fill="#d4e6e8" />
+<text x="20" y="242" font-size="16" font-weight="500" fill="#496374" text-anchor="start" ><tspan>Hover, move, press or release here.</tspan></text>
+<text x="20" y="268" font-size="16" font-weight="500" fill="#496374" text-anchor="start" ><tspan>Click to focus, then press a key.</tspan></text>
+<rect x="48" y="95" width="320" height="85" rx="10" fill="#152e41" inkscape:label="{&quot;attr&quot;:&quot;script&quot;,&quot;list&quot;:[{&quot;evt&quot;:&quot;mouseover&quot;,&quot;param&quot;:&quot;SVGDoc.getElementById(&#x27;eventName&#x27;).textContent=evt.type&quot;,&quot;keys&quot;:&quot;&quot;},{&quot;evt&quot;:&quot;mousemove&quot;,&quot;param&quot;:&quot;SVGDoc.getElementById(&#x27;eventName&#x27;).textContent=evt.type&quot;,&quot;keys&quot;:&quot;&quot;},{&quot;evt&quot;:&quot;mouseout&quot;,&quot;param&quot;:&quot;SVGDoc.getElementById(&#x27;eventName&#x27;).textContent=evt.type&quot;,&quot;keys&quot;:&quot;&quot;},{&quot;evt&quot;:&quot;mousedown&quot;,&quot;param&quot;:&quot;SVGDoc.getElementById(&#x27;eventName&#x27;).textContent=evt.type&quot;,&quot;keys&quot;:&quot;&quot;},{&quot;evt&quot;:&quot;mouseup&quot;,&quot;param&quot;:&quot;SVGDoc.getElementById(&#x27;eventName&#x27;).textContent=evt.type&quot;,&quot;keys&quot;:&quot;&quot;},{&quot;evt&quot;:&quot;click&quot;,&quot;param&quot;:&quot;SVGDoc.getElementById(&#x27;eventName&#x27;).textContent=evt.type&quot;,&quot;keys&quot;:&quot;&quot;},{&quot;evt&quot;:&quot;keydown&quot;,&quot;param&quot;:&quot;SVGDoc.getElementById(&#x27;eventName&#x27;).textContent=evt.type+ &#x27; &#x27;+evt.key&quot;,&quot;keys&quot;:&quot;&quot;}]}" tabindex="0" id="eventPad"/>
+<text x="208" y="146" font-size="24" font-weight="700" fill="#ffffff" text-anchor="middle" id="eventName" pointer-events="none"><tspan>Try me</tspan></text>
+</g>
+<g id="lesson5-4" transform="translate(36,490)">
+<rect x="0" y="0" width="416" height="295" rx="15" fill="#ffffff" />
+<text x="21" y="35" font-size="22" font-weight="700" fill="#152e41" text-anchor="start" ><tspan>Animate on click</tspan></text>
+<text x="21" y="62" font-size="15" font-weight="500" fill="#3263ab" text-anchor="start" font-family="DejaVu Sans Mono, monospace"><tspan>script   •   $W.Animate</tspan></text>
+<rect x="20" y="210" width="376" height="1" rx="0" fill="#d4e6e8" />
+<text x="20" y="242" font-size="16" font-weight="500" fill="#496374" text-anchor="start" ><tspan>Click the dot to play a short sweep.</tspan></text>
+<text x="20" y="268" font-size="16" font-weight="500" fill="#496374" text-anchor="start" ><tspan>RemoveAnimate clears the last run.</tspan></text>
+<rect x="67" y="135" width="282" height="5" rx="0" fill="#d4e6e8" />
+<circle cx="67" cy="137" r="24" fill="#007b76" inkscape:label="{&quot;attr&quot;:&quot;script&quot;,&quot;list&quot;:[{&quot;evt&quot;:&quot;click&quot;,&quot;param&quot;:&quot;$W.RemoveAnimate(thisobj); $W.Animate(thisobj,\&quot;animate\&quot;,{attributeName:\&quot;cx\&quot;,values:\&quot;67;349;67\&quot;,dur:\&quot;2s\&quot;,repeatCount:1})&quot;,&quot;keys&quot;:&quot;&quot;}]}" id="sweep" style="cursor:pointer"/>
+</g>
+<g id="lesson5-5" transform="translate(472,490)">
+<rect x="0" y="0" width="416" height="295" rx="15" fill="#ffffff" />
+<text x="21" y="35" font-size="22" font-weight="700" fill="#152e41" text-anchor="start" ><tspan>Load and refresh</tspan></text>
+<text x="21" y="62" font-size="15" font-weight="500" fill="#3263ab" text-anchor="start" font-family="DejaVu Sans Mono, monospace"><tspan>script   •   exec_once / exec_on_update</tspan></text>
+<rect x="20" y="210" width="376" height="1" rx="0" fill="#d4e6e8" />
+<text x="20" y="242" font-size="16" font-weight="500" fill="#496374" text-anchor="start" ><tspan>The counter starts when this screen</tspan></text>
+<text x="20" y="268" font-size="16" font-weight="500" fill="#496374" text-anchor="start" ><tspan>loads and increases on every refresh.</tspan></text>
+<text x="208" y="153" font-size="40" font-weight="700" fill="#3263ab" text-anchor="middle" inkscape:label="{&quot;attr&quot;:&quot;script&quot;,&quot;list&quot;:[{&quot;evt&quot;:&quot;exec_once&quot;,&quot;param&quot;:&quot;thisobj.dataset.count=&#x27;0&#x27;&quot;,&quot;keys&quot;:&quot;&quot;},{&quot;evt&quot;:&quot;exec_on_update&quot;,&quot;param&quot;:&quot;thisobj.textContent=String(++thisobj.dataset.count)&quot;,&quot;keys&quot;:&quot;&quot;}]}" id="ticks"><tspan>0</tspan></text>
+</g>
+<g id="lesson5-6" transform="translate(908,490)">
+<rect x="0" y="0" width="416" height="295" rx="15" fill="#ffffff" />
+<text x="21" y="35" font-size="22" font-weight="700" fill="#152e41" text-anchor="start" ><tspan>Zoom region</tspan></text>
+<text x="21" y="62" font-size="15" font-weight="500" fill="#3263ab" text-anchor="start" font-family="DejaVu Sans Mono, monospace"><tspan>zoom   •   click the outline</tspan></text>
+<rect x="20" y="210" width="376" height="1" rx="0" fill="#d4e6e8" />
+<text x="20" y="242" font-size="16" font-weight="500" fill="#496374" text-anchor="start" ><tspan>Zoom into this reading. Use the viewer</tspan></text>
+<text x="20" y="268" font-size="16" font-weight="500" fill="#496374" text-anchor="start" ><tspan>fit control to restore the whole page.</tspan></text>
+<text x="208" y="148" font-size="32" font-weight="700" fill="#007b76" text-anchor="middle" inkscape:label="{&quot;attr&quot;:&quot;get&quot;,&quot;tag&quot;:&quot;U1-MTWT&quot;,&quot;type&quot;:&quot;Good&quot;,&quot;align&quot;:&quot;Center&quot;}" ><tspan>%.2f MW</tspan></text>
+<rect x="35" y="80" width="345" height="118" rx="0" fill="transparent" inkscape:label="{&quot;attr&quot;:&quot;zoom&quot;}" stroke="#3263ab" stroke-dasharray="5 4"/>
+</g>
+<text x="37" y="830" font-size="16" font-weight="500" fill="#496374" text-anchor="start" ><tspan>INSPECT    /    Select an object in the SVG editor and open its SCADA properties. The label holds the binding.</tspan></text>
+</svg>

@@ -2939,11 +2939,9 @@ exports.restartProcesses = async (req, res) => {
   }
 }
 
-// Displays shipped with the distribution (KAW2/KIK3/KNH2/KOR1 examples, the
-// generated Svedala CIM-EMS demo and the IEC61131 level control demo); user
-// displays never match
+// Shipped Animation Lab, substation, OPC UA complex data, Svedala and IEC61131 examples.
 const DEMO_DISPLAY_RE =
-  /^(kaw2|kik3|knh2|kor1|kor1-PergolaGrid|plc_level_control|svedala-overview|svedala_[A-Za-z0-9_-]+)\.svg$/i
+  /^(scada_anim_0(?:1_signals|2_motion|3_data|4_charts|5_actions|6_views)|kaw2|kik3|knh2|kor1|kor1-PergolaGrid|opcua2_complex_data|plc_level_control|svedala-overview|svedala_[A-Za-z0-9_-]+)\.svg$/i
 // CIM-EMS collections (models, bindings, runs, lists, requests) and artifacts bucket
 const CIM_COLLECTIONS = [
   'cimModels',
