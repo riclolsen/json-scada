@@ -177,6 +177,11 @@ Other changes:
 * Updated JavaScript dependencies across the AdminUI and Node.js services. The OPC UA server now uses node-opcua 2.194.0 and updated MongoDB and PostgreSQL clients.
 * Updated Go dependencies across drivers and services, including the MongoDB driver to 2.11.0, the IEC 61131-3 Nautilus runtime to 0.23.2, and the Modbus and SunSpec serial dependency to go-serial 0.7.0.
 * New read-only 3D view of the KOR1 substation with live SCADA values in Custom Developments. It requires a browser with WebGL 2.
+* MongoDB updated to v9.0.9.
+* MongoDB Compass updated to v1.53.4.
+* Grafana updated to v13.4.0.
+* Nginx updated to v1.31.11.
+* Nodejs updated to v26.15.0.
 
 To quickly run the system after installed, open the JSON-SCADA desktop folder and:
 
