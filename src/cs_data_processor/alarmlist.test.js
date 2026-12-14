@@ -10,6 +10,7 @@ const {
   digitalAlarmText,
   alarmDocument,
   alarmOps,
+  AlarmWriter,
 } = require('./alarmlist')
 
 test('digitalAlarmActive', () => {
@@ -81,12 +82,51 @@ test('alarmOps', () => {
   assert.deepStrictEqual(alarmOps(5, false, null, t0), [])
   const ops = alarmOps(5, true, { tag: 'x' }, t0)
   assert.strictEqual(ops.length, 2)
+  const id = ops[1].updateOne.filter._id
+  assert.strictEqual(id._bsontype, 'ObjectId')
   assert.deepStrictEqual(ops[0], {
     updateMany: {
-      filter: { pointKey: 5, active: true },
+      filter: { pointKey: 5, active: true, _id: { $ne: id } },
       update: { $set: { active: false, timeTagNormal: t0 } },
     },
   })
-  assert.deepStrictEqual(ops[1], { insertOne: { document: { tag: 'x' } } })
-  assert.deepStrictEqual(Object.keys(alarmOps(5, false, { tag: 'x' }, t0)[0]), ['insertOne'])
+  assert.deepStrictEqual(ops[1], {
+    updateOne: { filter: { _id: id }, update: { $setOnInsert: { tag: 'x' } }, upsert: true },
+  })
+  assert.deepStrictEqual(Object.keys(alarmOps(5, false, { tag: 'x' }, t0)[0]), ['updateOne'])
+  assert.deepStrictEqual(alarmOps(5, true, null, t0)[0].updateMany.filter, { pointKey: 5, active: true })
+})
+
+test('full alarm queue waits, retries the same operations and keeps point order', async () => {
+  const calls = []
+  let connections = 0
+  const writer = new AlarmWriter(() => {
+    if (++connections === 1) return null
+    return {
+      writeConcern: { w: 0 },
+      async bulkWrite(batch, options) {
+        calls.push({ batch, options })
+        if (calls.length === 1) throw new Error('lost reply')
+      },
+    }
+  }, 3)
+  writer.write(1, true, { tag: 'first' }, t0)
+  writer.write(1, true, { tag: 'second' }, t0)
+  writer.write(2, true, null, t0)
+  writer.write(1, true, null, t0)
+  assert.ok(writer.space)
+  assert.strictEqual(writer.pending, 3)
+  await writer.space
+  await writer.flushing
+  assert.strictEqual(writer.pending, 0)
+  assert.strictEqual(writer.space, null)
+  assert.strictEqual(calls.length, 4)
+  assert.strictEqual(calls[0].batch, calls[1].batch)
+  assert.deepStrictEqual(calls[0].options, { ordered: true, writeConcern: { w: 1 } })
+  const batches = calls.map(c => c.batch)
+  assert.deepStrictEqual(batches.map(b => b.length), [2, 2, 3, 1])
+  assert.strictEqual(batches[1][1].updateOne.update.$setOnInsert.tag, 'first')
+  assert.strictEqual(batches[2][1].updateOne.update.$setOnInsert.tag, 'second')
+  assert.strictEqual(batches[2][2].updateMany.filter.pointKey, 2)
+  assert.strictEqual(batches[3][0].updateMany.filter.pointKey, 1)
 })

@@ -76,14 +76,15 @@ type histEntry struct {
 type Processor struct {
 	cfg Config
 
-	changeCh chan changeEvent
-	rtCh     chan *rtUpdate   // rtChs[0]
-	rtChs    []chan *rtUpdate // one per realtimeData writer, sharded by _id
-	rtPend   []*rtPending     // instead of rtChs with RT_COALESCE
-	histCh   chan histEntry
-	sqlRtCh  chan string
-	soeCh    chan bson.D
-	alarmCh  chan alarmOp
+	changeCh  chan changeEvent
+	rtCh      chan *rtUpdate   // rtChs[0]
+	rtChs     []chan *rtUpdate // one per realtimeData writer, sharded by _id
+	rtPend    []*rtPending     // instead of rtChs with RT_COALESCE
+	histCh    chan histEntry
+	sqlRtCh   chan string
+	soeCh     chan bson.D
+	alarmCh   chan alarmOp
+	alarmDone <-chan struct{} // unblocks producers on shutdown
 
 	digitalUpdatesCount int64
 	digitalMu           sync.Mutex
@@ -123,9 +124,8 @@ func NewProcessor(cfg Config) *Processor {
 }
 
 // SubmitWait hands a change event to the worker pool, waiting for room
-// (false when ctx ends first). For sources that keep the events (the source
-// queue, the change stream in batch lookup mode): back pressure instead of
-// loss.
+// (false when ctx ends first). Dropping even one event here can hide an
+// alarm before it reaches the ordered writer.
 func (p *Processor) SubmitWait(ctx context.Context, ev changeEvent) bool {
 	select {
 	case p.changeCh <- ev:
@@ -135,30 +135,11 @@ func (p *Processor) SubmitWait(ctx context.Context, ev changeEvent) bool {
 	}
 }
 
-// Submit hands a change event to the worker pool. It never blocks the change
-// stream reader: on sustained overload the oldest pending event is dropped
-// and counted, so that a slow database cannot stall the cursor.
-func (p *Processor) Submit(ev changeEvent) {
-	select {
-	case p.changeCh <- ev:
-	default:
-		select {
-		case <-p.changeCh:
-			M.Inc(CntDropped, 1)
-		default:
-		}
-		select {
-		case p.changeCh <- ev:
-		default:
-			M.Inc(CntDropped, 1)
-		}
-	}
-}
-
 // StartWorkers launches the sharded worker pool. Each worker owns one inbox;
 // the dispatcher goroutine routes events by a hash of the point _id so that
 // per point ordering is preserved.
-func (p *Processor) StartWorkers() {
+func (p *Processor) StartWorkers(ctx context.Context) {
+	p.alarmDone = ctx.Done()
 	n := p.cfg.Workers
 	inboxes := make([]chan changeEvent, n)
 	for i := 0; i < n; i++ {
@@ -208,6 +189,7 @@ func (p *Processor) QueueDepths() map[string]float64 {
 		"queue_hist":    float64(len(p.histCh)),
 		"queue_sqlrt":   float64(len(p.sqlRtCh)),
 		"queue_soe":     float64(len(p.soeCh)),
+		"queue_alarms":  float64(len(p.alarmCh)),
 	}
 }
 
@@ -690,7 +672,7 @@ func (p *Processor) handleChange(ev changeEvent) {
 		// alarm list (alarmsData): end the earlier alarms of the point when
 		// its condition changed, register the new alarm
 		{
-			op := alarmOp{pointKey: rawOrNil(fd.idValue()), now: dt}
+			op := alarmOp{pointKey: fd.idValue(), now: dt}
 			fields := alarmFields{
 				value:             value,
 				valueString:       valueString,

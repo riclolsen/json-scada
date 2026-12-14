@@ -4,7 +4,11 @@ package main
 // stay identical in both.
 
 import (
+	"context"
+	"errors"
+	"reflect"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"go.mongodb.org/mongo-driver/v2/bson"
@@ -109,21 +113,96 @@ func TestAlarmDocumentDigitalInactive(t *testing.T) {
 }
 
 func TestAlarmOpModels(t *testing.T) {
-	if m := (alarmOp{pointKey: 5.0, now: alarmT0}).models(); len(m) != 0 {
+	key := doubleRawValue(5)
+	if m := (alarmOp{pointKey: key, now: alarmT0}).models(); len(m) != 0 {
 		t.Errorf("no change: %d models", len(m))
 	}
-	m := (alarmOp{pointKey: 5.0, deactivate: true, doc: bson.D{{Key: "tag", Value: "x"}}, now: alarmT0}).models()
+	doc := bson.D{{Key: "tag", Value: "x"}}
+	m := (alarmOp{pointKey: key, deactivate: true, doc: doc, now: alarmT0}).models()
 	if len(m) != 2 {
 		t.Fatalf("models = %d, want 2", len(m))
 	}
 	if _, ok := m[0].(*mongo.UpdateManyModel); !ok {
 		t.Errorf("first model %T, want an update", m[0])
 	}
-	if _, ok := m[1].(*mongo.InsertOneModel); !ok {
-		t.Errorf("second model %T, want an insert", m[1])
+	insert := m[1].(*mongo.UpdateOneModel)
+	id, _ := setField(insert.Filter.(bson.D), "_id")
+	if insert.Upsert == nil || !*insert.Upsert || id.(bson.ObjectID).IsZero() ||
+		!reflect.DeepEqual(insert.Update, bson.D{{Key: "$setOnInsert", Value: doc}}) {
+		t.Fatalf("expected an insert-only upsert: %+v", insert)
 	}
-	m = (alarmOp{pointKey: 5.0, doc: bson.D{{Key: "tag", Value: "x"}}, now: alarmT0}).models()
-	if _, ok := m[0].(*mongo.InsertOneModel); !ok || len(m) != 1 {
+	exclude, _ := setField(m[0].(*mongo.UpdateManyModel).Filter.(bson.D), "_id")
+	if !reflect.DeepEqual(exclude, bson.D{{Key: "$ne", Value: id}}) {
+		t.Fatalf("own alarm not protected: %v", exclude)
+	}
+	m = (alarmOp{pointKey: key, doc: doc, now: alarmT0}).models()
+	if _, ok := m[0].(*mongo.UpdateOneModel); !ok || len(m) != 1 {
 		t.Errorf("insert only: %v", m)
+	}
+	m = (alarmOp{pointKey: key, deactivate: true, now: alarmT0}).models()
+	if len(m) != 1 || len(m[0].(*mongo.UpdateManyModel).Filter.(bson.D)) != 2 {
+		t.Errorf("deactivation only: %v", m)
+	}
+}
+
+func TestAlarmBackpressure(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		ctx, cancel := context.WithCancel(t.Context())
+		defer cancel()
+		p := NewProcessor(Config{WriteQueueSize: 1, ChangeQueueSize: 1})
+		p.alarmDone = ctx.Done()
+		first := alarmOp{pointKey: doubleRawValue(1), deactivate: true, now: alarmT0}
+		second := first
+		second.now = alarmT0.Add(time.Second)
+		p.emitAlarm(first)
+		go p.emitAlarm(second)
+		synctest.Wait()
+		if !(<-p.alarmCh).now.Equal(first.now) {
+			t.Fatal("first alarm displaced")
+		}
+		synctest.Wait()
+		if len(p.alarmCh) != 1 || !(<-p.alarmCh).now.Equal(second.now) {
+			t.Fatal("second alarm dropped")
+		}
+		p.emitAlarm(first)
+		go p.emitAlarm(second)
+		p.SubmitWait(ctx, changeEvent{recvAt: first.now})
+		result := make(chan bool, 1)
+		go func() { result <- p.SubmitWait(ctx, changeEvent{recvAt: second.now}) }()
+		synctest.Wait()
+		if len(result) != 0 {
+			t.Fatal("reader did not wait")
+		}
+		cancel()
+		if <-result || !(<-p.changeCh).recvAt.Equal(first.now) {
+			t.Fatal("cancelled handoff displaced the queued change")
+		}
+	})
+}
+
+func TestAlarmWriterRetry(t *testing.T) {
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	p := NewProcessor(Config{WriteQueueSize: 3})
+	for _, key := range []float64{1, 2, 1} {
+		p.emitAlarm(alarmOp{pointKey: doubleRawValue(key), deactivate: true,
+			doc: bson.D{{Key: "pointKey", Value: key}}, now: alarmT0})
+	}
+	var calls [][]mongo.WriteModel
+	p.writeAlarms(ctx, func(batch []mongo.WriteModel) error {
+		calls = append(calls, batch)
+		switch len(calls) {
+		case 1:
+			return errors.New("lost reply")
+		case 3:
+			cancel()
+		}
+		return nil
+	})
+	if len(calls[0]) != 4 || !reflect.DeepEqual(calls[0], calls[1]) || len(calls[2]) != 2 {
+		t.Fatalf("expected retry of same batch before next occurrence: %v", calls)
+	}
+	if reflect.DeepEqual(calls[0][1], calls[2][1]) {
+		t.Fatal("new occurrence reused the old identity")
 	}
 }

@@ -244,6 +244,7 @@ const pipeline = [
     queue_hist: sqlHistQueue.size(),
     queue_sqlrt: sqlRtDataQueue.size(),
     queue_soe: 0, // SOE entries are written one by one, not queued
+    queue_alarms: alarmWriter.pending,
   }))
   startMetricsReporter(jsConfig)
 
@@ -535,6 +536,7 @@ const pipeline = [
   if (SourceQueue) {
     Log.log('Source queue - consuming ' + 'sourceDataQueue (experimental)')
     runSourceQueuePoller({
+      alarmWriter,
       // dedicated client: lookups must not wait behind the unacknowledged
       // realtimeData writes of the shared pool
       connect: () =>
@@ -574,15 +576,24 @@ const pipeline = [
     if (wakeMainLoop) setTimeout(wakeMainLoop, 100)
   }
 
-  // read loop of the batch lookup mode: the events of each cursor batch are
+  // Pull changes rather than attaching an async 'change' listener, which
+  // would keep admitting events while the writer is full.
+  // In batch lookup mode the events of each cursor batch are
   // collected, their point documents read with one _id $in query (on a
   // dedicated client, so the lookup does not wait behind the unacknowledged
   // realtimeData writes) and handled in order with the point's pending
-  // update overlaid. The resume token only advances past a batch once it
-  // was handled.
-  async function readLookupBatches(client, changeStream, handler) {
+  // update overlaid. Advance the token only through handled events.
+  async function readChanges(client, changeStream, handler) {
     let lookupClient = null
     try {
+      if (!CSBatchLookup) {
+        while (client === clientMongo) {
+          const change = await changeStream.next()
+          while (alarmWriter.space) await alarmWriter.space
+          if (client === clientMongo) handler(change)
+        }
+        return
+      }
       lookupClient = await MongoClient.connect(
         jsConfig.mongoConnectionString,
         jsConfig.MongoConnectionOptions
@@ -592,6 +603,8 @@ const pipeline = [
         .collection(jsConfig.RealtimeDataCollectionName)
       const o = {
         getHandler: () => (client === clientMongo ? handler : null),
+        alarmWriter,
+        onHandled: (item) => { resumeToken = item.token },
         overlay,
         Metrics,
         Counter,
@@ -605,7 +618,7 @@ const pipeline = [
         for (const ev of events) {
           Metrics.inc(Counter.ChangesReceived)
           const it = lookupItemFrom(ev)
-          if (it) batch.push(it)
+          if (it) batch.push({ ...it, token: ev._id })
         }
         if (!(await submitQueued(o, rt, batch))) break
         if (client === clientMongo) resumeToken = changeStream.resumeToken
@@ -1275,9 +1288,7 @@ const pipeline = [
                           ...almTimes,
                         })
                     }
-                    alarmWriter.write(
-                      AlarmList.alarmOps(fullDocument._id, deactivate, alarmDoc, dt)
-                    )
+                    alarmWriter.write(fullDocument._id, deactivate, alarmDoc, dt)
                   }
 
                   // historianPeriod<0 or update is not for historical record, excludes from historian
@@ -1545,8 +1556,7 @@ const pipeline = [
               }
             }
             // start listen to changes
-            if (CSBatchLookup) readLookupBatches(client, changeStream, handleChange)
-            else changeStream.on('change', (change) => handleChange(change))
+            readChanges(client, changeStream, handleChange)
             queueHandler = handleChange
           } catch (e) {
             if (resumeToken !== null && resumeToken === prevResumeToken) {

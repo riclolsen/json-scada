@@ -159,3 +159,25 @@ test('submitQueued waits for or stops without a handler', async () => {
   assert.strictEqual(await submitQueued(submitOptions(handler, { waitForHandler: true }).o, rt, batch), true)
   assert.deepStrictEqual(handled, [1])
 })
+
+test('alarm backpressure pauses a batch and checkpoints only handled events', async () => {
+  const handled = []
+  const writer = {}
+  let resume
+  const handler = { current() {
+    writer.space = new Promise(resolve => { resume = resolve })
+  } }
+  const { o } = submitOptions(handler, {
+    alarmWriter: writer,
+    onHandled: item => handled.push(item.token),
+  })
+  const rt = { find: () => ({ toArray: async () => [{ _id: 1, value: 0 }] }) }
+  const result = submitQueued(o, rt, [1, 2].map(token => ({ pointKey: 1, token, sourceDataUpdate: {} })))
+  await new Promise(resolve => setImmediate(resolve))
+  assert.deepStrictEqual(handled, [1])
+  handler.current = null // reconnect while waiting
+  writer.space = null
+  resume()
+  assert.strictEqual(await result, false)
+  assert.deepStrictEqual(handled, [1])
+})
