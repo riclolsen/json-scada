@@ -61,7 +61,7 @@ import AppSidebar from './components/AppSidebar.vue'
 
 const THEME_STORAGE_KEY = 'user-theme'
 
-const version = ref('v0.75-alpha')
+const version = ref('v0.76-alpha')
 const router = useRouter()
 const route = useRoute()
 const vuetifyTheme = useTheme()
@@ -353,27 +353,59 @@ html {
   outline-offset: -2px;
 }
 
-/* Keep controls reachable at high zoom and on compact operator stations.
-   Scroll the toolbar independently of the virtual grid. */
-:is(.alarms-root, .tabular-root, .events-root, .trend-root, .display-root) > .v-toolbar .v-toolbar__content {
+/* Shared by Admin and the independently loaded PLC Programs page. */
+.admin-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+/* Leave room for the grid even with several lines of query fields. */
+.viewer-query {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  row-gap: 6px;
+  padding-block: 6px;
+  max-height: max(60px, 32dvh);
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.viewer-query .v-text-field {
+  flex: 1 1 145px;
+  min-width: 0;
+}
+.viewer-query .v-text-field:has(input[type="datetime-local"]) {
+  flex-basis: 270px;
+}
+.viewer-query .v-text-field:has(input[type="time"]) {
+  flex-basis: 160px;
+}
+.tabular-root .viewer-bar:has(.v-select) {
+  padding-top: 8px;
+}
+.tabular-root .viewer-bar > .v-select {
+  flex: 1 1 115px;
+  min-width: 0;
+}
+.display-root > .v-toolbar .v-toolbar__content {
   overflow-x: auto;
   scrollbar-width: thin;
   white-space: nowrap;
 }
-:is(.alarms-root, .tabular-root, .events-root, .trend-root, .display-root) > .v-toolbar .v-toolbar__content > * {
+.display-root > .v-toolbar .v-toolbar__content > * {
   flex-shrink: 0;
 }
-:is(.alarms-root, .tabular-root, .events-root, .display-root) > .v-toolbar .v-field {
+.display-root > .v-toolbar .v-field {
   min-width: 130px;
-}
-:is(.alarms-root, .events-root) > .v-toolbar .v-field:has(input[type="datetime-local"]) {
-  min-width: 230px;
 }
 :is(.alarms-root, .tabular-root, .events-root, .trend-root) .v-btn-toggle .v-btn--active {
   background: rgba(var(--v-theme-primary), .1);
   color: rgb(var(--v-theme-primary));
 }
-:is(.alarms-root, .tabular-root, .events-root, .sec-root) > :is(.v-toolbar, .v-table) {
+:is(.alarms-root, .tabular-root, .events-root, .sec-root) > :is(.viewer-bar, .viewer-query, .v-table) {
   border-radius: 8px;
   border: 1px solid var(--ui-line);
 }
@@ -383,7 +415,7 @@ html {
   font-weight: 600;
 }
 @media (max-width: 960px) {
-  :is(.alarms-root, .tabular-root, .events-root, .sec-root, .trend-root, .display-root) {
+  :is(.alarms-root, .tabular-root, .events-root, .sec-root, .trend-root, .display-root, .cd-root, .about-root) {
     height: 100dvh !important;
   }
 }

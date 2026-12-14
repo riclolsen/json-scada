@@ -69,6 +69,7 @@ Multiple behaviors can be combined by embedding multiple JSON objects in the sam
 
 - Targets SVG element. The tooltip can display up to 5 lines of text when the mouse hovers over the element.
 - **JSON:** `{"attr":"tooltips","param":["text1","text2","text3","text4","!EVAL $V('TAG') !END"],"size":12,"style":""}`. All fields are required to ensure proper parsing and functionality.
+- Inside `!EVAL ... !END`, `$J('TAG', '$.path')` reads a member of a point's structured value (section 10) and `$S('TAG', '$.selector')` a part of its text value (section 11), e.g. `"Pumps: !EVAL $J('MQTT.plant', '$.pumps.length') !END"`.
 
 ### 5. Popup & Open
 

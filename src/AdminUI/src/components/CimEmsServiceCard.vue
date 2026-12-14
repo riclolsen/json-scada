@@ -337,7 +337,7 @@
     }
   )
 
-  // poll while the System section is shown: every 2 s during an install, else 5 s
+  // poll while the card is visible: every 2 s during an install, else 5 s
   let timer = null
   function stopPolling() {
     if (timer) clearTimeout(timer)
@@ -354,8 +354,6 @@
   )
   onMounted(() => fetchStatus({ quiet: false }))
   onUnmounted(stopPolling)
-
-  defineExpose({ refresh: () => fetchStatus() })
 </script>
 
 <style scoped>

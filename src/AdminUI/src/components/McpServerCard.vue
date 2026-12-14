@@ -445,7 +445,7 @@
     if (await copyText(text)) notify(t('admin.common.copied'), 'success')
   }
 
-  // poll the state every 5 s while the System section is shown
+  // poll the state every 5 s while the card is visible
   let timer = null
   function startPolling() {
     stopPolling()
@@ -460,6 +460,7 @@
     (on) => {
       if (on) {
         fetchStatus()
+        fetchUserNames()
         startPolling()
       } else stopPolling()
     }
@@ -470,12 +471,6 @@
     if (props.active) startPolling()
   })
   onUnmounted(stopPolling)
-
-  function refresh() {
-    fetchStatus()
-    fetchUserNames()
-  }
-  defineExpose({ refresh })
 </script>
 
 <style scoped>
@@ -506,6 +501,13 @@
   }
   .mcp-row > .mcp-port {
     flex: 0 0 130px;
+  }
+  .sys-setting > div:first-child {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .sys-setting > .v-switch {
+    flex: 0 0 auto;
   }
   .sys-setting {
     display: flex;

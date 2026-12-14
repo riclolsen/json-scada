@@ -40,8 +40,7 @@ function newHandle() {
 }
 
 // Low-level invoke with timeout via AbortController.
-async function invoke(body, timeoutMs = 3000) {
-  const controller = new AbortController()
+async function invoke(body, timeoutMs = 3000, controller = new AbortController()) {
   const timer = setTimeout(() => controller.abort(), timeoutMs)
   try {
     const resp = await fetch('/Invoke/', {
@@ -162,7 +161,7 @@ export function alarmRangeLabel(range) {
 }
 
 // Convert one OPC read Result element + its _Properties into a normalized point.
-function normalizePoint(element, cfg) {
+function normalizePoint(element, cfg, gridOnly = false) {
   const prop = element._Properties || {}
   const key = prop._id
   const valType = element.Value.Type
@@ -218,19 +217,31 @@ function normalizePoint(element, cfg) {
       prop.ungroupedDescription
     : prop.description || '')
 
-  return {
+  const row = {
     key,
     tag: element.NodeId.Id,
     station: prop.group1 || '',
     bay: prop.group2 || '',
     descr,
-    type: prop.type,
     value: typeof body === 'number' ? body : parseFloat(body),
     valueStr,
-    unit: prop.unit || '',
     flags,
     qualifier,
     priority: prop.priority,
+    commandKey: prop.commandOfSupervised || 0,
+  }
+  // The tabular grid formats timestamps on demand. The point dialog reads
+  // full metadata independently, as do the Display Viewer's filtered reads.
+  const alarmTime = prop.alarmed && prop.timeTagAlarm != null ? prop.timeTagAlarm : null
+  if (gridOnly) {
+    row.timeTagAlarm = alarmTime
+    row.sourceTimestamp = element.SourceTimestamp
+    return row
+  }
+  return {
+    ...row,
+    type: prop.type,
+    unit: prop.unit || '',
     alarmed: !!prop.alarmed,
     persistent: persistent === 'P',
     annotation: typeof prop.annotation === 'string' ? prop.annotation : '',
@@ -239,7 +250,6 @@ function normalizePoint(element, cfg) {
     frozen: prop.frozen === true,
     manual: prop.origin === 'manual',
     isEvent: !!prop.isEvent,
-    commandKey: prop.commandOfSupervised || 0,
     supervisedOfCommand: prop.supervisedOfCommand || 0,
     // out-of-range alarm limits: Infinity / -Infinity when not set
     ...limitsOf(prop),
@@ -251,7 +261,7 @@ function normalizePoint(element, cfg) {
     origin: prop.origin,
     group1: prop.group1 || '',
     alarmTime: formatAlarmTime(
-      prop.alarmed && prop.timeTagAlarm != null ? prop.timeTagAlarm : null,
+      alarmTime,
       cfg.TabularViewer_LocaleDateTime,
       cfg.TabularViewer_LocaleDateTimeOptions
     ),
@@ -274,7 +284,7 @@ function normalizePoint(element, cfg) {
 
 // --- the main grid feed ------------------------------------------------------
 
-export async function readFiltered({ station, bay, onlyAlarms }, cfg) {
+export async function readFiltered({ station, bay, onlyAlarms, gridOnly = false }, cfg, controller) {
   const handle = newHandle()
   const req = {
     ServiceId: OpcServiceCode.ReadRequest,
@@ -292,7 +302,7 @@ export async function readFiltered({ station, bay, onlyAlarms }, cfg) {
       TimestampsToReturn: TimestampsToReturn.Both,
     },
   }
-  const data = await invoke(req, 3000)
+  const data = await invoke(req, 3000, controller)
   if (
     !isValidResponse(data, handle, [
       OpcServiceCode.ReadResponse,
@@ -316,7 +326,7 @@ export async function readFiltered({ station, bay, onlyAlarms }, cfg) {
       // exclude command points; keep _System pseudo-points
       if (prop.origin === 'command') return
       if (!(prop._id > 0 || station === '_System')) return
-      rows.push(normalizePoint(el, cfg))
+      rows.push(normalizePoint(el, cfg, gridOnly))
     })
   return rows
 }
@@ -418,6 +428,21 @@ export async function writeAck({ pointId, action, alarmId }) {
 
 // --- alarm list (alarmsData) ---------------------------------------------------
 
+// Cache only the timestamps actually shown or copied, for this result only.
+// The dashboard and hidden grid columns never need most of these strings.
+function alarmFormatter(cfg) {
+  const cache = new Map()
+  const locale = cfg.TabularViewer_LocaleDateTime
+  const options = cfg.TabularViewer_LocaleDateTimeOptions
+  // Omit empty options so browsers can reuse their default locale formatter.
+  const settings = options && Object.keys(options).length ? options : undefined
+  return (value) => {
+    if (value == null || value === '') return ''
+    if (!cache.has(value)) cache.set(value, formatDateTime(value, locale, settings))
+    return cache.get(value)
+  }
+}
+
 // Reads the alarm list (server_realtime_auth auth/listAlarms).
 // params: { mode: 'realtime' | 'historical', timeBegin, timeEnd (Date),
 // group1: [station], text, unackedOnly, limit }.
@@ -446,8 +471,7 @@ export async function readAlarms(params, cfg, timeoutMs = 10000) {
     throw new Error(json.message || 'access denied')
   }
   if (json?.error || !Array.isArray(json?.alarms)) throw new Error(json?.error || 'invalid answer')
-  const fmt = (v) =>
-    formatDateTime(v, cfg.TabularViewer_LocaleDateTime, cfg.TabularViewer_LocaleDateTimeOptions)
+  const fmt = alarmFormatter(cfg)
   return {
     limited: !!json.limited,
     alarms: json.alarms.map((a) => ({
@@ -461,10 +485,10 @@ export async function readAlarms(params, cfg, timeoutMs = 10000) {
       acked: a.ack !== 0,
       rangeLabel: a.type === 'analog' ? alarmRangeLabel(a.alarmRange) : '',
       date: new Date(a.timeTag),
-      timeStr: fmt(a.timeTag),
-      sourceTimeStr: a.timeTagAtSource ? fmt(a.timeTagAtSource) : '',
-      ackTimeStr: a.timeTagAck ? fmt(a.timeTagAck) : '',
-      normalTimeStr: a.timeTagNormal ? fmt(a.timeTagNormal) : '',
+      get timeStr() { return fmt(this.timeTag) },
+      get sourceTimeStr() { return this.timeTagAtSource ? fmt(this.timeTagAtSource) : '' },
+      get ackTimeStr() { return this.timeTagAck ? fmt(this.timeTagAck) : '' },
+      get normalTimeStr() { return this.timeTagNormal ? fmt(this.timeTagNormal) : '' },
     })),
   }
 }
@@ -601,11 +625,26 @@ export async function writeProperties({ pointKey, props }) {
 
 // --- SOE history feed (events viewer) ----------------------------------------
 
+// Reuse formatters across the whole result. Preserve the Date methods' special
+// defaults and fallback behavior for custom site options and invalid locales.
+function soeFormatter(locale, options, time) {
+  if (!options || !Object.keys(options).length) {
+    try {
+      const fields = time ? { hour: 'numeric', minute: 'numeric', second: 'numeric' } : {}
+      const formatter = new Intl.DateTimeFormat(locale || undefined, fields)
+      return (date) => isNaN(date.getTime()) ? '' : formatter.format(date)
+    } catch {
+      // Use the same locale fallback as other viewer timestamps.
+    }
+  }
+  const format = time ? formatTime : formatDate
+  return (date) => format(date, locale, options)
+}
+
 // Normalize one HistoryReadResponse node into an event row.
-function normalizeSoeRow(node, cfg, useSourceTime, firstDate) {
+function normalizeSoeRow(node, date, useSourceTime, firstDate, dateText, timeText) {
   const prop = node._Properties || {}
   const hd = node.HistoryData[0]
-  const date = new Date(useSourceTime ? hd.SourceTimestamp : hd.ServerTimestamp)
   const acked = !(hd.Acknowledge === 0 || hd.Acknowledge === false)
   const failed = hd.Value.Quality !== OpcStatusCodes.Good
   const badTime = useSourceTime && hd.SourceTimestampOk !== true
@@ -620,8 +659,8 @@ function normalizeSoeRow(node, cfg, useSourceTime, firstDate) {
 
   return {
     rowId: prop.event_id ?? `${prop.pointKey}-${date.getTime()}`,
-    dateStr: formatDate(date, cfg.EventsViewer_LocaleDate, cfg.EventsViewer_LocaleDateOptions),
-    timeStr: formatTime(date, cfg.EventsViewer_LocaleTime, cfg.EventsViewer_LocaleTimeOptions),
+    dateStr: dateText(date),
+    timeStr: timeText(date),
     ms: utcMillis(date),
     pointKey: prop.pointKey,
     tag: node.NodeId.Id,
@@ -705,13 +744,15 @@ export async function readSoe(
   if (typeof data.Body.Results !== 'object' || data.Body.Results.length === 0) return []
 
   const rows = []
+  const dateText = soeFormatter(cfg.EventsViewer_LocaleDate, cfg.EventsViewer_LocaleDateOptions, false)
+  const timeText = soeFormatter(cfg.EventsViewer_LocaleTime, cfg.EventsViewer_LocaleTimeOptions, true)
   let firstDate = null
   data.Body.Results.forEach((node) => {
     if (!node.HistoryData || !node.HistoryData[0]) return
     const hd = node.HistoryData[0]
     const date = new Date(useSourceTime ? hd.SourceTimestamp : hd.ServerTimestamp)
     if (firstDate === null) firstDate = date
-    rows.push(normalizeSoeRow(node, cfg, useSourceTime, firstDate))
+    rows.push(normalizeSoeRow(node, date, useSourceTime, firstDate, dateText, timeText))
   })
   return rows
 }

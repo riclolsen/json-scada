@@ -1,0 +1,90 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" xmlns:xlink="http://www.w3.org/1999/xlink" width="1360" height="850" viewBox="0 0 1360 850" font-family="DejaVu Sans, sans-serif">
+<title>Animation lab • Connect views</title>
+<rect x="0" y="0" width="1360" height="850" rx="0" fill="#eef4f4" />
+<rect x="0" y="0" width="1360" height="154" rx="0" fill="#152e41" />
+<text x="38" y="37" font-size="15" font-weight="700" fill="#83e2d4" text-anchor="start" ><tspan>SVG   /   ANIMATION LAB                                      LESSON   06   OF   06</tspan></text>
+<text x="36" y="89" font-size="42" font-weight="700" fill="#ffffff" text-anchor="start" ><tspan>Connect views</tspan></text>
+<text x="38" y="127" font-size="18" font-weight="500" fill="#d5e4eb" text-anchor="start" ><tspan>These examples depend on viewer permissions, configured services and available history.</tspan></text>
+<g inkscape:label="{&quot;attr&quot;:&quot;open&quot;,&quot;src&quot;:&quot;scada_anim_01_signals&quot;,&quot;width&quot;:800,&quot;height&quot;:500,&quot;x&quot;:0,&quot;y&quot;:0,&quot;istag&quot;:0,&quot;type&quot;:&quot;_self&quot;}">
+<rect x="642" y="51" width="106" height="57" rx="9" fill="#2a475b" />
+<text x="695" y="85" font-size="15" font-weight="700" fill="#ffffff" text-anchor="middle" ><tspan>01  Signal</tspan></text>
+</g>
+<g inkscape:label="{&quot;attr&quot;:&quot;open&quot;,&quot;src&quot;:&quot;scada_anim_02_motion&quot;,&quot;width&quot;:800,&quot;height&quot;:500,&quot;x&quot;:0,&quot;y&quot;:0,&quot;istag&quot;:0,&quot;type&quot;:&quot;_self&quot;}">
+<rect x="758" y="51" width="106" height="57" rx="9" fill="#2a475b" />
+<text x="811" y="85" font-size="15" font-weight="700" fill="#ffffff" text-anchor="middle" ><tspan>02  Motion</tspan></text>
+</g>
+<g inkscape:label="{&quot;attr&quot;:&quot;open&quot;,&quot;src&quot;:&quot;scada_anim_03_data&quot;,&quot;width&quot;:800,&quot;height&quot;:500,&quot;x&quot;:0,&quot;y&quot;:0,&quot;istag&quot;:0,&quot;type&quot;:&quot;_self&quot;}">
+<rect x="874" y="51" width="106" height="57" rx="9" fill="#2a475b" />
+<text x="927" y="85" font-size="15" font-weight="700" fill="#ffffff" text-anchor="middle" ><tspan>03  Data</tspan></text>
+</g>
+<g inkscape:label="{&quot;attr&quot;:&quot;open&quot;,&quot;src&quot;:&quot;scada_anim_04_charts&quot;,&quot;width&quot;:800,&quot;height&quot;:500,&quot;x&quot;:0,&quot;y&quot;:0,&quot;istag&quot;:0,&quot;type&quot;:&quot;_self&quot;}">
+<rect x="990" y="51" width="106" height="57" rx="9" fill="#2a475b" />
+<text x="1043" y="85" font-size="15" font-weight="700" fill="#ffffff" text-anchor="middle" ><tspan>04  Charts</tspan></text>
+</g>
+<g inkscape:label="{&quot;attr&quot;:&quot;open&quot;,&quot;src&quot;:&quot;scada_anim_05_actions&quot;,&quot;width&quot;:800,&quot;height&quot;:500,&quot;x&quot;:0,&quot;y&quot;:0,&quot;istag&quot;:0,&quot;type&quot;:&quot;_self&quot;}">
+<rect x="1106" y="51" width="106" height="57" rx="9" fill="#2a475b" />
+<text x="1159" y="85" font-size="15" font-weight="700" fill="#ffffff" text-anchor="middle" ><tspan>05  Actions</tspan></text>
+</g>
+<g>
+<rect x="1222" y="51" width="106" height="57" rx="9" fill="#85e1d4" />
+<text x="1275" y="85" font-size="15" font-weight="700" fill="#152e41" text-anchor="middle" ><tspan>06  Views</tspan></text>
+</g>
+<g id="lesson6-1" transform="translate(36,177)">
+<rect x="0" y="0" width="416" height="295" rx="15" fill="#ffffff" />
+<text x="21" y="35" font-size="22" font-weight="700" fill="#152e41" text-anchor="start" ><tspan>Hover preview</tspan></text>
+<text x="21" y="62" font-size="15" font-weight="500" fill="#3263ab" text-anchor="start" font-family="DejaVu Sans Mono, monospace"><tspan>popup   •   preview: URL</tspan></text>
+<rect x="20" y="210" width="376" height="1" rx="0" fill="#d4e6e8" />
+<text x="20" y="242" font-size="16" font-weight="500" fill="#496374" text-anchor="start" ><tspan>Hover for a compact trend. Moving</tspan></text>
+<text x="20" y="268" font-size="16" font-weight="500" fill="#496374" text-anchor="start" ><tspan>away closes the preview window.</tspan></text>
+<g inkscape:label="{&quot;attr&quot;:&quot;popup&quot;,&quot;src&quot;:&quot;preview:/#/trend-viewer?point=U1-MTWT&amp;embed=1&amp;controls=0&quot;,&quot;width&quot;:800,&quot;height&quot;:500,&quot;x&quot;:0,&quot;y&quot;:0}">
+<rect x="49" y="105" width="318" height="65" rx="12" fill="#152e41" />
+<text x="208" y="145" font-size="20" font-weight="700" fill="#ffffff" text-anchor="middle" ><tspan>Preview U1 trend</tspan></text>
+</g>
+</g>
+<g id="lesson6-2" transform="translate(472,177)">
+<rect x="0" y="0" width="416" height="295" rx="15" fill="#ffffff" />
+<text x="21" y="35" font-size="22" font-weight="700" fill="#152e41" text-anchor="start" ><tspan>Embedded viewer</tspan></text>
+<text x="21" y="62" font-size="15" font-weight="500" fill="#3263ab" text-anchor="start" font-family="DejaVu Sans Mono, monospace"><tspan>set   •   #foreign_object</tspan></text>
+<rect x="20" y="210" width="376" height="1" rx="0" fill="#d4e6e8" />
+<text x="20" y="242" font-size="16" font-weight="500" fill="#496374" text-anchor="start" ><tspan>A rectangle hosts a local iframe.</tspan></text>
+<text x="20" y="268" font-size="16" font-weight="500" fill="#496374" text-anchor="start" ><tspan>embed=1 hides the navigation panel.</tspan></text>
+<rect x="21" y="77" width="374" height="124" rx="0" fill="#d4e6e8" inkscape:label="{&quot;attr&quot;:&quot;set&quot;,&quot;tag&quot;:&quot;#foreign_object&quot;,&quot;src&quot;:&quot;/#/trend-viewer?point=U1-MTWT&amp;embed=1&amp;controls=0&quot;,&quot;prompt&quot;:&quot;&quot;,&quot;align&quot;:&quot;Right&quot;,&quot;type&quot;:&quot;Data&quot;}" />
+</g>
+<g id="lesson6-3" transform="translate(908,177)">
+<rect x="0" y="0" width="416" height="295" rx="15" fill="#ffffff" />
+<text x="21" y="35" font-size="22" font-weight="700" fill="#152e41" text-anchor="start" ><tspan>Innsbruck webcam</tspan></text>
+<text x="21" y="62" font-size="15" font-weight="500" fill="#3263ab" text-anchor="start" font-family="DejaVu Sans Mono, monospace"><tspan>set   •   #foreign_object</tspan></text>
+<text x="208" y="282" font-size="15" fill="#496374" text-anchor="middle"><tspan>Foto-Webcam.eu • Updated snapshots</tspan></text>
+<rect x="0" y="0" width="816" height="554" transform="translate(69 70) scale(0.34)" fill="#d4e6e8" inkscape:label="{&quot;attr&quot;:&quot;set&quot;,&quot;tag&quot;:&quot;#foreign_object&quot;,&quot;src&quot;:&quot;https://www.foto-webcam.eu/webcam/innsbruck/?frame=1&quot;,&quot;prompt&quot;:&quot;width=\&quot;816\&quot; height=\&quot;554\&quot; scrolling=\&quot;no\&quot; frameborder=\&quot;0\&quot; referrerpolicy=\&quot;no-referrer\&quot; allowfullscreen&quot;,&quot;align&quot;:&quot;Right&quot;,&quot;type&quot;:&quot;Data&quot;}" />
+</g>
+<g id="lesson6-4" transform="translate(36,490)">
+<rect x="0" y="0" width="416" height="295" rx="15" fill="#ffffff" />
+<text x="21" y="35" font-size="22" font-weight="700" fill="#152e41" text-anchor="start" ><tspan>Station filter</tspan></text>
+<text x="21" y="62" font-size="15" font-weight="500" fill="#3263ab" text-anchor="start" font-family="DejaVu Sans Mono, monospace"><tspan>set   •   #set_filter</tspan></text>
+<rect x="20" y="210" width="376" height="1" rx="0" fill="#d4e6e8" />
+<text x="20" y="242" font-size="16" font-weight="500" fill="#496374" text-anchor="start" ><tspan>U1 scopes the alarm box and pinned</tspan></text>
+<text x="20" y="268" font-size="16" font-weight="500" fill="#496374" text-anchor="start" ><tspan>notes. It does not filter point bindings.</tspan></text>
+<text x="208" y="149" font-size="39" font-weight="700" fill="#007b76" text-anchor="middle" inkscape:label="{&quot;attr&quot;:&quot;set&quot;,&quot;tag&quot;:&quot;#set_filter&quot;,&quot;src&quot;:&quot;U1&quot;,&quot;prompt&quot;:&quot;&quot;,&quot;align&quot;:&quot;Right&quot;,&quot;type&quot;:&quot;Data&quot;}" ><tspan>U1</tspan></text>
+</g>
+<g id="lesson6-5" transform="translate(472,490)">
+<rect x="0" y="0" width="416" height="295" rx="15" fill="#ffffff" />
+<text x="21" y="35" font-size="22" font-weight="700" fill="#152e41" text-anchor="start" ><tspan>Script macros</tspan></text>
+<text x="21" y="62" font-size="15" font-weight="500" fill="#3263ab" text-anchor="start" font-family="DejaVu Sans Mono, monospace"><tspan>set   •   #exec_once / #exec_on_update</tspan></text>
+<rect x="20" y="210" width="376" height="1" rx="0" fill="#d4e6e8" />
+<text x="20" y="242" font-size="16" font-weight="500" fill="#496374" text-anchor="start" ><tspan>Load sets the first word. Each update</tspan></text>
+<text x="20" y="268" font-size="16" font-weight="500" fill="#496374" text-anchor="start" ><tspan>alternates the color of the second.</tspan></text>
+<text x="208" y="121" font-size="25" font-weight="700" fill="#007b76" text-anchor="middle" inkscape:label="{&quot;attr&quot;:&quot;set&quot;,&quot;tag&quot;:&quot;#exec_once&quot;,&quot;src&quot;:&quot;thisobj.textContent=&#x27;Loaded&#x27;&quot;,&quot;prompt&quot;:&quot;&quot;,&quot;align&quot;:&quot;Right&quot;,&quot;type&quot;:&quot;Data&quot;}" ><tspan>Loading</tspan></text>
+<text x="208" y="171" font-size="25" font-weight="700" fill="#3263ab" text-anchor="middle" inkscape:label="{&quot;attr&quot;:&quot;set&quot;,&quot;tag&quot;:&quot;#exec_on_update&quot;,&quot;src&quot;:&quot;thisobj.style.fill=thisobj.dataset.alt===&#x27;1&#x27;?&#x27;#3263ab&#x27;:&#x27;#007b76&#x27;; thisobj.dataset.alt=thisobj.dataset.alt===&#x27;1&#x27;?&#x27;0&#x27;:&#x27;1&#x27;&quot;,&quot;prompt&quot;:&quot;&quot;,&quot;align&quot;:&quot;Right&quot;,&quot;type&quot;:&quot;Data&quot;}" ><tspan>Refresh</tspan></text>
+</g>
+<g id="lesson6-6" transform="translate(908,490)">
+<rect x="0" y="0" width="416" height="295" rx="15" fill="#ffffff" />
+<text x="21" y="35" font-size="22" font-weight="700" fill="#152e41" text-anchor="start" ><tspan>Conditional script</tspan></text>
+<text x="21" y="62" font-size="15" font-weight="500" fill="#3263ab" text-anchor="start" font-family="DejaVu Sans Mono, monospace"><tspan>color   •   script:</tspan></text>
+<rect x="20" y="210" width="376" height="1" rx="0" fill="#d4e6e8" />
+<text x="20" y="242" font-size="16" font-weight="500" fill="#496374" text-anchor="start" ><tspan>At 31 MW the script switches from</tspan></text>
+<text x="20" y="268" font-size="16" font-weight="500" fill="#496374" text-anchor="start" ><tspan>a dotted line to a solid one.</tspan></text>
+<text x="208" y="124" font-size="25" font-weight="700" fill="#152e41" text-anchor="middle" inkscape:label="{&quot;attr&quot;:&quot;get&quot;,&quot;tag&quot;:&quot;U1-MTWT&quot;,&quot;type&quot;:&quot;Good&quot;,&quot;align&quot;:&quot;Center&quot;}" ><tspan>%.2f MW</tspan></text>
+<path d="M65 164 H351" fill="none" inkscape:label="{&quot;attr&quot;:&quot;color&quot;,&quot;tag&quot;:&quot;U1-MTWT&quot;,&quot;list&quot;:[{&quot;tag&quot;:&quot;U1-MTWT&quot;,&quot;data&quot;:&quot;0&quot;,&quot;param&quot;:&quot;script: thisobj.style.strokeDasharray=&#x27;3 12&#x27;&quot;},{&quot;tag&quot;:&quot;U1-MTWT&quot;,&quot;data&quot;:&quot;31&quot;,&quot;param&quot;:&quot;script: thisobj.style.strokeDasharray=&#x27;none&#x27;&quot;}]}" stroke="#007b76" stroke-width="7" stroke-linecap="round"/>
+</g>
+<text x="37" y="830" font-size="16" font-weight="500" fill="#496374" text-anchor="start" ><tspan>INSPECT    /    Select an object in the SVG editor and open its SCADA properties. The label holds the binding.</tspan></text>
+</svg>

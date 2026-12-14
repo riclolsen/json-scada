@@ -146,6 +146,7 @@
 <style scoped>
   .admin-root {
     min-height: 100vh;
+    container-type: inline-size;
     display: flex;
     flex-direction: column;
   }
@@ -185,7 +186,7 @@
     flex: 1 1 auto;
     padding: 16px 20px 24px;
   }
-  @media (max-width: 600px) {
+  @container (max-width: 600px) {
     .admin-header {
       padding: 0 4px 0 12px;
       gap: 8px;
@@ -201,13 +202,6 @@
 
 <style>
   /* shared by the Admin section lists (TagsTab, ProtocolConnectionsTab, UserActions) */
-  .admin-toolbar {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 8px;
-    margin-bottom: 12px;
-  }
   .admin-toolbar .admin-search {
     flex: 1 1 200px;
     max-width: 320px;
@@ -276,6 +270,29 @@
     background: rgb(var(--v-theme-surface));
     user-select: none;
   }
+  @container (max-width: 740px) {
+    .admin-summary {
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 130px), 1fr));
+      gap: 6px;
+    }
+    .admin-tile {
+      gap: 8px;
+      padding: 8px;
+      overflow-wrap: anywhere;
+    }
+    .admin-toolbar > .v-input {
+      flex-grow: 1;
+    }
+    .admin-toolbar .admin-search {
+      max-width: none;
+    }
+    .admin-toolbar > .v-spacer {
+      flex-basis: 100%;
+    }
+    .admin-count, .admin-root .v-card-title {
+      white-space: normal;
+    }
+  }
   .admin-tile[role='button'] {
     cursor: pointer;
   }
@@ -301,7 +318,7 @@
   }
   .admin-details-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
     gap: 16px;
     align-items: start;
   }

@@ -1,19 +1,8 @@
 <template>
   <v-container fluid class="pa-0 trend-root">
     <!-- Toolbar (hidden with ?controls=0, e.g. the Display Viewer hover preview) -->
-    <v-toolbar v-if="showControls" density="compact" color="surface" class="px-2 trend-bar" flat>
-      <v-btn-toggle
-        v-model="rangeMin"
-        mandatory
-        density="compact"
-        variant="outlined"
-        divided
-        class="mr-2"
-        @update:model-value="setRange"
-      >
-        <v-btn v-for="r in ranges" :key="r.min" :value="r.min" size="small">{{ r.label }}</v-btn>
-      </v-btn-toggle>
-
+    <ViewerToolbar v-if="showControls" :choices="ranges" :model-value="rangeMin" @update:model-value="setRange"
+      :fallback-title="rangeTitle" :compact-below="800" :more-below="590">
       <v-btn icon size="small" variant="text" :title="$t('trendViewer.panLeft')" @click="panX(-1)">
         <v-icon>mdi-arrow-left</v-icon>
       </v-btn>
@@ -26,42 +15,43 @@
       <v-btn icon size="small" variant="text" :title="$t('trendViewer.zoomOut')" @click="zoomX(2)">
         <v-icon>mdi-magnify-minus</v-icon>
       </v-btn>
+      <template #tools>
+        <v-btn icon size="small" variant="text" :title="$t('trendViewer.yUp')" @click="panY(1)">
+          <v-icon>mdi-arrow-up</v-icon>
+        </v-btn>
+        <v-btn icon size="small" variant="text" :title="$t('trendViewer.yDown')" @click="panY(-1)">
+          <v-icon>mdi-arrow-down</v-icon>
+        </v-btn>
+        <v-btn icon size="small" variant="text" :title="$t('trendViewer.yZoomIn')" @click="zoomY(0.5)">
+          <v-icon>mdi-arrow-collapse-vertical</v-icon>
+        </v-btn>
+        <v-btn icon size="small" variant="text" :title="$t('trendViewer.yZoomOut')" @click="zoomY(2)">
+          <v-icon>mdi-arrow-expand-vertical</v-icon>
+        </v-btn>
 
-      <v-divider vertical class="mx-1"></v-divider>
-      <v-btn icon size="small" variant="text" :title="$t('trendViewer.yUp')" @click="panY(1)">
-        <v-icon>mdi-arrow-up</v-icon>
-      </v-btn>
-      <v-btn icon size="small" variant="text" :title="$t('trendViewer.yDown')" @click="panY(-1)">
-        <v-icon>mdi-arrow-down</v-icon>
-      </v-btn>
-      <v-btn icon size="small" variant="text" :title="$t('trendViewer.yZoomIn')" @click="zoomY(0.5)">
-        <v-icon>mdi-arrow-collapse-vertical</v-icon>
-      </v-btn>
-      <v-btn icon size="small" variant="text" :title="$t('trendViewer.yZoomOut')" @click="zoomY(2)">
-        <v-icon>mdi-arrow-expand-vertical</v-icon>
-      </v-btn>
-
-      <v-divider vertical class="mx-1"></v-divider>
-      <v-btn icon size="small" variant="text" :title="$t('trendViewer.markers')" @click="cycleMarkers">
-        <v-icon>{{ markerIcon }}</v-icon>
-      </v-btn>
-      <v-btn
-        icon
-        size="small"
-        variant="text"
-        :color="follow ? 'primary' : undefined"
-        :title="$t('trendViewer.reset')"
-        @click="resetView"
-      >
-        <v-icon>mdi-restore</v-icon>
-      </v-btn>
-      <v-btn icon size="small" variant="text" :title="$t('trendViewer.downloadCsv')" @click="downloadCsv">
-        <v-icon>mdi-download</v-icon>
-      </v-btn>
-
-      <v-spacer></v-spacer>
-      <v-progress-circular v-if="loading" indeterminate size="18" width="2" class="mr-2"></v-progress-circular>
-    </v-toolbar>
+        <v-divider vertical class="mx-1"></v-divider>
+        <v-btn icon size="small" variant="text" :title="$t('trendViewer.markers')" @click="cycleMarkers">
+          <v-icon>{{ markerIcon }}</v-icon>
+        </v-btn>
+        <v-btn
+          icon
+          size="small"
+          variant="text"
+          :color="follow ? 'primary' : undefined"
+          :title="$t('trendViewer.reset')"
+          @click="resetView"
+        >
+          <v-icon>mdi-restore</v-icon>
+        </v-btn>
+        <v-btn icon size="small" variant="text" :title="$t('trendViewer.downloadCsv')" @click="downloadCsv">
+          <v-icon>mdi-download</v-icon>
+        </v-btn>
+      </template>
+      <template #status>
+        <v-spacer></v-spacer>
+        <v-progress-circular v-if="loading" indeterminate size="18" width="2" class="mr-2"></v-progress-circular>
+      </template>
+    </ViewerToolbar>
 
     <!-- Point identification and current value -->
     <div class="trend-status px-2">
@@ -188,6 +178,7 @@
 </template>
 
 <script setup>
+import ViewerToolbar from './ViewerToolbar.vue'
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
@@ -212,12 +203,12 @@ const MIN = 60 * 1000
 const POLL_MS = 5000
 const MAX_SAMPLES = 20000
 const ranges = [
-  { min: 15, label: '15m' },
-  { min: 60, label: '1h' },
-  { min: 120, label: '2h' },
-  { min: 360, label: '6h' },
-  { min: 1440, label: '24h' },
-  { min: 10080, label: '7d' },
+  { value: 15, title: '15m' },
+  { value: 60, title: '1h' },
+  { value: 120, title: '2h' },
+  { value: 360, title: '6h' },
+  { value: 1440, title: '24h' },
+  { value: 10080, title: '7d' },
 ]
 
 const info = ref(null) // normalized point (readPoints)
@@ -229,6 +220,9 @@ const nowMs = ref(Date.now())
 
 // view
 const rangeMin = ref(60)
+const rangeTitle = computed(() => rangeMin.value < 1
+  ? Math.round(rangeMin.value * 60) + 's'
+  : Number(rangeMin.value.toFixed(2)) + 'm')
 const follow = ref(true)
 const xMin = ref(0)
 const xMax = ref(0)
@@ -424,7 +418,7 @@ function zoomY(factor, centerV) {
 function resetView() {
   follow.value = true
   yRange.value = null
-  if (!ranges.some((r) => r.min === rangeMin.value)) rangeMin.value = 60
+  if (!ranges.some((r) => r.value === rangeMin.value)) rangeMin.value = 60
   followWindow()
   ensureHistory()
 }
@@ -797,16 +791,15 @@ onUnmounted(() => {
   user-select: none;
   -webkit-user-select: none;
 }
-.trend-bar {
-  flex: 0 0 auto;
-}
 .trend-status {
   flex: 0 0 auto;
   font-size: 0.85rem;
   line-height: 1.6rem;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  display: flex;
+  flex-wrap: wrap;
+  max-height: 3.2rem;
+  overflow: auto;
+  overflow-wrap: anywhere;
 }
 .trend-chart {
   flex: 1 1 auto;

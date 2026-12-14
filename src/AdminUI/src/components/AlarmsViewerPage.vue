@@ -1,14 +1,8 @@
 <template>
   <v-container fluid class="pa-1 alarms-root" :style="rootStyle">
     <!-- Toolbar -->
-    <v-toolbar density="compact" color="surface" class="mb-1 px-2" flat>
-      <v-btn-toggle :model-value="mode" mandatory density="compact" variant="outlined" divided class="mr-2"
-        @update:model-value="onModeChange">
-        <v-btn value="realtime" size="small">{{ $t('alarmsViewer.modes.normal') }}</v-btn>
-        <v-btn value="aggregated" size="small">{{ $t('alarmsViewer.modes.aggregated') }}</v-btn>
-        <v-btn value="historical" size="small">{{ $t('alarmsViewer.modes.historical') }}</v-btn>
-      </v-btn-toggle>
-
+    <ViewerToolbar class="mb-1" :choices="modes" :model-value="mode" @update:model-value="onModeChange"
+      :compact-below="650" :more-below="900">
       <template v-if="isRealtime">
         <v-btn size="small" variant="tonal" color="warning" class="mr-2" :disabled="!userHasRight('ackAlarms')"
           @click="ackAll">
@@ -24,49 +18,48 @@
           <v-icon>mdi-bell-off</v-icon>
         </v-btn>
       </template>
-
-      <v-menu :close-on-content-click="false" location="bottom end">
-        <template #activator="{ props }">
-          <v-btn v-bind="props" icon size="small" variant="text" :disabled="!prefsReady"
-            :title="$t('admin.common.columns')" :aria-label="$t('admin.common.columns')">
-            <v-icon>mdi-view-column-outline</v-icon>
-          </v-btn>
-        </template>
-        <v-list density="compact" min-width="220" role="menu" :aria-label="$t('admin.common.columns')">
-          <v-list-item v-for="column in optionalColumns" :key="column.key" :title="column.title" link
-            :prepend-icon="visibleColumns.includes(column.key) ? 'mdi-checkbox-marked' : 'mdi-checkbox-blank-outline'"
-            role="menuitemcheckbox" :aria-checked="visibleColumns.includes(column.key)"
-            @click="toggleColumn(column.key)" />
-        </v-list>
-      </v-menu>
-      <v-btn icon size="small" variant="text" :title="$t('tabularViewer.fontUp')" @click="fontInc(1)">
-        <v-icon>mdi-format-font-size-increase</v-icon>
-      </v-btn>
-      <v-btn icon size="small" variant="text" :title="$t('tabularViewer.fontDown')" @click="fontInc(-1)">
-        <v-icon>mdi-format-font-size-decrease</v-icon>
-      </v-btn>
-      <v-btn icon size="small" variant="text" :title="$t('tabularViewer.copy')" @click="copyGrid">
-        <v-icon>mdi-content-copy</v-icon>
-      </v-btn>
-
-      <v-spacer></v-spacer>
-      <span class="text-body-small mr-2">
-        <b>{{ visibleRows.length }}</b> / {{ modeRows.length }} {{ $t('alarmsViewer.alarms') }}
-        <template v-if="lastUpdate"> — {{ lastUpdate }}</template>
-      </span>
-      <span class="text-body-small fan">{{ fanState }}</span>
-    </v-toolbar>
+      <template #tools>
+        <v-menu :close-on-content-click="false" location="bottom end">
+          <template #activator="{ props }">
+            <v-btn v-bind="props" icon size="small" variant="text" :disabled="!prefsReady"
+              :title="$t('admin.common.columns')" :aria-label="$t('admin.common.columns')">
+              <v-icon>mdi-view-column-outline</v-icon>
+            </v-btn>
+          </template>
+          <v-list density="compact" min-width="220" role="menu" :aria-label="$t('admin.common.columns')">
+            <v-list-item v-for="column in optionalColumns" :key="column.key" :title="column.title" link
+              :prepend-icon="visibleColumns.includes(column.key) ? 'mdi-checkbox-marked' : 'mdi-checkbox-blank-outline'"
+              role="menuitemcheckbox" :aria-checked="visibleColumns.includes(column.key)"
+              @click="toggleColumn(column.key)" />
+          </v-list>
+        </v-menu>
+        <v-btn icon size="small" variant="text" :title="$t('tabularViewer.fontUp')" @click="fontInc(1)">
+          <v-icon>mdi-format-font-size-increase</v-icon>
+        </v-btn>
+        <v-btn icon size="small" variant="text" :title="$t('tabularViewer.fontDown')" @click="fontInc(-1)">
+          <v-icon>mdi-format-font-size-decrease</v-icon>
+        </v-btn>
+        <v-btn icon size="small" variant="text" :title="$t('tabularViewer.copy')" @click="copyGrid">
+          <v-icon>mdi-content-copy</v-icon>
+        </v-btn>
+      </template>
+      <template #status>
+        <v-spacer></v-spacer>
+        <span class="text-body-small mr-2">
+          <b>{{ visibleRows.length }}</b> / {{ modeRows.length }} {{ $t('alarmsViewer.alarms') }}
+          <template v-if="lastUpdate"> — {{ lastUpdate }}</template>
+        </span>
+        <span class="text-body-small fan">{{ fanState }}</span>
+      </template>
+    </ViewerToolbar>
 
     <!-- Historical query -->
-    <v-toolbar v-if="mode === 'historical'" density="compact" color="surface" class="mb-1 px-2" flat>
-      <span class="text-body-small mr-1">{{ $t('alarmsViewer.hist.from') }}</span>
-      <v-text-field v-model="histFrom" type="datetime-local" step="1" density="compact" variant="outlined"
-        hide-details class="mr-2" style="max-width: 230px"></v-text-field>
-      <span class="text-body-small mr-1">{{ $t('alarmsViewer.hist.to') }}</span>
-      <v-text-field v-model="histTo" type="datetime-local" step="1" density="compact" variant="outlined"
-        hide-details class="mr-2" style="max-width: 230px"></v-text-field>
-      <span class="text-body-small mr-1">{{ $t('alarmsViewer.hist.filter') }}</span>
-      <v-text-field v-model="histText" density="compact" variant="outlined" hide-details clearable class="mr-2"
+    <div v-if="mode === 'historical'" class="viewer-query bg-surface mb-1 px-2">
+      <v-text-field :label="$t('alarmsViewer.hist.from')" v-model="histFrom" type="datetime-local" step="1" density="compact" variant="outlined"
+        hide-details class="mr-2" style="max-width: 270px"></v-text-field>
+      <v-text-field :label="$t('alarmsViewer.hist.to')" v-model="histTo" type="datetime-local" step="1" density="compact" variant="outlined"
+        hide-details class="mr-2" style="max-width: 270px"></v-text-field>
+      <v-text-field :label="$t('alarmsViewer.hist.filter')" v-model="histText" density="compact" variant="outlined" hide-details clearable class="mr-2"
         style="max-width: 200px" :placeholder="$t('alarmsViewer.hist.filterHint')"
         @keydown.enter="histSearch"></v-text-field>
       <v-btn size="small" color="primary" variant="tonal" :loading="histLoading" @click="histSearch">
@@ -75,7 +68,7 @@
       <span v-if="histLimited" class="text-body-small text-warning ml-2">
         {{ $t('alarmsViewer.hist.limited', { n: rows.length }) }}
       </span>
-    </v-toolbar>
+    </div>
 
     <!-- Station / priority filter chips -->
     <div class="chips-bar mb-1">
@@ -112,33 +105,32 @@
       :no-data-text="failed ? $t('tabularViewer.serverFail') : $t('tabularViewer.noData')" density="compact"
       fixed-header :height="'100%'" :item-height="rowHeight" item-value="rowId" class="alarms-grid"
       :style="{ '--row-height': rowHeight + 'px' }" :row-props="rowProps" @click:row="onRowClick">
-      <template #[`item.descr`]="{ item }">
-        <span class="d-block text-truncate" :title="item.descr">{{ item.descr }}</span>
-      </template>
-      <template #[`item.displayValue`]="{ item }">
-        <span class="d-inline-block text-truncate" :title="String(item.displayValue)"
-          style="max-width: 240px">{{ item.displayValue }}</span>
-      </template>
-      <template #[`item.text`]="{ item }">
-        <span class="d-inline-block text-truncate" :title="item.text" style="max-width: 320px">{{ item.text }}</span>
-      </template>
-      <template #[`item.station`]="{ item }">
-        <span class="d-inline-block text-truncate" :style="{ maxWidth: '100px', color: colorOfStation(item.station) }">
-          {{ item.station }}
-        </span>
-      </template>
-      <template #[`item.state`]="{ item }">
-        <span :class="['state', item.active ? 'state-active' : 'state-normal']">
-          {{ item.active ? $t('alarmsViewer.state.active') : $t('alarmsViewer.state.normal') }}
-        </span>
-      </template>
-      <template #[`item.priority`]="{ item }">
-        <span class="qualif pill" :style="priorityPillStyle(item)">{{ item.priority }}{{ isRowAcked(item) ? '' : 'L' }}</span>
+      <!-- Keep Vuetify's virtual measurements and click handling, but render
+           native cells only for the columns the operator has selected. -->
+      <template #item="{ item, itemRef, props: row }">
+        <tr :ref="itemRef" class="v-data-table__tr v-data-table__tr--clickable"
+          :style="row.style" @click="row.onClick">
+          <td v-for="col in headers" :key="col.key" :class="col.cellProps?.class">
+            <span v-if="col.key === 'descr'" class="d-block text-truncate" :title="item.descr">{{ item.descr }}</span>
+            <span v-else-if="col.key === 'displayValue'" class="d-inline-block text-truncate"
+              :title="String(item.displayValue)" style="max-width: 240px">{{ item.displayValue }}</span>
+            <span v-else-if="col.key === 'text'" class="d-inline-block text-truncate"
+              :title="item.text" style="max-width: 320px">{{ item.text }}</span>
+            <span v-else-if="col.key === 'station'" class="d-inline-block text-truncate"
+              :style="{ maxWidth: '100px', color: colorOfStation(item.station) }">{{ item.station }}</span>
+            <span v-else-if="col.key === 'state'" :class="['state', item.active ? 'state-active' : 'state-normal']">
+              {{ item.active ? activeLabel : normalLabel }}
+            </span>
+            <span v-else-if="col.key === 'priority'" class="qualif pill"
+              :style="priorityPillStyle(item)">{{ item.priority }}{{ isRowAcked(item) ? '' : 'L' }}</span>
+            <template v-else>{{ item[col.key] }}</template>
+          </td>
+        </tr>
       </template>
     </v-data-table-virtual>
 
     <!-- Point Info + Command dialogs (shared component) -->
-    <PointInfoDialog v-model="infoOpen" :point-key="infoKey" />
+    <PointInfoDialog v-if="infoOpen" v-model="infoOpen" :point-key="infoKey" />
 
     <!-- Beep sounds -->
     <audio ref="criticalSound" src="/sounds/critical.wav"></audio>
@@ -147,19 +139,19 @@
 </template>
 
 <script setup>
+import ViewerToolbar from './ViewerToolbar.vue'
 // Alarms Viewer: Normal shows unacknowledged or active alarms. Aggregated
 // shows the latest of these per tag. Historical shows occurrences in a period.
 // A click acknowledges one occurrence in Normal and the whole point in
 // Aggregated. F8 acknowledges all realtime alarms.
 // Shift/Alt click opens the point.
-import { ref, reactive, computed, watch, onMounted, onUnmounted } from 'vue'
+import { ref, shallowRef, defineAsyncComponent, reactive, computed, watch, onMounted, onUnmounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import { useTheme } from 'vuetify'
 import { loadViewersConfig, getViewersConfig } from '../lib/viewersConfig'
 import * as opc from '../lib/opcClient'
 import { onAccessDenied } from '../lib/opcClient'
-import PointInfoDialog from './PointInfoDialog.vue'
 import { OpcAcknowledge, BEEP_POINTKEY } from '../lib/opcCodes'
 import {
   userHasRight,
@@ -169,15 +161,22 @@ import {
   getUserGroup1List,
 } from '../lib/viewerHelpers'
 
+const PointInfoDialog = defineAsyncComponent(() => import('./PointInfoDialog.vue'))
 const { t } = useI18n()
+const activeLabel = computed(() => t('alarmsViewer.state.active'))
+const normalLabel = computed(() => t('alarmsViewer.state.normal'))
 const router = useRouter()
 const route = router.currentRoute
 const vuetifyTheme = useTheme()
 
 // --- state -------------------------------------------------------------------
-const cfg = ref(getViewersConfig())
-const rows = ref([])
-const group1List = ref([])
+const cfg = shallowRef(getViewersConfig())
+const rows = shallowRef([])
+const group1List = shallowRef([])
+const modes = computed(() => ['normal', 'aggregated', 'historical'].map((key) => ({
+  title: t('alarmsViewer.modes.' + key),
+  value: key === 'normal' ? 'realtime' : key,
+})))
 const mode = ref('realtime')
 const isRealtime = computed(() => mode.value !== 'historical')
 const unackedOnly = ref(false)
@@ -209,8 +208,10 @@ let requestId = 0
 
 // --- columns -----------------------------------------------------------------
 const nowrapCol = { cellProps: { class: 'nowrap-cell' }, headerProps: { class: 'nowrap-cell' } }
+// Vuetify reads each column's value for every row before virtualization.
+// Index raw timestamps and use the formatted keys only for cells and copy.
 const allHeaders = computed(() => [
-  { title: t('alarmsViewer.columns.time'), key: 'timeStr', optional: true, ...nowrapCol },
+  { title: t('alarmsViewer.columns.time'), key: 'timeStr', value: 'timeTag', optional: true, ...nowrapCol },
   { title: t('tabularViewer.columns.pointNum'), key: 'pointKey', width: 70, optional: true },
   { title: t('tabularViewer.columns.id'), key: 'tag', width: 230, optional: true },
   { title: t('tabularViewer.columns.location'), key: 'station', width: 90, optional: true },
@@ -225,10 +226,10 @@ const allHeaders = computed(() => [
   { title: t('alarmsViewer.columns.alarm'), key: 'text', optional: true, ...nowrapCol },
   { title: t('alarmsViewer.columns.state'), key: 'state', optional: true, ...nowrapCol },
   { title: t('alarmsViewer.columns.priority'), key: 'priority', ...nowrapCol },
-  { title: t('alarmsViewer.columns.normalTime'), key: 'normalTimeStr', optional: true, ...nowrapCol },
-  { title: t('alarmsViewer.columns.ackTime'), key: 'ackTimeStr', optional: true, ...nowrapCol },
+  { title: t('alarmsViewer.columns.normalTime'), key: 'normalTimeStr', value: 'timeTagNormal', optional: true, ...nowrapCol },
+  { title: t('alarmsViewer.columns.ackTime'), key: 'ackTimeStr', value: 'timeTagAck', optional: true, ...nowrapCol },
   { title: t('alarmsViewer.columns.ackUser'), key: 'ackUser', optional: true, ...nowrapCol },
-  { title: t('tabularViewer.columns.sourceTime'), key: 'sourceTimeStr', optional: true, ...nowrapCol },
+  { title: t('tabularViewer.columns.sourceTime'), key: 'sourceTimeStr', value: 'timeTagAtSource', optional: true, ...nowrapCol },
 ].map((header) => ({ ...header, sortable: false })))
 const optionalColumns = computed(() => allHeaders.value.filter((header) => header.optional))
 const realtimeColumns = ['timeStr', 'station', 'text', 'state']
@@ -259,33 +260,37 @@ const modeRows = computed(() => {
   })
 })
 
-const unackedPoints = computed(() =>
-  new Set(rows.value.filter((r) => !r.acked).map((r) => r.pointKey))
-)
+const unackedPoints = computed(() => {
+  const points = new Set()
+  for (const row of rows.value) if (!row.acked) points.add(row.pointKey)
+  return points
+})
 
 function isRowAcked(row) {
   return mode.value === 'aggregated' ? !unackedPoints.value.has(row.pointKey) : row.acked
 }
 
-const visibleRows = computed(() =>
-  modeRows.value.filter((r) => {
-    if (filterOut[r.station]) return false
-    if (filterOut[String(r.priority)]) return false
-    if (isRealtime.value && unackedOnly.value && isRowAcked(r)) return false
-    return true
-  })
-)
+const excluded = computed(() => new Set(Object.keys(filterOut).filter((id) => filterOut[id])))
+const visibleRows = computed(() => {
+  const skip = excluded.value
+  const onlyUnacked = isRealtime.value && unackedOnly.value
+  if (!skip.size && !onlyUnacked) return modeRows.value
+  return modeRows.value.filter((r) =>
+    !skip.has(r.station) && !skip.has(String(r.priority)) && (!onlyUnacked || !isRowAcked(r))
+  )
+})
 
 // counts of unacknowledged / acknowledged alarms per priority and station
 const alarmInfo = computed(() => {
-  const info = {}
+  const info = Object.create(null)
   const ensure = (id, isStation) => {
     if (!info[id]) info[id] = { ack: 0, nack: 0, minAck: 10, minNack: 10, isStation }
     return info[id]
   }
   for (const r of modeRows.value) {
+    const acked = isRowAcked(r)
     for (const e of [ensure(String(r.priority), false), ensure(r.station, true)]) {
-      if (isRowAcked(r)) {
+      if (acked) {
         e.ack++
         e.minAck = Math.min(e.minAck, r.priority)
       } else {
@@ -355,6 +360,18 @@ const rootStyle = computed(() => ({
 }))
 
 // --- realtime feed -----------------------------------------------------------
+// Compare the complete grid snapshot, including optional columns and hidden
+// occurrences that affect aggregated acknowledgements. An ID can stay the
+// same when an alarm returns to normal or another operator acknowledges it.
+function sameAlarm(a, b) {
+  return a.rowId === b.rowId && a.pointKey === b.pointKey && a.tag === b.tag &&
+    a.station === b.station && a.descr === b.descr && a.displayValue === b.displayValue &&
+    a.text === b.text && a.active === b.active && a.priority === b.priority &&
+    a.acked === b.acked && a.ackUser === b.ackUser && a.timeTag === b.timeTag &&
+    a.timeTagAtSource === b.timeTagAtSource && a.timeTagAck === b.timeTagAck &&
+    a.timeTagNormal === b.timeTagNormal
+}
+
 async function pollTick() {
   if (disposed || !isRealtime.value) return
   const id = ++requestId
@@ -362,7 +379,9 @@ async function pollTick() {
   try {
     const r = await opc.readAlarms({ mode: 'realtime' }, cfg.value)
     if (disposed || id !== requestId) return
-    rows.value = r.alarms
+    const prev = rows.value
+    if (prev.length !== r.alarms.length || !r.alarms.every((row, i) => sameAlarm(row, prev[i])))
+      rows.value = r.alarms
     lastSuccess = Date.now()
     failed.value = false
     lastUpdate.value = new Date().toLocaleTimeString()
@@ -470,12 +489,13 @@ function onRowClick(event, { item }) {
       action: OpcAcknowledge.AckOneAlarm | OpcAcknowledge.SilenceBeep,
     })
     if (aggregated) {
-      for (const row of rows.value) {
-        if (row.pointKey === item.pointKey) row.acked = true
-      }
+      for (const r of rows.value) if (r.pointKey === item.pointKey) r.acked = true
     } else {
       item.acked = true
     }
+    // Publish a new shallow array without spreading rows (which would
+    // evaluate all of the lazy timestamp fields).
+    rows.value = rows.value.slice()
     return
   }
   if (forceInfo || acked) {
@@ -485,7 +505,8 @@ function onRowClick(event, { item }) {
 }
 function ackAll() {
   opc.writeAck({ pointId: 0, action: OpcAcknowledge.AckAllAlarms | OpcAcknowledge.SilenceBeep })
-  rows.value.forEach((r) => (r.acked = true))
+  for (const row of rows.value) row.acked = true
+  rows.value = rows.value.slice()
   clearTimeout(pollTimer)
   pollTimer = setTimeout(pollTick, 1500)
 }
@@ -599,14 +620,14 @@ function setBeforeUnload(on) {
 // --- lifecycle ---------------------------------------------------------------
 onMounted(async () => {
   onAccessDenied(() => router.push('/login'))
-  cfg.value = await loadViewersConfig()
+  const [config, stations] = await Promise.all([loadViewersConfig(), opc.getGroup1List()])
   if (disposed) return
+  cfg.value = config
   {
     const fs = parseInt(getUserSetting('tab_fontsize'))
     if (!isNaN(fs) && fs >= 10 && fs <= 30) fontScale.value = fs
   }
-  group1List.value = (await opc.getGroup1List()).filter((s) => s !== '')
-  if (disposed) return
+  group1List.value = stations.filter((s) => s !== '')
   loadFilters()
   loadPrefs()
   if (route.value.query.mode === 'historical') mode.value = 'historical'
@@ -614,14 +635,19 @@ onMounted(async () => {
   prefsReady.value = true
   window.addEventListener('keydown', onKeydown)
   setBeforeUnload(isRealtime.value)
+  if (isRealtime.value) pollTick()
+  else histSearch()
+})
+
+watch([beepOn, alarmBeep, isRealtime], () => {
+  clearInterval(beepTimer)
+  if (disposed || !beepOn.value || !alarmBeep.value || !isRealtime.value) return
   beepTimer = setInterval(() => {
     if (beepOn.value && alarmBeep.value && isRealtime.value) {
       const el = alarmBeepType.value === 2 ? criticalSound.value : nonCriticalSound.value
       if (el) el.play().catch(() => {})
     }
   }, 1500)
-  if (isRealtime.value) pollTick()
-  else histSearch()
 })
 
 onUnmounted(() => {

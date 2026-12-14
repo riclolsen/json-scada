@@ -29,10 +29,7 @@ const jwt = require('jsonwebtoken')
 const bcrypt = require('bcryptjs')
 const { spawn } = require('child_process')
 const AdmZip = require('adm-zip')
-// Filter.escape implements RFC 4515 escaping and DN/RDN implement RFC 4514
-// escaping. Both come from ldapts itself, so they match exactly the encoders
-// the client uses when it serializes a search request.
-const { Client, Filter, DN } = require('ldapts')
+const Ldap = require('../services/ldap')
 const { checkToken } = require('../middlewares/authJwt')
 const { clientAddress } = require('../services/client-address')
 const { stripSessionToken } = require('../../proxy-utils')
@@ -2203,14 +2200,14 @@ const DUMMY_HASH = bcrypt.hashSync('json-scada-dummy-password', BCRYPT_COST)
 // consulted at sign-in, so a disabled account must not keep a long session
 const MIN_SESSION_SECONDS = 3600
 const DEFAULT_LDAP_SESSION_HOURS = 12
-function sessionSeconds(rights, user) {
+function sessionSeconds(rights, user, ldapHours) {
   const days = Number(rights?.maxSessionDays)
   let seconds = Math.max(
     MIN_SESSION_SECONDS,
     Math.round((Number.isFinite(days) ? days : 0) * 86400)
   )
   if (user?.isLDAPUser) {
-    const h = Number(config.ldap?.maxSessionHours)
+    const h = Number(ldapHours)
     const cap = Math.round(
       (Number.isFinite(h) && h > 0 ? h : DEFAULT_LDAP_SESSION_HOURS) * 3600
     )
@@ -2229,9 +2226,9 @@ function isSecureRequest(req) {
 // The token only identifies the user (rights are read from the database on each
 // request), which keeps it small also for users with many stations.
 const MAX_USER_COOKIE_BYTES = 3500
-function issueSession(req, res, user) {
+function issueSession(req, res, user, ldapHours) {
   const { rights, authorities } = UserRights.combineRights(user.roles)
-  const seconds = sessionSeconds(rights, user)
+  const seconds = sessionSeconds(rights, user, ldapHours)
   const token = jwt.sign(
     {
       id: user.id,
@@ -2281,6 +2278,7 @@ function issueSession(req, res, user) {
 // User signin request
 exports.signin = async (req, res) => {
   try {
+    let ldapHours
     let user = null
 
     if (
@@ -2361,13 +2359,15 @@ exports.signin = async (req, res) => {
           )
             .exec()
             .catch((e) => Log.log('Password rehash: ' + e.message))
-      } else if (config.ldap.enabled) {
-        user = await authenticateWithLDAP(req.body.username, req.body.password)
-        if (!user) return failed()
       } else {
-        // no such user (or an LDAP user while LDAP is off): same time as a check
-        await bcrypt.compare(req.body.password, DUMMY_HASH)
-        return failed()
+        const ldap = await Ldap.current()
+        if (!ldap.enabled) {
+          await bcrypt.compare(req.body.password, DUMMY_HASH)
+          return failed()
+        }
+        ldapHours = ldap.maxSessionHours
+        user = await authenticateWithLDAP(ldap, req.body.username, req.body.password)
+        if (!user) return failed()
       }
     } finally {
       signinsInProgress--
@@ -2395,7 +2395,7 @@ exports.signin = async (req, res) => {
     // register user action (the user name of the account, not of the request)
     registerUserAction(req, 'signin', { username: user.username, noBody: true })
 
-    issueSession(req, res, user)
+    issueSession(req, res, user, ldapHours)
       .status(200)
       .send({ ok: true, message: 'Signed In' })
   } catch (err) {
@@ -2939,11 +2939,9 @@ exports.restartProcesses = async (req, res) => {
   }
 }
 
-// Displays shipped with the distribution (KAW2/KIK3/KNH2/KOR1 examples, the
-// generated Svedala CIM-EMS demo and the IEC61131 level control demo); user
-// displays never match
+// Shipped symbol library, Animation Lab, substation, OPC UA complex data, Svedala and IEC61131 examples.
 const DEMO_DISPLAY_RE =
-  /^(kaw2|kik3|knh2|kor1|kor1-PergolaGrid|plc_level_control|svedala-overview|svedala_[A-Za-z0-9_-]+)\.svg$/i
+  /^(scada_lib_(?:pid|electrical|water|wind|solar|oil_gas|industry|building|floor_plan)|scada_anim_0(?:1_signals|2_motion|3_data|4_charts|5_actions|6_views)|kaw2|kik3|knh2|kor1|kor1-PergolaGrid|opcua2_complex_data|plc_level_control|svedala-overview|svedala_[A-Za-z0-9_-]+)\.svg$/i
 // CIM-EMS collections (models, bindings, runs, lists, requests) and artifacts bucket
 const CIM_COLLECTIONS = [
   'cimModels',
@@ -3105,270 +3103,68 @@ function registerUserAction(req, actionName, opts = {}) {
   })
 }
 
-// LDAP authentication helper
-async function authenticateWithLDAP(username, password) {
-  if (!config.ldap.enabled) return null
+async function directoryUser(ldap, username, password) {
+  const data = await Ldap.connect(ldap, username, password)
+  if (!data) return // connection-only test
+  const user = await User.findOne({ username: data.username }).read('primary')
+  if (user && !user.isLDAPUser)
+    throw new Ldap.LdapError('A local account already has this username')
+  const roles = await Role.find({ name: { $in: data.roles } }).read('primary')
+  if (ldap.key && roles.length !== data.roles.length)
+    throw new Ldap.LdapError('Select existing roles')
+  return { user, data, roles }
+}
 
-  // The credentials must be strings: anything else (a number, or an object
-  // sent as JSON) has no defined meaning for a bind and must not reach it.
-  if (typeof username !== 'string' || typeof password !== 'string') {
-    Log.log('LDAP - Credentials of invalid type rejected')
-    return null
-  }
-  if (username.trim() === '') {
-    Log.log('LDAP - Empty username rejected')
-    return null
-  }
-  // An empty password must never reach client.bind(). A simple bind carrying a
-  // zero-length password is an *unauthenticated* bind (RFC 4513 5.1.2): the
-  // server answers success without checking anything, which would let any
-  // existing account be logged into with no password at all.
-  if (password.length === 0) {
-    Log.log('LDAP - Empty password rejected for username: ' + username)
-    return null
-  }
-
-  // Everything below that comes from the request is escaped before it is put
-  // into a search filter (RFC 4515) or into a DN (RFC 4514), so a username
-  // like '*)(uid=*' can only ever match a user literally named that instead of
-  // changing the shape of the filter.
-  const filterUsername = Filter.escape(username)
-  const userDNFor = (attribute) =>
-    new DN().addPairRDN(attribute, username).toString() +
-    ',' +
-    config.ldap.searchBase
-
-  Log.log('LDAP - Server: ' + config.ldap.url)
-
-  let tlsOptions = null
-  if (config.ldap.url.startsWith('ldaps')) {
-    tlsOptions = config.ldap.tlsOptions
-  }
-  const client = new Client({
-    url: config.ldap.url,
-    timeout: 5000,
-    connectTimeout: 5000,
-    tlsOptions: tlsOptions,
-  })
-
-  let userDN = ''
+async function authenticateWithLDAP(ldap, username, password) {
   try {
-    let userEntry = null
-    try {
-      // Bind with admin credentials to search for user
-      await client.bind(config.ldap.bindDN, config.ldap.bindCredentials)
-      Log.log('LDAP - Ok for BindDN: ' + config.ldap.bindDN)
-
-      // Search for user (replaceAll: the configured filter may name the
-      // placeholder more than once, as the Active Directory example does)
-      const searchFilter = config.ldap.searchFilter.replaceAll(
-        '{{username}}',
-        filterUsername
-      )
-      const { searchEntries } = await client.search(config.ldap.searchBase, {
-        filter: searchFilter,
-        attributes: Object.values(config.ldap.attributes),
-      })
-
-      if (searchEntries.length === 0) {
-        Log.log('LDAP - User not found: ' + username)
-        return null
-      }
-      // An authentication decision must not be taken on an ambiguous match:
-      // refuse rather than pick the first of several entries.
-      if (searchEntries.length > 1) {
-        Log.log(
-          'LDAP - Ambiguous match (' +
-            searchEntries.length +
-            ' entries) for username: ' +
-            username
-        )
-        return null
-      }
-
-      userEntry = searchEntries[0]
-      // Log.log('LDAP - User found: ' + JSON.stringify(userEntry))
-      Log.log('LDAP - User found: ' + username)
-      userDN = userEntry.dn
-    } catch (err) {
-      Log.log('LDAP - Error for BindDN: ' + config.ldap.bindDN)
+    const result = await directoryUser(ldap, username, password)
+    const { data, roles } = result
+    const user = result.user || new User({ username: data.username, isLDAPUser: true })
+    user.lastLDAPSync = new Date()
+    user.email = data.email
+    user.ldapDN = data.ldapDN
+    // Legacy configurations without a default role keep manual assignments.
+    if (ldap.key || roles.some(role => role.name === ldap.defaultRole)) user.roles = []
+    for (const role of roles) {
+      if (!user.roles.includes(role._id)) user.roles.push(role._id)
     }
-
-    if (userDN === '') {
-      userDN = userDNFor(config.ldap.attributes.username)
-    }
-
-    try {
-      // Try to bind with user credentials to verify password
-      await client.bind(userDN, password)
-      Log.log('LDAP - Ok for userDN: ' + userDN)
-    } catch (err) {
-      Log.log('LDAP - Auth error for userDN: ' + userDN)
-
-      userDN = userDNFor(config.ldap.attributes.displayName)
-
-      await client.bind(userDN, password)
-      Log.log('LDAP - Ok for userDN: ' + userDN)
-    }
-
-    if (!userEntry) {
-      // Search for user
-      const searchFilter = config.ldap.searchFilter.replaceAll(
-        '{{username}}',
-        filterUsername
-      )
-      const { searchEntries } = await client.search(config.ldap.searchBase, {
-        filter: searchFilter,
-        attributes: Object.values(config.ldap.attributes),
-      })
-
-      if (searchEntries.length === 0) {
-        Log.log('LDAP - User not found: ' + searchFilter)
-        return null
-      }
-      if (searchEntries.length > 1) {
-        Log.log(
-          'LDAP - Ambiguous match (' +
-            searchEntries.length +
-            ' entries) for username: ' +
-            username
-        )
-        return null
-      }
-
-      userEntry = searchEntries[0]
-      // Log.log('LDAP - User entry found: ' + JSON.stringify(userEntry))
-      Log.log('LDAP - User found: ' + username)
-      userDN = userEntry.dn
-    }
-
-    if (userEntry?.memberOf?.constructor === String) {
-      userEntry.memberOf = [userEntry.memberOf]
-    }
-
-    if (!(config.ldap.attributes.email in userEntry)) {
-      userEntry[config.ldap.attributes.email] = ''
-    }
-    if (userEntry[config.ldap.attributes.email].constructor === Array) {
-      if (userEntry[config.ldap.attributes.email].length > 0)
-        userEntry[config.ldap.attributes.email] =
-          userEntry[config.ldap.attributes.email][0]
-      else userEntry[config.ldap.attributes.email] = ''
-    }
-
-    // Map LDAP attributes to user object
-    const userData = {
-      username: userEntry[config.ldap.attributes.username],
-      email: userEntry[config.ldap.attributes.email],
-      isLDAPUser: true,
-      ldapDN: userDN,
-      lastLDAPSync: new Date(),
-    }
-
-    // Find or create user in local database
-    let user = await User.findOne({ username: userData.username })
-    // the directory may answer with a name of its own (case, other attribute):
-    // a local account with that name is never turned into this LDAP user
-    if (user && !user.isLDAPUser) {
-      Log.log(
-        'LDAP - Refused: a local (non LDAP) user has the name ' +
-          userData.username
-      )
-      return null
-    }
-
-    const defaultRole = await Role.findOne({ name: config.ldap.defaultRole })
-
-    if (!user) {
-      // Create new user
-      user = new User(userData)
-    } else {
-      // Update existing user's LDAP info
-      user.lastLDAPSync = userData.lastLDAPSync
-      user.email = userData.email
-    }
-
-    if (defaultRole) {
-      user.roles = [defaultRole._id]
-    }
-
-    // Check LDAP groups and assign additional roles, if any
-    if (userEntry.memberOf) {
-      Log.log('LDAP - User groups: ' + userEntry.memberOf)
-      for (const group of userEntry.memberOf) {
-        const roleName = config.ldap.groupMapping[group.toLowerCase()]
-        if (roleName) {
-          const role = await Role.findOne({ name: roleName })
-          if (role && !user.roles.includes(role._id)) {
-            user.roles.push(role._id)
-            Log.log('LDAP - User role: ' + roleName)
-          }
-          if (!role) {
-            Log.log('LDAP - Role not found: ' + roleName)
-          }
-        } else {
-          Log.log('LDAP - Group/role not mapped: ' + group)
-        }
-      }
-    } else {
-      try {
-        // userDN carries the supplied username when the directory could not be
-        // searched beforehand, so it is escaped here as well: role assignment
-        // must not be steerable through the login name.
-        const filterUserDN = Filter.escape(userDN)
-        const filter =
-          '(&(|(objectClass=groupOfUniqueNames)(objectClass=groupOfNames)(objectClass=group))(|(uniqueMember=' +
-          filterUserDN +
-          ')(member=' +
-          filterUserDN +
-          ')))'
-        Log.log('LDAP - Search for user groups: ' + filter)
-        const { searchEntries, searchReferences } = await client.search(
-          config.ldap.groupSearchBase,
-          {
-            scope: 'sub',
-            filter: filter,
-          }
-        )
-
-        if (searchEntries.length > 0) {
-          // Log.log('LDAP - User groups: ' + JSON.stringify(searchEntries))
-          for (const group of searchEntries) {
-            const roleName = config.ldap.groupMapping[group.dn.toLowerCase()]
-            if (roleName) {
-              const role = await Role.findOne({ name: roleName })
-              if (role && !user.roles.includes(role._id)) {
-                user.roles.push(role._id)
-                Log.log('LDAP - User role: ' + roleName)
-              }
-              if (!role) {
-                Log.log('LDAP - Role not found: ' + roleName)
-              }
-            } else {
-              Log.log('LDAP - Group/role not mapped: ' + group.dn)
-            }
-          }
-        } else {
-          Log.log('LDAP - User groups not found: ' + filter)
-        }
-      } catch (err) {
-        Log.log('LDAP - Error searching for user groups: ' + err)
-      }
-    }
-
     await user.save()
-
+    UserRights.invalidate()
     return user
-  } catch (error) {
-    Log.log('LDAP - error for userDN ' + userDN + ': ' + error)
+  } catch (err) {
+    Log.log(err instanceof Ldap.LdapError ? err.message : 'LDAP authentication failed')
     return null
-  } finally {
-    // Close the connection on every path, including the rejected logins that
-    // return early above, so failed attempts cannot pile up open binds.
-    try {
-      await client.unbind()
-    } catch (e) {
-      /* already closed or never connected */
-    }
+  }
+}
+
+exports.getLdapSettings = async (req, res) => {
+  try {
+    res.send({ settings: Ldap.publicSettings(await Ldap.current()) })
+  } catch {
+    res.send({ error: 'Cannot read LDAP settings' })
+  }
+}
+
+exports.testLdapSettings = async (req, res) => {
+  registerUserAction(req, 'testLdapSettings', { noBody: true })
+  try {
+    const settings = Ldap.draft(req.body, await Ldap.current())
+    const result = await directoryUser(
+      Ldap.runtime(settings), req.body.testUsername, req.body.testPassword
+    )
+    res.send({ ok: true, username: result?.data.username, roles: result?.data.roles })
+  } catch (err) {
+    res.send({ error: err instanceof Ldap.LdapError ? err.message : 'LDAP test failed' })
+  }
+}
+
+exports.updateLdapSettings = async (req, res) => {
+  try {
+    const settings = Ldap.draft(req.body, await Ldap.current())
+    await Ldap.save(settings)
+    registerUserAction(req, 'updateLdapSettings', { body: { enabled: settings.enabled } })
+    res.send({ settings: Ldap.publicSettings(Ldap.runtime(settings)) })
+  } catch (err) {
+    res.send({ error: err instanceof Ldap.LdapError ? err.message : 'Cannot save LDAP settings' })
   }
 }

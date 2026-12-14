@@ -1,3 +1,4 @@
+const express = require('express')
 const { authJwt } = require('../middlewares')
 const controller = require('../controllers/auth.controller')
 const processController = require('../controllers/processManagement.controller')
@@ -5,6 +6,21 @@ const cimEmsController = require('../controllers/cimEms.controller')
 const alarmsController = require('../controllers/alarms.controller')
 const secEventsController = require('../controllers/secEvents.controller')
 const iec61131Controller = require('../controllers/iec61131.controller')
+
+// SVGEdit posts two text fields. The file upload middleware would silently
+// truncate SVG text over 1 MiB. Bound the entire form before decoding it.
+async function parseDisplayForm(req, res, next) {
+  if (!req.is('multipart/form-data')) return next()
+  try {
+    const form = await new Response(req.body, {
+      headers: { 'Content-Type': req.get('Content-Type') },
+    }).formData()
+    req.body = { file: form.get('file'), content: form.get('content') }
+  } catch {
+    return res.status(400).send({ error: 'Invalid display form' })
+  }
+  next()
+}
 
 module.exports = function (app, accessPoint) {
   app.use(function (req, res, next) {
@@ -161,6 +177,8 @@ module.exports = function (app, accessPoint) {
   app.post(
     accessPoint + 'auth/saveDisplay',
     [authJwt.isDisplayEditor],
+    express.raw({ type: 'multipart/form-data', limit: '100mb' }),
+    parseDisplayForm,
     controller.saveDisplay
   )
   app.post(
@@ -253,6 +271,21 @@ module.exports = function (app, accessPoint) {
     accessPoint + 'auth/syncDriverServices',
     [authJwt.isAdmin],
     processController.syncDriverServices
+  )
+  app.post(
+    accessPoint + 'auth/getLdapSettings',
+    [authJwt.isAdmin],
+    controller.getLdapSettings
+  )
+  app.post(
+    accessPoint + 'auth/testLdapSettings',
+    [authJwt.isAdmin],
+    controller.testLdapSettings
+  )
+  app.post(
+    accessPoint + 'auth/updateLdapSettings',
+    [authJwt.isAdmin],
+    controller.updateLdapSettings
   )
   app.use(
     accessPoint + 'auth/getMcpServer',

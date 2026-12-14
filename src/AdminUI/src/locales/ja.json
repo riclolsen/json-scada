@@ -1090,7 +1090,26 @@
         "ruleMin": "{n} 以上"
       }
     },
+    "ldap": {
+      "enable": "LDAP ログインを有効化",
+      "warning": "パスワードを保護するには証明書を検証する LDAPS を使用してください。",
+      "verify": "サーバー証明書を検証",
+      "base": "ユーザー検索ベース",
+      "filter": "ユーザー検索フィルター",
+      "attribute": "属性",
+      "hours": "セッション上限（時間）",
+      "defaultRole": "既定のロール",
+      "groupBase": "グループ検索ベース",
+      "map": "グループをロールに割り当てる",
+      "help": "保存せずに接続をテストします。ディレクトリアカウントを入力すると、パスワードとロールを確認できます。",
+      "test": "接続テスト",
+      "saved": "保存しました。次回のディレクトリログインから適用されます。",
+      "connected": "接続に成功しました"
+    },
     "systemSettings": {
+      "servicesTab": "サービス",
+      "dataTab": "プロジェクトとデータ",
+      "integrationsTab": "MCP と CIM-EMS",
       "title": "システム設定 / プロジェクト",
       "siteName": "サイト名",
       "defaultLanguage": "デフォルト言語",

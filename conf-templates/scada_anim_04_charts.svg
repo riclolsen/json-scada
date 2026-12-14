@@ -1,0 +1,96 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" xmlns:xlink="http://www.w3.org/1999/xlink" width="1360" height="850" viewBox="0 0 1360 850" font-family="DejaVu Sans, sans-serif">
+<title>Animation lab • Explore charts</title>
+<rect x="0" y="0" width="1360" height="850" rx="0" fill="#eef4f4" />
+<rect x="0" y="0" width="1360" height="154" rx="0" fill="#152e41" />
+<text x="38" y="37" font-size="15" font-weight="700" fill="#83e2d4" text-anchor="start" ><tspan>SVG   /   ANIMATION LAB                                      LESSON   04   OF   06</tspan></text>
+<text x="36" y="89" font-size="42" font-weight="700" fill="#ffffff" text-anchor="start" ><tspan>Explore charts</tspan></text>
+<text x="38" y="127" font-size="18" font-weight="500" fill="#d5e4eb" text-anchor="start" ><tspan>Compare the three generators. Use the history button to inspect U1.</tspan></text>
+<g inkscape:label="{&quot;attr&quot;:&quot;open&quot;,&quot;src&quot;:&quot;scada_anim_01_signals&quot;,&quot;width&quot;:800,&quot;height&quot;:500,&quot;x&quot;:0,&quot;y&quot;:0,&quot;istag&quot;:0,&quot;type&quot;:&quot;_self&quot;}">
+<rect x="642" y="51" width="106" height="57" rx="9" fill="#2a475b" />
+<text x="695" y="85" font-size="15" font-weight="700" fill="#ffffff" text-anchor="middle" ><tspan>01  Signal</tspan></text>
+</g>
+<g inkscape:label="{&quot;attr&quot;:&quot;open&quot;,&quot;src&quot;:&quot;scada_anim_02_motion&quot;,&quot;width&quot;:800,&quot;height&quot;:500,&quot;x&quot;:0,&quot;y&quot;:0,&quot;istag&quot;:0,&quot;type&quot;:&quot;_self&quot;}">
+<rect x="758" y="51" width="106" height="57" rx="9" fill="#2a475b" />
+<text x="811" y="85" font-size="15" font-weight="700" fill="#ffffff" text-anchor="middle" ><tspan>02  Motion</tspan></text>
+</g>
+<g inkscape:label="{&quot;attr&quot;:&quot;open&quot;,&quot;src&quot;:&quot;scada_anim_03_data&quot;,&quot;width&quot;:800,&quot;height&quot;:500,&quot;x&quot;:0,&quot;y&quot;:0,&quot;istag&quot;:0,&quot;type&quot;:&quot;_self&quot;}">
+<rect x="874" y="51" width="106" height="57" rx="9" fill="#2a475b" />
+<text x="927" y="85" font-size="15" font-weight="700" fill="#ffffff" text-anchor="middle" ><tspan>03  Data</tspan></text>
+</g>
+<g>
+<rect x="990" y="51" width="106" height="57" rx="9" fill="#85e1d4" />
+<text x="1043" y="85" font-size="15" font-weight="700" fill="#152e41" text-anchor="middle" ><tspan>04  Charts</tspan></text>
+</g>
+<g inkscape:label="{&quot;attr&quot;:&quot;open&quot;,&quot;src&quot;:&quot;scada_anim_05_actions&quot;,&quot;width&quot;:800,&quot;height&quot;:500,&quot;x&quot;:0,&quot;y&quot;:0,&quot;istag&quot;:0,&quot;type&quot;:&quot;_self&quot;}">
+<rect x="1106" y="51" width="106" height="57" rx="9" fill="#2a475b" />
+<text x="1159" y="85" font-size="15" font-weight="700" fill="#ffffff" text-anchor="middle" ><tspan>05  Actions</tspan></text>
+</g>
+<g inkscape:label="{&quot;attr&quot;:&quot;open&quot;,&quot;src&quot;:&quot;scada_anim_06_views&quot;,&quot;width&quot;:800,&quot;height&quot;:500,&quot;x&quot;:0,&quot;y&quot;:0,&quot;istag&quot;:0,&quot;type&quot;:&quot;_self&quot;}">
+<rect x="1222" y="51" width="106" height="57" rx="9" fill="#2a475b" />
+<text x="1275" y="85" font-size="15" font-weight="700" fill="#ffffff" text-anchor="middle" ><tspan>06  Views</tspan></text>
+</g>
+<g id="lesson4-1" transform="translate(36,177)">
+<rect x="0" y="0" width="416" height="295" rx="15" fill="#ffffff" />
+<text x="21" y="35" font-size="22" font-weight="700" fill="#152e41" text-anchor="start" ><tspan>Ring gauge</tspan></text>
+<text x="21" y="62" font-size="15" font-weight="500" fill="#3263ab" text-anchor="start" font-family="DejaVu Sans Mono, monospace"><tspan>set   •   #arc</tspan></text>
+<rect x="20" y="210" width="376" height="1" rx="0" fill="#d4e6e8" />
+<text x="20" y="242" font-size="16" font-weight="500" fill="#496374" text-anchor="start" ><tspan>The prompt sets min, max and inner</tspan></text>
+<text x="20" y="268" font-size="16" font-weight="500" fill="#496374" text-anchor="start" ><tspan>radius. A larger radius thins the ring.</tspan></text>
+<rect x="140" y="70" width="136" height="136" rx="0" fill="#007b76" inkscape:label="{&quot;attr&quot;:&quot;set&quot;,&quot;tag&quot;:&quot;#arc&quot;,&quot;src&quot;:&quot;U1-MTWT&quot;,&quot;prompt&quot;:&quot;0,40,78&quot;,&quot;align&quot;:&quot;Right&quot;,&quot;type&quot;:&quot;Data&quot;}" id="power"/>
+</g>
+<g id="lesson4-2" transform="translate(472,177)">
+<rect x="0" y="0" width="416" height="295" rx="15" fill="#ffffff" />
+<text x="21" y="35" font-size="22" font-weight="700" fill="#152e41" text-anchor="start" ><tspan>Three axes</tspan></text>
+<text x="21" y="62" font-size="15" font-weight="500" fill="#3263ab" text-anchor="start" font-family="DejaVu Sans Mono, monospace"><tspan>set   •   #radar</tspan></text>
+<rect x="20" y="210" width="376" height="1" rx="0" fill="#d4e6e8" />
+<text x="20" y="242" font-size="16" font-weight="500" fill="#496374" text-anchor="start" ><tspan>Each spoke represents one generator.</tspan></text>
+<text x="20" y="268" font-size="16" font-weight="500" fill="#496374" text-anchor="start" ><tspan>The outer ring is fixed at 40 MW.</tspan></text>
+<rect x="128" y="58" width="160" height="160" rx="0" fill="#3263ab" inkscape:label="{&quot;attr&quot;:&quot;set&quot;,&quot;tag&quot;:&quot;#radar&quot;,&quot;src&quot;:&quot;U1-MTWT,U2-MTWT,U3-MTWT&quot;,&quot;prompt&quot;:&quot;{\&quot;maxValue\&quot;:40}&quot;,&quot;align&quot;:&quot;Right&quot;,&quot;type&quot;:&quot;Data&quot;}" id="units"/>
+</g>
+<g id="lesson4-3" transform="translate(908,177)">
+<rect x="0" y="0" width="416" height="295" rx="15" fill="#ffffff" />
+<text x="21" y="35" font-size="22" font-weight="700" fill="#152e41" text-anchor="start" ><tspan>Rolling trend</tspan></text>
+<text x="21" y="62" font-size="15" font-weight="500" fill="#3263ab" text-anchor="start" font-family="DejaVu Sans Mono, monospace"><tspan>open   •   istag = 1</tspan></text>
+<rect x="20" y="210" width="376" height="1" rx="0" fill="#d4e6e8" />
+<text x="20" y="242" font-size="16" font-weight="500" fill="#496374" text-anchor="start" ><tspan>U1 moves right to left over 60 seconds.</tspan></text>
+<text x="20" y="268" font-size="16" font-weight="500" fill="#496374" text-anchor="start" ><tspan>y = 28 and height = 6 span 28–34 MW.</tspan></text>
+<text x="24" y="98" font-size="14" font-weight="500" fill="#152e41" text-anchor="start" ><tspan>34</tspan></text>
+<rect x="54" y="92" width="329" height="1" rx="0" fill="#d4e6e8" />
+<text x="24" y="143" font-size="14" font-weight="500" fill="#152e41" text-anchor="start" ><tspan>31</tspan></text>
+<rect x="54" y="137" width="329" height="1" rx="0" fill="#d4e6e8" />
+<text x="24" y="188" font-size="14" font-weight="500" fill="#152e41" text-anchor="start" ><tspan>28</tspan></text>
+<rect x="54" y="182" width="329" height="1" rx="0" fill="#d4e6e8" />
+<rect x="54" y="92" width="329" height="90" rx="0" fill="none" inkscape:label="{&quot;attr&quot;:&quot;open&quot;,&quot;src&quot;:&quot;U1-MTWT&quot;,&quot;istag&quot;:1,&quot;width&quot;:60,&quot;height&quot;:6,&quot;x&quot;:0,&quot;y&quot;:28,&quot;type&quot;:&quot;_self&quot;}" stroke="#007b76" stroke-width="2"/>
+</g>
+<g id="lesson4-4" transform="translate(36,490)">
+<rect x="0" y="0" width="416" height="295" rx="15" fill="#ffffff" />
+<text x="21" y="35" font-size="22" font-weight="700" fill="#152e41" text-anchor="start" ><tspan>Compare outputs</tspan></text>
+<text x="21" y="62" font-size="15" font-weight="500" fill="#3263ab" text-anchor="start" font-family="DejaVu Sans Mono, monospace"><tspan>script   •   vega-lite</tspan></text>
+<rect x="20" y="210" width="376" height="1" rx="0" fill="#d4e6e8" />
+<text x="20" y="242" font-size="16" font-weight="500" fill="#496374" text-anchor="start" ><tspan>PNT#1, PNT#2 and PNT#3 take values</tspan></text>
+<text x="20" y="268" font-size="16" font-weight="500" fill="#496374" text-anchor="start" ><tspan>in the order of the tag list.</tspan></text>
+<rect x="37" y="80" width="342" height="120" rx="0" fill="#d4e6e8" inkscape:label="{&quot;attr&quot;:&quot;script&quot;,&quot;list&quot;:[{&quot;evt&quot;:&quot;vega-lite&quot;,&quot;param&quot;:&quot;U1-MTWT,U2-MTWT,U3-MTWT\n{\&quot;width\&quot;: 300, \&quot;height\&quot;: 100, \&quot;data\&quot;: {\&quot;name\&quot;: \&quot;power\&quot;, \&quot;values\&quot;: [{\&quot;unit\&quot;: \&quot;U1\&quot;, \&quot;mw\&quot;: \&quot;PNT#1\&quot;}, {\&quot;unit\&quot;: \&quot;U2\&quot;, \&quot;mw\&quot;: \&quot;PNT#2\&quot;}, {\&quot;unit\&quot;: \&quot;U3\&quot;, \&quot;mw\&quot;: \&quot;PNT#3\&quot;}]}, \&quot;mark\&quot;: {\&quot;type\&quot;: \&quot;bar\&quot;, \&quot;color\&quot;: \&quot;#007b76\&quot;}, \&quot;encoding\&quot;: {\&quot;y\&quot;: {\&quot;field\&quot;: \&quot;unit\&quot;, \&quot;type\&quot;: \&quot;nominal\&quot;, \&quot;title\&quot;: null}, \&quot;x\&quot;: {\&quot;field\&quot;: \&quot;mw\&quot;, \&quot;type\&quot;: \&quot;quantitative\&quot;, \&quot;title\&quot;: null, \&quot;scale\&quot;: {\&quot;domain\&quot;: [0, 40]}}}}&quot;,&quot;keys&quot;:&quot;&quot;}]}" id="compare"/>
+</g>
+<g id="lesson4-5" transform="translate(472,490)">
+<rect x="0" y="0" width="416" height="295" rx="15" fill="#ffffff" />
+<text x="21" y="35" font-size="22" font-weight="700" fill="#152e41" text-anchor="start" ><tspan>Dot plot</tspan></text>
+<text x="21" y="62" font-size="15" font-weight="500" fill="#3263ab" text-anchor="start" font-family="DejaVu Sans Mono, monospace"><tspan>script   •   vega4</tspan></text>
+<rect x="20" y="210" width="376" height="1" rx="0" fill="#d4e6e8" />
+<text x="20" y="242" font-size="16" font-weight="500" fill="#496374" text-anchor="start" ><tspan>Each dot marks MW on a 28–34 scale.</tspan></text>
+<text x="20" y="268" font-size="16" font-weight="500" fill="#496374" text-anchor="start" ><tspan>The rows run from U1 at top to U3.</tspan></text>
+<rect x="37" y="80" width="342" height="120" rx="0" fill="#d4e6e8" inkscape:label="{&quot;attr&quot;:&quot;script&quot;,&quot;list&quot;:[{&quot;evt&quot;:&quot;vega4&quot;,&quot;param&quot;:&quot;U1-MTWT,U2-MTWT,U3-MTWT\n{\&quot;width\&quot;: 300, \&quot;height\&quot;: 95, \&quot;data\&quot;: [{\&quot;name\&quot;: \&quot;table\&quot;, \&quot;values\&quot;: [{\&quot;unit\&quot;: \&quot;U1\&quot;, \&quot;mw\&quot;: \&quot;PNT#1\&quot;}, {\&quot;unit\&quot;: \&quot;U2\&quot;, \&quot;mw\&quot;: \&quot;PNT#2\&quot;}, {\&quot;unit\&quot;: \&quot;U3\&quot;, \&quot;mw\&quot;: \&quot;PNT#3\&quot;}]}], \&quot;scales\&quot;: [{\&quot;name\&quot;: \&quot;x\&quot;, \&quot;type\&quot;: \&quot;linear\&quot;, \&quot;domain\&quot;: [28, 34], \&quot;zero\&quot;: false, \&quot;range\&quot;: \&quot;width\&quot;}, {\&quot;name\&quot;: \&quot;y\&quot;, \&quot;type\&quot;: \&quot;point\&quot;, \&quot;domain\&quot;: [\&quot;U1\&quot;, \&quot;U2\&quot;, \&quot;U3\&quot;], \&quot;range\&quot;: [12, 83]}], \&quot;axes\&quot;: [{\&quot;scale\&quot;: \&quot;x\&quot;, \&quot;orient\&quot;: \&quot;bottom\&quot;, \&quot;grid\&quot;: true}, {\&quot;scale\&quot;: \&quot;y\&quot;, \&quot;orient\&quot;: \&quot;left\&quot;}], \&quot;marks\&quot;: [{\&quot;type\&quot;: \&quot;symbol\&quot;, \&quot;from\&quot;: {\&quot;data\&quot;: \&quot;table\&quot;}, \&quot;encode\&quot;: {\&quot;update\&quot;: {\&quot;x\&quot;: {\&quot;scale\&quot;: \&quot;x\&quot;, \&quot;field\&quot;: \&quot;mw\&quot;}, \&quot;y\&quot;: {\&quot;scale\&quot;: \&quot;y\&quot;, \&quot;field\&quot;: \&quot;unit\&quot;}, \&quot;size\&quot;: {\&quot;value\&quot;: 160}, \&quot;fill\&quot;: {\&quot;value\&quot;: \&quot;#3263ab\&quot;}}}}]}&quot;,&quot;keys&quot;:&quot;&quot;}]}" id="dots"/>
+</g>
+<g id="lesson4-6" transform="translate(908,490)">
+<rect x="0" y="0" width="416" height="295" rx="15" fill="#ffffff" />
+<text x="21" y="35" font-size="22" font-weight="700" fill="#152e41" text-anchor="start" ><tspan>Open history</tspan></text>
+<text x="21" y="62" font-size="15" font-weight="500" fill="#3263ab" text-anchor="start" font-family="DejaVu Sans Mono, monospace"><tspan>open   •   new: URL</tspan></text>
+<rect x="20" y="210" width="376" height="1" rx="0" fill="#d4e6e8" />
+<text x="20" y="242" font-size="16" font-weight="500" fill="#496374" text-anchor="start" ><tspan>Click to open the full Trend Viewer.</tspan></text>
+<text x="20" y="268" font-size="16" font-weight="500" fill="#496374" text-anchor="start" ><tspan>History depends on archived samples.</tspan></text>
+<g inkscape:label="{&quot;attr&quot;:&quot;open&quot;,&quot;src&quot;:&quot;new:/#/trend-viewer?point=U1-MTWT&quot;,&quot;width&quot;:800,&quot;height&quot;:500,&quot;x&quot;:0,&quot;y&quot;:0,&quot;istag&quot;:0,&quot;type&quot;:&quot;_self&quot;}">
+<rect x="49" y="105" width="318" height="65" rx="12" fill="#152e41" />
+<text x="208" y="145" font-size="20" font-weight="700" fill="#ffffff" text-anchor="middle" ><tspan>View U1 history  ↗</tspan></text>
+</g>
+</g>
+<text x="37" y="830" font-size="16" font-weight="500" fill="#496374" text-anchor="start" ><tspan>INSPECT    /    Select an object in the SVG editor and open its SCADA properties. The label holds the binding.</tspan></text>
+</svg>

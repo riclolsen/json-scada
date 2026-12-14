@@ -1,5 +1,5 @@
 <template>
-  <v-container fluid class="plc-programs-page ma-0 pa-0">
+  <v-container fluid class="plc-programs-page ma-0">
     <iec61131-tab />
   </v-container>
 </template>
@@ -13,6 +13,12 @@
 
 <style scoped>
   .plc-programs-page {
-    padding: 1rem 20px;
+    padding: 1rem clamp(8px, 2vw, 20px);
+    overflow-wrap: anywhere;
+  }
+  .plc-programs-page :deep(.admin-count) {
+    white-space: normal;
+    font-size: .8rem;
+    opacity: .7;
   }
 </style>

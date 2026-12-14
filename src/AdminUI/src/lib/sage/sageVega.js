@@ -59,6 +59,7 @@ export async function initVegaChart(engine, binding, el) {
 // scaled to the rect.
 function injectVega(engine, binding, el, svgStr) {
   const svgEl = engine.svgEl
+  if (engine.disposed || !svgEl.contains(el)) return
   const tmp = new DOMParser().parseFromString(svgStr, 'image/svg+xml')
   const vsvg = tmp.documentElement
   const vw = parseFloat(vsvg.getAttribute('width')) || 200

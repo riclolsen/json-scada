@@ -1,0 +1,111 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" xmlns:xlink="http://www.w3.org/1999/xlink" width="1360" height="850" viewBox="0 0 1360 850" font-family="DejaVu Sans, sans-serif">
+<title>Animation lab • Read a signal</title>
+<rect x="0" y="0" width="1360" height="850" rx="0" fill="#eef4f4" />
+<rect x="0" y="0" width="1360" height="154" rx="0" fill="#152e41" />
+<text x="38" y="37" font-size="15" font-weight="700" fill="#83e2d4" text-anchor="start" ><tspan>SVG   /   ANIMATION LAB                                      LESSON   01   OF   06</tspan></text>
+<text x="36" y="89" font-size="42" font-weight="700" fill="#ffffff" text-anchor="start" ><tspan>Read a signal</tspan></text>
+<text x="38" y="127" font-size="18" font-weight="500" fill="#d5e4eb" text-anchor="start" ><tspan>Follow U1-MTWT, the active power of generator 1. Limits here are teaching examples.</tspan></text>
+<g>
+<rect x="642" y="51" width="106" height="57" rx="9" fill="#85e1d4" />
+<text x="695" y="85" font-size="15" font-weight="700" fill="#152e41" text-anchor="middle" ><tspan>01  Signal</tspan></text>
+</g>
+<g inkscape:label="{&quot;attr&quot;:&quot;open&quot;,&quot;src&quot;:&quot;scada_anim_02_motion&quot;,&quot;width&quot;:800,&quot;height&quot;:500,&quot;x&quot;:0,&quot;y&quot;:0,&quot;istag&quot;:0,&quot;type&quot;:&quot;_self&quot;}">
+<rect x="758" y="51" width="106" height="57" rx="9" fill="#2a475b" />
+<text x="811" y="85" font-size="15" font-weight="700" fill="#ffffff" text-anchor="middle" ><tspan>02  Motion</tspan></text>
+</g>
+<g inkscape:label="{&quot;attr&quot;:&quot;open&quot;,&quot;src&quot;:&quot;scada_anim_03_data&quot;,&quot;width&quot;:800,&quot;height&quot;:500,&quot;x&quot;:0,&quot;y&quot;:0,&quot;istag&quot;:0,&quot;type&quot;:&quot;_self&quot;}">
+<rect x="874" y="51" width="106" height="57" rx="9" fill="#2a475b" />
+<text x="927" y="85" font-size="15" font-weight="700" fill="#ffffff" text-anchor="middle" ><tspan>03  Data</tspan></text>
+</g>
+<g inkscape:label="{&quot;attr&quot;:&quot;open&quot;,&quot;src&quot;:&quot;scada_anim_04_charts&quot;,&quot;width&quot;:800,&quot;height&quot;:500,&quot;x&quot;:0,&quot;y&quot;:0,&quot;istag&quot;:0,&quot;type&quot;:&quot;_self&quot;}">
+<rect x="990" y="51" width="106" height="57" rx="9" fill="#2a475b" />
+<text x="1043" y="85" font-size="15" font-weight="700" fill="#ffffff" text-anchor="middle" ><tspan>04  Charts</tspan></text>
+</g>
+<g inkscape:label="{&quot;attr&quot;:&quot;open&quot;,&quot;src&quot;:&quot;scada_anim_05_actions&quot;,&quot;width&quot;:800,&quot;height&quot;:500,&quot;x&quot;:0,&quot;y&quot;:0,&quot;istag&quot;:0,&quot;type&quot;:&quot;_self&quot;}">
+<rect x="1106" y="51" width="106" height="57" rx="9" fill="#2a475b" />
+<text x="1159" y="85" font-size="15" font-weight="700" fill="#ffffff" text-anchor="middle" ><tspan>05  Actions</tspan></text>
+</g>
+<g inkscape:label="{&quot;attr&quot;:&quot;open&quot;,&quot;src&quot;:&quot;scada_anim_06_views&quot;,&quot;width&quot;:800,&quot;height&quot;:500,&quot;x&quot;:0,&quot;y&quot;:0,&quot;istag&quot;:0,&quot;type&quot;:&quot;_self&quot;}">
+<rect x="1222" y="51" width="106" height="57" rx="9" fill="#2a475b" />
+<text x="1275" y="85" font-size="15" font-weight="700" fill="#ffffff" text-anchor="middle" ><tspan>06  Views</tspan></text>
+</g>
+<g id="lesson1-1" transform="translate(36,177)">
+<rect x="0" y="0" width="416" height="295" rx="15" fill="#ffffff" />
+<text x="21" y="35" font-size="22" font-weight="700" fill="#152e41" text-anchor="start" ><tspan>Precision</tspan></text>
+<text x="21" y="62" font-size="15" font-weight="500" fill="#3263ab" text-anchor="start" font-family="DejaVu Sans Mono, monospace"><tspan>get   •   %.2f</tspan></text>
+<rect x="20" y="210" width="376" height="1" rx="0" fill="#d4e6e8" />
+<text x="20" y="242" font-size="16" font-weight="500" fill="#496374" text-anchor="start" ><tspan>The tspan sets the decimal places.</tspan></text>
+<text x="20" y="268" font-size="16" font-weight="500" fill="#496374" text-anchor="start" ><tspan>Hover the number for its trend.</tspan></text>
+<text x="208" y="153" font-size="43" font-weight="700" fill="#007b76" text-anchor="middle" inkscape:label="{&quot;attr&quot;:&quot;get&quot;,&quot;tag&quot;:&quot;U1-MTWT&quot;,&quot;type&quot;:&quot;Good&quot;,&quot;align&quot;:&quot;Center&quot;}" ><tspan>%.2f MW</tspan></text>
+</g>
+<g id="lesson1-2" transform="translate(472,177)">
+<rect x="0" y="0" width="416" height="295" rx="15" fill="#ffffff" />
+<text x="21" y="35" font-size="22" font-weight="700" fill="#152e41" text-anchor="start" ><tspan>Direction</tspan></text>
+<text x="21" y="62" font-size="15" font-weight="500" fill="#3263ab" text-anchor="start" font-family="DejaVu Sans Mono, monospace"><tspan>get   •   r^ %.1f</tspan></text>
+<rect x="20" y="210" width="376" height="1" rx="0" fill="#d4e6e8" />
+<text x="20" y="242" font-size="16" font-weight="500" fill="#496374" text-anchor="start" ><tspan>The arrow reverses for negative power.</tspan></text>
+<text x="20" y="268" font-size="16" font-weight="500" fill="#496374" text-anchor="start" ><tspan>Try u^, d^ or l^ for another direction.</tspan></text>
+<text x="208" y="153" font-size="39" font-weight="700" fill="#3263ab" text-anchor="middle" inkscape:label="{&quot;attr&quot;:&quot;get&quot;,&quot;tag&quot;:&quot;U1-MTWT&quot;,&quot;type&quot;:&quot;Good&quot;,&quot;align&quot;:&quot;Center&quot;}" ><tspan>r^ %.1f MW</tspan></text>
+</g>
+<g id="lesson1-3" transform="translate(908,177)">
+<rect x="0" y="0" width="416" height="295" rx="15" fill="#ffffff" />
+<text x="21" y="35" font-size="22" font-weight="700" fill="#152e41" text-anchor="start" ><tspan>Digital state</tspan></text>
+<text x="21" y="62" font-size="15" font-weight="500" fill="#3263ab" text-anchor="start" font-family="DejaVu Sans Mono, monospace"><tspan>get + color   •   IEC104DEMO</tspan></text>
+<rect x="20" y="210" width="376" height="1" rx="0" fill="#d4e6e8" />
+<text x="20" y="242" font-size="16" font-weight="500" fill="#496374" text-anchor="start" ><tspan>The first word means off, the next on.</tspan></text>
+<text x="20" y="268" font-size="16" font-weight="500" fill="#496374" text-anchor="start" ><tspan>A failed reading turns the lamp gray.</tspan></text>
+<circle cx="93" cy="140" r="23" fill="#d4e6e8" inkscape:label="{&quot;attr&quot;:&quot;color&quot;,&quot;tag&quot;:&quot;_System.Conn.IEC104DEMO.Status&quot;,&quot;list&quot;:[{&quot;tag&quot;:&quot;_System.Conn.IEC104DEMO.Status&quot;,&quot;data&quot;:&quot;1&quot;,&quot;param&quot;:&quot;#cb5345|&quot;},{&quot;tag&quot;:&quot;_System.Conn.IEC104DEMO.Status&quot;,&quot;data&quot;:&quot;2&quot;,&quot;param&quot;:&quot;#007b76|&quot;},{&quot;tag&quot;:&quot;_System.Conn.IEC104DEMO.Status&quot;,&quot;data&quot;:&quot;a&quot;,&quot;param&quot;:&quot;#e89634|&quot;},{&quot;tag&quot;:&quot;_System.Conn.IEC104DEMO.Status&quot;,&quot;data&quot;:&quot;f&quot;,&quot;param&quot;:&quot;#8597a2|&quot;}]}" />
+<text x="135" y="151" font-size="32" font-weight="700" fill="#152e41" text-anchor="start" inkscape:label="{&quot;attr&quot;:&quot;get&quot;,&quot;tag&quot;:&quot;_System.Conn.IEC104DEMO.Status&quot;,&quot;type&quot;:&quot;Good&quot;,&quot;align&quot;:&quot;Center&quot;}" ><tspan>Offline|Online</tspan></text>
+</g>
+<g id="lesson1-4" transform="translate(36,490)">
+<rect x="0" y="0" width="416" height="295" rx="15" fill="#ffffff" />
+<text x="21" y="35" font-size="22" font-weight="700" fill="#152e41" text-anchor="start" ><tspan>Named ranges</tspan></text>
+<text x="21" y="62" font-size="15" font-weight="500" fill="#3263ab" text-anchor="start" font-family="DejaVu Sans Mono, monospace"><tspan>text   •   map</tspan></text>
+<rect x="20" y="210" width="376" height="1" rx="0" fill="#d4e6e8" />
+<text x="20" y="242" font-size="16" font-weight="500" fill="#496374" text-anchor="start" ><tspan>Below 30 MW is Low, 30–32 is Normal.</tspan></text>
+<text x="20" y="268" font-size="16" font-weight="500" fill="#496374" text-anchor="start" ><tspan>At 32 MW, High wins the last match.</tspan></text>
+<text x="208" y="151" font-size="36" font-weight="700" fill="#007b76" text-anchor="middle" inkscape:label="{&quot;attr&quot;:&quot;text&quot;,&quot;tag&quot;:&quot;U1-MTWT&quot;,&quot;map&quot;:[&quot;-999=Low&quot;,&quot;30=Normal&quot;,&quot;32=High&quot;,&quot;a=Alarm&quot;,&quot;f=Failed&quot;]}" ><tspan>Range</tspan></text>
+</g>
+<g id="lesson1-5" transform="translate(472,490)">
+<rect x="0" y="0" width="416" height="295" rx="15" fill="#ffffff" />
+<text x="21" y="35" font-size="22" font-weight="700" fill="#152e41" text-anchor="start" ><tspan>Continuous color</tspan></text>
+<text x="21" y="62" font-size="15" font-weight="500" fill="#3263ab" text-anchor="start" font-family="DejaVu Sans Mono, monospace"><tspan>color   •   @ interpolates</tspan></text>
+<rect x="20" y="210" width="376" height="1" rx="0" fill="#d4e6e8" />
+<text x="20" y="242" font-size="16" font-weight="500" fill="#496374" text-anchor="start" ><tspan>The swatch blends blue into amber.</tspan></text>
+<text x="20" y="268" font-size="16" font-weight="500" fill="#496374" text-anchor="start" ><tspan>Compare its color with the scale.</tspan></text>
+<rect x="59" y="88" width="298" height="52" rx="8" fill="#d4e6e8" inkscape:label="{&quot;attr&quot;:&quot;color&quot;,&quot;tag&quot;:&quot;U1-MTWT&quot;,&quot;list&quot;:[{&quot;tag&quot;:&quot;U1-MTWT&quot;,&quot;data&quot;:&quot;28&quot;,&quot;param&quot;:&quot;#3263ab|&quot;},{&quot;tag&quot;:&quot;U1-MTWT&quot;,&quot;data&quot;:&quot;34&quot;,&quot;param&quot;:&quot;@#e89634|&quot;},{&quot;tag&quot;:&quot;U1-MTWT&quot;,&quot;data&quot;:&quot;f&quot;,&quot;param&quot;:&quot;#496374|&quot;}]}" />
+<rect x="59" y="151" width="15" height="9" rx="0" fill="#3263ab" />
+<rect x="74" y="151" width="15" height="9" rx="0" fill="#3c66a5" />
+<rect x="89" y="151" width="15" height="9" rx="0" fill="#45689e" />
+<rect x="104" y="151" width="15" height="9" rx="0" fill="#4f6b98" />
+<rect x="119" y="151" width="15" height="9" rx="0" fill="#586e92" />
+<rect x="134" y="151" width="15" height="9" rx="0" fill="#62708c" />
+<rect x="149" y="151" width="15" height="9" rx="0" fill="#6b7385" />
+<rect x="164" y="151" width="15" height="9" rx="0" fill="#75767f" />
+<rect x="179" y="151" width="15" height="9" rx="0" fill="#7f7879" />
+<rect x="194" y="151" width="15" height="9" rx="0" fill="#887b73" />
+<rect x="209" y="151" width="15" height="9" rx="0" fill="#927e6c" />
+<rect x="224" y="151" width="15" height="9" rx="0" fill="#9b8166" />
+<rect x="239" y="151" width="15" height="9" rx="0" fill="#a58360" />
+<rect x="254" y="151" width="15" height="9" rx="0" fill="#af865a" />
+<rect x="269" y="151" width="15" height="9" rx="0" fill="#b88953" />
+<rect x="284" y="151" width="15" height="9" rx="0" fill="#c28b4d" />
+<rect x="299" y="151" width="15" height="9" rx="0" fill="#cb8e47" />
+<rect x="314" y="151" width="15" height="9" rx="0" fill="#d59141" />
+<rect x="329" y="151" width="15" height="9" rx="0" fill="#de933a" />
+<rect x="344" y="151" width="15" height="9" rx="0" fill="#e89634" />
+<text x="59" y="187" font-size="15" font-weight="500" fill="#152e41" text-anchor="start" ><tspan>28 MW</tspan></text>
+<text x="357" y="187" font-size="15" font-weight="500" fill="#152e41" text-anchor="end" ><tspan>34 MW</tspan></text>
+</g>
+<g id="lesson1-6" transform="translate(908,490)">
+<rect x="0" y="0" width="416" height="295" rx="15" fill="#ffffff" />
+<text x="21" y="35" font-size="22" font-weight="700" fill="#152e41" text-anchor="start" ><tspan>Alarm and quality</tspan></text>
+<text x="21" y="62" font-size="15" font-weight="500" fill="#3263ab" text-anchor="start" font-family="DejaVu Sans Mono, monospace"><tspan>color   •   fill | stroke</tspan></text>
+<rect x="20" y="210" width="376" height="1" rx="0" fill="#d4e6e8" />
+<text x="20" y="242" font-size="16" font-weight="500" fill="#496374" text-anchor="start" ><tspan>Amber marks alarm. Gray overrides it</tspan></text>
+<text x="20" y="268" font-size="16" font-weight="500" fill="#496374" text-anchor="start" ><tspan>on failure. Active alarms can blink.</tspan></text>
+<rect x="83" y="96" width="250" height="79" rx="14" fill="#ffffff" inkscape:label="{&quot;attr&quot;:&quot;color&quot;,&quot;tag&quot;:&quot;U1-MTWT&quot;,&quot;list&quot;:[{&quot;tag&quot;:&quot;U1-MTWT&quot;,&quot;data&quot;:&quot;0&quot;,&quot;param&quot;:&quot;#ddf5ed|#007b76&quot;},{&quot;tag&quot;:&quot;U1-MTWT&quot;,&quot;data&quot;:&quot;a&quot;,&quot;param&quot;:&quot;#fff1cd|#e89634&quot;},{&quot;tag&quot;:&quot;U1-MTWT&quot;,&quot;data&quot;:&quot;f&quot;,&quot;param&quot;:&quot;#e2e7eb|#496374&quot;}]}" stroke-width="5"/>
+<text x="208" y="145" font-size="25" font-weight="700" fill="#152e41" text-anchor="middle" ><tspan>U1-MTWT</tspan></text>
+</g>
+<text x="37" y="830" font-size="16" font-weight="500" fill="#496374" text-anchor="start" ><tspan>INSPECT    /    Select an object in the SVG editor and open its SCADA properties. The label holds the binding.</tspan></text>
+</svg>

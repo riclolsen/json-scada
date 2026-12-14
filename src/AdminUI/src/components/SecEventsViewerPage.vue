@@ -1,22 +1,26 @@
 <template>
   <v-container fluid class="pa-1 sec-root">
     <!-- Query -->
-    <v-toolbar density="compact" color="surface" class="mb-1 px-2 sec-toolbar" flat>
+    <div class="viewer-query bg-surface mb-1 px-2">
       <v-icon class="mr-2" color="primary">mdi-shield-alert-outline</v-icon>
       <span class="text-title-medium mr-4">{{ $t('secEvents.title') }}</span>
-      <span class="text-body-small mr-1">{{ $t('secEvents.from') }}</span>
-      <v-text-field v-model="from" type="datetime-local" step="1" density="compact" variant="outlined" hide-details
-        class="mr-2" style="max-width: 230px"></v-text-field>
-      <span class="text-body-small mr-1">{{ $t('secEvents.to') }}</span>
-      <v-text-field v-model="to" type="datetime-local" step="1" density="compact" variant="outlined" hide-details
-        class="mr-2" style="max-width: 230px" :placeholder="$t('secEvents.now')"></v-text-field>
-      <v-select v-model="minSeverity" :items="severityItems" density="compact" variant="outlined" hide-details
-        class="mr-2" style="max-width: 170px" :label="$t('secEvents.minSeverity')"></v-select>
-      <v-select v-model="categories" :items="categoryItems" multiple chips closable-chips density="compact"
-        variant="outlined" hide-details class="mr-2" style="max-width: 260px"
-        :label="$t('secEvents.category')"></v-select>
-      <v-text-field v-model="text" density="compact" variant="outlined" hide-details clearable class="mr-2"
-        style="max-width: 220px" :placeholder="$t('secEvents.filterHint')" @keydown.enter="search"></v-text-field>
+      <v-btn class="sec-filters-toggle mr-2" variant="tonal" size="small" prepend-icon="mdi-filter-variant"
+        :aria-expanded="filtersOpen" aria-controls="sec-filters" @click="filtersOpen = !filtersOpen">
+        {{ $t('admin.common.filters') }}
+      </v-btn>
+      <div id="sec-filters" class="sec-filters" :class="{ 'is-open': filtersOpen }">
+        <v-text-field :label="$t('secEvents.from')" v-model="from" type="datetime-local" step="1" density="compact" variant="outlined" hide-details
+          class="mr-2" style="max-width: 270px"></v-text-field>
+        <v-text-field :label="$t('secEvents.to')" v-model="to" type="datetime-local" step="1" density="compact" variant="outlined" hide-details
+          class="mr-2" style="max-width: 270px" :placeholder="$t('secEvents.now')"></v-text-field>
+        <v-select v-model="minSeverity" :items="severityItems" density="compact" variant="outlined" hide-details
+          class="mr-2" style="max-width: 170px" :label="$t('secEvents.minSeverity')"></v-select>
+        <v-select v-model="categories" :items="categoryItems" multiple chips closable-chips density="compact"
+          variant="outlined" hide-details class="mr-2" style="max-width: 260px"
+          :label="$t('secEvents.category')"></v-select>
+        <v-text-field v-model="text" density="compact" variant="outlined" hide-details clearable class="mr-2"
+          style="max-width: 220px" :placeholder="$t('secEvents.filterHint')" @keydown.enter="search"></v-text-field>
+      </div>
       <v-btn size="small" color="primary" variant="tonal" class="mr-2" :loading="loading" @click="search">
         {{ $t('secEvents.find') }}
       </v-btn>
@@ -26,7 +30,7 @@
         @click="exportCsv">
         <v-icon>mdi-download</v-icon>
       </v-btn>
-    </v-toolbar>
+    </div>
 
     <!-- Counts per severity (of everything matching the query) -->
     <div class="sev-bar mb-1 px-2">
@@ -137,6 +141,7 @@ function toLocalInput(d) {
   )
 }
 
+const filtersOpen = ref(false)
 const from = ref(toLocalInput(new Date(Date.now() - 24 * 3600 * 1000)))
 const to = ref('')
 const minSeverity = ref(1)
@@ -272,15 +277,36 @@ onBeforeUnmount(() => clearInterval(timer))
 
 <style scoped>
 .sec-root {
+  container-type: inline-size;
   height: 100vh;
   display: flex;
   flex-direction: column;
 }
-.sec-toolbar :deep(.v-toolbar__content) {
-  flex-wrap: wrap;
-  height: auto !important;
-  row-gap: 4px;
-  padding: 4px 0;
+.sec-filters-toggle {
+  display: none;
+}
+.sec-filters {
+  display: contents;
+}
+@container (max-width: 700px) {
+  .sec-filters-toggle {
+    display: inline-flex;
+  }
+  .sec-filters {
+    display: none;
+  }
+  .sec-filters.is-open {
+    display: flex;
+    flex-wrap: wrap;
+    flex-basis: 100%;
+    row-gap: 6px;
+    padding-block: 6px;
+    max-height: 30dvh;
+    overflow: auto;
+  }
+  .viewer-query {
+    max-height: 55dvh;
+  }
 }
 .sec-grid {
   flex: 1 1 auto;
@@ -288,6 +314,9 @@ onBeforeUnmount(() => clearInterval(timer))
   cursor: pointer;
 }
 .sev-bar {
+  flex: none;
+  max-height: 20dvh;
+  overflow: auto;
   display: flex;
   align-items: center;
   flex-wrap: wrap;

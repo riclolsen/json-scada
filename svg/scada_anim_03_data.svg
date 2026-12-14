@@ -1,0 +1,104 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" xmlns:xlink="http://www.w3.org/1999/xlink" width="1360" height="850" viewBox="0 0 1360 850" font-family="DejaVu Sans, sans-serif">
+<title>Animation lab • Reuse data</title>
+<rect x="0" y="0" width="1360" height="850" rx="0" fill="#eef4f4" />
+<rect x="0" y="0" width="1360" height="154" rx="0" fill="#152e41" />
+<text x="38" y="37" font-size="15" font-weight="700" fill="#83e2d4" text-anchor="start" ><tspan>SVG   /   ANIMATION LAB                                      LESSON   03   OF   06</tspan></text>
+<text x="36" y="89" font-size="42" font-weight="700" fill="#ffffff" text-anchor="start" ><tspan>Reuse data</tspan></text>
+<text x="38" y="127" font-size="18" font-weight="500" fill="#d5e4eb" text-anchor="start" ><tspan>Inspect the source of each reading. A single point can supply numbers, strings or arrays.</tspan></text>
+<g inkscape:label="{&quot;attr&quot;:&quot;open&quot;,&quot;src&quot;:&quot;scada_anim_01_signals&quot;,&quot;width&quot;:800,&quot;height&quot;:500,&quot;x&quot;:0,&quot;y&quot;:0,&quot;istag&quot;:0,&quot;type&quot;:&quot;_self&quot;}">
+<rect x="642" y="51" width="106" height="57" rx="9" fill="#2a475b" />
+<text x="695" y="85" font-size="15" font-weight="700" fill="#ffffff" text-anchor="middle" ><tspan>01  Signal</tspan></text>
+</g>
+<g inkscape:label="{&quot;attr&quot;:&quot;open&quot;,&quot;src&quot;:&quot;scada_anim_02_motion&quot;,&quot;width&quot;:800,&quot;height&quot;:500,&quot;x&quot;:0,&quot;y&quot;:0,&quot;istag&quot;:0,&quot;type&quot;:&quot;_self&quot;}">
+<rect x="758" y="51" width="106" height="57" rx="9" fill="#2a475b" />
+<text x="811" y="85" font-size="15" font-weight="700" fill="#ffffff" text-anchor="middle" ><tspan>02  Motion</tspan></text>
+</g>
+<g>
+<rect x="874" y="51" width="106" height="57" rx="9" fill="#85e1d4" />
+<text x="927" y="85" font-size="15" font-weight="700" fill="#152e41" text-anchor="middle" ><tspan>03  Data</tspan></text>
+</g>
+<g inkscape:label="{&quot;attr&quot;:&quot;open&quot;,&quot;src&quot;:&quot;scada_anim_04_charts&quot;,&quot;width&quot;:800,&quot;height&quot;:500,&quot;x&quot;:0,&quot;y&quot;:0,&quot;istag&quot;:0,&quot;type&quot;:&quot;_self&quot;}">
+<rect x="990" y="51" width="106" height="57" rx="9" fill="#2a475b" />
+<text x="1043" y="85" font-size="15" font-weight="700" fill="#ffffff" text-anchor="middle" ><tspan>04  Charts</tspan></text>
+</g>
+<g inkscape:label="{&quot;attr&quot;:&quot;open&quot;,&quot;src&quot;:&quot;scada_anim_05_actions&quot;,&quot;width&quot;:800,&quot;height&quot;:500,&quot;x&quot;:0,&quot;y&quot;:0,&quot;istag&quot;:0,&quot;type&quot;:&quot;_self&quot;}">
+<rect x="1106" y="51" width="106" height="57" rx="9" fill="#2a475b" />
+<text x="1159" y="85" font-size="15" font-weight="700" fill="#ffffff" text-anchor="middle" ><tspan>05  Actions</tspan></text>
+</g>
+<g inkscape:label="{&quot;attr&quot;:&quot;open&quot;,&quot;src&quot;:&quot;scada_anim_06_views&quot;,&quot;width&quot;:800,&quot;height&quot;:500,&quot;x&quot;:0,&quot;y&quot;:0,&quot;istag&quot;:0,&quot;type&quot;:&quot;_self&quot;}">
+<rect x="1222" y="51" width="106" height="57" rx="9" fill="#2a475b" />
+<text x="1275" y="85" font-size="15" font-weight="700" fill="#ffffff" text-anchor="middle" ><tspan>06  Views</tspan></text>
+</g>
+<g id="lesson3-1" transform="translate(36,177)">
+<rect x="0" y="0" width="416" height="295" rx="15" fill="#ffffff" />
+<text x="21" y="35" font-size="22" font-weight="700" fill="#152e41" text-anchor="start" ><tspan>Reusable faceplates</tspan></text>
+<text x="21" y="62" font-size="15" font-weight="500" fill="#3263ab" text-anchor="start" font-family="DejaVu Sans Mono, monospace"><tspan>clone   •   %n status, %m health</tspan></text>
+<rect x="20" y="210" width="376" height="1" rx="0" fill="#d4e6e8" />
+<text x="20" y="242" font-size="16" font-weight="500" fill="#496374" text-anchor="start" ><tspan>Both rows use identical bindings.</tspan></text>
+<text x="20" y="268" font-size="16" font-weight="500" fill="#496374" text-anchor="start" ><tspan>Change the group map to retarget one.</tspan></text>
+<g inkscape:label="{&quot;attr&quot;:&quot;clone&quot;,&quot;map&quot;:[&quot;%n=_System.Conn.IEC104DEMO.Status&quot;,&quot;%m=_System.Conn.IEC104DEMO.Health&quot;]}">
+<circle cx="44" cy="109" r="12" fill="#d4e6e8" inkscape:label="{&quot;attr&quot;:&quot;color&quot;,&quot;tag&quot;:&quot;%n&quot;,&quot;list&quot;:[{&quot;tag&quot;:&quot;%n&quot;,&quot;data&quot;:&quot;1&quot;,&quot;param&quot;:&quot;#cb5345|&quot;},{&quot;tag&quot;:&quot;%n&quot;,&quot;data&quot;:&quot;2&quot;,&quot;param&quot;:&quot;#007b76|&quot;},{&quot;tag&quot;:&quot;%n&quot;,&quot;data&quot;:&quot;a&quot;,&quot;param&quot;:&quot;#e89634|&quot;},{&quot;tag&quot;:&quot;%n&quot;,&quot;data&quot;:&quot;f&quot;,&quot;param&quot;:&quot;#8597a2|&quot;}]}" />
+<text x="70" y="115" font-size="18" font-weight="500" fill="#152e41" text-anchor="start" ><tspan>IEC104DEMO</tspan></text>
+<text x="304" y="115" font-size="22" font-weight="500" fill="#007b76" text-anchor="middle" inkscape:label="{&quot;attr&quot;:&quot;get&quot;,&quot;tag&quot;:&quot;%m&quot;,&quot;type&quot;:&quot;Good&quot;,&quot;align&quot;:&quot;Center&quot;}" ><tspan>%.1f</tspan></text>
+<text x="352" y="115" font-size="18" font-weight="500" fill="#152e41" text-anchor="start" ><tspan>%</tspan></text>
+</g>
+<g inkscape:label="{&quot;attr&quot;:&quot;clone&quot;,&quot;map&quot;:[&quot;%n=_System.Conn.LEVELDEMO.Status&quot;,&quot;%m=_System.Conn.LEVELDEMO.Health&quot;]}">
+<circle cx="44" cy="166" r="12" fill="#d4e6e8" inkscape:label="{&quot;attr&quot;:&quot;color&quot;,&quot;tag&quot;:&quot;%n&quot;,&quot;list&quot;:[{&quot;tag&quot;:&quot;%n&quot;,&quot;data&quot;:&quot;1&quot;,&quot;param&quot;:&quot;#cb5345|&quot;},{&quot;tag&quot;:&quot;%n&quot;,&quot;data&quot;:&quot;2&quot;,&quot;param&quot;:&quot;#007b76|&quot;},{&quot;tag&quot;:&quot;%n&quot;,&quot;data&quot;:&quot;a&quot;,&quot;param&quot;:&quot;#e89634|&quot;},{&quot;tag&quot;:&quot;%n&quot;,&quot;data&quot;:&quot;f&quot;,&quot;param&quot;:&quot;#8597a2|&quot;}]}" />
+<text x="70" y="172" font-size="18" font-weight="500" fill="#152e41" text-anchor="start" ><tspan>LEVELDEMO</tspan></text>
+<text x="304" y="172" font-size="22" font-weight="500" fill="#007b76" text-anchor="middle" inkscape:label="{&quot;attr&quot;:&quot;get&quot;,&quot;tag&quot;:&quot;%m&quot;,&quot;type&quot;:&quot;Good&quot;,&quot;align&quot;:&quot;Center&quot;}" ><tspan>%.1f</tspan></text>
+<text x="352" y="172" font-size="18" font-weight="500" fill="#152e41" text-anchor="start" ><tspan>%</tspan></text>
+</g>
+</g>
+<g id="lesson3-2" transform="translate(472,177)">
+<rect x="0" y="0" width="416" height="295" rx="15" fill="#ffffff" />
+<text x="21" y="35" font-size="22" font-weight="700" fill="#152e41" text-anchor="start" ><tspan>Copy a binding</tspan></text>
+<text x="21" y="62" font-size="15" font-weight="500" fill="#3263ab" text-anchor="start" font-family="DejaVu Sans Mono, monospace"><tspan>set   •   #copy_xsac_from</tspan></text>
+<rect x="20" y="210" width="376" height="1" rx="0" fill="#d4e6e8" />
+<text x="20" y="242" font-size="16" font-weight="500" fill="#496374" text-anchor="start" ><tspan>The second reading copies the first</tspan></text>
+<text x="20" y="268" font-size="16" font-weight="500" fill="#496374" text-anchor="start" ><tspan>label by ID. Its own format still applies.</tspan></text>
+<text x="39" y="119" font-size="19" font-weight="500" fill="#152e41" text-anchor="start" ><tspan>Source</tspan></text>
+<text x="237" y="119" font-size="25" font-weight="500" fill="#007b76" text-anchor="start" inkscape:label="{&quot;attr&quot;:&quot;get&quot;,&quot;tag&quot;:&quot;U1-MTWT&quot;,&quot;type&quot;:&quot;Good&quot;,&quot;align&quot;:&quot;Center&quot;}" id="master"><tspan>%.3f MW</tspan></text>
+<text x="39" y="174" font-size="19" font-weight="500" fill="#152e41" text-anchor="start" ><tspan>Copy</tspan></text>
+<text x="237" y="174" font-size="25" font-weight="500" fill="#007b76" text-anchor="start" inkscape:label="{&quot;attr&quot;:&quot;set&quot;,&quot;tag&quot;:&quot;#copy_xsac_from&quot;,&quot;src&quot;:&quot;master&quot;,&quot;prompt&quot;:&quot;&quot;,&quot;align&quot;:&quot;Right&quot;,&quot;type&quot;:&quot;Data&quot;}" ><tspan>%.1f MW</tspan></text>
+</g>
+<g id="lesson3-3" transform="translate(908,177)">
+<rect x="0" y="0" width="416" height="295" rx="15" fill="#ffffff" />
+<text x="21" y="35" font-size="22" font-weight="700" fill="#152e41" text-anchor="start" ><tspan>Calculate a total</tspan></text>
+<text x="21" y="62" font-size="15" font-weight="500" fill="#3263ab" text-anchor="start" font-family="DejaVu Sans Mono, monospace"><tspan>get   •   !EVAL and $V</tspan></text>
+<rect x="20" y="210" width="376" height="1" rx="0" fill="#d4e6e8" />
+<text x="20" y="242" font-size="16" font-weight="500" fill="#496374" text-anchor="start" ><tspan>Add U1, U2 and U3 in the viewer.</tspan></text>
+<text x="20" y="268" font-size="16" font-weight="500" fill="#496374" text-anchor="start" ><tspan>This calculation writes no new tag.</tspan></text>
+<text x="208" y="150" font-size="36" font-weight="700" fill="#007b76" text-anchor="middle" inkscape:label="{&quot;attr&quot;:&quot;get&quot;,&quot;tag&quot;:&quot;!EVAL $V(&#x27;U1-MTWT&#x27;)+$V(&#x27;U2-MTWT&#x27;)+$V(&#x27;U3-MTWT&#x27;) !END&quot;,&quot;type&quot;:&quot;Good&quot;,&quot;align&quot;:&quot;Center&quot;}" ><tspan>%.2f MW</tspan></text>
+</g>
+<g id="lesson3-4" transform="translate(36,490)">
+<rect x="0" y="0" width="416" height="295" rx="15" fill="#ffffff" />
+<text x="21" y="35" font-size="22" font-weight="700" fill="#152e41" text-anchor="start" ><tspan>Read an array</tspan></text>
+<text x="21" y="62" font-size="15" font-weight="500" fill="#3263ab" text-anchor="start" font-family="DejaVu Sans Mono, monospace"><tspan>!JSON   •   OPCUA1;i=2255</tspan></text>
+<rect x="20" y="210" width="376" height="1" rx="0" fill="#d4e6e8" />
+<text x="20" y="242" font-size="16" font-weight="500" fill="#496374" text-anchor="start" ><tspan>$.length counts namespace entries.</tspan></text>
+<text x="20" y="268" font-size="16" font-weight="500" fill="#496374" text-anchor="start" ><tspan>Use $[0] to read the first URI.</tspan></text>
+<text x="208" y="133" font-size="38" font-weight="700" fill="#007b76" text-anchor="middle" inkscape:label="{&quot;attr&quot;:&quot;get&quot;,&quot;tag&quot;:&quot;!JSON OPCUA1;i=2255 $.length&quot;,&quot;type&quot;:&quot;Good&quot;,&quot;align&quot;:&quot;Center&quot;}" ><tspan>%d</tspan></text>
+<text x="208" y="175" font-size="17" font-weight="700" fill="#152e41" text-anchor="middle" inkscape:label="{&quot;attr&quot;:&quot;get&quot;,&quot;tag&quot;:&quot;!JSON OPCUA1;i=2255 $[0]&quot;,&quot;type&quot;:&quot;Good&quot;,&quot;align&quot;:&quot;Center&quot;}" ><tspan>%s</tspan></text>
+</g>
+<g id="lesson3-5" transform="translate(472,490)">
+<rect x="0" y="0" width="416" height="295" rx="15" fill="#ffffff" />
+<text x="21" y="35" font-size="22" font-weight="700" fill="#152e41" text-anchor="start" ><tspan>Split a string</tspan></text>
+<text x="21" y="62" font-size="15" font-weight="500" fill="#3263ab" text-anchor="start" font-family="DejaVu Sans Mono, monospace"><tspan>!STR   •   U1-MTWT</tspan></text>
+<rect x="20" y="210" width="376" height="1" rx="0" fill="#d4e6e8" />
+<text x="20" y="242" font-size="16" font-weight="500" fill="#496374" text-anchor="start" ><tspan>Split valueString at a space. Index 0</tspan></text>
+<text x="20" y="268" font-size="16" font-weight="500" fill="#496374" text-anchor="start" ><tspan>holds the number and −1 the unit.</tspan></text>
+<text x="208" y="133" font-size="34" font-weight="700" fill="#007b76" text-anchor="middle" inkscape:label="{&quot;attr&quot;:&quot;get&quot;,&quot;tag&quot;:&quot;!STR U1-MTWT $.split(&#x27; &#x27;)[0].num()&quot;,&quot;type&quot;:&quot;Good&quot;,&quot;align&quot;:&quot;Center&quot;}" ><tspan>%.3f</tspan></text>
+<text x="208" y="176" font-size="21" font-weight="700" fill="#152e41" text-anchor="middle" inkscape:label="{&quot;attr&quot;:&quot;get&quot;,&quot;tag&quot;:&quot;!STR U1-MTWT $.split(&#x27; &#x27;)[-1].upper()&quot;,&quot;type&quot;:&quot;Good&quot;,&quot;align&quot;:&quot;Center&quot;}" ><tspan>%s</tspan></text>
+</g>
+<g id="lesson3-6" transform="translate(908,490)">
+<rect x="0" y="0" width="416" height="295" rx="15" fill="#ffffff" />
+<text x="21" y="35" font-size="22" font-weight="700" fill="#152e41" text-anchor="start" ><tspan>Inspect metadata</tspan></text>
+<text x="21" y="62" font-size="15" font-weight="500" fill="#3263ab" text-anchor="start" font-family="DejaVu Sans Mono, monospace"><tspan>get   •   !TAG and !STVAL</tspan></text>
+<rect x="20" y="210" width="376" height="1" rx="0" fill="#d4e6e8" />
+<text x="20" y="242" font-size="16" font-weight="500" fill="#496374" text-anchor="start" ><tspan>The tag identifies the signal. The state</tspan></text>
+<text x="20" y="268" font-size="16" font-weight="500" fill="#496374" text-anchor="start" ><tspan>text comes from its configuration.</tspan></text>
+<text x="208" y="124" font-size="16" font-weight="700" fill="#152e41" text-anchor="middle" inkscape:label="{&quot;attr&quot;:&quot;get&quot;,&quot;tag&quot;:&quot;!TAG _System.Conn.IEC104DEMO.Status&quot;,&quot;type&quot;:&quot;Good&quot;,&quot;align&quot;:&quot;Center&quot;}" ><tspan>%s</tspan></text>
+<text x="208" y="171" font-size="28" font-weight="700" fill="#007b76" text-anchor="middle" inkscape:label="{&quot;attr&quot;:&quot;get&quot;,&quot;tag&quot;:&quot;!STVAL _System.Conn.IEC104DEMO.Status&quot;,&quot;type&quot;:&quot;Good&quot;,&quot;align&quot;:&quot;Center&quot;}" ><tspan>%s</tspan></text>
+</g>
+<text x="37" y="830" font-size="16" font-weight="500" fill="#496374" text-anchor="start" ><tspan>INSPECT    /    Select an object in the SVG editor and open its SCADA properties. The label holds the binding.</tspan></text>
+</svg>

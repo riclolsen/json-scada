@@ -37,7 +37,7 @@
           hide-details
           clearable
           single-line
-          class="cd-search mr-2"
+          class="cd-search"
         ></v-text-field>
         <v-btn icon variant="text" size="small" :title="$t('common.refresh')" :loading="loading" @click="load">
           <v-icon size="20">mdi-refresh</v-icon>
@@ -195,6 +195,7 @@
 
 <style scoped>
   .cd-root {
+    container-type: inline-size;
     height: 100vh;
     display: flex;
     flex-direction: column;
@@ -211,6 +212,23 @@
   }
   .cd-search {
     max-width: 260px;
+    margin-inline-end: 8px;
+  }
+  @container (max-width: 560px) {
+    .cd-bar :deep(.v-toolbar__content:has(.cd-search)) {
+      flex-wrap: wrap;
+      height: auto !important;
+      padding-bottom: 6px;
+    }
+    .cd-search {
+      order: 1;
+      flex: 1 0 100%;
+      margin-inline-end: 0;
+      max-width: none;
+    }
+    .cd-scroll .cd-content {
+      padding: 16px 12px;
+    }
   }
   .cd-frame {
     flex: 1 1 auto;
@@ -230,7 +248,7 @@
   .cd-grid {
     display: grid;
     gap: 16px;
-    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
   }
   .cd-card {
     display: flex;

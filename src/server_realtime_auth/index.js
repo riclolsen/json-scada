@@ -141,9 +141,9 @@ if (process.env.JS_LDAP_MAX_SESSION_HOURS) {
   else Log.log('Invalid JS_LDAP_MAX_SESSION_HOURS, ignored')
 }
 
-Log.log('LDAP enabled: ' + config.ldap.enabled)
+Log.log('LDAP startup default (overridden by saved settings): ' + config.ldap.enabled)
 if (config.ldap.enabled && !config.ldap.url.startsWith('ldaps')) {
-  Log.log('LDAP authentication - Not Encrypted!')
+  Log.log('LDAP startup URL uses an unencrypted connection')
 }
 // put all keys of config.ldap.groupMapping object in lower case
 config.ldap.groupMapping = Object.keys(config.ldap.groupMapping).reduce(

@@ -6,6 +6,7 @@ const routes = [
   { path: '/login', component: LoginPage },
   { path: '/dashboard', component: () => import('../components/DashboardPage.vue') },
   { path: '/display-viewer', component: () => import('../components/DisplayViewerPage.vue') },
+  { path: '/svg-preview', component: () => import('../components/SVGPreviewPage.vue') },
   { path: '/tabular-viewer', component: () => import('../components/TabularViewerPage.vue') },
   { path: '/alarms-viewer', component: () => import('../components/AlarmsViewerPage.vue') },
   { path: '/events-viewer', component: () => import('../components/EventsViewerPage.vue') },
