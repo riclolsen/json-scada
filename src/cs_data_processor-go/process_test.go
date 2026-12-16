@@ -286,6 +286,78 @@ func TestDoublePointConversion(t *testing.T) {
 	}
 }
 
+// setDoc replaces fields of a test document.
+func setDoc(fd bson.D, vals map[string]any) bson.D {
+	for i := range fd {
+		if v, ok := vals[fd[i].Key]; ok {
+			fd[i].Value = v
+		}
+	}
+	return fd
+}
+
+// After a link loss the point is already invalid: an intermediate double
+// point with the same value must still be written, once.
+func TestDigitalQualifierChangeIsWritten(t *testing.T) {
+	sdu := func() bson.D {
+		return bson.D{
+			{Key: "valueAtSource", Value: 0.0}, // DPI 00
+			{Key: "asduAtSource", Value: "M_DP_NA_1"},
+			{Key: "causeOfTransmissionAtSource", Value: "20"},
+			{Key: "timeTag", Value: time.Now()},
+		}
+	}
+	for _, old := range []string{"CLOSED", "CLOSED [IV]"} {
+		p := newTestProcessor(t)
+		fd := setDoc(baseDigital(), map[string]any{"value": 1.0, "invalid": true, "valueString": old})
+		p.handleChange(mkChange("update", fd, sdu()))
+		ups := drainRt(p)
+		if len(ups) == 0 {
+			t.Fatalf("%q: expected an update", old)
+		}
+		set := ups[len(ups)-1].set
+		if v, _ := setField(set, "valueString"); v != "CLOSED [IV][TR]" {
+			t.Errorf("%q: valueString = %q", old, v)
+		}
+		if v, _ := setField(set, "transient"); v != true {
+			t.Errorf("%q: transient = %v, want true", old, v)
+		}
+		if v, _ := setField(set, "alarmed"); v != false {
+			t.Errorf("%q: a qualifier change raised an alarm", old)
+		}
+	}
+
+	// the same state again is not a change
+	p := newTestProcessor(t)
+	fd := setDoc(baseDigital(), map[string]any{"value": 1.0, "invalid": true, "valueString": "CLOSED [IV][TR]"})
+	p.handleChange(mkChange("update", fd, sdu()))
+	if n := len(drainRt(p)) + len(drainHist(p)); n != 0 {
+		t.Errorf("repeated state: %d writes, want none", n)
+	}
+}
+
+// Without a source time, isEvent points keep ignoring state changes in
+// interrogations: OFF is never stored, ON must not raise an alarm.
+func TestEventPointIgnoresInterrogation(t *testing.T) {
+	for _, c := range []struct {
+		stored float64
+		text   string
+		new    float64
+	}{{1, "CLOSED", 0}, {0, "OPEN", 1}, {0, "", 0}} {
+		p := newTestProcessor(t)
+		fd := setDoc(baseDigital(), map[string]any{"value": c.stored, "valueString": c.text, "isEvent": true})
+		p.handleChange(mkChange("update", fd, bson.D{
+			{Key: "valueAtSource", Value: c.new},
+			{Key: "asduAtSource", Value: "M_SP_NA_1"},
+			{Key: "causeOfTransmissionAtSource", Value: "20"},
+			{Key: "timeTag", Value: time.Now()},
+		}))
+		if n := len(drainRt(p)) + len(drainHist(p)) + len(drainAlarms(p)); n != 0 {
+			t.Errorf("stored %v, new %v: %d writes, want none", c.stored, c.new, n)
+		}
+	}
+}
+
 func baseAnalog() bson.D {
 	return bson.D{
 		{Key: "_id", Value: 202.0},
