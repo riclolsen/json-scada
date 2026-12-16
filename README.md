@@ -1,244 +1,151 @@
 <a href="https://github.com/riclolsen/json-scada/">
-    <img src="https://github.com/riclolsen/json-scada/raw/master/src/AdminUI/public/images/json-scada.svg" alt="JSON:SCADA Logo" title="JSON:SCADA" align="right" height="60" />
+  <img src="src/AdminUI/public/images/json-scada.svg" alt="{json:scada} logo" align="right" height="56" />
 </a>
 
 # {json:scada}
 
-A portable and scalable SCADA/EMS/IIoT-I4.0 platform centered on the MongoDB database server.
+**Open-source AI-ready SCADA/EMS/IIoT/Gateway platform centered on MongoDB.**
 
-![](https://img.shields.io/badge/nodejs-24-green 'Node.js 24+')
-![](https://img.shields.io/badge/golang-1.26-green 'Go 1.26+')
-![](https://img.shields.io/badge/dotnet-8.0-green 'Dotnet 8.0')
+Connect substation and plant equipment, monitor live SVG diagrams, investigate alarms and sequence-of-events, run IEC 61131-3 control logic, and automate workflows from a modern web interface.
 
-![](https://img.shields.io/badge/mongodb-8.0-green 'MongoDB 8.0+')
-![](https://img.shields.io/badge/postgresql-18-green 'PostgreSQL 18+')
-![](https://img.shields.io/badge/timescaledb-2.0-green 'TimescaleDB 2.0')
-![](https://img.shields.io/badge/grafana-13-green 'Grafana 13+')
-
-![](https://img.shields.io/badge/linux-x86--64-green 'Linux x86-64')
-![](https://img.shields.io/badge/linux-ARM-green 'Linux ARM-64')
-![](https://img.shields.io/badge/windows-x86--64-green 'Windows x86-64')
-
-![](https://img.shields.io/badge/IEC61850-green 'IEC61850')
-![](https://img.shields.io/badge/ICCP-green 'ICCP')
-![](https://img.shields.io/badge/IEC60870--5--104-green 'IEC60870-5-104')
-![](https://img.shields.io/badge/IEC60870--5--101-green 'IEC60870-5-101')
-![](https://img.shields.io/badge/DNP3-green 'DNP3')
-![](https://img.shields.io/badge/MQTT-green 'MQTT')
-![](https://img.shields.io/badge/Sparkplug--B-green 'Sparkplug B')
-![](https://img.shields.io/badge/OPC--UA-green 'OPC-UA')
-![](https://img.shields.io/badge/OPC--DA-green 'OPC-DA')
-![](https://img.shields.io/badge/Modbus-green 'Modbus')
-
-![](https://img.shields.io/badge/license-GPL-green 'License GPL')
-![](https://img.shields.io/badge/contributors-welcome-green 'Contributors Welcome')
-
+[![License: GPL v3](https://img.shields.io/badge/license-GPLv3-blue)](LICENSE)
+[![Platforms](https://img.shields.io/badge/platforms-Linux%20x86--64%20%7C%20ARM64%20%7C%20Windows-informational)](https://github.com/riclolsen/json-scada/blob/master/docs/install.md)
+[![Latest Release](https://img.shields.io/github/v/release/riclolsen/json-scada?include_prereleases)](https://github.com/riclolsen/json-scada/releases)
 [![Ask DeepWiki](https://deepwiki.com/badge.svg)](https://deepwiki.com/riclolsen/json-scada)
 
-## Mission Statement
+[Quick Start](#quick-start) · [Screenshots](#screenshots) · [Protocols](#protocols) · [Architecture](#architecture) · [Documentation](#documentation) · [Online Demo](#online-demo) · [Enterprise Services](#contributing-license--enterprise-services)
 
-To provide an easy to use, fully-featured, scalable, and portable SCADA/EMS/IIoT-I4.0 platform built by leveraging mainstream open-source IT tools.
+> **Production-proven:** **5 years** of continuous operation in **2 large control centers** (~90,000 tags across 80+ substations) and as local station HMI at **~40 substations up to 230 kV** (Brazil). Over **3 years** of continuous operation in **8 substations up to 400 kV** (India).
+
+## Quick Start
+
+Start the all-in-one demo locally with Docker (binds the web UI to localhost only):
+
+```bash
+docker run -d --name json_scada -p 127.0.0.1:8080:80 ricardolo/json-scada:latest
+```
+
+1. Wait ~30–60 seconds for MongoDB, PostgreSQL/TimescaleDB, and drivers to initialize, then open **[http://127.0.0.1:8080](http://127.0.0.1:8080)**.
+2. Sign in with `admin` / `jsonscada` (demo credentials - **change before any network exposure**).
+3. Open **Display Viewer** to navigate screens.
+4. Activate/configure protocol services at **Admin | Driver Instances** and **Connections**.
+5. Activate CIM-EMS and MCP at **Admin | Sytem**, SoftPLC at **Admin | Driver Instances | IEC61131**.
+
+For full port mappings (`2404`, `20000`, `4840`, `6001`, `9000`), Podman, and three-node Swarm HA, see the [Docker Image Guide](https://github.com/riclolsen/json-scada/blob/master/docs/docker_image.md).
+
+## Why {json:scada}?
+
+- **Mainstream IT stack, no vendor lock-in** - Built on MongoDB, PostgreSQL/TimescaleDB (historian), and Grafana/Metabase. Unlimited tags, connections, servers, and users.
+- **Scales from edge to control center** - Modular distributed architecture. Run lightweight TLS acquisition nodes on ARM64/Raspberry Pi up to sharded MongoDB clusters, three-node Swarm HA, or 1-way air-gapped replication (data diode/tap).
+- **Complete station & grid HMI** - Live SVG synoptics, Alarms & Events viewers, Tabular & Log viewers, RBAC with JWT and LDAP/AD, plus Inkscape and web-based SVG display editors.
+- **Built-in control & power-grid EMS** - Embedded [IEC 61131-3 soft-PLC](https://github.com/riclolsen/json-scada/blob/master/src/iec61131-go/README.md) (`ST`, `LD`, `FBD`, `SFC`) and [CIM/CGMES EMS](https://github.com/riclolsen/json-scada/blob/master/src/cim-ems/README.md) (load flow, state estimation, contingency analysis).
+- **Security auditing out of the box** - Field drivers report malformed frames, unexpected peers, TLS issues, and unauthorized commands to the [Security Events](https://github.com/riclolsen/json-scada/blob/master/docs/schema.md#secevents-collection) log.
+- **AI/automation-ready** - Includes an [MCP server](https://github.com/riclolsen/json-scada/blob/master/src/mcp-json-scada-db/README.md), Skills, Apollo GraphQL API, bidirectional [Node-RED](https://github.com/riclolsen/json-scada/blob/master/docs/nodered-integration.md) and [n8n](https://github.com/riclolsen/json-scada/blob/master/docs/n8n-integration.md) drivers, and [custom app templates](https://github.com/riclolsen/json-scada/blob/master/src/custom-developments/README.md).
 
 ## Screenshots
 
-![screenshots](https://github.com/riclolsen/json-scada/raw/master/docs/screenshots/anim-screenshots.gif '{json:scada} Screenshots')
+[Display Viewer](docs/screenshots/01-display.png) · [Alarms Viewer](docs/screenshots/02-alarms.png) · [Events Viewer](docs/screenshots/04-events.png) · [Tabular Station View](docs/screenshots/06-station.png) · [CIM-EMS](docs/screenshots/05-cim-ems.png) · [Driver Instances](docs/screenshots/12-drivers.png) · [SVG Editor (Inkscape)](docs/screenshots/editor.png) · [Watch Demo Video](https://www.youtube.com/watch?v=9bEVr504mMA)
 
-## Demo Video
+<details>
+<summary>Open UI gallery &amp; animated tour (9.2 MB GIF)</summary>
 
-[![{json:scada} demo video](https://img.youtube.com/vi/9bEVr504mMA/hqdefault.jpg)](https://www.youtube.com/watch?v=9bEVr504mMA)
+| Display Viewer | Tags Editor |
+| --- | --- |
+| ![Display Viewer](docs/screenshots/01-display.png) | ![Tags Editor](docs/screenshots/14-tags.png) |
 
-## Running Via Docker
+| Alarms Viewer | Sequence of Events |
+| --- | --- |
+| ![Alarms Viewer](docs/screenshots/02-alarms.png) | ![Events Viewer](docs/screenshots/04-events.png) |
 
-    sudo docker run -p 80:80 -p 9000:9000 -p 4840:4840 -p 2404:2404 -p 20000:20000 -p 6001:6001 -d --name=json_scada ricardolo/json-scada:latest
+| Driver Instances | CIM-EMS Models |
+| --- | --- |
+| ![Driver Instances](docs/screenshots/12-drivers.png) | ![CIM-EMS](docs/screenshots/05-cim-ems.png) |
 
-Open http://127.0.0.1 on a browser (user="admin" and password="jsonscada"). See details here: [Docker Image](https://github.com/riclolsen/json-scada/blob/master/docs/docker_image.md). Other installation options and instructions are available in the [Installation Guide](https://github.com/riclolsen/json-scada/blob/master/docs/install.md).
+- [Animated tour GIF (`anim-screenshots.gif`, 9.2 MB)](docs/screenshots/anim-screenshots.gif)
+- [YouTube demo walkthrough](https://www.youtube.com/watch?v=_fX66yUCrEM)
 
-## Major features
+</details>
 
-- Standard IT tools applied to SCADA/IoT (MongoDB, PostgreSQL/TimescaleDB, Node.js, C#, Golang, Grafana, etc.).
-- MongoDB as the real-time core database, persistence layer, config store, SOE historian.
-- Event-based realtime async data processing with MongoDB Change Streams.
-- Portability and modular interoperability over Linux, Windows, x86/64, ARM.
-- Windows installer available in the [releases section](https://github.com/riclolsen/json-scada/releases/latest).
-- Unlimited tags, servers, and users.
-- Horizontal scalability, from a single computer to big clusters (MongoDB-sharding), Docker containers, VMs, Kubernetes, cloud, or hybrid deployments.
-- Modular distributed architecture. Lightweight redundant data acquisition nodes can connect securely over TLS to the database server. E.g. a Raspberry PI can be a data acquisition node.
-- IEC 61131-3 soft-PLC (Structured Text, Ladder, Function Block Diagram, Sequential Function Chart) running control logic on the realtime tags, with operator setpoints and commands to other drivers.
-- CIM/CGMES EMS package with load flow, import/export models, state estimator, contingency analysis, diagram generation, etc.
-- Extensibility of the core data model (MongoDB: NoSQL/schema-less).
-- HTML5 Web interface. UTF-8/I18N. Mobile access. Web-based configuration management.
-- Role-based access control (RBAC).
-- Cyber-security events: protocol drivers (IEC 61850, IEC 60870-5-101/103/104, DNP3, ICCP, Modbus, SunSpec, OPC UA) report suspicious or unexpected conditions (TLS handshakes, malformed frames, unauthorized or stale commands, peer identity changes, unknown peers, protocol violations) to a Security Events viewer with severity, peer identification and configurable retention.
-- Various high-quality protocol drivers.
-- Integration with MQTT brokers (compatibility with Sparkplug B).
-- Live point configuration updates.
-- Inkscape-based and web-based SVG synoptic display editors.
-- PostgreSQL/TimescaleDB historian integrated with Grafana for easy creation of dashboards.
-- Easy development of custom applications with modern stacks like MEAN/MERN, etc. Extensive use of JSON from bottom up.
-- Leverage a huge ecosystem of MongoDB/PostgreSQL tools, community, services, etc.
-- Easy AI-assisted custom app development using templates/API for tools like WindSurf/Cline/Cursor/Copilot/etc.
+## Protocols
 
-## Use cases
+All major utility, industrial, and IIoT protocols run as modular, redundancy-aware drivers writing into MongoDB:
 
-- Protocol Gateway.
-- Secure Protocol Gateway with 1-way air gapped replication (via data diode or tap device).
-- Power/Oil/Gas/Manufacturing/etc Local Station HMI.
-- SCADA for Control Centers.
-- SCADA/IIoT Historian.
-- Intranet/Internet HTTPS Gateway - Visualization Server.
-- Multilevel Systems Integration (SCADA/IIoT/ERP/MES/PLC).
-- Global-Level/Cloud SCADA Systems Integration.
-- Edge processing.
-- Data concentrator for Big Data / ML processing.
-- Digital Transformation, Industry 4.0 enabler.
+| Domain | Protocol | Drivers | Highlights |
+| --- | --- | --- | --- |
+| **Power & Utility** | IEC 61850 MMS | [Client](https://github.com/riclolsen/json-scada/blob/master/src/iec61850/iec61850_client/README.md) · [Server](https://github.com/riclolsen/json-scada/blob/master/src/iec61850/iec61850_server/README.md) | Go, TCP/TLS |
+| **Power & Utility** | IEC 60870-5-104 | [Client](https://github.com/riclolsen/json-scada/blob/master/src/iec60870-5/cmd/iec104client/README.md) · [Server](https://github.com/riclolsen/json-scada/blob/master/src/iec60870-5/cmd/iec104server/README.md) | Go, TCP/TLS |
+| **Power & Utility** | IEC 60870-5-101 / 103 | [101 Client](https://github.com/riclolsen/json-scada/blob/master/src/iec60870-5/cmd/iec101client/README.md) · [101 Server](https://github.com/riclolsen/json-scada/blob/master/src/iec60870-5/cmd/iec101server/README.md) · [103 Client](https://github.com/riclolsen/json-scada/blob/master/src/iec60870-5/cmd/iec103client/README.md) | Go, Serial/TCP |
+| **Power & Utility** | DNP3 | [Client](https://github.com/riclolsen/json-scada/blob/master/src/dnp3-go/cmd/dnp3client/README.md) · [Server](https://github.com/riclolsen/json-scada/blob/master/src/dnp3-go/cmd/dnp3server/README.md) | Go, TCP/UDP/TLS/Serial |
+| **Power & Utility** | ICCP / TASE.2 | [Client](https://github.com/riclolsen/json-scada/blob/master/src/iccp/iccp-client/README.md) · [Server](https://github.com/riclolsen/json-scada/blob/master/src/iccp/iccp-server/README.md) | Go, TCP/TLS |
+| **Industrial & PLC** | Modbus | [Client](https://github.com/riclolsen/json-scada/blob/master/src/modbus-go/cmd/modbusclient/README.md) · [Server](https://github.com/riclolsen/json-scada/blob/master/src/modbus-go/cmd/modbusserver/README.md) | Go, TCP/TLS/RTU/RTU-over-TCP, all byte orders |
+| **Solar** | SunSpec | [Client](https://github.com/riclolsen/json-scada/blob/master/src/modbus-go/cmd/sunspecclient/README.md) | Go, model discovery & auto-tags |
+| **Industrial & PLC** | Apache PLC4X | [PLC4J Client](https://github.com/riclolsen/json-scada/blob/master/src/plc4j-client/README.md) | S7, Modbus, and PLC4X protocols |
+| **Industrial & PLC** | IEC 61131-3 Soft-PLC | [Soft-PLC](https://github.com/riclolsen/json-scada/blob/master/src/iec61131-go/README.md) | Go (`nautilus` engine), ST/LD/FBD/SFC |
+| **OPC** | OPC UA | [Client](https://github.com/riclolsen/json-scada/blob/master/src/OPC-UA-Client-Go/README.md) · [Server](https://github.com/riclolsen/json-scada/blob/master/src/OPC-UA-Server/README.md) | Go client, Node.js server + HDA + PubSub |
+| **OPC** | OPC DA | [Client](https://github.com/riclolsen/json-scada/blob/master/src/OPC-DA-Client/README.md) · [Server](https://github.com/riclolsen/json-scada/blob/master/src/OPC-DA-Server/README.md) | .NET (Windows) |
+| **IIoT** | MQTT / Sparkplug B | [Client](https://github.com/riclolsen/json-scada/blob/master/src/mqtt-sparkplug/README.md) | Pub/Sub over TCP/TLS, compressed payloads |
+| **IIoT, Video** | Telegraf / ONVIF | [Telegraf](https://github.com/riclolsen/json-scada/blob/master/src/telegraf-listener/README.md) · [ONVIF Camera](https://github.com/riclolsen/json-scada/blob/master/src/camera-onvif/README.md) | SNMP/APIs/DBs. PTZ & RTSP video |
+| **Power & Utility** | CIM/CGMES-EMS | [CIM-EMS](https://github.com/riclolsen/json-scada/blob/master/src/cim-ems/README.md) | CIM/CGMES-EMS studies |
 
-## Real-world usage
-
-- 5+ years of usage in 2 big control centers scanning data from 80+ substations, 90k tags.
-- 5+ years of usage as HMI for local operation of circa 40 substations up to 230kV level.
 
 ## Architecture
 
-![architecture](https://github.com/riclolsen/json-scada/blob/master/docs/JSON-SCADA-Architecture.svg '{json:scada} Architecture')
+
+<details>
+<summary>View Architectue Diagram</summary>
+
+![{json:scada} Architecture](docs/JSON-SCADA-Architecture.svg)
+
+Field drivers ingest telemetry and execute commands via **MongoDB**, which holds real-time tag state, configuration, users/RBAC, and the Sequence of Events (SOE). **Change-stream processors** ([Node.js](https://github.com/riclolsen/json-scada/blob/master/src/cs_data_processor/README.md) or [Go](https://github.com/riclolsen/json-scada/blob/master/src/cs_data_processor-go/README.md)) and [Calculations](https://github.com/riclolsen/json-scada/blob/master/src/calculations/README.md) react asynchronously to tag updates, driving alarms, the **PostgreSQL/TimescaleDB** historian, Grafana/Metabase analytics, and the [Realtime WebSocket / GraphQL server](https://github.com/riclolsen/json-scada/blob/master/src/server_realtime_auth/README.md).
+
+[Database Schema](https://github.com/riclolsen/json-scada/blob/master/docs/schema.md) · [Realtime Data Path Benchmark](https://github.com/riclolsen/json-scada/blob/master/src/benchmark/README.md) · [1-Way Air-Gapped Replication (`mongofw` / `mongowr`)](https://github.com/riclolsen/json-scada/blob/master/src/mongofw/README.md)
+
+
+</details>
+
 
 ## Documentation
 
-- [Generic Install Guide](https://github.com/riclolsen/json-scada/blob/master/docs/install.md)
-- [Windows Installer](https://github.com/riclolsen/json-scada/releases/latest)
-- [RHEL/Rocky/Alma/Oracle Linux 9/10 Installer Script](https://github.com/riclolsen/json-scada/blob/master/docs/install.md#rhel-910-and-compatible-systems-rockyalmaoracle-linux-scripted-installation)
-- [Ubuntu Linux 24.04/26.04 Installer Script](https://github.com/riclolsen/json-scada/blob/master/docs/install.md#ubuntu-24042604-scripted-installation)
-- [Docker Image](https://github.com/riclolsen/json-scada/blob/master/docs/docker_image.md)
-- [Docker Compose Demo](https://github.com/riclolsen/json-scada/blob/master/demo-docker/README.md)
-- [Schema Documentation](https://github.com/riclolsen/json-scada/blob/master/docs/schema.md)
-- [Security Events](https://github.com/riclolsen/json-scada/blob/master/docs/schema.md#secevents-collection)
-- [Developer Guide](https://github.com/riclolsen/json-scada/blob/master/docs/DEVELOPER_GUIDE.md)
-- [Realtime Data Path Benchmark](https://github.com/riclolsen/json-scada/blob/master/src/benchmark/README.md)
-- [Windows Build Instructions](https://github.com/riclolsen/json-scada/blob/master/docs/build_windows.md)
-- [Config File](https://github.com/riclolsen/json-scada/blob/master/conf/README.md)
-- [SVG Synoptic Display Editor](https://github.com/riclolsen/json-scada/blob/master/src/svg-display-editor/README.md)
-- [IEC61850 Client Driver (Go)](https://github.com/riclolsen/json-scada/blob/master/src/iec61850/iec61850_client/README.md)
-- [IEC61850 Server Driver (Go)](https://github.com/riclolsen/json-scada/blob/master/src/iec61850/iec61850_server/README.md)
-- [IEC60870-5-104 Server Driver (Go)](https://github.com/riclolsen/json-scada/blob/master/src/iec60870-5/cmd/iec104server/README.md)
-- [IEC60870-5-104 Client Driver (Go)](https://github.com/riclolsen/json-scada/blob/master/src/iec60870-5/cmd/iec104client/README.md)
-- [IEC60870-5-101 Server Driver (Go)](https://github.com/riclolsen/json-scada/blob/master/src/iec60870-5/cmd/iec101server/README.md)
-- [IEC60870-5-101 Client Driver (Go)](https://github.com/riclolsen/json-scada/blob/master/src/iec60870-5/cmd/iec101client/README.md)
-- [IEC60870-5-103 Client Driver (Go)](https://github.com/riclolsen/json-scada/blob/master/src/iec60870-5/cmd/iec103client/README.md)
-- [ICCP TASE2 Client Driver](https://github.com/riclolsen/json-scada/blob/master/src/iccp/iccp-client/README.md)
-- [ICCP TASE2 Server Driver](https://github.com/riclolsen/json-scada/blob/master/src/iccp/iccp-server/README.md)
-- [DNP3 Client Driver (Go)](https://github.com/riclolsen/json-scada/blob/master/src/dnp3-go/cmd/dnp3client/README.md)
-- [DNP3 Server Driver (Go)](https://github.com/riclolsen/json-scada/blob/master/src/dnp3-go/cmd/dnp3server/README.md)
-- [Telegraf Listener Driver](https://github.com/riclolsen/json-scada/blob/master/src/telegraf-listener/README.md)
-- [Node-RED Integration Driver (bidirectional)](https://github.com/riclolsen/json-scada/blob/master/src/node-red-driver/README.md)
-- [Node-RED Integration Guide](https://github.com/riclolsen/json-scada/blob/master/docs/nodered-integration.md)
-- [N8N Integration Driver (bidirectional)](https://github.com/riclolsen/json-scada/blob/master/src/n8n-client/README.md)
-- [n8n Integration Guide](https://github.com/riclolsen/json-scada/blob/master/docs/n8n-integration.md)
-- [MQTT Sparkplug-B Client Driver](https://github.com/riclolsen/json-scada/blob/master/src/mqtt-sparkplug/README.md)
-- [OPC-UA Client Driver (Go)](https://github.com/riclolsen/json-scada/blob/master/src/OPC-UA-Client-Go/README.md)
-- [OPC-UA Server Driver](https://github.com/riclolsen/json-scada/blob/master/src/OPC-UA-Server/README.md)
-- [OPC-DA Client Driver](https://github.com/riclolsen/json-scada/blob/master/src/OPC-DA-Client/README.md)
-- [OPC-DA Server Driver](https://github.com/riclolsen/json-scada/blob/master/src/OPC-DA-Server/README.md)
-- [PLC4J Client Driver](https://github.com/riclolsen/json-scada/blob/master/src/plc4j-client/README.md)
-- [SunSpec Client Driver (Go; model discovery, automatic tags, TCP/TLS/RTU)](https://github.com/riclolsen/json-scada/blob/master/src/modbus-go/cmd/sunspecclient/README.md)
-- [Modbus Client Driver (Go; TCP/TLS/RTU/RTU-over-TCP/TLS, all byte orders)](https://github.com/riclolsen/json-scada/blob/master/src/modbus-go/cmd/modbusclient/README.md)
-- [Modbus Server Driver (Go; TCP/TLS/RTU/RTU-over-TCP/TLS, all byte orders)](https://github.com/riclolsen/json-scada/blob/master/src/modbus-go/cmd/modbusserver/README.md)
-- [IEC 61131-3 Soft-PLC Driver (Go; ST/LD/FBD/SFC on the nautilus engine)](https://github.com/riclolsen/json-scada/blob/master/src/iec61131-go/README.md)
-- [CIM-EMS Driver (CGMES 2.4.15 models, load flow, state estimation, contingency analysis; Python)](https://github.com/riclolsen/json-scada/blob/master/src/cim-ems/README.md)
-- [MCP Server (AI query, commands, configuration, operation, diagnosis)](https://github.com/riclolsen/json-scada/blob/master/src/mcp-json-scada-db/README.md)
-- [Calculations](https://github.com/riclolsen/json-scada/blob/master/src/calculations/README.md)
-- [Change Stream Data Processor](https://github.com/riclolsen/json-scada/blob/master/src/cs_data_processor/README.md)
-- [Custom Data Processor](https://github.com/riclolsen/json-scada/blob/master/src/cs_custom_processor/README.md)
-- [Custom Developments](https://github.com/riclolsen/json-scada/blob/master/src/custom-developments/README.md)
-- [Realtime Data Server](https://github.com/riclolsen/json-scada/blob/master/src/server_realtime_auth/README.md)
-- [Command line client - jscli](https://github.com/riclolsen/json-scada/blob/master/src/jscli/README.md)
-- [Report Generators](https://github.com/riclolsen/json-scada/blob/master/docs/report_generators.md)
-- [Deep Wiki](https://deepwiki.com/riclolsen/json-scada)
+### Install & Deploy
+- [User Guide](https://json-scada.github.io/json-scada-user-guide/)
+- [Generic Installation Guide](https://github.com/riclolsen/json-scada/blob/master/docs/install.md) · [Configuration (`json-scada.json`)](https://github.com/riclolsen/json-scada/blob/master/conf/README.md)
+- [Docker Image](https://github.com/riclolsen/json-scada/blob/master/docs/docker_image.md) · [Three-Node Redundant Docker Swarm](https://github.com/riclolsen/json-scada/blob/master/docs/docker_image.md#three-node-redundant-docker-swarm) · [Docker Compose Demo](https://github.com/riclolsen/json-scada/blob/master/demo-docker/README.md)
+- [Ubuntu 24.04/26.04 Installer](https://github.com/riclolsen/json-scada/blob/master/docs/install.md#ubuntu-24042604-scripted-installation) · [RHEL/Rocky/Alma 9/10 Installer](https://github.com/riclolsen/json-scada/blob/master/docs/install.md#rhel-910-and-compatible-systems-rockyalmaoracle-linux-scripted-installation) · [Windows Installer](https://github.com/riclolsen/json-scada/releases/latest) · [Windows Build](https://github.com/riclolsen/json-scada/blob/master/docs/build_windows.md)
 
-## Protocols Roadmap
+### Core Services, Security & Visualization
+- [Schema Documentation](https://github.com/riclolsen/json-scada/blob/master/docs/schema.md) · [Security Events (`secEvents`)](https://github.com/riclolsen/json-scada/blob/master/docs/schema.md#secevents-collection) · [Shadow Alarm Comparison](https://github.com/riclolsen/json-scada/blob/master/src/alarm-management-go/README.md)
+- [SVG Synoptic Display Editor](https://github.com/riclolsen/json-scada/blob/master/src/svg-display-editor/README.md) · [Report Generators](https://github.com/riclolsen/json-scada/blob/master/docs/report_generators.md) · [Realtime Server & Auth](https://github.com/riclolsen/json-scada/blob/master/src/server_realtime_auth/README.md)
+- [Change Stream Data Processor (Node.js)](https://github.com/riclolsen/json-scada/blob/master/src/cs_data_processor/README.md) · [(Go)](https://github.com/riclolsen/json-scada/blob/master/src/cs_data_processor-go/README.md) · [1-Way Replication (`mongofw` / `mongowr`)](https://github.com/riclolsen/json-scada/blob/master/src/mongowr/README.md)
 
-- [x] IEC 60870-5-104 Server TCP/TLS
-- [x] IEC 60870-5-104 Client TCP/TLS
-- [x] IEC 60870-5-101 Server Serial/TCP
-- [x] IEC 60870-5-101 Client Serial/TCP
-- [x] IEC 60870-5-103 Client Serial/TCP
-- [x] IEC 61850 MMS Client TCP/TLS
-- [x] IEC 61850 MMS Server TCP/TLS
+### Integrate & Extend
+- [Developer Guide](https://github.com/riclolsen/json-scada/blob/master/docs/DEVELOPER_GUIDE.md) · [Custom Data Processor](https://github.com/riclolsen/json-scada/blob/master/src/cs_custom_processor/README.md) · [Custom Developments (AI-assisted)](https://github.com/riclolsen/json-scada/blob/master/src/custom-developments/README.md)
+- [MCP Server (AI Tools)](https://github.com/riclolsen/json-scada/blob/master/src/mcp-json-scada-db/README.md) · [Command-Line Client (`jscli`)](https://github.com/riclolsen/json-scada/blob/master/src/jscli/README.md) · [DeepWiki](https://deepwiki.com/riclolsen/json-scada)
+- [Node-RED Guide](https://github.com/riclolsen/json-scada/blob/master/docs/nodered-integration.md) & [Driver](https://github.com/riclolsen/json-scada/blob/master/src/node-red-driver/README.md) · [n8n Guide](https://github.com/riclolsen/json-scada/blob/master/docs/n8n-integration.md) & [Driver](https://github.com/riclolsen/json-scada/blob/master/src/n8n-client/README.md)
+
+## Online Demo
+
+<details>
+<summary>Public substation simulation &amp; live telemetry feeds</summary>
+
+- **Web HMI:** [http://150.230.171.172](http://150.230.171.172)
+- **IEC 60870-5-104 Server:** `150.230.171.172:2404` (Common Address = `1`)
+- **MQTT (`mqtt://test.mosquitto.org:1883`):** ~8,600 topics under `JsonScadaDemoVPS/#` and `ACME_Utility/#`
+- **Sparkplug B (`mqtt://test.mosquitto.org:1883`):** ~4,300 metrics under `spBv1.0/Sparkplug B Devices/+/JSON-SCADA Server/#` (compressed via Eclipse Tahu)
+
+</details>
+
+## Roadmap
+
+- [ ] OPC-UA Alarms & Conditions
+- [ ] ISA 18-2 Alarms Management
+- [ ] Open ADR 3
 - [ ] IEC 61850 GOOSE/SV Client
-- [x] DNP3 Client TCP/UDP/TLS/Serial
-- [x] DNP3 Server TCP/UDP/TLS/Serial
-- [x] Various protocols (Modbus, S7, etc.) via PLC4X-Java
-- [x] Modbus Client (native) TCP/TLS/RTU/RTU-over-TCP, all byte orders
-- [x] Modbus Server (native) TCP/TLS/RTU/RTU-over-TCP, all byte orders
-- [x] SunSpec Client (native) TCP/TLS/RTU/RTU-over-TCP, model discovery and automatic tags
-- [x] ICCP Client TCP/TLS
-- [x] ICCP Server TCP/TLS
-- [x] Telegraf Client (many data sources available such as MQTT, MODBUS, SNMP, ...)
-- [x] MQTT/Sparkplug-B Pub/Sub TCP/TLS
-- [x] OPC UA PubSub over MQTT with JSON payloads client
-- [x] OPC UA Client TCP/Secure
-- [x] OPC UA Server TCP/Secure
-- [x] OPC UA Historical Data Server
-- [x] OPC DA Client (Windows)
-- [x] OPC DA Server (Windows)
-- [x] ONVIF Camera control and streaming
-- [x] IEC 61131-3 soft-PLC (ST, LD, FBD, SFC)
-
-## Features Roadmap
-
-- [x] Web-based Viewers
-- [x] Web-based Configuration Manager
-- [x] Excel-based Configuration
-- [x] JWT Authentication
-- [x] User auth/Role-based Access Control (RBAC)
-- [x] LDAP/AD Authorization
-- [x] Inkscape-based SVG Synoptic Display Editor
-- [x] Web-based SVG Synoptic Display Editor
-- [x] Skill file for AI-assisted SVG creation with SCADA markup
-- [x] MCP Server to help with AI query, development and testing
-- [x] Template nodejs app with Typescript submodule to access JSON-SCADA data structures, manage connections and redundancy
-- [x] Compiled Cyclic Calculations Engine
-- [x] Customizable Change-Stream Processor (for user implemented scripts)
-- [x] Basic Alarms Processor
-- [x] PostgreSQL/TimescaleDB Historian
-- [x] Grafana Integration
-- [x] Metabase Integration (via PostgreSQL/MongoDB connectors)
-- [x] Apollo GraphQL Client
-- [x] One-way realtime replication (over eth diode/tap device) w/ point db sync and historical backfill
-- [x] Windows Installer
-- [x] Docker Image
-- [x] Docker Compose Demo (docker-compose.yaml scripts)
-- [x] Install Script for Red Hat/Rocky/Alma 9/10 Linux x86-64 and arm64
-- [x] Install Script for Ubuntu 24.04/26.04 Linux x86-64 and arm64
-- [x] Online Demo
-- [x] Supervisor (Linux process manager) examples
-- [x] Telegraf Integration
-- [x] PowerBI Integration (via PostgreSQL connector)
-- [x] Node-RED Integration (bidirectional driver + node-red-contrib-jsonscada)
-- [x] n8n Integration (bidirectional driver + n8n-nodes-jsonscada)
-- [x] CIM/CGMES EMS
-- [x] Example templates/API for fast AI-assisted custom app developments
 - [ ] InfluxDB Integration
-- [ ] Kafka/Redpanda/Benthos Integration
-- [ ] target/GoAlert, keephq/Keep, robusta-dev/Robusta Integration
+- [ ] Kafka / Redpanda / Benthos Integration
+- [ ] Alert routing integrations (`GoAlert`, `Keep`, `Robusta`)
 
-## Enterprise Services (available on request)
+## Contributing, License & Enterprise Services
 
-- [x] Customizations 
-- [x] Linux Image / VM / Docker / Podman
-- [x] Managed Cloud Service
-- [x] Supported LTS versions
-- [x] Commercial Redistribution License (Dual Licensing, GPL Waiver)
-- [X] Professional support, training
-
-## Online Demo (substations simulation)
-
-- http://150.230.171.172
-
-This demo provides a public IEC 60870-5-104 server port on IP address 150.230.171.172:2404 (common address = 1) for testing.
-
-The demo data is published as regular MQTT topics to the public broker mqtt://test.mosquitto.org:1883 (about 8600 topics in JsonScadaDemoVPS/# and ACME_Utility/#).
-
-Data is also published as Sparkplug-B to mqtt://test.mosquitto.org:1883 (about 4300 device metrics in spBv1.0/Sparkplug B Devices/+/JSON-SCADA Server/#). Data/birth messages are compressed by Eclipse Tahu Javascript libs.
-
-## Developer Contact
-
-- https://www.linkedin.com/in/ricardo-olsen/
+- **License:** [GNU General Public License v3.0](LICENSE)
+- **Contributing:** Pull requests are welcome - please read and agree to the CLA in [CONTRIBUTING.md](CONTRIBUTING.md).
+- **Enterprise Services:** Customizations, prebuilt Linux/VM/Docker/Podman images, managed cloud hosting, supported LTS releases, commercial redistribution (dual licensing / GPL waiver), and professional training/support are available on request - contact [Ricardo Olsen](https://www.linkedin.com/in/ricardo-olsen/).
