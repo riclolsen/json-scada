@@ -251,6 +251,9 @@ Replicated intentionally from the C# drivers:
 - CP24-tagged values always write `timeTagAtSourceOk=false` (the C# driver tests
   an unused CP56 placeholder). CP56-tagged values set it from the time validity.
 - Step-position `transient` is merged into invalid quality on decode.
+- `asduAtSource` holds the bare type name (`M_DP_TB_1`). Double points are stored
+  raw (0 to 3); the data processors recognize them by the `M_DP_` prefix and
+  convert 2 (ON) to 1 and 1 (OFF) to 0, and flag 0 and 3 invalid and transient.
 - Client commands read from `commandsQueue` are sent without kconv conversion.
 - Command-expiry windows: 10 s on the client side, 20 s for time-tagged commands
   on the server side (on the server, a command time more than 20 s in the

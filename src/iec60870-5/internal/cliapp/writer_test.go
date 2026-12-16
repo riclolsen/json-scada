@@ -49,6 +49,25 @@ func testValue(v float64) conv.IecValue {
 	}
 }
 
+// The data processors convert double points and bitstrings by the prefix of
+// asduAtSource, so it must be the bare type name.
+func TestSourceDataUpdateAsduName(t *testing.T) {
+	for typ, want := range map[asdu.TypeID]string{
+		asdu.M_DP_NA_1: "M_DP_NA_1",
+		asdu.M_DP_TA_1: "M_DP_TA_1",
+		asdu.M_DP_TB_1: "M_DP_TB_1",
+		asdu.M_BO_NA_1: "M_BO_NA_1",
+		asdu.M_ME_NC_1: "M_ME_NC_1",
+	} {
+		iv := testValue(2)
+		iv.Asdu = typ
+		set := (&Engine{}).sourceDataUpdateDoc(iv)["$set"].(bson.M)
+		if got := set["sourceDataUpdate"].(bson.M)["asduAtSource"]; got != want {
+			t.Errorf("asduAtSource = %v, want %v", got, want)
+		}
+	}
+}
+
 // waitValue polls the tag until valueAtSource equals v, returning when it
 // landed (or failing after timeout).
 func waitValue(t *testing.T, col *mongo.Collection, v float64, timeout time.Duration) time.Time {

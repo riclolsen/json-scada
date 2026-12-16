@@ -19,6 +19,7 @@
 package conv
 
 import (
+	"strings"
 	"time"
 
 	"github.com/riclolsen/go-iecp5/asdu"
@@ -81,7 +82,7 @@ func QualityFromQdp(d asdu.QualityDescriptorProtection) Quality {
 type IecValue struct {
 	Address int
 	Asdu    asdu.TypeID
-	// AsduStr, when non-empty, overrides Asdu.String() for the
+	// AsduStr, when non-empty, overrides AsduName(Asdu) for the
 	// asduAtSource field (used by the IEC 103 client whose type
 	// identifications are not asdu.TypeID values).
 	AsduStr            string
@@ -160,6 +161,14 @@ type InfoObject struct {
 	Qualifier int         // QOI/QCC/QRP/QPA/qualifier for system+parameter commands
 	Info      interface{} // one of the asdu.*Info structs (nil for system commands)
 	Time      time.Time   // time used by time-tagged variants
+}
+
+// AsduName returns the bare type identification name ("M_DP_TB_1") stored in
+// asduAtSource, like the C# drivers. The library's String() wraps it as
+// "TID<M_DP_TB_1>", which the data processors do not recognize: they convert
+// double points and bitstrings by the "M_DP_" and "M_BO_" prefixes.
+func AsduName(t asdu.TypeID) string {
+	return strings.TrimSuffix(strings.TrimPrefix(t.String(), "TID<"), ">")
 }
 
 // MapAsduToBaseType normalizes time-tagged and short TypeIDs to their

@@ -252,6 +252,40 @@ func TestDoublePointTransientIsInvalidated(t *testing.T) {
 	}
 }
 
+// Double points arrive with the raw IEC 60870-5 state: 01 is OFF, 10 is ON,
+// 00 and 11 are invalid and transient.
+func TestDoublePointConversion(t *testing.T) {
+	for _, asdu := range []string{"M_DP_NA_1", "M_DP_TA_1", "M_DP_TB_1"} {
+		for _, c := range []struct {
+			raw, want float64
+			bad       bool
+		}{{0, 1, true}, {1, 0, false}, {2, 1, false}, {3, 0, true}} {
+			p := newTestProcessor(t)
+			fd := baseDigital()
+			for i := range fd {
+				if fd[i].Key == "value" {
+					fd[i].Value = 1 - c.want // force a change
+				}
+			}
+			p.handleChange(mkChange("update", fd, bson.D{
+				{Key: "valueAtSource", Value: c.raw},
+				{Key: "asduAtSource", Value: asdu},
+				{Key: "timeTag", Value: time.Now()},
+			}))
+			ups := drainRt(p)
+			if len(ups) == 0 {
+				t.Fatalf("%s raw %v: expected an update", asdu, c.raw)
+			}
+			set := ups[len(ups)-1].set
+			for key, want := range map[string]any{"value": c.want, "invalid": c.bad, "transient": c.bad} {
+				if v, _ := setField(set, key); v != want {
+					t.Errorf("%s raw %v: %s = %v, want %v", asdu, c.raw, key, v, want)
+				}
+			}
+		}
+	}
+}
+
 func baseAnalog() bson.D {
 	return bson.D{
 		{Key: "_id", Value: 202.0},
