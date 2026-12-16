@@ -443,7 +443,8 @@ func (p *Processor) handleChange(ev changeEvent) {
 				value = 0
 			}
 		}
-		if (!fdValueOk || value != fdValue) && !alarmDisabled {
+		// the OFF state of a protection-like event is not an alarm
+		if (!fdValueOk || value != fdValue) && !alarmDisabled && !(isEventTruthy && value == 0) {
 			alarmed = true
 		}
 		unitSuffix := ""
@@ -585,11 +586,14 @@ func (p *Processor) handleChange(ev changeEvent) {
 		}
 	}
 
+	// protection-like event in state OFF
+	isEventOff := docType == "digital" && isEventTruthy && value == 0
+
 	// if changed to alarmed state, or digital change or SOE, register the
 	// time of the new alarm
 	var alarmTime time.Time
 	hasAlarmTime := false
-	if !alarmDisabled && alarmed {
+	if !alarmDisabled && alarmed && !isEventOff {
 		if !fd.truthy("alarmed") ||
 			(docType == "digital" && (!fdValueOk || value != fdValue)) ||
 			(docType == "digital" && isSOE) ||
@@ -772,8 +776,32 @@ func (p *Processor) handleChange(ev changeEvent) {
 			set = append(set, bson.E{Key: "timeTagAlarm", Value: alarmTime})
 		}
 
-		// do not update protection-like events for state OFF
-		if !(isEventTruthy && docType == "digital" && value == 0 && !isHistorical) {
+		// do not update protection-like events for state OFF (keeps the last
+		// trip visible), except when it brings the point back from invalid
+		// (e.g. after a link loss)
+		fdInvalid, _ := fd.boolStrict("invalid")
+		if !isEventOff || (fdInvalid && !invalid) {
+			if isEventOff && fd.truthy("alarmed") && fdValueOk && fdValue != 0 {
+				// unacknowledged trip: the point becomes valid, but stays ON
+				// with the source time of the trip
+				tripText := fd.str("stateTextTrue")
+				if unit != "" {
+					tripText += " " + unit
+				}
+				kept := make(bson.D, 0, len(set))
+				for _, e := range set {
+					switch e.Key {
+					case "value":
+						e.Value = fdValue
+					case "valueString":
+						e.Value = tripText
+					case "timeTagAtSource", "timeTagAtSourceOk":
+						continue
+					}
+					kept = append(kept, e)
+				}
+				set = kept
+			}
 			p.emitRt(&rtUpdate{
 				id:         fd.idValue(),
 				set:        set,
