@@ -625,6 +625,9 @@ func (p *Processor) handleChange(ev changeEvent) {
 		sdu.truthy("rangeCheck") ||
 		(valueChanged && !(!isSOE && docType == "digital" && isEventStrictTrue)) ||
 		(docType == "string" && valueString != fd.str("valueString")) ||
+		// qualifiers of a digital (e.g. [TR]) show only in valueString; the OFF
+		// state of isEvent points is never written, so it would always differ
+		(docType == "digital" && !isEventTruthy && valueString != fd.str("valueString")) ||
 		(docType == "json" && valueJSON != fd.str("valueJson")) ||
 		sourceTimeTagAtSourceChanged(fd, sdu) ||
 		fd.isNull("timeTag") ||
