@@ -457,7 +457,7 @@ func (e *Engine) sourceDataUpdateDoc(iv conv.IecValue) bson.M {
 	}
 	asduStr := iv.AsduStr
 	if asduStr == "" {
-		asduStr = iv.Asdu.String()
+		asduStr = conv.AsduName(iv.Asdu)
 	}
 	return bson.M{
 		"$set": bson.M{
