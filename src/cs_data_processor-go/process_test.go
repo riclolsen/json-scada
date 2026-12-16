@@ -358,6 +358,83 @@ func TestEventPointIgnoresInterrogation(t *testing.T) {
 	}
 }
 
+// The OFF state of an isEvent point is written only when it brings the point
+// back from invalid, and never raises an alarm.
+func TestEventPointOffRestoresValidity(t *testing.T) {
+	for _, c := range []struct {
+		name       string
+		stored     float64
+		invalid    bool // stored
+		alarmed    bool // stored
+		newInvalid bool
+		sourceTime bool
+		written    bool
+	}{
+		{"OFF back from invalid", 0, true, false, false, false, true},
+		{"OFF back from invalid with source time", 0, true, false, false, true, true},
+		{"ON back from invalid as OFF", 1, true, false, false, false, true},
+		{"unacknowledged ON back from invalid as OFF", 1, true, true, false, false, true},
+		{"unacknowledged ON back from invalid as OFF with source time", 1, true, true, false, true, true},
+		{"still invalid", 0, true, false, true, false, false},
+		{"valid ON kept", 1, false, true, false, false, false},
+		{"valid ON kept with source time", 1, false, true, false, true, false},
+	} {
+		p := newTestProcessor(t)
+		fd := setDoc(baseDigital(), map[string]any{"isEvent": true, "value": c.stored,
+			"invalid": c.invalid, "alarmed": c.alarmed, "valueString": "stored"})
+		sdu := bson.D{
+			{Key: "valueAtSource", Value: 0.0},
+			{Key: "invalidAtSource", Value: c.newInvalid},
+			{Key: "asduAtSource", Value: "M_SP_NA_1"},
+			{Key: "causeOfTransmissionAtSource", Value: "20"},
+			{Key: "timeTag", Value: time.Now()},
+		}
+		if c.sourceTime {
+			sdu = append(sdu, bson.E{Key: "timeTagAtSource", Value: time.Now()})
+		}
+		p.handleChange(mkChange("update", fd, sdu))
+
+		var set bson.D
+		for _, u := range drainRt(p) {
+			if _, ok := setField(u.set, "invalid"); ok { // the point, not a counter
+				set = u.set
+			}
+			if v, _ := setField(u.set, "valueString"); v == "Beep Active" {
+				t.Errorf("%s: beep", c.name)
+			}
+		}
+		if (set != nil) != c.written {
+			t.Errorf("%s: written = %v, want %v", c.name, set != nil, c.written)
+		}
+		if set != nil {
+			// an unacknowledged trip stays visible, with its source time
+			wantValue, wantText := 0.0, "OPEN"
+			if c.alarmed {
+				wantValue, wantText = c.stored, "CLOSED"
+			}
+			if _, ok := setField(set, "timeTagAtSource"); ok == c.alarmed {
+				t.Errorf("%s: timeTagAtSource written = %v", c.name, ok)
+			}
+			for key, want := range map[string]any{"value": wantValue, "valueString": wantText, "invalid": false, "alarmed": c.alarmed} {
+				if v, _ := setField(set, key); v != want {
+					t.Errorf("%s: %s = %v, want %v", c.name, key, v, want)
+				}
+			}
+			if _, ok := setField(set, "timeTagAlarm"); ok {
+				t.Errorf("%s: timeTagAlarm set", c.name)
+			}
+		}
+		if n := len(drainSoe(p)); n != 0 {
+			t.Errorf("%s: %d SOE entries", c.name, n)
+		}
+		for _, op := range drainAlarms(p) {
+			if op.doc != nil || op.deactivate {
+				t.Errorf("%s: alarm list changed: %+v", c.name, op)
+			}
+		}
+	}
+}
+
 func baseAnalog() bson.D {
 	return bson.D{
 		{Key: "_id", Value: 202.0},
