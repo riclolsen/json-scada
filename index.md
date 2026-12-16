@@ -11,7 +11,7 @@ Connect substation and plant equipment, monitor live SVG diagrams, investigate a
 
 [![License: GPL v3](https://img.shields.io/badge/license-GPLv3-blue)](LICENSE)
 [![Platforms](https://img.shields.io/badge/platforms-Linux%20x86--64%20%7C%20ARM64%20%7C%20Windows-informational)](docs/install.md)
-[![Latest Release](https://img.shields.io/github/v/release/riclolsen/json-scada)](https://github.com/riclolsen/json-scada/releases/latest)
+[![Latest Release](https://img.shields.io/github/v/release/riclolsen/json-scada?include_prereleases)](https://github.com/riclolsen/json-scada/releases)
 [![Ask DeepWiki](https://deepwiki.com/badge.svg)](https://deepwiki.com/riclolsen/json-scada)
 
 [Quick Start](#quick-start) · [Screenshots](#screenshots) · [Protocols](#protocols) · [Architecture](#architecture) · [Documentation](#documentation) · [Online Demo](#online-demo) · [Enterprise Services](#contributing-license--enterprise-services)
