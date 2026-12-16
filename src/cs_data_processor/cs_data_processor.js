@@ -998,9 +998,11 @@ const pipeline = [
                   // process inversions (kconv1=-1)
                   if (fullDocument.kconv1 === -1)
                     value = value === 0 ? 1 : 0
+                  // the OFF state of a protection-like event is not an alarm
                   if (
                     value != fullDocument.value &&
-                    !fullDocument.alarmDisabled
+                    !fullDocument.alarmDisabled &&
+                    !(fullDocument.isEvent && value === 0)
                   )
                     alarmed = true
                   if (value)
@@ -1148,9 +1150,15 @@ const pipeline = [
                     }
                 }
 
+                // protection-like event in state OFF
+                const isEventOff =
+                  fullDocument.type === 'digital' &&
+                  !!fullDocument.isEvent &&
+                  value === 0
+
                 let alarmTime = null
                 // if changed to alarmed state, or digital change or soe, register new alarm tag
-                if (!fullDocument.alarmDisabled && alarmed) {
+                if (!fullDocument.alarmDisabled && alarmed && !isEventOff) {
                   if (
                     !fullDocument.alarmed ||
                     (fullDocument.type === 'digital' &&
@@ -1350,19 +1358,32 @@ const pipeline = [
                       sourceDataUpdate.timeTagAtSourceOk
                   }
 
-                  // do not update protection-like events for state OFF, do not update when not for historical backfill
+                  // do not update protection-like events for state OFF (keeps the last trip visible),
+                  // except when it brings the point back from invalid (e.g. after a link loss)
                   if (
-                    !(
-                      fullDocument.isEvent &&
-                      fullDocument.type === 'digital' &&
-                      value === 0 &&
-                      !sourceDataUpdate?.isHistorical
-                    )
+                    !isEventOff ||
+                    (fullDocument.invalid === true && !invalid)
                   ) {
-                    queueRtUpdate(update, sduTimeMs)
+                    let rtUpdate = update
+                    if (isEventOff && fullDocument.alarmed && fullDocument.value) {
+                      // unacknowledged trip: the point becomes valid, but stays ON
+                      // with the source time of the trip
+                      rtUpdate = {
+                        ...update,
+                        value: new Double(fullDocument.value),
+                        valueString:
+                          fullDocument.stateTextTrue +
+                          (fullDocument.unit != ''
+                            ? ' ' + fullDocument.unit
+                            : ''),
+                      }
+                      delete rtUpdate.timeTagAtSource
+                      delete rtUpdate.timeTagAtSourceOk
+                    }
+                    queueRtUpdate(rtUpdate, sduTimeMs)
                     // the next queued value of the point may read its
                     // document before this update is written
-                    if (queued) overlay.record(update._id, dt, update)
+                    if (queued) overlay.record(rtUpdate._id, dt, rtUpdate)
 
                     Log.log(
                       'UPD ' +
