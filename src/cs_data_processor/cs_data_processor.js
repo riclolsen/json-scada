@@ -1181,6 +1181,9 @@ const pipeline = [
                     sourceDataUpdate?.rangeCheck ||
                     value !== fullDocument.value && !(!isSOE && fullDocument.type === 'digital' && fullDocument.isEvent === true) ||
                     (fullDocument.type === 'string' && valueString !== fullDocument.valueString) ||
+                    // qualifiers of a digital (e.g. [TR]) show only in valueString; the OFF
+                    // state of isEvent points is never written, so it would always differ
+                    (fullDocument.type === 'digital' && !fullDocument.isEvent && valueString !== fullDocument.valueString) ||
                     (fullDocument.type === 'json' && valueJson !== fullDocument.valueJson) ||
                     sourceDataUpdate?.timeTagAtSource &&
                       (fullDocument?.timeTagAtSource?.getTime() !== sourceDataUpdate.timeTagAtSource.getTime()) ||
