@@ -87,6 +87,61 @@ All major utility, industrial, and IIoT protocols run as modular, redundancy-awa
 | **IIoT, Video** | Telegraf / ONVIF | [Telegraf](https://github.com/riclolsen/json-scada/blob/master/src/telegraf-listener/README.md) · [ONVIF Camera](https://github.com/riclolsen/json-scada/blob/master/src/camera-onvif/README.md) | SNMP/APIs/DBs. PTZ & RTSP video |
 | **Power & Utility** | CIM/CGMES-EMS | [CIM-EMS](https://github.com/riclolsen/json-scada/blob/master/src/cim-ems/README.md) | CIM/CGMES-EMS studies |
 
+## Modules
+
+<details>
+<summary><strong>MCP</strong> — Connect AI assistants to SCADA data</summary>
+
+The Model Context Protocol (MCP) server connects AI assistants to {json:scada} over standard input/output or Streamable HTTP. An assistant can follow a question from a display down to the field connection that supplies its data.
+
+- **Explore a display.** Read an SVG diagram, identify the tags bound to its elements and compare live readings with historical values.
+- **Diagnose a stale reading.** Check point quality, driver status and connection health, then search process logs for errors around the last update.
+- **Act on findings.** The server can send commands to control points. Optional administration tools use configured AdminUI credentials to manage tags and connections, restart services and deploy PLC projects.
+
+[MCP server setup and tools](src/mcp-json-scada-db/README.md)
+
+</details>
+
+<details>
+<summary><strong>CIM-EMS</strong> — Analyze power networks</summary>
+
+CIM-EMS combines a CIM/CGMES network model with SCADA measurements and switch states. Engineers can import a model revision, review how equipment maps to tags and run studies on a schedule or on demand. The driver publishes results as tags for use in displays and trends.
+
+- **Load flow** calculates bus voltages and power flows through the network.
+- **State estimation** combines measurements to estimate network conditions and flags readings that disagree with the estimate.
+- **N-1 contingency analysis** simulates individual equipment outages to identify cases that could cause operating limit violations.
+
+The [Svedala demo](src/cim-ems/README.md#svedala-demo) pairs a simulated field network with an overview and single-line diagrams for 58 substations.
+
+[CIM-EMS configuration and examples](src/cim-ems/README.md)
+
+</details>
+
+<details>
+<summary><strong>Soft PLC</strong> — Run IEC 61131-3 control logic</summary>
+
+The built-in IEC 61131-3 runtime executes control programs in cyclic tasks. Each PLC connection runs a project that can combine Structured Text (ST), Ladder Diagram (LD), Function Block Diagram (FBD) and Sequential Function Chart (SFC).
+
+- **Connect logic to the plant.** Read SCADA tags as inputs, publish program variables with units and alarms, accept operator setpoints and issue commands through field drivers.
+- **Manage revisions.** Use **PLC Programs** in AdminUI to check and save a project, deploy a version or roll back to a previous one.
+- **Try a control loop.** In the [level control demo](src/iec61131-go/examples/level_control/README.md), a PID controller adjusts an inlet valve as pump demand changes. The display shows tank level, alarms and trends.
+
+[Soft PLC programming and deployment](src/iec61131-go/README.md)
+
+</details>
+
+<details>
+<summary><strong>Security Events</strong> — Investigate protocol and access problems</summary>
+
+Protocol drivers record unexpected peers, malformed messages, TLS handshake failures and unauthorized commands. Users with the `viewSecEvents` permission can investigate these records in **Security Events** in AdminUI.
+
+- **Narrow the search.** Filter by minimum severity and category. Enable automatic refresh to watch for new events while troubleshooting a connection.
+- **Trace the source.** Use the timestamp, node, driver and connection to locate the affected service. Where available, peer addresses and session IDs help distinguish clients on the same connection.
+- **Interpret repeated events.** Drivers may combine identical events within one second. Check the count when assessing frequency. The `secEventsRetentionDays` setting controls how long records remain available.
+
+[Event fields and retention](docs/schema.md#secevents-collection)
+
+</details>
 
 ## Architecture
 
