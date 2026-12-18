@@ -169,7 +169,7 @@ Field drivers ingest telemetry and execute commands via **MongoDB**, which holds
 - [Ubuntu 24.04/26.04 Installer](docs/install.md#ubuntu-24042604-scripted-installation) · [RHEL/Rocky/Alma 9/10 Installer](docs/install.md#rhel-910-and-compatible-systems-rockyalmaoracle-linux-scripted-installation) · [Windows Installer](https://github.com/riclolsen/json-scada/releases/latest) · [Windows Build](docs/build_windows.md)
 
 ### Core Services, Security & Visualization
-- [Schema Documentation](docs/schema.md) · [Security Events (`secEvents`)](docs/schema.md#secevents-collection) · [Shadow Alarm Comparison](src/alarm-management-go/README.md)
+- [Schema Documentation](docs/schema.md) · [Security Events (`secEvents`)](docs/schema.md#secevents-collection)
 - [SVG Synoptic Display Editor](src/svg-display-editor/README.md) · [Report Generators](docs/report_generators.md) · [Realtime Server & Auth](src/server_realtime_auth/README.md)
 - [Change Stream Data Processor (Node.js)](src/cs_data_processor/README.md) · [(Go)](src/cs_data_processor-go/README.md) · [1-Way Replication (`mongofw` / `mongowr`)](src/mongowr/README.md)
 
