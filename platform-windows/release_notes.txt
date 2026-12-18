@@ -138,6 +138,20 @@ Inkscape+SAGE:
 
 -------------------------------------------------------------------
 
+Notes for version 0.77:
+
+* Fixed alarm loss in both data processors: alarm list writes are no longer dropped when the queue is full. A full alarm queue now pauses the change stream and source queue readers, failed alarm batches are retried with backoff, and new alarms are written as upserts so a retry cannot duplicate them or overwrite an acknowledgement. Added the queue_alarms gauge.
+* Fixed the double point conversion of the IEC 60870-5-101/104 clients: OFF (01) and ON (10) were both converted to true and the 00/11 states were not flagged. Bitstring text is restored as well.
+* Digital points now write qualifier changes (such as a double point reported as 00 or 11 with the same resulting value) to realtimeData, so the intermediate state reaches the HMI.
+* Event points (isEvent) invalidated by a link loss now become valid again when the link returns. An unacknowledged trip stays ON with its source time, and the OFF state of an event no longer sets alarmed or the alarm time.
+* The Display Viewer loads and refreshes faster: direct-linked SVGs are fetched with the viewer bundle, recent point queries are reused on revisits and Point Info loads on demand. The default live-read interval is now 1.5 seconds.
+* The Events Viewer and Alarms Viewer query faster, using indexed time sorting, and the Events Viewer realtime event limit was increased. The aggregated alarm view shows the extra occurrences of each alarm.
+* OPC UA client updated to gopcua v0.9.5 (security release) and OPC UA server updated to node-opcua v2.196.0.
+* The Docker image is smaller: immutable runtime files are compressed during the build and extracted at first start, development dependencies and duplicate driver binaries are pruned, and the Metabase JAR is verified.
+* Translations fixed.
+
+-------------------------------------------------------------------
+
 Notes for version 0.76:
 
 * LDAP and Active Directory sign-in can now be configured in the AdminUI (Admin > System > LDAP / AD), with group to role mapping and a connection test that saves nothing. Saved settings override the environment variables and configuration file, and apply at the next directory sign-in without a restart. A bind password entered there is stored in MongoDB in recoverable form: restrict access to the database and its backups.

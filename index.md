@@ -12,7 +12,7 @@ Connect substation and plant equipment, monitor live SVG diagrams, investigate a
 [![License: GPL v3](https://img.shields.io/badge/license-GPLv3-blue)](LICENSE)
 [![Platforms](https://img.shields.io/badge/platforms-Linux%20x86--64%20%7C%20ARM64%20%7C%20Windows-informational)](docs/install.md)
 [![Latest Release](https://img.shields.io/github/v/release/riclolsen/json-scada?include_prereleases)](https://github.com/riclolsen/json-scada/releases/latest)
-[![Ask DeepWiki](https://deepwiki.com/badge.svg)](https://deepwiki.com/riclolsen/json-scada)
+[![Ask DeepWiki](https://img.shields.io/badge/Ask-DeepWiki-0A66C2)](https://deepwiki.com/riclolsen/json-scada)
 
 [Quick Start](#quick-start) · [Screenshots](#screenshots) · [Protocols](#protocols) · [Architecture](#architecture) · [Documentation](#documentation) · [Online Demo](#online-demo) · [Enterprise Services](#contributing-license--enterprise-services)
 
@@ -141,6 +141,32 @@ Protocol drivers record unexpected peers, malformed messages, TLS handshake fail
 - **Interpret repeated events.** Drivers may combine identical events within one second. Check the count when assessing frequency. The `secEventsRetentionDays` setting controls how long records remain available.
 
 [Event fields and retention](docs/schema.md#secevents-collection)
+
+</details>
+
+<details>
+<summary><strong>Historian</strong> — Keep and analyze time series</summary>
+
+The historian stores tag values and their changes over time in PostgreSQL/TimescaleDB, alongside the real-time MongoDB database. Data processors queue SQL files that a loader service writes to the database, so field data collection is not blocked while the historian is unavailable.
+
+- **Store history.** Values are written to the `hist` table according to each point's historian settings (period and dead band). The latest value of each tag is kept in `realtime_data`.
+- **Keep ingestion running.** While PostgreSQL is unreachable, files accumulate in the `sql/` queue folder and load in order when the database returns.
+- **Analyze.** Use trends in the web interface, Grafana and Metabase dashboards, and SQL queries over the stored series.
+
+[Historian loader (process_pg_sql)](src/process_pg_sql/README.md) · [Database scripts](sql/AGENTS.md)
+
+</details>
+
+<details>
+<summary><strong>1-way replication</strong> — Copy data across air-gapped networks</summary>
+
+The `mongofw` forwarder and the `mongowr` writer copy real-time data from a source system to a destination system over UDP, with no return path. This suits data diodes, tap devices and firewalls that only permit one direction.
+
+- **Forward changes.** `mongofw` captures point changes and security events from MongoDB change streams, then compresses and broadcasts them.
+- **Keep both sides consistent.** An hourly point-list sync creates, renames and deletes points on the destination. Missed security events are replayed within a configurable interval.
+- **Detect loss.** `mongowr` tracks message sequence numbers and logs gaps as lost messages.
+
+[Forwarder (mongofw)](src/mongofw/README.md) · [Writer (mongowr)](src/mongowr/README.md)
 
 </details>
 
