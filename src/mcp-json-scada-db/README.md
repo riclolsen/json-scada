@@ -59,6 +59,7 @@ The server expects a MongoDB connection string. You can configure this via envir
 - `JS_MCPJSDB_ALLOWED_HOSTS`: Comma-separated hostnames (no ports, IPv6 in brackets, e.g. `localhost,127.0.0.1,[::1]`) accepted in the HTTP `Host` and `Origin` headers, on any bind address. Set it when binding `0.0.0.0` behind a port published only on the loopback (as in a container). Unset by default.
 
 - `JS_MCPJSDB_ADMIN_USERNAME` / `JS_MCPJSDB_ADMIN_PASSWORD`: Credentials of an AdminUI user with an `isAdmin` role. When both are set, the configuration and process management tools are registered (see below). Unset by default.
+- `JS_MCPJSDB_POSTGRES_URL`: PostgreSQL connection URI for the view tools. Defaults to the standard local JSON-SCADA database (`127.0.0.1:5432`, database and login `json_scada`, standard installation password). Set it in the MCP process environment to use a different host, database or credentials in either transport.
 - `JS_MCPJSDB_ADMIN_URL`: Base URL of the AdminUI server (`server_realtime_auth`) used by those tools (defaults to `http://127.0.0.1:8080`).
 - `JS_MCPJSDB_CIM_EMS_TOOLS`: Set to `false` to leave out the CIM-EMS model, binding, run and request tools (for example when network model details must not reach the AI provider). The CIM-EMS status and result tools stay available.
 - `JS_MCPJSDB_SRC_DIR`: Installation `src` folder used to locate driver documentation and the neighboring `.agents/skills` directory (defaults to the parent folder of this package).
@@ -126,6 +127,16 @@ Displays:
 - `list_displays`: SVG displays with size, modification time and number of bound elements and points.
 - `get_display`: One display described for interpretation: static texts with positions, every dynamic element with its animations (`get`, `color`, `bar`, `popup`, `clone`, `set` macros, ...) and bound tags, the bound points with live value, unit, quality, alarm, substitution and annotation, the current value of every `!JSON <tag> <path>` reference (`jsonMembers`; members of a tag's `valueJson`) and `!STR <tag> <selector>` reference (`strMembers`; parts of its `valueString`), both shown by the AdminUI Display Viewer, and broken bindings (missing tags, labels with invalid JSON).
 - `get_svg_scada_skill`: The svg-scada skill, the markup rules for SCADA displays (HTML-escaped JSON in `inkscape:label`, animation types, clone faceplates, `set` macros, scripts, `!JSON` structured-value members, `!STR` text-value parts, examples), so clients without repository skills can author displays. `outline: true` lists the headings; `section` returns one heading and its subsections (e.g. `"Color"`, `"Script"`). Read at request time, so skill edits apply without a rebuild.
+
+### PostgreSQL View Tools
+
+The tools connect to the local PostgreSQL server by default. Set `JS_MCPJSDB_POSTGRES_URL` and restart the MCP server to change the connection. The configured login needs `CREATE` on the target schema, access to the source relations, and ownership of views it must edit or delete. Restrict access to the MCP endpoint to clients trusted to manage these views. PostgreSQL privileges control access independently of the AdminUI sign-in.
+
+- `create_postgresql_view` takes `schema`, `name` and `query`. It creates an ordinary view and fails if the name is already in use.
+- `update_postgresql_view` takes the same arguments and replaces the query of an existing view, preserving its grants and options. Existing columns must keep their names, order and types. You can append new columns.
+- `delete_postgresql_view` takes `schema` and `name`. PostgreSQL refuses the deletion if other objects depend on the view.
+
+`schema` defaults to `public`. Pass names without SQL quoting and supply a single defining query, such as `SELECT 1 AS value`.
 
 ### Configuration and Process Management Tools
 

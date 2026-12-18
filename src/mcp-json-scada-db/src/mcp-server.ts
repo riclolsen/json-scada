@@ -30,6 +30,7 @@ import { registerCommandsTools } from "./tools/commands.js";
 import { registerCollectionsTools } from "./tools/collections.js";
 import { registerInspectTools } from "./tools/inspect.js";
 import { registerHistoryTools } from "./tools/history.js";
+import { registerPostgresViewTools } from "./tools/postgres-views.js";
 import { registerAlarmTools } from "./tools/alarms.js";
 import { registerSecurityEventTools } from "./tools/security-events.js";
 import { registerStatusTools } from "./tools/status.js";
@@ -69,6 +70,7 @@ import { Log } from "./jsonscada/index.js";
 import packageInfo from "../package.json" with { type: "json" };
 
 const ENV_PREFIX = packageInfo.config.envPrefix || "JS_MCPJSDB_";
+const DEFAULT_POSTGRES_URL = "postgresql://json_scada:json_scada@127.0.0.1:5432/json_scada";
 
 // Initialize Connection Manager (no redundancy control: active on every node)
 const mgr = new ConnectionManager();
@@ -86,7 +88,7 @@ let cimEmsAdminTools = true;
 // Builds a fully configured MCP server instance. A factory is needed because
 // the SDK serves each stdio connection / HTTP request from its own instance.
 // The same factory serves both protocol eras (2026-07-28 and 2025-era clients).
-function buildServer(skills: SkillCatalog): McpServer {
+function buildServer(skills: SkillCatalog, postgresUrl: string): McpServer {
   const server = new McpServer({
     name: packageInfo.name || "mcp-json-scada-db",
     version: packageInfo.version || "0.0.0",
@@ -97,6 +99,7 @@ function buildServer(skills: SkillCatalog): McpServer {
   registerCollectionsTools(server, mgr);
   registerInspectTools(server, mgr);
   registerHistoryTools(server, mgr);
+  registerPostgresViewTools(server, postgresUrl);
   registerAlarmTools(server, mgr);
   registerSecurityEventTools(server, mgr);
   registerStatusTools(server, mgr);
@@ -233,7 +236,8 @@ async function main() {
 
   try {
     const skills = await loadSkillCatalog();
-    const factory = () => buildServer(skills);
+    const postgresUrl = process.env[ENV_PREFIX + "POSTGRES_URL"]?.trim() || DEFAULT_POSTGRES_URL;
+    const factory = () => buildServer(skills, postgresUrl);
     if (transportType === "http") {
       const bind =
         process.env[ENV_PREFIX + "IP_BIND"] ||
