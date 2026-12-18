@@ -1,6 +1,7 @@
 // Run from src/AdminUI after npm run build. Optional tools only:
 // npm install --prefix /tmp/viewer-tools playwright-core
 // NODE_PATH=/tmp/viewer-tools/node_modules node tools/benchmark-display.mjs [baseline-dist] [dist]
+// Set REVISIT=1 to also time a fresh load of the same screen in the same engine.
 // Playwright handles every request locally. No running server or login is used.
 import { createRequire } from 'node:module'
 import { existsSync, readFileSync } from 'node:fs'
@@ -71,9 +72,22 @@ async function measure(build, screen) {
   await page.waitForFunction(() => window.boundFrame, null, { timeout: 10000 })
   if (screen === 'kor1')
     await page.waitForFunction(() => window.engine.svgEl.querySelectorAll('[id^="vg_"]').length === 2)
-  const metrics = await page.evaluate(() => {
+  const revisit = process.env.REVISIT === '1'
+  const metrics = await page.evaluate(async (url) => {
     const engine = window.engine
     clearTimeout(engine.refreshTimer)
+    const timings = {}
+    if (url) {
+      const start = performance.now()
+      const count = engine.bindings.length
+      const points = engine.valueByKey.size
+      await engine.loadScreen(url)
+      clearTimeout(engine.refreshTimer)
+      await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))
+      timings.revisitMs = performance.now() - start
+      if (count !== engine.bindings.length || points !== engine.valueByKey.size)
+        throw new Error('Revisit changed the binding or point count')
+    }
     const observer = new MutationObserver(() => {})
     observer.observe(engine.svgEl, { subtree: true, attributes: true, childList: true })
     function loop(change) {
@@ -90,10 +104,10 @@ async function measure(build, screen) {
     const changing = loop(true)
     observer.disconnect()
     return {
-      boundFrameMs: window.boundFrame, points: engine.valueByKey.size, bindings: engine.bindings.length,
+      ...timings, boundFrameMs: window.boundFrame, points: engine.valueByKey.size, bindings: engine.bindings.length,
       stableMs: stable.ms, stableWrites: stable.mutations, changingMs: changing.ms,
     }
-  })
+  }, revisit ? '/svg/' + screen + '.svg' : null)
   await page.close()
   assert.deepEqual(errors, [])
   assert(metrics.points && metrics.bindings, 'Expected live points and bindings')

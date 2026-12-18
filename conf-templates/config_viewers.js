@@ -83,7 +83,7 @@
 //
 //// Screen Viewer ---------------------------------------------------------------------------------
 //
-//var ScreenViewer_RefreshTime = 3; // refresh time in seconds (digital changes triggers a faster refresh) 
+//var ScreenViewer_RefreshTime = 1.5; // seconds between live display reads
 //
 //// SVG Screen dimensions (must match <svg> tag dimensions on SVG screens)
 //// <svg width="3840" height="2160">

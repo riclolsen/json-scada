@@ -83,6 +83,7 @@ export class SageEngine {
     this.onAlarmBox = onAlarmBox || (() => {}) // reports alarm-box visibility
     this.colorTable = buildColorTable(cfg)
 
+    this.screenQueries = new Map() // recent request shapes only, never point values or DOM
     this.svgEl = null
     this.bindings = []
     this.liveBindings = []
@@ -378,12 +379,25 @@ export class SageEngine {
     this.valueByKey.clear()
     this.keyByTag.clear()
     this.editorPreview = !!opts.previewSvg
+    // On revisits overlap a fresh full read with fetching and parsing the SVG.
+    // A superseded load may never await the speculative request.
+    const previous = !this.editorPreview && !this.timeMachine && this.screenQueries.get(svgUrl)
+    const started = performance.now()
+    const pending = previous && this.readDisplay(previous.keys, true, previous.jsonKeys)
+    if (pending) pending.catch(() => {})
+
     let text
     if (!this.editorPreview) {
-      const resp = await fetch(svgUrl)
-      if (stale()) return
-      text = await resp.text()
-      if (stale()) return
+      if (opts.svgText) {
+        text = await opts.svgText
+        if (stale()) return
+      }
+      if (text == null) {
+        const resp = await fetch(svgUrl)
+        if (stale()) return
+        text = await resp.text()
+        if (stale()) return
+      }
     }
     // Measure the viewport before insertion to avoid laying out the whole
     // authored SVG only to invalidate it immediately with the fitted viewBox.
@@ -410,10 +424,16 @@ export class SageEngine {
       }
       this.container.replaceChildren(svg)
     } else {
+      // Keep the preview measurable, but block clicks and keyboard focus
+      // until the first refresh has applied the screen's bindings.
+      this.container.inert = true
       this.container.innerHTML = text
     }
     this.svgEl = this.container.querySelector('svg')
-    if (!this.svgEl) throw new Error('No <svg> root in ' + svgUrl)
+    if (!this.svgEl) {
+      this.container.inert = false
+      throw new Error('No <svg> root in ' + svgUrl)
+    }
 
     // initial viewBox from authored size (read BEFORE overriding width/height)
     this.computeInitialZoom(opts, width, height)
@@ -434,8 +454,22 @@ export class SageEngine {
       }
     } else await this.runEmbeddedScripts()
     if (stale()) return
-    this.parse()
-    await this.refresh()
+    try {
+      this.parse()
+      if (!this.editorPreview) {
+        this.screenQueries.delete(svgUrl)
+        if (this.queryKeys.size) {
+          this.screenQueries.set(svgUrl, { keys: [...this.queryKeys], jsonKeys: new Set(this.jsonKeys) })
+          if (this.screenQueries.size > 8) this.screenQueries.delete(this.screenQueries.keys().next().value)
+        }
+      }
+      // A slow SVG download must not show data older than a polling interval.
+      const fresh = pending && performance.now() - started < this.cfg.ScreenViewer_RefreshTime * 1000
+      await this.refresh(fresh ? previous : null, pending)
+    } finally {
+      // A failed read still leaves the screen usable while polling retries.
+      if (!stale()) this.container.inert = false
+    }
     if (stale()) return
     this.startPinnedAnnotations()
   }
@@ -1420,17 +1454,28 @@ export class SageEngine {
   }
 
   // --- refresh loop ----------------------------------------------------------
-  async refresh() {
+  readDisplay(keys, full, jsonKeys) {
+    return Promise.all([
+      opc.readPoints(keys, full, this.cfg, jsonKeys),
+      this.editorPreview ? [] : opc.readPoints([opc.BEEP_POINTKEY], true, this.cfg),
+    ])
+  }
+
+  async refresh(previous, pending) {
     const seq = this.loadSeq
     const stale = () => this.disposed || seq !== this.loadSeq || this.timeMachine
     if (stale()) return
     try {
       const keys = [...this.queryKeys]
       const full = this.pass === 0
-      const [points, beep] = await Promise.all([
-        opc.readPoints(keys, full, this.cfg, this.jsonKeys),
-        this.editorPreview ? [] : opc.readPoints([opc.BEEP_POINTKEY], true, this.cfg),
-      ])
+      // Scripts and edited SVGs can change the request even at the same URL.
+      const matches = full && previous && previous.keys.length === keys.length &&
+        keys.every((key, i) => previous.keys[i] === key) &&
+        previous.jsonKeys.size === this.jsonKeys.size &&
+        [...this.jsonKeys].every((key) => previous.jsonKeys.has(key))
+      const [points, beep] = await (matches
+        ? pending
+        : this.readDisplay(keys, full, this.jsonKeys))
       if (stale()) return
       if (keys.length > 0) {
         this.ingest(points, full)
@@ -1925,8 +1970,20 @@ export class SageEngine {
         if (fill[0] === '@') fill = fill.slice(1)
         if (stroke[0] === '@') stroke = stroke.slice(1)
       }
-      el.style.fill = fill || b.initfill
-      el.style.stroke = stroke || b.initstroke
+      // CSSOM normalizes colors. Compare both the requested and serialized
+      // values so scripts or other bindings can still change the same element.
+      fill = fill || b.initfill
+      stroke = stroke || b.initstroke
+      if (fill !== b.lastFill || el.style.fill !== b.cssFill) {
+        el.style.fill = fill
+        b.lastFill = fill
+        b.cssFill = el.style.fill
+      }
+      if (stroke !== b.lastStroke || el.style.stroke !== b.cssStroke) {
+        el.style.stroke = stroke
+        b.lastStroke = stroke
+        b.cssStroke = el.style.stroke
+      }
     }
   }
 

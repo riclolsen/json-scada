@@ -134,7 +134,7 @@
     <div ref="svgContainer" class="svg-container" @wheel.prevent="onWheel"></div>
 
     <!-- Point Info + Command dialogs (shared component) -->
-    <PointInfoDialog ref="pointInfoRef" v-model="infoOpen" :point-key="infoKey" :anchor="infoAnchor" @saved="onPointSaved" />
+    <PointInfoDialog v-if="infoOpen" ref="pointInfoRef" v-model="infoOpen" :point-key="infoKey" :anchor="infoAnchor" @saved="onPointSaved" />
 
     <!-- Beep sounds -->
     <audio ref="criticalSound" src="/sounds/critical.wav"></audio>
@@ -143,7 +143,7 @@
 </template>
 
 <script setup>
-import { ref, computed, watch, inject, nextTick, onMounted, onUnmounted } from 'vue'
+import { ref, defineAsyncComponent, computed, watch, inject, nextTick, onMounted, onUnmounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { loadViewersConfig, getViewersConfig } from '../lib/viewersConfig'
 import { onAccessDenied, writeAck } from '../lib/opcClient'
@@ -151,7 +151,8 @@ import { OpcAcknowledge } from '../lib/opcCodes'
 import { SageEngine } from '../lib/sage/sageEngine'
 import { ALARM_BOX_WIDTH_PX } from '../lib/sage/sageAlarmBox'
 import { loadScreenList, screenUrl } from '../lib/screenList'
-import PointInfoDialog from './PointInfoDialog.vue'
+
+const PointInfoDialog = defineAsyncComponent(() => import('./PointInfoDialog.vue'))
 
 const router = useRouter()
 const route = router.currentRoute
@@ -334,12 +335,12 @@ function onPointSaved(key) {
   if (engine) engine.refreshPoint(key)
 }
 
-function loadScreenByRef(ref) {
+function loadScreenByRef(ref, svgText) {
   const url = screenUrl(ref)
   if (!url || !engine) return
   selectedScreen.value = matchItemValue(ref)
   loadedScreenRef = ref
-  engine.loadScreen(url).catch((e) => (statusMsg.value = e.message))
+  engine.loadScreen(url, { svgText }).catch((e) => (statusMsg.value = e.message))
   // reflect in route without reload
   router.replace({
     path: '/display-viewer',
@@ -571,9 +572,12 @@ function onKeydown(e) {
 
 onMounted(async () => {
   onAccessDenied(() => router.push('/login'))
-  const [cfg, screens] = await Promise.all([loadViewersConfig(), loadScreenList()])
+  const entry = route.value
+  const svgText = entry.meta.svgText
+  delete entry.meta.svgText
+  const screens = loadScreenList()
+  const cfg = await (entry.meta.viewerConfig || loadViewersConfig())
   if (disposed) return
-  screenItems.value = screens
 
   engine = new SageEngine({
     container: svgContainer.value,
@@ -591,12 +595,9 @@ onMounted(async () => {
     alarmBoxHost: rootEl.value?.$el || null,
   })
 
-  const initial =
-    route.value.query.screen ||
-    route.value.query.SELTELA ||
-    route.value.query.SVGFILE ||
-    (screenItems.value[0] && screenItems.value[0].value)
-  if (initial) loadScreenByRef(initial)
+  const { screen, SELTELA, SVGFILE } = route.value.query
+  const initial = screen || SELTELA || SVGFILE
+  if (initial) loadScreenByRef(initial, route.value === entry ? svgText : null)
 
   window.addEventListener('keydown', onKeydown)
   if (typeof ResizeObserver !== 'undefined' && rootEl.value?.$el) {
@@ -604,6 +605,14 @@ onMounted(async () => {
     barObserver.observe(rootEl.value.$el)
   }
   fitBar()
+
+  // Only the default screen needs the menu. A link may have changed while
+  // the server was resolving the display list, so match the current selection.
+  const items = await screens
+  if (disposed) return
+  screenItems.value = items
+  if (loadedScreenRef) selectedScreen.value = matchItemValue(loadedScreenRef)
+  else if (items.length) loadScreenByRef(items[0].value)
 })
 
 watch(alarmBeep, (active) => {
@@ -643,6 +652,11 @@ onUnmounted(() => {
   flex: 1 1 auto;
   overflow: hidden;
   position: relative;
+}
+/* Show the incoming layout without presenting authored values as live. */
+.svg-container[inert] :deep(> svg) {
+  filter: blur(3px) saturate(0.65);
+  opacity: 0.85;
 }
 .svg-container :deep(svg) {
   width: 100%;

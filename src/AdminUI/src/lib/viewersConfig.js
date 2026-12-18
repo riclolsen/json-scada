@@ -74,7 +74,7 @@ export const defaultConfig = {
   },
 
   // Display (Screen) Viewer ---------------------------------------------------
-  ScreenViewer_RefreshTime: 3, // seconds
+  ScreenViewer_RefreshTime: 1.5, // seconds
   ScreenViewer_SVGMaxWidth: 3840,
   ScreenViewer_SVGMaxHeight: 2160,
   ScreenViewer_Background: '#DDDDDD',
