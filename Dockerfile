@@ -156,13 +156,13 @@ RUN cd src/plc4j-client && \
 # BUILD NODE.JS PROJECTS
 # ==============================================================================
 RUN cd src/cs_data_processor && npm install \
-    && cd ../cs_custom_processor && npm install && npm run build \
+    && cd ../cs_custom_processor && npm install && npm run build && npm prune --omit=dev \
     && cd ../config_server_for_excel && npm install \
     && cd ../grafana_alert2event && npm install \
     && cd ../demo_simul && npm install \
     && cd ../updateUser && npm install \
     && cd ../alarm_beep && npm install \
-    && cd ../node-red-driver && npm install && npm run build \
+    && cd ../node-red-driver && npm install && npm run build && npm prune --omit=dev \
     && cd ../n8n-client && npm install \
     && cd ../carbone-reports && npm install \
     && cd ../backup-mongo && npm install \
@@ -175,7 +175,7 @@ RUN cd src/cs_data_processor && npm install \
     && cd ../process_pg_sql && npm install \
     && cd ../OPC-UA-Server && npm install \
     && cd ../mqtt-sparkplug && npm install \
-    && cd ../mcp-json-scada-db && npm install && npm run build \
+    && cd ../mcp-json-scada-db && npm install && npm run build && npm prune --omit=dev \
     && cd ../AdminUI && npm install && npm run build && rm -rf node_modules \
     && cd ../svgedit && npm install && npm run build \
     && test -f dist/editor/index.html && rm -rf node_modules
@@ -214,6 +214,16 @@ RUN mkdir -p /app/json-scada/nodered-runtime \
 RUN if [ "${TARGETARCH:-$(dpkg --print-architecture)}" = "amd64" ]; then \
          src/cim-ems/install.sh && test -x src/cim-ems/.venv/bin/python; \
        else echo "CIM-EMS skipped: no pypowsybl wheel for ${TARGETARCH}"; fi
+
+# ==============================================================================
+# Keep the installed drivers in bin/, without a second copy of the JAR or
+# the ICCP binaries for both architectures in the final src/ layer.
+RUN rm -rf src/plc4j-client/target \
+    && rm src/iccp/iccp-client/iccp-client-linux-* src/iccp/iccp-server/iccp-server-linux-*
+
+# Prepare writable displays before copying them into the runtime layer.
+COPY ./svg/ /app/json-scada/svg/
+RUN chmod -R o+w /app/json-scada/svg
 
 # ==============================================================================
 # FINAL IMAGE
@@ -355,8 +365,8 @@ WORKDIR /app/json-scada
 COPY --from=builder /app/json-scada/src/ /app/json-scada/src/
 COPY --from=builder /app/json-scada/bin/ /app/json-scada/bin/
 COPY --from=builder /app/json-scada/nodered-runtime/ /app/json-scada/nodered-runtime/
-COPY ./svg/ /app/json-scada/svg/
-RUN chmod o+w -R /app/json-scada/svg
+COPY --from=builder /app/json-scada/svg/ /app/json-scada/svg/
+RUN chmod o+w /app/json-scada/svg
 COPY ./.agents/skills/ /app/json-scada/.agents/skills/
 RUN mkdir -p /app/json-scada/log
 
@@ -447,13 +457,11 @@ COPY ./conf-templates/json-scada.json /app/json-scada/conf/json-scada.json
 # writable by the service user - the chown of conf/ further below covers it.
 COPY ./conf-templates/node-red-settings.js /app/json-scada/conf/node-red-settings.js
 RUN mkdir -p /app/json-scada/conf/node-red
-COPY ./sql/ /app/json-scada/sql/
+COPY --chown=jsonscada:root ./sql/ /app/json-scada/sql/
 
 # The sql dir must be writable by the jsonscada service user: cs_data_processor
 # writes pg_*.sql files there and src/process_pg_sql removes them after loading.
-# This must run after the COPY above, which resets ownership/perms to root:root.
-RUN chown -R jsonscada /app/json-scada/sql \
-    && chmod u+rwx /app/json-scada/sql
+RUN chown jsonscada /app/json-scada/sql && chmod u+rwx /app/json-scada/sql
 
 # Make scripts executable
 RUN chmod +x /docker-entrypoint-initdb.d/mongo/*.sh \
