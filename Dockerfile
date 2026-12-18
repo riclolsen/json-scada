@@ -3,12 +3,9 @@
 # Build command: sudo docker build --pull --no-cache -t json-scada:latest -f Dockerfile .
 # Run command: sudo docker run -p 80:80 -p 9000:9000 -p 4840:4840 -p 2404:2404 -p 20000:20000 -i -t json-scada:latest
 #
-# Two stages: "builder" compiles the Go, Java and Node.js components and the
-# CIM-EMS Python environment with the full toolchains; the final image copies
-# only their results (src/, bin/, nodered-runtime/) and carries runtimes only.
-# Both stages use the same base image, so native modules and the CIM-EMS venv
-# (built at its final path) run unchanged. .dockerignore keeps host build
-# output (node_modules, dist, .venv, ...) out of the build context.
+# Build on Ubuntu 24.04 throughout. The final stage copies the prepared
+# filesystem once, without retaining package-install or uncompressed layers.
+# Increase PACK_JOBS for faster builds on hosts with extra RAM.
 # ==============================================================================
 
 # ==============================================================================
@@ -226,12 +223,18 @@ COPY ./svg/ /app/json-scada/svg/
 RUN chmod -R o+w /app/json-scada/svg
 
 # ==============================================================================
-# FINAL IMAGE
+# METABASE
 # ==============================================================================
-FROM ubuntu:24.04
+FROM builder AS metabase
+RUN mkdir -p /app/json-scada/metabase \
+    && wget -q --inet4-only https://downloads.metabase.com/v0.63.17.x/metabase.jar -O /app/json-scada/metabase/metabase.jar
+COPY docker-metabase.py /opt/scada-image/metabase.py
+RUN python3 -I /opt/scada-image/metabase.py pack
 
-LABEL maintainer="JSON-SCADA"
-LABEL description="Multi-service container with Node.js, Java, Python, PostgreSQL/TimescaleDB, MongoDB, Grafana, Telegraf, Nginx"
+# ==============================================================================
+# RUNTIME FILESYSTEM
+# ==============================================================================
+FROM ubuntu:24.04 AS runtime
 
 # Prevent interactive prompts during package installation
 ENV DEBIAN_FRONTEND=noninteractive
@@ -243,7 +246,9 @@ ARG TARGETARCH
 # BASE SYSTEM PACKAGES AND RUNTIMES
 # ==============================================================================
 # Java runs Metabase and the PLC4J client; python3 runs the CIM-EMS venv.
-RUN apt update && apt install -y \
+# Keep Java font rendering, timezone data and archive support explicit.
+RUN apt update && apt install -y --no-install-recommends \
+    fontconfig fonts-dejavu-core libharfbuzz0b tzdata xz-utils \
     openjdk-21-jre-headless \
     python3 \
     sasl2-bin \
@@ -254,7 +259,6 @@ RUN apt update && apt install -y \
     lsb-release \
     ca-certificates \
     apt-transport-https \
-    software-properties-common \
     supervisor \
     unzip \
     nano \
@@ -312,14 +316,12 @@ RUN mkdir -p /etc/apt/keyrings/ \
     && echo "deb [signed-by=/etc/apt/keyrings/grafana.gpg] https://apt.grafana.com stable main" > /etc/apt/sources.list.d/grafana.list \
     && apt update \
     && apt install -y grafana \
+    && for dir in /usr/share/grafana/data/plugins-bundled /var/lib/grafana/plugins-bundled; do \
+         test -s "$dir/grafana-postgresql-datasource/plugin.json" \
+         && find "$dir" -mindepth 1 -maxdepth 1 ! -name grafana-postgresql-datasource -exec rm -rf -- {} + \
+         || exit 1; \
+       done \
     && rm -rf /var/lib/apt/lists/*
-
-# ==============================================================================
-# METABASE
-# ==============================================================================
-RUN mkdir -p /app/json-scada/metabase/ \
-    && wget --inet4-only https://downloads.metabase.com/v0.63.17.x/metabase.jar -O /app/json-scada/metabase/metabase.jar \
-    && chmod +x /app/json-scada/metabase/metabase.jar 
 
 # ==============================================================================
 # TELEGRAF (Latest)
@@ -513,6 +515,38 @@ COPY supervisord.conf /etc/supervisor/supervisord.conf
 RUN echo "vm.swappiness=1" >> /etc/sysctl.conf
 
 # ==============================================================================
+# PACK IMMUTABLE RUNTIME FILES
+# ==============================================================================
+# Use the builder's binutils without installing a compiler in the runtime.
+FROM builder AS stripped
+COPY --from=runtime /usr/share/grafana/bin/grafana /stripped/grafana
+COPY --from=runtime /usr/lib/postgresql/18/lib/timescaledb*.so /stripped/pg/
+RUN strip --strip-unneeded /stripped/grafana /stripped/pg/*.so
+
+FROM runtime AS packed
+COPY --from=stripped /stripped/grafana /usr/share/grafana/bin/grafana
+COPY --from=stripped /stripped/pg/ /usr/lib/postgresql/18/lib/
+ARG PACK_JOBS=4
+COPY docker-pack.py /tmp/docker-pack.py
+RUN mkdir -p /app/json-scada/metabase \
+    && find /usr/share/grafana/public -name '*.js.map' -delete \
+    && python3 -I /tmp/docker-pack.py && rm /tmp/docker-pack.py
+
+FROM scratch
+COPY --from=packed / /
+COPY --from=metabase /opt/scada-image/ /opt/scada-image/
+COPY docker-start.py /opt/scada-image/start.py
+
+LABEL maintainer="JSON-SCADA"
+LABEL description="Multi-service container with Node.js, Java, Python, PostgreSQL/TimescaleDB, MongoDB, Grafana, Telegraf, Nginx"
+
+LABEL org.opencontainers.image.version="24.04"
+# Keep Grafana from downloading the omitted plugins at startup.
+ENV GF_PLUGINS_PREINSTALL_DISABLED=true
+ENV DEBIAN_FRONTEND=noninteractive TZ=UTC NODE_OPTIONS=--max-old-space-size=10000
+ENV MONGO_INITDB_DATABASE=json_scada PGDATABASE=json_scada PGUSER=postgres PGHOST=localhost PGPORT=5432
+
+# ==============================================================================
 # EXPOSE PORTS
 # ==============================================================================
 # Nginx
@@ -544,7 +578,7 @@ VOLUME ["/var/lib/mongodb", "/var/lib/postgresql", "/var/lib/grafana", "/app/jso
 # ==============================================================================
 # HEALTHCHECK
 # ==============================================================================
-HEALTHCHECK --interval=30s --timeout=10s --start-period=60s --retries=3 \
+HEALTHCHECK --interval=30s --timeout=10s --start-period=5m --retries=3 \
     CMD curl -f http://localhost:8080 || exit 1
 
 # ==============================================================================
@@ -552,4 +586,5 @@ HEALTHCHECK --interval=30s --timeout=10s --start-period=60s --retries=3 \
 # ==============================================================================
 WORKDIR /app
 
+ENTRYPOINT ["/usr/bin/python3", "-I", "/opt/scada-image/start.py"]
 CMD ["/usr/bin/supervisord", "-c", "/etc/supervisor/supervisord.conf"]

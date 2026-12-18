@@ -10,7 +10,7 @@ It includes
 
 - MongoDB Community as the core database server.
 - PostgreSQL/TimescaleDB for time series historian.
-- Grafana for dashboards.
+- Grafana for dashboards with the PostgreSQL data source. PostgreSQL is the only plugin shipped in the bundled plugin directories. Automatic plugin preinstallation is disabled. Existing Grafana volumes keep their plugins.
 - IEC 60870-5-104 Client that connects to the online demo for data acquisition.
 - IEC 60870-5-104 Server listening on the localhost.
 - DNP3 Server.
@@ -41,7 +41,11 @@ Or with Podman
 
 ## Access Instructions
 
-Wait until images are pulled, the databases are seeded and the protocol communication begins.
+On the first start of each container, the default entrypoint extracts the packaged services locally and verifies the Metabase JAR before starting Supervisor. No additional downloads are required. Allow several minutes for startup and budget about 4 GB of writable container space for extraction on amd64, in addition to database and log storage. Restarting the same container reuses the files. Recreating it repeats extraction.
+
+Keep the default entrypoint for the all-in-one image. The non-root Swarm commands below are available directly and skip extraction. Other programs that need packaged files must run after preparation, for example with `docker exec` in the running container.
+
+Wait for database seeding and protocol communication to begin.
 
 Open http://127.0.0.1 on a browser (like Chrome, Safari or Firefox).
 
@@ -59,6 +63,8 @@ Go to the json-scada folder to create the image.
 
     cd json-scada
     sudo docker build --pull --no-cache -t json-scada:latest -f Dockerfile .
+
+The build compresses groups of runtime files in parallel. Use `--build-arg PACK_JOBS=2` to reduce the number of concurrent archive jobs from four on a memory-constrained builder.
 
 The build compiles the drivers in a separate builder stage, so the image carries the runtimes (Node.js, Java, Python) but no compilers or Go toolchain. To change a driver, rebuild the image or use [compile-docker](../compile-docker/README.md).
 
