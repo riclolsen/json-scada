@@ -162,6 +162,9 @@ rem ICCP client/server
 copy /Y  %SRCPATH%\iccp\iccp-server\iccp-server.exe %BINPATH%
 copy /Y  %SRCPATH%\iccp\iccp-client\iccp-client.exe %BINPATH%
 
+rem Grafana MCP server (proxied by mcp-json-scada-db as its grafana_* tools): release binary, checksum verified
+powershell -NoProfile -ExecutionPolicy Bypass -File %JSPATH%\platform-windows\install-mcp-grafana.ps1 -Version 2.10.0 -BinPath %BINPATH%
+
 cd %SRCPATH%\cs_data_processor
 call %NPM% i --package-lock-only
 call %NPM% update

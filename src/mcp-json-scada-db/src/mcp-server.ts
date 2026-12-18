@@ -65,6 +65,8 @@ import { SYSTEM_TAGS_GUIDE } from "./jsonscada/system-tags.js";
 import { registerCustomDevTools } from "./tools/custom-dev.js";
 import { CUSTOM_DEV_GUIDE } from "./jsonscada/custom-dev.js";
 import { AdminApiClient } from "./jsonscada/admin-api.js";
+import { GrafanaMcpProxy, grafanaMcpConfig } from "./jsonscada/grafana-mcp.js";
+import { registerGrafanaTools } from "./tools/grafana.js";
 import { applyServiceSettings } from "./jsonscada/service-settings.js";
 import { ConnectionManager } from "./jsonscada/connection-manager.js";
 import { Log } from "./jsonscada/index.js";
@@ -85,6 +87,10 @@ let adminApi: AdminApiClient;
 // CIM-EMS model/binding/run/request tools (AdminUI API) can be turned off on
 // their own, e.g. when network model details must not reach the AI provider.
 let cimEmsAdminTools = true;
+
+// Proxy to Grafana's MCP server (mcp-grafana), shared by every server instance;
+// null when not configured. Set in main().
+let grafana: GrafanaMcpProxy | null = null;
 
 // Builds a fully configured MCP server instance. A factory is needed because
 // the SDK serves each stdio connection / HTTP request from its own instance.
@@ -117,6 +123,7 @@ function buildServer(skills: SkillCatalog, postgresUrl: string): McpServer {
   registerCalculationsReadTools(server, mgr);
   registerSystemTagTools(server, mgr);
   registerCustomDevTools(server, mgr);
+  if (grafana) registerGrafanaTools(server, grafana);
 
   if (adminApi.enabled) {
     registerDriverTools(server, adminApi);
@@ -226,6 +233,12 @@ async function main() {
       ? `Admin tools enabled (AdminUI API ${adminApi.baseUrl}, user '${adminApi.user}')`
       : `Admin tools disabled (set ${ENV_PREFIX}ADMIN_USERNAME and ${ENV_PREFIX}ADMIN_PASSWORD to enable)`
   );
+  const grafanaSetup = grafanaMcpConfig(adminApi.enabled, mgr.jsConfig);
+  if (grafanaSetup.config) {
+    grafana = new GrafanaMcpProxy(grafanaSetup.config);
+    // wait briefly so the first server built already lists the Grafana tools
+    await grafana.start(15000);
+  } else Log.log(grafanaSetup.reason);
   // Start MongoDB connection (runs a reconnect loop in the background)
   mgr
     .run(() => {
@@ -296,6 +309,7 @@ async function main() {
 async function shutdown(signal: string) {
   Log.log(`Received ${signal}, shutting down...`);
   try {
+    if (grafana) await grafana.close();
     if (mgr.client) await mgr.client.close();
   } catch {
     // ignore errors while closing

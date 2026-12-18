@@ -19,6 +19,7 @@ Requires Node.js 20.19.0 or newer.
 - **Custom Developments**: guide, `scadaOpcApi` reference and a prompt for building custom web apps from the templates, and a check of the apps (build, route, referenced tags, command targets).
 - **Calculated Tags**: guide and formula catalog of the compiled calculations engine, design checks with a value preview, an audit of all calculated points; with the admin tools, checked creation and changes.
 - **IEC 61131-3 soft-PLC** (admin tools): list, read, compile-check, save and deploy (or roll back) the projects of the `IEC61131` driver, and report which nodes run which version.
+- **Grafana**: the tools of Grafana's own MCP server (`mcp-grafana`) proxied as `grafana_*` tools: dashboards, panels, datasource queries, alerting, annotations and more. On by default with a per-installation service account token; read-only unless the admin tools or Grafana writes are enabled.
 - **CIM-EMS network analysis**: decoded load flow, state estimation and contingency results with limit checks; with the admin tools, model import/activation, binding review and study runs.
 - **Configuration & Process Management** (optional, see below): create/update/delete protocol driver instances, protocol connections and tags; start/stop/restart driver services; change process management settings; users and roles; project export/import.
 
@@ -68,10 +69,21 @@ The server expects a MongoDB connection string. You can configure this via envir
 - `JS_MCPJSDB_SVG_SKILL`: Path of the svg-scada skill served by `get_svg_scada_skill` (defaults to `<svg dir>/.agents/skills/svg-scada/SKILL.md`, then `.agents/skills/svg-scada/SKILL.md` in the installation folder).
 - `JS_MCPJSDB_CUSTOM_DEV_DIR`: Folder of the custom developments read by `check_custom_developments` and the API reference (defaults to the `custom-developments` folder next to this package).
 - `JS_MCPJSDB_LOG_DIR`: Folder of the process log files (defaults to the `log` folder next to `src`, where supervisor and the Windows services write `<process>.log`).
+- `JS_MCPJSDB_GRAFANA_TOKEN`: Grafana service account token for `mcp-grafana` (its role decides what the tools may do). When neither this nor `JS_MCPJSDB_GRAFANA_USER` is set, the server creates and keeps its own token (see [Grafana Tools](#grafana-tools)).
+- `JS_MCPJSDB_GRAFANA_USER`: Grafana login that `mcp-grafana` acts as through Grafana's auth proxy (`X-WEBAUTH-USER`, trusted from `127.0.0.1` in the JSON-SCADA installations), instead of a token. Unset by default.
+- `JS_MCPJSDB_GRAFANA_ADMIN_USER`: Grafana admin login used through the auth proxy to create the automatic token (defaults to `admin`, the shipped Grafana administrator).
+- `JS_MCPJSDB_GRAFANA_URL`: Grafana base URL (defaults to `http://127.0.0.1:3000`).
+- `JS_MCPJSDB_GRAFANA_ORG_ID`: Grafana organization ID (defaults to Grafana's default organization).
+- `JS_MCPJSDB_GRAFANA_WRITE`: `true` or `false` to offer or hide the Grafana write tools (dashboards, folders, datasources, alert rules, annotations). Defaults to `true` only when the admin tools are enabled.
+- `JS_MCPJSDB_GRAFANA_MCP_COMMAND`: Path of the `mcp-grafana` binary (defaults to `bin/mcp-grafana`, `bin\mcp-grafana.exe` on Windows, in the installation folder).
+- `JS_MCPJSDB_GRAFANA_MCP_ARGS`: Extra `mcp-grafana` command line arguments, separated by spaces, such as `--enabled-tools=search,datasource,dashboard` or `--disable-alerting`.
+- `JS_MCPJSDB_GRAFANA_MCP_URL`: Streamable HTTP endpoint of an `mcp-grafana` that is already running (for example `http://127.0.0.1:8000/mcp`). When set, it is used instead of starting the binary, and that server's own flags and credentials apply.
+- `JS_MCPJSDB_GRAFANA_MCP_TOKEN`: Bearer token sent to `JS_MCPJSDB_GRAFANA_MCP_URL` (the `--server-auth-token` of that `mcp-grafana`).
+- `JS_MCPJSDB_GRAFANA_MCP`: Set to `false` to turn the Grafana tools off whatever else is set.
 
 ### Settings from the AdminUI
 
-The HTTP service can also be configured from the AdminUI (**Admin > System > MCP server**), which saves its settings in MongoDB (`systemSettings` document `{ "key": "mcpServer" }`) and starts, stops or restarts the service (`JSON_SCADA_mcp_server` on Windows, supervisor program `mcp_server` on Linux; with process management enabled). The server reads them once at startup, in HTTP mode only: a saved value replaces the matching variable above (`IP_BIND`, `HTTP_PORT`, `ALLOWED_HOSTS`, `ADMIN_USERNAME`/`ADMIN_PASSWORD` or admin tools off, `ADMIN_URL`, `CIM_EMS_TOOLS`) and the log level; anything not saved keeps the environment value. A server started over stdio by an AI client never reads them. Restart the service after a change. The sign-in password is stored for the server but never shown again in the AdminUI.
+The HTTP service can also be configured from the AdminUI (**Admin > System > MCP server**), which saves its settings in MongoDB (`systemSettings` document `{ "key": "mcpServer" }`) and starts, stops or restarts the service (`JSON_SCADA_mcp_server` on Windows, supervisor program `mcp_server` on Linux; with process management enabled). The server reads them once at startup, in HTTP mode only: a saved value replaces the matching variable above (`IP_BIND`, `HTTP_PORT`, `ALLOWED_HOSTS`, `ADMIN_USERNAME`/`ADMIN_PASSWORD` or admin tools off, `ADMIN_URL`, `CIM_EMS_TOOLS`) and the log level; anything not saved keeps the environment value. The Grafana settings are read from the environment only. A server started over stdio by an AI client never reads them. Restart the service after a change. The sign-in password is stored for the server but never shown again in the AdminUI.
 
 ### Command Line Arguments
 
@@ -155,6 +167,17 @@ These tools only read the database. Deployment uses the PostgreSQL view tools ab
   - bound tags that are unknown, string, JSON or command points, currently invalid, older than their age limit or without history in the last 7 days
   - with `candidates`, each attribute's tag naming learned from the instances (prefix, asset ID, suffix; used when it fits at least half of them) and proposed instances for assets that follow it, with the tags found and the attributes still missing
 - `list_data_models` takes optional `schema` and `name`. It lists the deployed models with version, instance count, attributes and existing views, and with `name` returns the deployed specification.
+
+### Grafana Tools
+
+This server proxies the tools of `mcp-grafana` ([Grafana MCP server](https://github.com/grafana/mcp-grafana)), so one MCP connection gives an assistant both the SCADA data and Grafana: for example, build a data model with the tools above, then a Grafana dashboard over its views. The Docker image and the Linux and Windows builds install the release binary in `bin/`. It is on by default; without the binary, or with `JS_MCPJSDB_GRAFANA_MCP=false`, the server runs without the Grafana tools and logs why.
+
+- Credentials: without `JS_MCPJSDB_GRAFANA_TOKEN` or `JS_MCPJSDB_GRAFANA_USER`, the server uses its own per-installation token. It signs in to the local Grafana through the auth proxy as `JS_MCPJSDB_GRAFANA_ADMIN_USER` (default `admin`), creates the service account `mcp-json-scada` with the Editor role when missing, and creates a token. It keeps the token in MongoDB (`systemSettings` document `{ "key": "grafanaMcp" }`, field `tokenSecrets`, which the MCP tools redact), so restarts, every node and stdio servers reuse it. A token is only created when it can be stored. When the stored token is rejected (revoked, or the Grafana database was replaced), a new one is created the next time `mcp-grafana` starts (server restart or reconnection), and the unusable automatic tokens of the account are deleted. Redundant nodes with their own Grafana each add their token to the list (newest first, at most 10). The token never appears in the log. When Grafana is not on this host, set `JS_MCPJSDB_GRAFANA_TOKEN` instead.
+- At startup the server starts `mcp-grafana` over stdio, or connects to `JS_MCPJSDB_GRAFANA_MCP_URL`. It waits up to 15 seconds for the tool list, so the first connections already see the tools. On failure it retries in the background (5 s, doubling to 60 s), also when the connection drops; calls made meanwhile return an error.
+- Each Grafana tool is offered with its own description and argument schema as `grafana_<name>`, such as `grafana_search_dashboards`, `grafana_get_dashboard_by_uid`, `grafana_update_dashboard`, `grafana_query_datasource` and `grafana_list_datasources`. Names that already start with `grafana_` are kept. Results come back unchanged. `mcp-grafana` validates the arguments.
+- Started by this server, `mcp-grafana` runs with `--disable-write` unless write tools are enabled (`JS_MCPJSDB_GRAFANA_WRITE`, default: with the admin tools) and with anonymous usage statistics off. It receives only the Grafana settings, the token and the default safe environment, never this server's other credentials. Its log lines go to this server's log at the detailed level (2).
+- The Grafana user or service account decides what the tools may do: Grafana enforces its permissions on every call. Use a Viewer login or token for read-only access.
+- The tool list is read when each server instance is built (per HTTP request, per stdio connection), and refreshed when `mcp-grafana` reports a tool list change.
 
 ### Configuration and Process Management Tools
 

@@ -30,6 +30,15 @@ Be sure to have the ports free. The ports are: 80, 9000, 4840, 2404, 20000 and 6
     sudo docker run -p 80:80 -p 9000:9000 -p 4840:4840 -p 2404:2404 -p 20000:20000 -p 6001:6001 -d --name=json_scada ricardolo/json-scada:latest
     # open http://127.0.0.1:80 on a browser
 
+The image declares no volumes, so everything lives in the container's writable layer and is lost when the container is removed (stopping and restarting it keeps the data). To keep the data across container re-creation or image upgrades, mount named volumes on the stateful folders:
+
+    sudo docker run -p 80:80 -p 9000:9000 -d --name=json_scada \
+      -v scada-mongodb:/var/lib/mongodb -v scada-postgresql:/var/lib/postgresql -v scada-grafana:/var/lib/grafana \
+      -v scada-svg:/app/json-scada/svg -v scada-conf:/app/json-scada/conf -v scada-etc:/etc \
+      ricardolo/json-scada:latest
+
+A named volume that is empty on first use is filled from the image content of its folder. Keep the same volume set when upgrading; the files in `/etc`, `conf` and `svg` then come from the volumes, not the new image.
+
 The MCP server for AI assistants listens at http://127.0.0.1:6001/mcp once its `mcp_server` program is started from Supervisor.
 
 Or with Podman

@@ -142,6 +142,19 @@ RUN ARCH=${TARGETARCH:-$(dpkg --print-architecture)} && \
     cp iccp-client-linux-${ARCH} /app/json-scada/bin/iccp-client && \
     chmod +x /app/json-scada/bin/iccp-client
 
+# Grafana MCP server (proxied by mcp-json-scada-db as its grafana_* tools)
+ARG MCP_GRAFANA_VERSION=2.10.0
+RUN ARCH=${TARGETARCH:-$(dpkg --print-architecture)} && \
+    case "$ARCH" in amd64) GARCH=x86_64 ;; arm64) GARCH=arm64 ;; *) echo "no mcp-grafana for $ARCH" && exit 1 ;; esac && \
+    BASE=https://github.com/grafana/mcp-grafana/releases/download/v${MCP_GRAFANA_VERSION} && \
+    TGZ=mcp-grafana_Linux_${GARCH}.tar.gz && \
+    mkdir -p /tmp/mcp-grafana && cd /tmp/mcp-grafana && \
+    curl -fsSLO "$BASE/$TGZ" && curl -fsSLO "$BASE/mcp-grafana_${MCP_GRAFANA_VERSION}_checksums.txt" && \
+    grep " $TGZ\$" "mcp-grafana_${MCP_GRAFANA_VERSION}_checksums.txt" | sha256sum -c - && \
+    tar xzf "$TGZ" mcp-grafana && \
+    install -m 0755 mcp-grafana /app/json-scada/bin/mcp-grafana && \
+    cd / && rm -rf /tmp/mcp-grafana
+
 # PLC4J client (Java)
 RUN cd src/plc4j-client && \
     mvn -B -ntp -DskipTests package && \
@@ -571,9 +584,13 @@ EXPOSE 20000
 EXPOSE 6001
 
 # ==============================================================================
-# VOLUMES
+# PERSISTENCE
 # ==============================================================================
-VOLUME ["/var/lib/mongodb", "/var/lib/postgresql", "/var/lib/grafana", "/app/json-scada/svg", "/app/json-scada/conf", "/etc"]
+# No VOLUME instruction: Docker would create anonymous volumes that are easy to
+# orphan. Data stays in the container's writable layer; to keep it across
+# container re-creation, mount named volumes (see docs/docker_image.md) on:
+#   /var/lib/mongodb  /var/lib/postgresql  /var/lib/grafana
+#   /app/json-scada/svg  /app/json-scada/conf  /etc
 
 # ==============================================================================
 # HEALTHCHECK
