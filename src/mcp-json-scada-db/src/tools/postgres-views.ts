@@ -35,7 +35,88 @@ const definitionInput = viewInput.extend({
     .describe('One PostgreSQL view-defining query, such as SELECT or WITH ... SELECT'),
 })
 
+const queryInput = z.object({
+  query: z.string().trim().min(1).refine((value) => !value.includes('\0'))
+    .describe('One read-only SELECT, WITH ... SELECT, VALUES or TABLE query, without a trailing semicolon'),
+  maxRows: z.number().int().min(1).max(1000).default(100)
+    .describe('Maximum rows returned (1-1000, default 100); the response says when more rows exist'),
+  explain: z.boolean().default(false)
+    .describe('Return the estimated plan (EXPLAIN without ANALYZE) instead of executing the query'),
+  timeoutSeconds: z.number().int().min(1).max(60).default(10)
+    .describe('Statement timeout in seconds (1-60, default 10)'),
+})
+
 type ViewInput = z.output<typeof viewInput>
+type QueryInput = z.output<typeof queryInput>
+
+// Runs one query in a read-only transaction that is always rolled back. A
+// cursor accepts only a plain query (no data-modifying WITH), the named
+// statement enforces one SQL statement and the read-only transaction refuses
+// writes, row locks and sequence changes.
+export async function withReadOnly<R>(
+  connectionString: string,
+  timeoutSeconds: number,
+  failure: string,
+  run: (client: pg.Client) => Promise<R>
+): Promise<R | ReturnType<typeof textResult>> {
+  let client: pg.Client | undefined
+  let connected = false
+  try {
+    client = new pg.Client({
+      connectionString,
+      connectionTimeoutMillis: 5000,
+      idle_in_transaction_session_timeout: 30000,
+    })
+    client.on('error', () => {})
+    await client.connect()
+    connected = true
+
+    await client.query('BEGIN READ ONLY')
+    await client.query(`SET LOCAL statement_timeout = ${Math.round(timeoutSeconds * 1000)}`)
+    return await run(client)
+  } catch (error) {
+    // Connection errors can contain parts of the configured connection string.
+    if (!connected) return textResult('Could not connect to the configured PostgreSQL database.', true)
+    return errorResult(failure, error)
+  } finally {
+    // Closing the connection also discards the read-only transaction.
+    await client?.end()
+  }
+}
+
+// Fetch at most maxRows rows of one plain query through a cursor.
+export async function fetchRows(client: pg.Client, query: string, maxRows: number) {
+  await client.query({
+    name: 'mcp-postgres-read-query',
+    text: `DECLARE mcp_read NO SCROLL CURSOR FOR ${query}`,
+  })
+  const result = await client.query(`FETCH ${maxRows + 1} FROM mcp_read`)
+  await client.query('CLOSE mcp_read')
+  return {
+    columns: result.fields.map((field) => field.name),
+    rowCount: Math.min(result.rows.length, maxRows),
+    truncated: result.rows.length > maxRows,
+    rows: result.rows.slice(0, maxRows),
+  }
+}
+
+export async function explainQuery(client: pg.Client, query: string) {
+  const { rows } = await client.query<{ 'QUERY PLAN': string }>({
+    name: 'mcp-postgres-explain',
+    text: `EXPLAIN ${query}`,
+  })
+  return rows.map((row) => row['QUERY PLAN']).join('\n')
+}
+
+function readQuery(
+  connectionString: string,
+  { query, maxRows, explain, timeoutSeconds }: QueryInput
+) {
+  return withReadOnly(connectionString, timeoutSeconds, 'PostgreSQL query failed', async (client) =>
+    explain
+      ? jsonResult({ plan: await explainQuery(client, query) })
+      : jsonResult(await fetchRows(client, query, maxRows)))
+}
 type Operation = 'create' | 'update' | 'delete'
 
 async function changeView(
@@ -104,6 +185,13 @@ async function changeView(
 }
 
 export function registerPostgresViewTools(server: McpServer, connectionString: string) {
+  server.registerTool('query_postgresql', {
+    title: 'Query PostgreSQL (read-only)',
+    description: 'Run one read-only query against the configured PostgreSQL database (JSON-SCADA historian: public.hist, public.realtime_data, views) inside a rolled-back READ ONLY transaction with a statement timeout. Use it to discover tags, inspect catalogs, preview view queries on bounded time windows, or check plans with explain. Always bound history by tag and time_tag.',
+    inputSchema: queryInput,
+    annotations: { readOnlyHint: true, openWorldHint: true },
+  }, async (input) => readQuery(connectionString, input))
+
   server.registerTool('create_postgresql_view', {
     title: 'Create PostgreSQL view',
     description: 'Create a view in the configured PostgreSQL database. Fails if the name is already in use.',

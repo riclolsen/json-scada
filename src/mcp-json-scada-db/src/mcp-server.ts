@@ -31,6 +31,7 @@ import { registerCollectionsTools } from "./tools/collections.js";
 import { registerInspectTools } from "./tools/inspect.js";
 import { registerHistoryTools } from "./tools/history.js";
 import { registerPostgresViewTools } from "./tools/postgres-views.js";
+import { registerDataModelTools } from "./tools/data-models.js";
 import { registerAlarmTools } from "./tools/alarms.js";
 import { registerSecurityEventTools } from "./tools/security-events.js";
 import { registerStatusTools } from "./tools/status.js";
@@ -100,6 +101,7 @@ function buildServer(skills: SkillCatalog, postgresUrl: string): McpServer {
   registerInspectTools(server, mgr);
   registerHistoryTools(server, mgr);
   registerPostgresViewTools(server, postgresUrl);
+  registerDataModelTools(server, postgresUrl);
   registerAlarmTools(server, mgr);
   registerSecurityEventTools(server, mgr);
   registerStatusTools(server, mgr);

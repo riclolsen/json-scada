@@ -88,7 +88,7 @@ When the user requests a durable behavior change, record it here or in the relev
 All protocol drivers, web UI, data processors, and tools. Contains its own child index covering 25+ components with individual AGENTS.md files:
 
 - [src/AdminUI/](src/AdminUI/AGENTS.md) — Vue.js web admin interface SPA
-- [src/mcp-json-scada-db/](src/mcp-json-scada-db/AGENTS.md) — MCP server for AI tooling (data, commands, configuration, operation, health/log diagnosis, displays, calculated and system tags, custom developments, CIM-EMS control, soft-PLC projects)
+- [src/mcp-json-scada-db/](src/mcp-json-scada-db/AGENTS.md) — MCP server for AI tooling (data, commands, configuration, operation, health/log diagnosis, displays, calculated and system tags, custom developments, CIM-EMS control, soft-PLC projects, historian views and data models)
 - [src/dnp3-go/](src/dnp3-go/AGENTS.md) — DNP3 client/server (Go, drop-in replacement; the services run it)
 - [src/modbus-go/](src/modbus-go/AGENTS.md) — SunSpec client and Modbus client/server (Go, drop-in replacement; the services run it)
 - [src/iec61131-go/](src/iec61131-go/AGENTS.md) — IEC 61131-3 soft-PLC driver (Go, nautilus engine)
@@ -159,6 +159,7 @@ Docker Compose setup for full JSON-SCADA demo stack.
 - `.agents/skills/` — agent skills; `svg-scada` has an identical copy under `svg/.agents/skills/` (see [svg/AGENTS.md](svg/AGENTS.md))
 - Generated Gortex skills live under `.agents/skills/`, `.claude/skills/generated/`, and `.opencode/skills/`. After regeneration, keep the GCX1 format note as plain text wherever Gortex links it to the absent local `wire-format.md`.
 - `.agents/skills/iec61131-programming/SKILL.md` — soft-PLC programming and deployment workflow, also published through MCP. The [driver README](src/iec61131-go/README.md) owns the project format and runtime configuration.
+- `.agents/skills/json-scada-data-modelling/SKILL.md` — discover equipment bindings and generate quality-aware PostgreSQL/TimescaleDB views; also published through MCP with its `assets/` (examples and the `assets/library/` equipment model templates), whose PostgreSQL tools it uses. Keep examples aligned with [historian DDL](sql/create_tables.sql) and outside the SQL loader queue.
 - `.agents/skills/json-scada-docker-ha/SKILL.md` — agent workflow for Docker configuration, three-node Swarm redundancy, and failover validation. Deployment commands and templates are owned by the [Docker image guide](docs/docker_image.md) and [configuration templates](conf-templates/AGENTS.md).
 - `.github/` — GitHub CI templates
 

@@ -1,0 +1,186 @@
+{
+  "format": "json-scada-data-model/1",
+  "name": "three_phase_meter",
+  "schema": "models",
+  "version": 1,
+  "description": "Three-phase power meter: per-phase voltages and currents, totals and imbalance.",
+  "maxAgeSeconds": 300,
+  "aggregates": [
+    "15min",
+    "1h",
+    "1d"
+  ],
+  "attributes": [
+    {
+      "name": "kw",
+      "description": "Total active power",
+      "unit": "kW",
+      "hints": {
+        "keywords": [
+          "active power",
+          "kW",
+          "P total"
+        ],
+        "units": [
+          "kW",
+          "W",
+          "MW"
+        ]
+      }
+    },
+    {
+      "name": "kvar",
+      "description": "Total reactive power",
+      "unit": "kVAr",
+      "required": false,
+      "hints": {
+        "keywords": [
+          "reactive power",
+          "kVAr",
+          "Q total"
+        ],
+        "units": [
+          "kVAr",
+          "VAr",
+          "MVAr"
+        ]
+      }
+    },
+    {
+      "name": "va",
+      "description": "Phase A voltage",
+      "unit": "V",
+      "required": false,
+      "hints": {
+        "keywords": [
+          "voltage",
+          "phase A",
+          "VA",
+          "V1"
+        ],
+        "units": [
+          "V",
+          "kV"
+        ]
+      }
+    },
+    {
+      "name": "vb",
+      "description": "Phase B voltage",
+      "unit": "V",
+      "required": false,
+      "hints": {
+        "keywords": [
+          "voltage",
+          "phase B",
+          "VB",
+          "V2"
+        ],
+        "units": [
+          "V",
+          "kV"
+        ]
+      }
+    },
+    {
+      "name": "vc",
+      "description": "Phase C voltage",
+      "unit": "V",
+      "required": false,
+      "hints": {
+        "keywords": [
+          "voltage",
+          "phase C",
+          "VC",
+          "V3"
+        ],
+        "units": [
+          "V",
+          "kV"
+        ]
+      }
+    },
+    {
+      "name": "ia",
+      "description": "Phase A current",
+      "unit": "A",
+      "hints": {
+        "keywords": [
+          "current",
+          "phase A",
+          "IA",
+          "I1"
+        ],
+        "units": [
+          "A"
+        ]
+      }
+    },
+    {
+      "name": "ib",
+      "description": "Phase B current",
+      "unit": "A",
+      "hints": {
+        "keywords": [
+          "current",
+          "phase B",
+          "IB",
+          "I2"
+        ],
+        "units": [
+          "A"
+        ]
+      }
+    },
+    {
+      "name": "ic",
+      "description": "Phase C current",
+      "unit": "A",
+      "hints": {
+        "keywords": [
+          "current",
+          "phase C",
+          "IC",
+          "I3"
+        ],
+        "units": [
+          "A"
+        ]
+      }
+    },
+    {
+      "name": "hz",
+      "description": "Frequency",
+      "unit": "Hz",
+      "required": false,
+      "hints": {
+        "keywords": [
+          "frequency",
+          "Hz"
+        ],
+        "units": [
+          "Hz"
+        ]
+      }
+    },
+    {
+      "name": "i_avg",
+      "description": "Average phase current",
+      "unit": "A",
+      "expression": "(ia + ib + ic) / 3"
+    },
+    {
+      "name": "i_imbalance_pct",
+      "description": "Current imbalance (max deviation over average)",
+      "unit": "%",
+      "expression": "(greatest(ia, ib, ic) - least(ia, ib, ic)) / i_avg * 100"
+    },
+    {
+      "name": "kva",
+      "description": "Apparent power",
+      "unit": "kVA",
+      "expression": "sqrt(kw^2 + kvar^2)"
+    }
+  ],
+  "instances": []
+}

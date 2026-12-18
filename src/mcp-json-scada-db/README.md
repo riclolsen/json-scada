@@ -40,6 +40,7 @@ On both transports, MCP clients using protocol revision **2026-07-28** can disco
 
 - `skill://graphql-api-apps/SKILL.md` covers integrations with the JSON-SCADA GraphQL API.
 - `skill://iec61131-programming/SKILL.md` covers soft-PLC programming, configuration, deployment, rollback and runtime verification through MCP, the CLI or PLC Programs.
+- `skill://json-scada-data-modelling/SKILL.md` covers equipment discovery and quality-aware PostgreSQL/TimescaleDB asset views. It previews with `query_postgresql` and manages views only with `create_postgresql_view`, `update_postgresql_view` and `delete_postgresql_view`. Its `assets/` hold example views and a psql smoke fixture.
 - `skill://protocol-driver-development/SKILL.md` covers JSON-SCADA communication driver development.
 - `skill://svg-scada/SKILL.md` covers authoring SVG displays with SCADA markup.
 
@@ -130,13 +131,30 @@ Displays:
 
 ### PostgreSQL View Tools
 
-The tools connect to the local PostgreSQL server by default. Set `JS_MCPJSDB_POSTGRES_URL` and restart the MCP server to change the connection. The configured login needs `CREATE` on the target schema, access to the source relations, and ownership of views it must edit or delete. Restrict access to the MCP endpoint to clients trusted to manage these views. PostgreSQL privileges control access independently of the AdminUI sign-in.
+The tools connect to the local PostgreSQL server by default. Set `JS_MCPJSDB_POSTGRES_URL` and restart the MCP server to change the connection. The configured login needs `CREATE` on the target schema, access to the source relations, and ownership of views it must edit or delete. Restrict access to the MCP endpoint to clients trusted to read that database and manage these views. PostgreSQL privileges control access independently of the AdminUI sign-in.
 
+- `query_postgresql` takes `query` and optional `maxRows` (default 100, at most 1000), `timeoutSeconds` (default 10, at most 60) and `explain`. It runs one query (SELECT, WITH ... SELECT, VALUES or TABLE) through a cursor in a read-only transaction that is always rolled back, and reports whether more rows exist. With `explain: true` it returns the estimated plan without running the query. Functions the role may call still run, so PostgreSQL privileges bound what a query can reach.
 - `create_postgresql_view` takes `schema`, `name` and `query`. It creates an ordinary view and fails if the name is already in use.
 - `update_postgresql_view` takes the same arguments and replaces the query of an existing view, preserving its grants and options. Existing columns must keep their names, order and types. You can append new columns.
 - `delete_postgresql_view` takes `schema` and `name`. PostgreSQL refuses the deletion if other objects depend on the view.
 
 `schema` defaults to `public`. Pass names without SQL quoting and supply a single defining query, such as `SELECT 1 AS value`.
+
+### Data Model Tools
+
+A data model describes an equipment type and its instances as JSON: typed static properties, attributes bound to one tag per instance (unit, scale and offset, age limit, required or optional, discrete state) and derived attributes computed by arithmetic expressions. The server compiles it deterministically into four views in its schema (default `models`): `<name>_model` holds the specification, `<name>_assets` the instances with their properties and tags, `<name>_realtime` one row per asset from `realtime_data`, `<name>_history` one row per sample of the anchor attribute from `hist`, with the other attributes carried forward from their latest sample within their age limit, and one `<name>_<bucket>` view per entry of `aggregates` (`1min`, `5min`, `10min`, `15min`, `30min`, `1h` or `1d`, aligned to UTC). Aggregate views hold, per asset and populated bucket, each bound attribute's time-weighted average over its valid covered time, minimum, maximum, last sample and valid seconds, with derived attributes computed from the averages. State attributes (positions, running, modes stored on change) also carry in their latest value from before each bucket, within their age limit, and add `<attribute>_changes`; a bucket still appears only when the asset has a sample in it. They use `time_bucket` with TimescaleDB and `date_bin` otherwise. History carry-forward costs an index lookup per row and attribute that grows with the number of TimescaleDB chunks, so query history over short windows and use aggregates for long ranges. Values that are invalid, stale or non-numeric become null, `invalid` marks rows missing a required attribute and `missing` names the null attributes. The `json-scada-data-modelling` skill documents the format, with an example in its `assets/transformer-model.json`.
+
+These tools only read the database. Deployment uses the PostgreSQL view tools above.
+
+- `get_data_model_templates` lists the equipment template library (power transformer, circuit breaker, feeder, three-phase meter, PV inverter, battery storage, generator, pump, tank, weather station) with attributes, units and properties; with `name` it returns one template to copy. Templates have no instances, and their attribute `hints` (description keywords, point units) help find matching points. The library is read from the skill's `assets/library/` on each request.
+- `validate_data_model` takes `model` and `checkDatabase` (default true). It reports structural errors and warnings and, with the database check, unknown tags, string, JSON and command points, unit mismatches and tags without history in the last 7 days.
+- `preview_data_model` takes `model`, `view` (`realtime`, `history`, `assets` or `aggregate`), optional `bucket`, `assetId`, `from`, `to` (history defaults to the last hour, aggregates to the last day), `maxRows` and `explain`. It runs the compiled view without deploying it.
+- `compile_data_model` takes `model` and compares it with the deployed views. It returns the ordered `create_postgresql_view`, `update_postgresql_view` and `delete_postgresql_view` calls (`steps`), the action (`create`, `update` or `recreate`), a rollback, blockers (missing schema, names used by other objects) and administrator SQL for the schema and grants. Appending attributes keeps the existing columns, so the views are updated in place; aggregates removed from the model are deleted. Other changes recreate them, which drops their grants and fails while other objects depend on them.
+- `check_data_model` takes `name`, optional `schema`, `candidates` (default true) and `maxCandidates` (default 50). It audits a deployed model:
+  - views that are missing or whose columns differ from the compiled specification, with the repair route
+  - bound tags that are unknown, string, JSON or command points, currently invalid, older than their age limit or without history in the last 7 days
+  - with `candidates`, each attribute's tag naming learned from the instances (prefix, asset ID, suffix; used when it fits at least half of them) and proposed instances for assets that follow it, with the tags found and the attributes still missing
+- `list_data_models` takes optional `schema` and `name`. It lists the deployed models with version, instance count, attributes and existing views, and with `name` returns the deployed specification.
 
 ### Configuration and Process Management Tools
 

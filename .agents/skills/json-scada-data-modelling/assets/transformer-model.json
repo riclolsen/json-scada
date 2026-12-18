@@ -1,0 +1,73 @@
+{
+  "format": "json-scada-data-model/1",
+  "name": "power_transformer",
+  "schema": "models",
+  "version": 1,
+  "description": "Example only: replace the fictional tags, ratings and age limits with verified site data.",
+  "maxAgeSeconds": 300,
+  "historyAnchor": "mw",
+  "aggregates": [
+    "1h",
+    "1d"
+  ],
+  "properties": [
+    {
+      "name": "rated_mva",
+      "type": "number",
+      "description": "Nameplate rating"
+    }
+  ],
+  "attributes": [
+    {
+      "name": "mw",
+      "unit": "MW",
+      "description": "Active power, HV side"
+    },
+    {
+      "name": "mvar",
+      "unit": "MVAr",
+      "description": "Reactive power, HV side"
+    },
+    {
+      "name": "oil_temp",
+      "unit": "°C",
+      "maxAgeSeconds": 900,
+      "required": false
+    },
+    {
+      "name": "mva",
+      "unit": "MVA",
+      "expression": "sqrt(mw^2 + mvar^2)"
+    },
+    {
+      "name": "loading_pct",
+      "unit": "%",
+      "expression": "mva / rated_mva * 100"
+    }
+  ],
+  "instances": [
+    {
+      "assetId": "SE01_TR01",
+      "parent": "SE01",
+      "properties": {
+        "rated_mva": 50
+      },
+      "bindings": {
+        "mw": "SE01_TR01_P",
+        "mvar": "SE01_TR01_Q",
+        "oil_temp": "SE01_TR01_TEMP"
+      }
+    },
+    {
+      "assetId": "SE02_TR01",
+      "parent": "SE02",
+      "properties": {
+        "rated_mva": null
+      },
+      "bindings": {
+        "mw": "SE02_TR01_P",
+        "mvar": "SE02_TR01_Q"
+      }
+    }
+  ]
+}

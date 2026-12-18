@@ -1,0 +1,143 @@
+{
+  "format": "json-scada-data-model/1",
+  "name": "power_transformer",
+  "schema": "models",
+  "version": 1,
+  "description": "Power transformer: HV-side flows, voltages, temperatures and tap position.",
+  "maxAgeSeconds": 300,
+  "aggregates": [
+    "15min",
+    "1h",
+    "1d"
+  ],
+  "properties": [
+    {
+      "name": "rated_mva",
+      "type": "number",
+      "description": "Nameplate rating in MVA"
+    },
+    {
+      "name": "hv_kv_nominal",
+      "type": "number",
+      "description": "Nominal HV voltage in kV"
+    }
+  ],
+  "attributes": [
+    {
+      "name": "mw",
+      "description": "HV-side active power",
+      "unit": "MW",
+      "hints": {
+        "keywords": [
+          "active power",
+          "MW",
+          "P"
+        ],
+        "units": [
+          "MW",
+          "kW"
+        ]
+      }
+    },
+    {
+      "name": "mvar",
+      "description": "HV-side reactive power",
+      "unit": "MVAr",
+      "hints": {
+        "keywords": [
+          "reactive power",
+          "MVAr",
+          "Q"
+        ],
+        "units": [
+          "MVAr",
+          "Mvar",
+          "kVAr"
+        ]
+      }
+    },
+    {
+      "name": "hv_kv",
+      "description": "HV-side voltage",
+      "unit": "kV",
+      "required": false,
+      "hints": {
+        "keywords": [
+          "voltage",
+          "HV",
+          "kV"
+        ],
+        "units": [
+          "kV"
+        ]
+      }
+    },
+    {
+      "name": "oil_temp",
+      "description": "Top-oil temperature",
+      "unit": "°C",
+      "required": false,
+      "maxAgeSeconds": 900,
+      "hints": {
+        "keywords": [
+          "oil temperature",
+          "top oil"
+        ],
+        "units": [
+          "°C",
+          "C"
+        ]
+      }
+    },
+    {
+      "name": "winding_temp",
+      "description": "Hot-spot winding temperature",
+      "unit": "°C",
+      "required": false,
+      "maxAgeSeconds": 900,
+      "hints": {
+        "keywords": [
+          "winding temperature",
+          "hot spot"
+        ],
+        "units": [
+          "°C",
+          "C"
+        ]
+      }
+    },
+    {
+      "name": "tap",
+      "description": "Tap changer position",
+      "state": true,
+      "required": false,
+      "maxAgeSeconds": 2678400,
+      "hints": {
+        "keywords": [
+          "tap",
+          "tap position",
+          "OLTC"
+        ]
+      }
+    },
+    {
+      "name": "mva",
+      "description": "Apparent power",
+      "unit": "MVA",
+      "expression": "sqrt(mw^2 + mvar^2)"
+    },
+    {
+      "name": "loading_pct",
+      "description": "Loading against the nameplate rating",
+      "unit": "%",
+      "expression": "mva / rated_mva * 100"
+    },
+    {
+      "name": "hv_pu",
+      "description": "HV voltage per unit",
+      "unit": "pu",
+      "expression": "hv_kv / hv_kv_nominal"
+    }
+  ],
+  "instances": []
+}

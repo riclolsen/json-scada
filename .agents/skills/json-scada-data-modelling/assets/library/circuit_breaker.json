@@ -1,0 +1,82 @@
+{
+  "format": "json-scada-data-model/1",
+  "name": "circuit_breaker",
+  "schema": "models",
+  "version": 1,
+  "description": "Circuit breaker: position, current and trip/alarm states (1 = true). States are stored on change, so their age limit is the 31-day maximum and aggregates carry them into each bucket and count operations (closed_changes).",
+  "maxAgeSeconds": 2678400,
+  "aggregates": [
+    "1h",
+    "1d"
+  ],
+  "properties": [
+    {
+      "name": "rated_a",
+      "type": "number",
+      "description": "Rated current in A"
+    }
+  ],
+  "attributes": [
+    {
+      "name": "closed",
+      "description": "Closed position (1 closed, 0 open)",
+      "state": true,
+      "hints": {
+        "keywords": [
+          "breaker",
+          "position",
+          "closed",
+          "CB"
+        ]
+      }
+    },
+    {
+      "name": "amps",
+      "description": "Phase current",
+      "unit": "A",
+      "required": false,
+      "maxAgeSeconds": 300,
+      "hints": {
+        "keywords": [
+          "current",
+          "amps"
+        ],
+        "units": [
+          "A",
+          "kA"
+        ]
+      }
+    },
+    {
+      "name": "tripped",
+      "description": "Protection trip (1 tripped)",
+      "state": true,
+      "required": false,
+      "hints": {
+        "keywords": [
+          "trip",
+          "protection"
+        ]
+      }
+    },
+    {
+      "name": "spring_charged",
+      "description": "Closing spring charged (1 charged)",
+      "state": true,
+      "required": false,
+      "hints": {
+        "keywords": [
+          "spring",
+          "charged"
+        ]
+      }
+    },
+    {
+      "name": "loading_pct",
+      "description": "Current against the rating",
+      "unit": "%",
+      "expression": "amps / rated_a * 100"
+    }
+  ],
+  "instances": []
+}
