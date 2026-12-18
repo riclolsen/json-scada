@@ -20,7 +20,7 @@
 //
 //var EventsViewer_RefreshTime = 12; // refresh time in seconds (digital changes triggers a faster refresh)
 //
-// var EventsViewer_MaxRealtimeEvents = 750; // maximum number of realtime events to show 
+// var EventsViewer_MaxRealtimeEvents = 1000; // maximum number of realtime events to show
 //var EventsViewer_MaxHistoricalEvents = 2500; // maximum number of historical events to query from server at each request
 //
 //// Event time tag configuration
