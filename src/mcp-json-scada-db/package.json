@@ -14,12 +14,13 @@
     "build": "tsc",
     "start": "node dist/mcp-server.js",
     "dev": "tsx src/mcp-server.ts",
-    "test": "echo \"Error: no test specified\" && exit 1",
+    "test": "node --test test/",
     "clean": "rm -rf dist"
   },
   "author": "Ricardo Lastra Olsen",
   "license": "GPL-3.0-or-later",
   "dependencies": {
+    "@modelcontextprotocol/client": "~2.5.0",
     "@modelcontextprotocol/node": "^2.1.2",
     "@modelcontextprotocol/server": "^2.5.0",
     "mongodb": "^7.10.0",

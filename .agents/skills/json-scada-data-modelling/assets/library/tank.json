@@ -1,0 +1,59 @@
+{
+  "format": "json-scada-data-model/1",
+  "name": "tank",
+  "schema": "models",
+  "version": 1,
+  "description": "Storage tank or reservoir: level, temperature and stored volume.",
+  "maxAgeSeconds": 600,
+  "aggregates": [
+    "15min",
+    "1h",
+    "1d"
+  ],
+  "properties": [
+    {
+      "name": "capacity_m3",
+      "type": "number",
+      "description": "Volume at 100 % level in m³"
+    }
+  ],
+  "attributes": [
+    {
+      "name": "level_pct",
+      "description": "Level",
+      "unit": "%",
+      "hints": {
+        "keywords": [
+          "level"
+        ],
+        "units": [
+          "%",
+          "m"
+        ]
+      }
+    },
+    {
+      "name": "temp",
+      "description": "Content temperature",
+      "unit": "°C",
+      "required": false,
+      "maxAgeSeconds": 1800,
+      "hints": {
+        "keywords": [
+          "temperature"
+        ],
+        "units": [
+          "°C",
+          "C"
+        ]
+      }
+    },
+    {
+      "name": "volume_m3",
+      "description": "Stored volume (linear tank)",
+      "unit": "m³",
+      "expression": "level_pct / 100 * capacity_m3"
+    }
+  ],
+  "instances": []
+}

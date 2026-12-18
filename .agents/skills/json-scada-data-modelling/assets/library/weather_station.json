@@ -1,0 +1,93 @@
+{
+  "format": "json-scada-data-model/1",
+  "name": "weather_station",
+  "schema": "models",
+  "version": 1,
+  "description": "Weather station: temperature, humidity, wind and irradiance.",
+  "maxAgeSeconds": 900,
+  "aggregates": [
+    "15min",
+    "1h",
+    "1d"
+  ],
+  "attributes": [
+    {
+      "name": "air_temp",
+      "description": "Air temperature",
+      "unit": "°C",
+      "hints": {
+        "keywords": [
+          "ambient temperature",
+          "air temperature"
+        ],
+        "units": [
+          "°C",
+          "C"
+        ]
+      }
+    },
+    {
+      "name": "humidity_pct",
+      "description": "Relative humidity",
+      "unit": "%",
+      "required": false,
+      "hints": {
+        "keywords": [
+          "humidity",
+          "RH"
+        ],
+        "units": [
+          "%"
+        ]
+      }
+    },
+    {
+      "name": "wind_ms",
+      "description": "Wind speed",
+      "unit": "m/s",
+      "required": false,
+      "hints": {
+        "keywords": [
+          "wind speed"
+        ],
+        "units": [
+          "m/s",
+          "km/h"
+        ]
+      }
+    },
+    {
+      "name": "wind_dir",
+      "description": "Wind direction",
+      "unit": "°",
+      "required": false,
+      "hints": {
+        "keywords": [
+          "wind direction"
+        ],
+        "units": [
+          "°",
+          "deg"
+        ]
+      }
+    },
+    {
+      "name": "irradiance",
+      "description": "Global horizontal irradiance",
+      "unit": "W/m²",
+      "required": false,
+      "hints": {
+        "keywords": [
+          "irradiance",
+          "GHI",
+          "solar radiation"
+        ],
+        "units": [
+          "W/m²",
+          "W/m2"
+        ]
+      }
+    }
+  ],
+  "instances": []
+}

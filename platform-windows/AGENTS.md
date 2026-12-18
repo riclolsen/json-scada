@@ -30,6 +30,7 @@ Windows platform packaging, installation, and runtime management for JSON-SCADA.
   - `remove_services.bat` stops services synchronously, then runs `kill_processes_by_pattern.ps1` before unregistering services. The helper uses CIM to terminate processes whose command lines contain any case-insensitive literal `-Patterns` substring. By default it matches paths under the installation's `sql\`, `bin\`, and `platform-windows\` directories. It skips itself and its callers and exits 2 if a CIM query or termination fails.
 - **Protocol scripts:** `start_protocols.bat`, `stop_protocols.bat`, `restart_protocols.bat`
 - **Build:** `build.bat` and `buildupd.bat` also build the custom-developments templates and KOR1 3D app, which require Node.js 22.23.4 or newer in the bundled runtime or on PATH
+- **Grafana MCP server:** `build.bat` and `buildupd.bat` run `install-mcp-grafana.ps1 -Version <v> -BinPath <bin>`, which downloads the `mcp-grafana` Windows x86-64 release, checks its SHA-256 against the release checksums and copies `mcp-grafana.exe` to `bin\` (the installer ships `bin\*.*`); failures only warn. Keep the version in both scripts, `platform-linux/build.sh` and both Dockerfiles in step. the Grafana tools are on by default (no setting needed; see the MCP server README)
 - **Config:** `conf/` subdirectory mirrors `conf-templates/` for deployed configs
 - **Credentials:** PSCP (`pscp.exe`) for secure file transfer
 - **Tools:** `wget.exe`, `tar.exe`, `WinSW.exe`, `ffmpeg.exe`, `sounder.exe`, `json-extractor.bat`

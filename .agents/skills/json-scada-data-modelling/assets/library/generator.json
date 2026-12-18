@@ -1,0 +1,113 @@
+{
+  "format": "json-scada-data-model/1",
+  "name": "generator",
+  "schema": "models",
+  "version": 1,
+  "description": "Synchronous generator: output, terminal voltage, speed and temperatures.",
+  "maxAgeSeconds": 300,
+  "aggregates": [
+    "15min",
+    "1h",
+    "1d"
+  ],
+  "properties": [
+    {
+      "name": "rated_mva",
+      "type": "number",
+      "description": "Nameplate rating in MVA"
+    }
+  ],
+  "attributes": [
+    {
+      "name": "mw",
+      "description": "Active power output",
+      "unit": "MW",
+      "hints": {
+        "keywords": [
+          "active power",
+          "MW",
+          "gross"
+        ],
+        "units": [
+          "MW",
+          "kW"
+        ]
+      }
+    },
+    {
+      "name": "mvar",
+      "description": "Reactive power output",
+      "unit": "MVAr",
+      "hints": {
+        "keywords": [
+          "reactive power",
+          "MVAr"
+        ],
+        "units": [
+          "MVAr",
+          "Mvar"
+        ]
+      }
+    },
+    {
+      "name": "kv",
+      "description": "Terminal voltage",
+      "unit": "kV",
+      "required": false,
+      "hints": {
+        "keywords": [
+          "terminal voltage",
+          "kV"
+        ],
+        "units": [
+          "kV"
+        ]
+      }
+    },
+    {
+      "name": "rpm",
+      "description": "Shaft speed",
+      "unit": "rpm",
+      "required": false,
+      "hints": {
+        "keywords": [
+          "speed",
+          "rpm"
+        ],
+        "units": [
+          "rpm",
+          "RPM"
+        ]
+      }
+    },
+    {
+      "name": "stator_temp",
+      "description": "Stator temperature",
+      "unit": "°C",
+      "required": false,
+      "maxAgeSeconds": 900,
+      "hints": {
+        "keywords": [
+          "stator temperature"
+        ],
+        "units": [
+          "°C",
+          "C"
+        ]
+      }
+    },
+    {
+      "name": "mva",
+      "description": "Apparent power",
+      "unit": "MVA",
+      "expression": "sqrt(mw^2 + mvar^2)"
+    },
+    {
+      "name": "loading_pct",
+      "description": "Loading against the nameplate",
+      "unit": "%",
+      "expression": "mva / rated_mva * 100"
+    }
+  ],
+  "instances": []
+}

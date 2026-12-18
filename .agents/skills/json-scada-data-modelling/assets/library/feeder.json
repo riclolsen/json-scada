@@ -1,0 +1,103 @@
+{
+  "format": "json-scada-data-model/1",
+  "name": "feeder",
+  "schema": "models",
+  "version": 1,
+  "description": "Distribution feeder: flows, voltage and current at the head breaker.",
+  "maxAgeSeconds": 300,
+  "aggregates": [
+    "15min",
+    "1h",
+    "1d"
+  ],
+  "properties": [
+    {
+      "name": "rated_a",
+      "type": "number",
+      "description": "Ampacity in A"
+    }
+  ],
+  "attributes": [
+    {
+      "name": "mw",
+      "description": "Active power",
+      "unit": "MW",
+      "hints": {
+        "keywords": [
+          "active power",
+          "MW",
+          "P"
+        ],
+        "units": [
+          "MW",
+          "kW"
+        ]
+      }
+    },
+    {
+      "name": "mvar",
+      "description": "Reactive power",
+      "unit": "MVAr",
+      "hints": {
+        "keywords": [
+          "reactive power",
+          "MVAr",
+          "Q"
+        ],
+        "units": [
+          "MVAr",
+          "Mvar",
+          "kVAr"
+        ]
+      }
+    },
+    {
+      "name": "kv",
+      "description": "Bus voltage",
+      "unit": "kV",
+      "required": false,
+      "hints": {
+        "keywords": [
+          "voltage",
+          "kV"
+        ],
+        "units": [
+          "kV"
+        ]
+      }
+    },
+    {
+      "name": "amps",
+      "description": "Phase current",
+      "unit": "A",
+      "required": false,
+      "hints": {
+        "keywords": [
+          "current",
+          "amps"
+        ],
+        "units": [
+          "A"
+        ]
+      }
+    },
+    {
+      "name": "mva",
+      "description": "Apparent power",
+      "unit": "MVA",
+      "expression": "sqrt(mw^2 + mvar^2)"
+    },
+    {
+      "name": "pf",
+      "description": "Power factor (sign follows active power)",
+      "expression": "mw / mva"
+    },
+    {
+      "name": "loading_pct",
+      "description": "Current against the ampacity",
+      "unit": "%",
+      "expression": "amps / rated_a * 100"
+    }
+  ],
+  "instances": []
+}
