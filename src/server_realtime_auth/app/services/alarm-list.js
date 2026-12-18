@@ -73,9 +73,89 @@ function alarmListQuery(params, group1List) {
     sort = { timeTag: 1, _id: 1 }
   } else {
     and.push({ $or: [{ ack: 0 }, { active: true }] })
-    sort = { timeTag: -1, _id: -1 }
+    // timeTag alone lets MongoDB merge the alarmsAckIndex and
+    // alarmsActiveIndex scans in order and stop at the limit; with _id
+    // appended it fetched and sorted every open alarm in memory.
+    // listAlarms breaks timeTag ties by _id afterwards.
+    sort = { timeTag: -1 }
   }
   return { filter: and.length === 1 ? and[0] : { $and: and }, sort, limit }
+}
+
+// the fields alarmRow reads
+const ROW_PROJECTION = {
+  tag: 1,
+  pointKey: 1,
+  group1: 1,
+  group2: 1,
+  description: 1,
+  type: 1,
+  priority: 1,
+  value: 1,
+  valueString: 1,
+  alarmText: 1,
+  alarmRange: 1,
+  timeTag: 1,
+  timeTagAtSource: 1,
+  timeTagAtSourceOk: 1,
+  active: 1,
+  ack: 1,
+  timeTagAck: 1,
+  ackUser: 1,
+  timeTagNormal: 1,
+}
+
+// newest first, ties by _id descending (the order realtime lists had when
+// MongoDB sorted on { timeTag: -1, _id: -1 })
+function newestFirst(a, b) {
+  const ta = a.timeTag instanceof Date ? a.timeTag.getTime() : -Infinity
+  const tb = b.timeTag instanceof Date ? b.timeTag.getTime() : -Infinity
+  if (ta !== tb) return tb - ta
+  const ia = String(a._id)
+  const ib = String(b._id)
+  return ia < ib ? 1 : ia > ib ? -1 : 0
+}
+
+const mapKey = (v) => (v !== null && typeof v === 'object' ? 'o:' + String(v) : v)
+
+// The alarms whose point still exists in realtimeData with the same tag,
+// checked with one indexed $in read instead of a per-alarm $lookup.
+async function onCurrentPoints(mdb, docs) {
+  const keys = [...new Set(docs.map((d) => d.pointKey).filter((k) => k != null))]
+  if (keys.length === 0) return []
+  const tags = new Map()
+  const found = await mdb
+    .collection('realtimeData')
+    .find({ _id: { $in: keys } }, { projection: { tag: 1 } })
+    .toArray()
+  for (const p of found) tags.set(mapKey(p._id), p.tag)
+  return docs.filter((d) => {
+    const k = mapKey(d.pointKey)
+    return d.pointKey != null && tags.has(k) && tags.get(k) === d.tag
+  })
+}
+
+// Reads the sorted cursor in chunks until `want` alarms on current points.
+async function currentPointAlarms(mdb, cursor, want) {
+  const kept = []
+  let chunk = []
+  const flush = async () => {
+    kept.push(...(await onCurrentPoints(mdb, chunk)))
+    chunk = []
+  }
+  try {
+    for await (const d of cursor) {
+      chunk.push(d)
+      if (chunk.length >= Math.max(want - kept.length, 500)) {
+        await flush()
+        if (kept.length >= want) break
+      }
+    }
+    if (chunk.length > 0 && kept.length < want) await flush()
+  } finally {
+    await cursor.close()
+  }
+  return kept
 }
 
 // an alarmsData document as returned to clients
@@ -110,31 +190,37 @@ async function listAlarms(mdb, params, group1List, { existingPointsOnly = false 
   if (q.error) return { error: q.error }
   const alarms = mdb.collection('alarmsData')
   const limit = q.limit + 1
-  // Apply the row limit after checking point existence so orphaned alarms
-  // cannot displace alarms for current points.
-  const cursor =
-    existingPointsOnly && params?.mode !== 'historical'
-      ? alarms.aggregate([
-          { $match: q.filter },
-          { $sort: q.sort },
-          {
-            $lookup: {
-              from: 'realtimeData',
-              localField: 'pointKey',
-              foreignField: '_id',
-              let: { alarmTag: '$tag' },
-              pipeline: [
-                { $match: { $expr: { $eq: ['$tag', '$$alarmTag'] } } },
-                { $project: { _id: 1 } },
-              ],
-              as: 'currentPoint',
-            },
-          },
-          { $match: { 'currentPoint.0': { $exists: true } } },
-          { $limit: limit },
-        ])
-      : alarms.find(q.filter).sort(q.sort).limit(limit)
-  const docs = await cursor.toArray()
+  const realtime = params?.mode !== 'historical'
+  let docs
+  if (existingPointsOnly && realtime) {
+    // Apply the row limit after checking point existence so orphaned alarms
+    // cannot displace alarms for current points.
+    const cursor = alarms
+      .find(q.filter, { projection: ROW_PROJECTION })
+      .sort(q.sort)
+      .batchSize(Math.min(limit, 10000))
+    docs = await currentPointAlarms(mdb, cursor, limit)
+  } else {
+    docs = await alarms
+      .find(q.filter, { projection: ROW_PROJECTION })
+      .sort(q.sort)
+      .limit(limit)
+      .toArray()
+  }
+  if (realtime && docs.length >= limit) {
+    // MongoDB sorted on timeTag only: add every alarm tied with the oldest
+    // one read so the _id tie-break below picks the same rows at the cut.
+    const oldest = docs.reduce((m, d) => (newestFirst(m, d) < 0 ? d : m))
+    const seen = new Set(docs.map((d) => String(d._id)))
+    let tied = (
+      await alarms
+        .find({ $and: [q.filter, { timeTag: oldest.timeTag ?? null }] }, { projection: ROW_PROJECTION })
+        .toArray()
+    ).filter((d) => !seen.has(String(d._id)))
+    if (existingPointsOnly) tied = await onCurrentPoints(mdb, tied)
+    docs.push(...tied)
+  }
+  if (realtime) docs.sort(newestFirst)
   const limited = docs.length > q.limit
   return { alarms: docs.slice(0, q.limit).map(alarmRow), limited }
 }

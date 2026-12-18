@@ -63,7 +63,7 @@
 //var TabularViewer_FailTxtColor = '#AAAAAA'; // failed value color
 //var TabularViewer_AckTxtColor = 'rgb(17, 91, 151)'; // acknowledged alarm color
 //
-//var TabularViewer_RefreshTime = 3; // refresh time (seconds)
+//var TabularViewer_RefreshTime = 3; // base polling delay in seconds (regular Tabular divides by 1.25)
 //
 //
 //// locale and time zone for date/time formatting (leave empty for browser defaults)
