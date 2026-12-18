@@ -122,7 +122,7 @@
               {{ item.active ? activeLabel : normalLabel }}
             </span>
             <span v-else-if="col.key === 'priority'" class="qualif pill"
-              :style="priorityPillStyle(item)">{{ item.priority }}{{ isRowAcked(item) ? '' : 'L' }}</span>
+              :style="priorityPillStyle(item)">{{ item.priority }}{{ isRowAcked(item) ? '' : 'L' }}{{ extraOccurrences(item) }}</span>
             <template v-else>{{ item[col.key] }}</template>
           </td>
         </tr>
@@ -248,17 +248,30 @@ function toggleColumn(key) {
 }
 
 // --- client-side filters -----------------------------------------------------
-const modeRows = computed(() => {
-  if (mode.value !== 'aggregated') return rows.value
+const aggregateKey = (row) => row.tag || (row.pointKey ?? row.rowId)
+
+// Aggregated: the newest row per tag and the number of loaded occurrences
+// per tag (shown as +N after the priority, as in the Events Viewer)
+const aggregation = computed(() => {
+  if (mode.value !== 'aggregated') return null
   // The realtime feed is already sorted newest first by timeTag and _id.
-  const seen = new Set()
-  return rows.value.filter((row) => {
-    const key = row.tag || (row.pointKey ?? row.rowId)
-    if (seen.has(key)) return false
-    seen.add(key)
-    return true
-  })
+  const counts = new Map()
+  const newest = []
+  for (const row of rows.value) {
+    const key = aggregateKey(row)
+    const n = counts.get(key)
+    if (n === undefined) newest.push(row)
+    counts.set(key, (n ?? 0) + 1)
+  }
+  return { rows: newest, counts }
 })
+
+const modeRows = computed(() => aggregation.value?.rows ?? rows.value)
+
+function extraOccurrences(row) {
+  const n = aggregation.value?.counts.get(aggregateKey(row)) ?? 1
+  return n > 1 ? '+' + (n - 1) : ''
+}
 
 const unackedPoints = computed(() => {
   const points = new Set()
