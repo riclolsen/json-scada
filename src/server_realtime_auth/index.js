@@ -159,6 +159,7 @@ const { authJwt } = require('./app/middlewares')
 const UserRights = require('./app/services/user-rights')
 const { clientAddress } = require('./app/services/client-address')
 const { propertyProblem, finiteNumber } = require('./app/services/point-properties')
+const { findSortedLimited } = require('./app/services/sorted-limit')
 const {
   findCommandPoint,
   commandRefusal,
@@ -2231,6 +2232,11 @@ function maskConnectionString(cs) {
                 })
               } else {
                 // no NodesToRead so it is a filtered query
+                // JSON-SCADA extension: with Body._ValueStringInBody === true
+                // the valueString of string and json points is sent only once,
+                // as Value.Body (not repeated in _Properties.valueString)
+                const valueStringInBody =
+                  req.body.Body._ValueStringInBody === true
                 results.map((node) => {
                   let Value = {}
                   if (node.type === 'string' || node.type === 'json')
@@ -2267,7 +2273,10 @@ function maskConnectionString(cs) {
                     Value: Value,
                     _Properties: {
                       _id: node._id,
-                      valueString: node.valueString,
+                      ...(valueStringInBody &&
+                      (node.type === 'string' || node.type === 'json')
+                        ? {}
+                        : { valueString: node.valueString }),
                       valueDefault: node.valueDefault,
                       alarmed: node.alarmed,
                       ...(node.type === 'analog'
@@ -2644,24 +2653,24 @@ function maskConnectionString(cs) {
             } else {
               let results = []
               try {
-                results = await db
-                  .collection(COLL_SOE)
-                  .find(
-                    {
-                      $and: [
-                        filterDateGte,
-                        filterDateLte,
-                        filterGroup,
-                        filterPriority,
-                        filterUserGroup,
-                        { ack: { $lte: endDateTime !== null ? 2 : 1 } }, // when realtime query (endDate=null) filter out eliminated (ack=2) events
-                      ],
-                    },
-                    {}
-                  )
-                  .sort(sort)
-                  .limit(limitValues)
-                  .toArray()
+                // sorted on the indexed time field in MongoDB, ties completed
+                // and ordered in JavaScript (a sort on the three fields read
+                // and sorted every matching event)
+                results = await findSortedLimited(
+                  db.collection(COLL_SOE),
+                  {
+                    $and: [
+                      filterDateGte,
+                      filterDateLte,
+                      filterGroup,
+                      filterPriority,
+                      filterUserGroup,
+                      { ack: { $lte: endDateTime !== null ? 2 : 1 } }, // when realtime query (endDate=null) filter out eliminated (ack=2) events
+                    ],
+                  },
+                  sort,
+                  limitValues
+                )
               } catch (err) {
                 results = []
               }

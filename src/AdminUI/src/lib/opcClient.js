@@ -277,8 +277,12 @@ function normalizePoint(element, cfg, gridOnly = false) {
     valueRaw: body,
     // only when requested (readPoints jsonKeys); null when the point has none
     valueJson: prop.valueJson,
-    // raw valueString as stored (valueStr above is formatted for display)
-    valueString: prop.valueString,
+    // raw valueString as stored (valueStr above is formatted for display);
+    // filtered reads send it only as Value.Body for string and json points
+    valueString:
+      prop.valueString === undefined && valType === OpcValueTypes.String
+        ? body
+        : prop.valueString,
   }
 }
 
@@ -298,6 +302,8 @@ export async function readFiltered({ station, bay, onlyAlarms, gridOnly = false 
       },
       Namespace: OpcNamespaceMongodb,
       ContentFilter: buildContentFilter(station, bay, onlyAlarms),
+      // string/json values only in Value.Body (normalizePoint restores valueString)
+      _ValueStringInBody: true,
       MaxAge: 0,
       TimestampsToReturn: TimestampsToReturn.Both,
     },
