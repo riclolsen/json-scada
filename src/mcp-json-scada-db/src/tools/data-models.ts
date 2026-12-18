@@ -184,12 +184,15 @@ async function findCandidates(client: pg.Client, model: DataModel, max: number) 
   const { rows } = await client.query<{ tag: string }>(
     `SELECT tag FROM public.realtime_data WHERE tag LIKE $1 ESCAPE '\\' ORDER BY tag LIMIT 5001`, [likePattern(seed)])
   const assets = [...new Set(rows.map((r) => assetFromTag(seed, r.tag)).filter((a): a is string => a !== null && !known.has(a)))]
-  const truncated = assets.length > max || rows.length > 5000
-  const chosen = assets.slice(0, max)
-  const wanted = chosen.flatMap((asset) => templates.map((t) => tagFor(t, asset)))
-  const exists = new Set((await client.query<{ tag: string }>(
-    'SELECT tag FROM public.realtime_data WHERE tag = ANY($1::text[])', [wanted])).rows.map((r) => r.tag))
-  const proposals = chosen.map((assetId) => {
+  // Check every found asset's tags (in batches) before ranking, so incomplete
+  // candidates never displace complete ones under the limit.
+  const exists = new Set<string>()
+  for (let i = 0; i < assets.length; i += 500) {
+    const wanted = assets.slice(i, i + 500).flatMap((asset) => templates.map((t) => tagFor(t, asset)))
+    const { rows: hit } = await client.query<{ tag: string }>('SELECT tag FROM public.realtime_data WHERE tag = ANY($1::text[])', [wanted])
+    for (const r of hit) exists.add(r.tag)
+  }
+  const ranked = assets.map((assetId) => {
     const bindings: Record<string, string> = {}
     const missingRequired: string[] = []
     const missingOptional: string[] = []
@@ -201,16 +204,61 @@ async function findCandidates(client: pg.Client, model: DataModel, max: number) 
     }
     return { assetId, complete: missingRequired.length === 0, bindings, missingRequired, missingOptional }
   }).sort((x, y) => Number(y.complete) - Number(x.complete) || x.assetId.localeCompare(y.assetId))
-  return { templates, noTemplate, proposals, truncated }
+  return { templates, noTemplate, proposals: ranked.slice(0, max), truncated: ranked.length > max || rows.length > 5000 }
 }
+
+// Deployed state of the views a plan touches: definitions, options, grants
+// and dependents outside the model.
+async function deployedState(client: pg.Client, schema: string, names: string[]) {
+  const defs = await client.query<{ relname: string; definition: string; options: string[] | null; owned: boolean }>(
+    `SELECT c.relname, pg_catalog.pg_get_viewdef(c.oid, true) AS definition, c.reloptions AS options,
+            pg_catalog.pg_has_role(c.relowner, 'USAGE') AS owned
+     FROM pg_catalog.pg_class AS c JOIN pg_catalog.pg_namespace AS n ON n.oid = c.relnamespace
+     WHERE n.nspname = $1 AND c.relname = ANY($2::text[]) AND c.relkind = 'v'`, [schema, names])
+  const grants = await client.query<{ relname: string; grantee: string; privilege: string; grantable: boolean }>(
+    `SELECT c.relname, CASE WHEN a.grantee = 0 THEN 'PUBLIC' ELSE pg_catalog.quote_ident(pg_catalog.pg_get_userbyid(a.grantee)) END AS grantee,
+            a.privilege_type AS privilege, a.is_grantable AS grantable
+     FROM pg_catalog.pg_class AS c JOIN pg_catalog.pg_namespace AS n ON n.oid = c.relnamespace
+     CROSS JOIN LATERAL pg_catalog.aclexplode(c.relacl) AS a
+     WHERE n.nspname = $1 AND c.relname = ANY($2::text[]) AND a.grantee <> c.relowner
+     ORDER BY c.relname, grantee, privilege`, [schema, names])
+  const deps = await client.query<{ relname: string; dependent: string }>(
+    `SELECT DISTINCT src.relname, pg_catalog.quote_ident(dn.nspname) || '.' || pg_catalog.quote_ident(dep.relname) AS dependent
+     FROM pg_catalog.pg_depend AS d
+     JOIN pg_catalog.pg_rewrite AS r ON r.oid = d.objid
+     JOIN pg_catalog.pg_class AS dep ON dep.oid = r.ev_class
+     JOIN pg_catalog.pg_namespace AS dn ON dn.oid = dep.relnamespace
+     JOIN pg_catalog.pg_class AS src ON src.oid = d.refobjid
+     JOIN pg_catalog.pg_namespace AS sn ON sn.oid = src.relnamespace
+     WHERE d.classid = 'pg_catalog.pg_rewrite'::regclass AND d.refclassid = 'pg_catalog.pg_class'::regclass
+       AND sn.nspname = $1 AND src.relname = ANY($2::text[]) AND dep.oid <> src.oid
+       AND NOT (dn.nspname = $1 AND dep.relname = ANY($2::text[]))`, [schema, names])
+  const priv = await client.query<{ create: boolean; usage: boolean }>(
+    `SELECT pg_catalog.has_schema_privilege(n.oid, 'CREATE') AS create, pg_catalog.has_schema_privilege(n.oid, 'USAGE') AS usage
+     FROM pg_catalog.pg_namespace AS n WHERE n.nspname = $1`, [schema])
+  const grantSql = grants.rows.map((g) =>
+    `GRANT ${g.privilege} ON ${ident(schema)}.${ident(g.relname)} TO ${g.grantee}${g.grantable ? ' WITH GRANT OPTION' : ''};`)
+  return {
+    defs: new Map(defs.rows.map((r) => [r.relname, r])),
+    grantSql: (only: Set<string>) => grantSql.filter((_, i) => only.has(grants.rows[i].relname)),
+    dependents: deps.rows,
+    canCreate: priv.rows[0]?.create === true && priv.rows[0]?.usage === true,
+  }
+}
+
+// Names of the views a deployed specification owns (tolerating a malformed one).
+const ownedNames = (spec: DataModel) => viewNames({
+  name: spec.name,
+  aggregates: Array.isArray(spec.aggregates) ? spec.aggregates.filter((b) => typeof b === 'string' && Object.hasOwn(BUCKETS, b)) : [],
+})
 
 async function planDeployment(client: pg.Client, model: DataModel) {
   const schema = model.schema!
   const timescaledb = await hasTimescaleDb(client)
   const compiled = compileModel(model, undefined, { timescaledb })
-  // Every name the model could own, so removed aggregates are found too.
-  const names = viewNames({ name: model.name, aggregates: Object.keys(BUCKETS) })
   const compiledNames = new Set(compiled.views.map((v) => v.name))
+  // Every name a version of this model could use; ownership is decided below.
+  const names = viewNames({ name: model.name, aggregates: Object.keys(BUCKETS) })
   const blockers: string[] = []
   const notes: string[] = []
 
@@ -219,13 +267,12 @@ async function planDeployment(client: pg.Client, model: DataModel) {
     `SELECT c.relname, c.relkind FROM pg_catalog.pg_class AS c
      JOIN pg_catalog.pg_namespace AS n ON n.oid = c.relnamespace
      WHERE n.nspname = $1 AND c.relname = ANY($2::text[])`, [schema, names])
-  const existing = new Map(rel.rows.map((r) => [r.relname, r.relkind]))
-  for (const [name, kind] of existing) if (kind !== 'v') blockers.push(`${schema}.${name} exists and is not a view`)
+  const found = new Map(rel.rows.map((r) => [r.relname, r.relkind]))
 
-  // An existing model view must hold this model; otherwise the names belong to something else.
+  // An existing model view must hold this model; it defines which views the deployment owns.
   let previous: DataModel | undefined
   const modelName = `${model.name}_model`
-  if (existing.get(modelName) === 'v') {
+  if (found.get(modelName) === 'v') {
     await client.query('SAVEPOINT model_read')
     try {
       const { rows } = await client.query(`SELECT format, name, spec FROM ${ident(schema)}.${ident(modelName)}`)
@@ -235,15 +282,21 @@ async function planDeployment(client: pg.Client, model: DataModel) {
       await client.query('ROLLBACK TO SAVEPOINT model_read')
       blockers.push(`${schema}.${modelName} exists but is not a readable data model view`)
     }
-  } else if (existing.size) {
-    blockers.push(`views named like model "${model.name}" exist in ${schema} without its model view: ${[...existing.keys()].join(', ')}`)
+  }
+  const owned = new Set(previous ? ownedNames(previous).filter((n) => found.get(n) === 'v') : [])
+  // Views the model would create under names it does not own belong to something else.
+  const foreign = [...compiledNames].filter((n) => found.has(n) && !owned.has(n) && !(n === modelName && blockers.length))
+  for (const n of foreign) {
+    blockers.push(found.get(n) !== 'v' ? `${schema}.${n} exists and is not a view`
+      : previous ? `${schema}.${n} exists and is not part of the deployed model "${model.name}": rename or remove it, or choose another model name or bucket`
+      : `${schema}.${n} exists without its model view ${schema}.${modelName}, so it belongs to something else: rename or remove it, or choose another model name`)
   }
   if (previous && previous.version >= model.version && JSON.stringify(previous) !== JSON.stringify(model)) {
     notes.push(`the deployed model has version ${previous.version}; increase "version" when changing it`)
   }
 
   // Compare deployed columns with the compiled ones: replacement keeps names, order and types.
-  const cols = await viewColumns(client, schema, names)
+  const cols = await viewColumns(client, schema, [...owned])
   let compatible = true
   for (const view of compiled.views) {
     // Compiling against the live tables also checks that the generated SQL is valid here.
@@ -258,21 +311,35 @@ async function planDeployment(client: pg.Client, model: DataModel) {
     }
   }
 
-  const call = (tool: string, view: CompiledView, withQuery = true): Step => ({
-    tool,
-    arguments: withQuery ? { schema, name: view.name, query: view.query } : { schema, name: view.name },
-  })
-  const present = compiled.views.filter((v) => existing.has(v.name))
-  // Aggregates removed from the model: they depend only on the assets view.
-  const stale = previous ? [...existing.keys()].filter((n) => !compiledNames.has(n)) : []
-  const steps: Step[] = stale.map((name) => ({ tool: 'delete_postgresql_view', arguments: { schema, name } }))
+  const state = await deployedState(client, schema, [...owned])
+  const call = (tool: string, name: string, query?: string): Step =>
+    ({ tool, arguments: query === undefined ? { schema, name } : { schema, name, query } })
+  // Views of the deployed model that are no longer compiled (removed aggregates).
+  const stale = [...owned].filter((n) => !compiledNames.has(n))
+  const present = compiled.views.filter((v) => owned.has(v.name))
+  const deleted = new Set([...stale, ...(compatible ? [] : present.map((v) => v.name))])
+  const steps: Step[] = stale.map((name) => call('delete_postgresql_view', name))
   if (stale.length) notes.push(`views no longer in the model are deleted: ${stale.join(', ')}`)
   if (!compatible) {
-    for (const v of [...present].reverse()) steps.push(call('delete_postgresql_view', v, false))
-    for (const v of compiled.views) steps.push(call('create_postgresql_view', v))
-    notes.push('recreating the views drops their grants and fails while other objects depend on them: delete those dependents first and reapply grants afterwards')
+    for (const v of [...present].reverse()) steps.push(call('delete_postgresql_view', v.name))
+    for (const v of compiled.views) steps.push(call('create_postgresql_view', v.name, v.query))
   } else {
-    for (const v of compiled.views) steps.push(call(existing.has(v.name) ? 'update_postgresql_view' : 'create_postgresql_view', v))
+    for (const v of compiled.views) steps.push(call(owned.has(v.name) ? 'update_postgresql_view' : 'create_postgresql_view', v.name, v.query))
+  }
+
+  // Preflight: everything the view tools would fail on, before any step runs.
+  if (schemaExists && !state.canCreate && steps.some((x) => x.tool === 'create_postgresql_view')) {
+    blockers.push(`the MCP database role lacks CREATE or USAGE on schema "${schema}"`)
+  }
+  for (const n of owned) {
+    if (state.defs.get(n)?.owned === false) blockers.push(`${schema}.${n} is owned by another role, so the MCP role cannot replace or delete it`)
+  }
+  const outside = state.dependents.filter((d) => deleted.has(d.relname))
+  for (const d of outside) blockers.push(`${d.dependent} depends on ${schema}.${d.relname}, which this deployment deletes: delete or change it first`)
+  const kept = state.dependents.filter((d) => !deleted.has(d.relname))
+  if (kept.length) notes.push(`objects outside the model depend on its views (${[...new Set(kept.map((d) => d.dependent))].join(', ')}): the rollback cannot delete those views until they are removed`)
+  for (const n of deleted) {
+    if (state.defs.get(n)?.options?.length) notes.push(`${schema}.${n} has view options (${state.defs.get(n)!.options!.join(', ')}) that deleting it loses`)
   }
 
   const adminSql: string[] = []
@@ -280,13 +347,28 @@ async function planDeployment(client: pg.Client, model: DataModel) {
     blockers.push(`schema "${schema}" does not exist; a database administrator must create it`)
     adminSql.push(`CREATE SCHEMA ${ident(schema)} AUTHORIZATION <mcp role>;`)
   }
+  // Deleting a view drops its grants: restore them on the recreated views.
+  const restored = state.grantSql(new Set([...deleted].filter((n) => compiledNames.has(n))))
+  if (restored.length) notes.push('recreated views lose their grants: run the restoring GRANT statements in adminSql after the steps')
+  adminSql.push(...restored)
   adminSql.push(
     `GRANT USAGE ON SCHEMA ${ident(schema)} TO grafana;`,
     `GRANT SELECT ON ${compiled.views.filter((v) => v.role !== 'model').map((v) => `${ident(schema)}.${ident(v.name)}`).join(', ')} TO grafana;`)
 
+  // Rollback from the definitions actually deployed, not a recompilation:
+  // delete every view the deployment may have created or changed, then
+  // recreate the saved definitions in dependency order and restore grants.
   const rollback = previous
-    ? { previousVersion: previous.version, instructions: 'pass previousModel as "model" to compile_data_model and run its steps to restore the deployed version', previousModel: previous }
-    : { instructions: 'run these steps to remove the new model', steps: [...compiled.views].reverse().map((v) => call('delete_postgresql_view', v, false)) }
+    ? {
+        previousVersion: previous.version,
+        steps: [
+          ...[...compiled.views].reverse().map((v) => call('delete_postgresql_view', v.name)),
+          ...ownedNames(previous).filter((n) => owned.has(n)).map((n) => call('create_postgresql_view', n, state.defs.get(n)!.definition.trim().replace(/;$/, ''))),
+        ],
+        adminSql: state.grantSql(owned),
+        instructions: 'skip deletes of views that do not exist (a deployment that stopped early); then run adminSql to restore grants',
+      }
+    : { steps: [...compiled.views].reverse().map((v) => call('delete_postgresql_view', v.name)), instructions: 'skip deletes of views that do not exist' }
 
   return {
     schema,
@@ -298,6 +380,7 @@ async function planDeployment(client: pg.Client, model: DataModel) {
     blockers,
     notes,
     steps,
+    onFailure: 'The view tools run one step each, so a deployment is not atomic: stop at the first failing step, run the rollback, then check_data_model.',
     rollback,
     adminSql,
     columns: Object.fromEntries(compiled.views.map((v) => [v.name, v.columns])),

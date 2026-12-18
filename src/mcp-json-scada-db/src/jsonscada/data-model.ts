@@ -102,13 +102,20 @@ const FUNCTIONS: Record<string, [number, number]> = {
   sign: [1, 1], floor: [1, 1], ceil: [1, 1], least: [2, 16], greatest: [2, 16],
 }
 const SUFFIXES = ['_model', '_assets', '_realtime', '_history']
-// Aggregate bucket names and their intervals. Buckets are aligned to UTC.
+// Aggregate bucket names and their intervals. Buckets are aligned to UTC and
+// use fixed durations: '1 day' would follow the session time zone's daylight
+// saving changes in timestamptz arithmetic.
 export const BUCKETS: Record<string, string> = {
   '1min': '1 minute', '5min': '5 minutes', '10min': '10 minutes', '15min': '15 minutes',
-  '30min': '30 minutes', '1h': '1 hour', '1d': '1 day',
+  '30min': '30 minutes', '1h': '1 hour', '1d': '24 hours',
 }
 const AGGREGATE_SUFFIXES = ['avg', 'min', 'max', 'last', 'seconds']
 export const MAX_INSTANCES = 5000
+// Derived attributes inline the SQL of the attributes they reference, so
+// repeated references grow the SQL geometrically: cap each expression and view.
+export const MAX_EXPRESSION_SQL = 100_000
+export const MAX_VIEW_SQL = 2_000_000
+const own = (o: object, key: string) => Object.hasOwn(o, key)
 const DEFAULT_MAX_AGE = 300
 
 // ---------- SQL literals and identifiers ----------
@@ -198,7 +205,7 @@ export function parseExpression(text: string): Node {
     if (/^[A-Za-z_]/.test(t)) {
       if (peek() === '(') {
         const name = t.toLowerCase()
-        const arity = FUNCTIONS[name]
+        const arity = own(FUNCTIONS, name) ? FUNCTIONS[name] : undefined
         if (!arity) throw new Error(`unknown function "${t}" (allowed: ${Object.keys(FUNCTIONS).join(', ')})`)
         take('(')
         const args: Node[] = []
@@ -232,8 +239,18 @@ export function references(node: Node, out = new Set<string>()): Set<string> {
 }
 
 // Domain errors (sqrt or ln of a negative, fractional power of a negative,
-// division by zero, exp overflow) would fail the whole query: they yield NULL.
+// division by zero) and exp or power results beyond double precision would
+// fail the whole query: they yield NULL (overflow) or 0 (underflow). Sums,
+// differences, products and quotients beyond ±1.8e308 still raise an error.
 function toSql(node: Node, env: Map<string, string>): string {
+  const sql = toSqlRaw(node, env)
+  if (sql.length > MAX_EXPRESSION_SQL) {
+    throw new Error(`expression too complex: its SQL exceeds ${MAX_EXPRESSION_SQL} characters (each reference to a derived attribute repeats its SQL)`)
+  }
+  return sql
+}
+
+function toSqlRaw(node: Node, env: Map<string, string>): string {
   switch (node.kind) {
     case 'num': return num(node.value)
     case 'ref': {
@@ -255,7 +272,7 @@ function toSql(node: Node, env: Map<string, string>): string {
       switch (node.name) {
         case 'sqrt': return `sqrt(CASE WHEN ${x} >= 0 THEN ${x} END)`
         case 'ln': return `ln(CASE WHEN ${x} > 0 THEN ${x} END)`
-        case 'exp': return `exp(CASE WHEN ${x} <= 709 THEN ${x} END)`
+        case 'exp': return `(CASE WHEN ${x} > 709 THEN NULL WHEN ${x} < -708 THEN 0::double precision ELSE exp(${x}) END)`
         case 'power': return powerSql(args[0], args[1])
         case 'least': case 'greatest':
           // PostgreSQL ignores NULL arguments; a missing input must stay missing.
@@ -266,8 +283,13 @@ function toSql(node: Node, env: Map<string, string>): string {
   }
 }
 
-const powerSql = (a: string, b: string) =>
-  `(CASE WHEN ${a} = 0 AND ${b} < 0 THEN NULL WHEN ${a} < 0 AND ${b} <> trunc(${b}) THEN NULL ELSE ${a} ^ ${b} END)`
+// The magnitude test runs in numeric, where b * ln|a| cannot overflow.
+const powerSql = (a: string, b: string) => {
+  const magnitude = `${b}::numeric * ln(abs(${a}))::numeric`
+  return `(CASE WHEN ${a} = 0 AND ${b} < 0 THEN NULL WHEN ${a} < 0 AND ${b} <> trunc(${b}) THEN NULL`
+    + ` WHEN ${a} = 0 OR ${b} = 0 THEN ${a} ^ ${b} WHEN ${magnitude} > 709 THEN NULL`
+    + ` WHEN ${magnitude} < -708 THEN 0::double precision ELSE ${a} ^ ${b} END)`
+}
 
 // ---------- validation ----------
 
@@ -380,7 +402,7 @@ export function validateModel(input: unknown, options: ValidateOptions = {}): { 
   if (m.aggregates !== undefined) {
     if (!Array.isArray(m.aggregates)) err('aggregates', 'must be an array of bucket names')
     else m.aggregates.forEach((b, i) => {
-      if (typeof b !== 'string' || !(b in BUCKETS)) err(`aggregates[${i}]`, `must be one of ${Object.keys(BUCKETS).join(', ')}`)
+      if (typeof b !== 'string' || !own(BUCKETS, b)) err(`aggregates[${i}]`, `must be one of ${Object.keys(BUCKETS).join(', ')}`)
       else if (m.aggregates!.indexOf(b) !== i) err(`aggregates[${i}]`, `bucket "${b}" is listed twice`)
     })
   }
@@ -436,7 +458,16 @@ export function validateModel(input: unknown, options: ValidateOptions = {}): { 
   })
 
   if (errors.length) return { errors, warnings }
-  return { model: { ...m, format: MODEL_FORMAT, schema, historyAnchor: anchor, instances: m.instances ?? [] }, errors, warnings }
+  const model = { ...m, format: MODEL_FORMAT, schema, historyAnchor: anchor, instances: m.instances ?? [] }
+  try {
+    for (const view of compileModel(model).views) {
+      if (view.query.length > MAX_VIEW_SQL) err('attributes', `view ${view.name} compiles to more than ${MAX_VIEW_SQL} characters of SQL`)
+    }
+  } catch (e) {
+    err('attributes', (e as Error).message)
+  }
+  if (errors.length) return { errors, warnings }
+  return { model, errors, warnings }
 }
 
 // ---------- compilation ----------
@@ -449,6 +480,14 @@ function realtimeValue(alias: string, maxAge: number) {
     + ` AND ${alias}.time_tag >= CURRENT_TIMESTAMP(3) - interval '${maxAge} seconds'`
     + ` AND ${alias}.time_tag <= CURRENT_TIMESTAMP(3)`
     + ` THEN (${j}->>'value')::double precision END`
+}
+
+const derivedSql = (a: ModelAttribute, env: Map<string, string>) => {
+  try {
+    return toSql(parseExpression(a.expression!), env)
+  } catch (e) {
+    throw new Error(`attribute "${a.name}": ${(e as Error).message}`)
+  }
 }
 
 const convert = (sql: string, a: ModelAttribute) => {
@@ -521,7 +560,7 @@ export function compileModel(
       attrSql.push(`b.${ident(a.name)}`, `b.${ident(`${a.name}_time`)}`)
       attrNames.push(a.name, `${a.name}_time`)
     } else {
-      const sql = toSql(parseExpression(a.expression), env)
+      const sql = derivedSql(a, env)
       env.set(a.name, `(${sql})`)
       attrSql.push(`${sql} AS ${ident(a.name)}`)
       attrNames.push(a.name)
@@ -603,7 +642,10 @@ function aggregateView(model: DataModel, bucket: string, assets: string, timesca
   const samples = `SELECT b.asset_id, b.attr, ${bucketOf('h.time_tag')} AS bucket, h.time_tag,
     CASE WHEN get_bit(h.flags, 0) = 0 THEN h.value * b.scale + b."offset" END AS v,
     extract(epoch FROM least(lead(h.time_tag) OVER w, ${bucketOf('h.time_tag')} + ${interval}, h.time_tag + b.max_age) - h.time_tag)::double precision AS span,
-    lag(CASE WHEN get_bit(h.flags, 0) = 0 THEN h.value * b.scale + b."offset" END) OVER w AS prev
+    -- A change counts only between valid samples within the earlier one's age limit.
+    (CASE WHEN get_bit(h.flags, 0) = 0 THEN h.value * b.scale + b."offset" END)
+      <> lag(CASE WHEN get_bit(h.flags, 0) = 0 THEN h.value * b.scale + b."offset" END) OVER w
+      AND h.time_tag <= lag(h.time_tag) OVER w + b.max_age AS changed
   FROM (\n    ${branches.join('\n    UNION ALL ')}\n  ) AS b
   JOIN public.hist AS h ON h.tag = b.tag
   WINDOW w AS (PARTITION BY b.asset_id, b.attr, ${bucketOf('h.time_tag')} ORDER BY h.time_tag)`
@@ -626,7 +668,7 @@ function aggregateView(model: DataModel, bucket: string, assets: string, timesca
         `(array_agg(s.v ORDER BY s.time_tag DESC) FILTER (WHERE ${is}))[1] AS ${st(i, 'last')}`,
         `min(s.time_tag) FILTER (WHERE ${is}) AS ${st(i, 'first_t')}`,
         `(array_agg(s.v ORDER BY s.time_tag) FILTER (WHERE ${is}))[1] AS ${st(i, 'first_v')}`,
-        `count(*) FILTER (WHERE ${is} AND s.v <> s.prev) AS ${st(i, 'changes')}`)
+        `count(*) FILTER (WHERE ${is} AND s.changed) AS ${st(i, 'changes')}`)
       const c = `c${i}`
       const age = `interval '${maxAge(a)} seconds'`
       joins.push(`LEFT JOIN LATERAL (
@@ -644,7 +686,7 @@ function aggregateView(model: DataModel, bucket: string, assets: string, timesca
         max: `greatest(${g('max')}, CASE WHEN ${cs} > 0 THEN ${c}.v END)`,
         last: `CASE WHEN ${g('first_t')} IS NOT NULL THEN ${g('last')} WHEN ${cs} > 0 THEN ${c}.v END`,
         seconds: `CASE WHEN ${g('s')} IS NOT NULL OR ${cs} > 0 THEN coalesce(${g('s')}, 0) + coalesce(${cs}, 0) END`,
-        changes: `(${g('changes')} + CASE WHEN ${g('first_v')} <> ${c}.v THEN 1 ELSE 0 END)`,
+        changes: `(${g('changes')} + CASE WHEN ${g('first_v')} <> ${c}.v AND ${g('first_t')} <= ${c}.time_tag + ${age} THEN 1 ELSE 0 END)`,
       })
       return
     }
@@ -670,7 +712,7 @@ function aggregateView(model: DataModel, bucket: string, assets: string, timesca
         names.push(`${a.name}_${suffix}`)
       }
     } else {
-      const sql = toSql(parseExpression(a.expression), env)
+      const sql = derivedSql(a, env)
       env.set(a.name, `(${sql})`)
       cols.push(`${sql} AS ${ident(a.name)}`)
       names.push(a.name)

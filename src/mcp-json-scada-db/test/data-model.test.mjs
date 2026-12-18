@@ -139,7 +139,7 @@ test('aggregates: bucket names, column claims and compiled columns', () => {
   assert.match(agg.query, /sqrt\(CASE WHEN .*g\."mw_avg" \^ 2/)
   assert.doesNotMatch(agg.query, /LATERAL/)
   const plain = compileModel(validateModel(good).model, undefined, { timescaledb: false }).views[5]
-  assert.match(plain.query, /date_bin\(interval '1 day', h\.time_tag, timestamptz '2000-01-01 00:00:00\+00'\)/)
+  assert.match(plain.query, /date_bin\(interval '24 hours', h\.time_tag, timestamptz '2000-01-01 00:00:00\+00'\)/)
   assert.doesNotMatch(plain.query, /time_bucket/)
 })
 
@@ -229,4 +229,53 @@ test('state attributes: validation, changes column and carried-in aggregates', (
   assert.ok(errs.some((e) => /state: applies only to tag-bound/.test(e)))
   assert.ok(errs.some((e) => /y.*state: must be a boolean|state: must be a boolean/.test(e)))
   assert.ok(errs.some((e) => /"mw_changes" is defined twice/.test(e)))
+})
+
+test('daily buckets use a fixed duration, not calendar days', () => {
+  const m = model()
+  m.aggregates = ['1d']
+  m.attributes.push({ name: 'on', state: true, required: false })
+  const agg = compileModel(validateModel(m).model).views[4]
+  assert.doesNotMatch(agg.query, /'1 day'/)
+  assert.match(agg.query, /g\."time" \+ interval '24 hours'/)
+})
+
+test('allowlists ignore inherited object properties', () => {
+  const m = model()
+  m.aggregates = ['constructor', 'toString']
+  const text = validateModel(m).errors.map((e) => `${e.path}: ${e.message}`).join('\n')
+  assert.match(text, /aggregates\[0\]: must be one of/)
+  assert.match(text, /aggregates\[1\]: must be one of/)
+  assert.throws(() => parseExpression('constructor(1)'), /unknown function/)
+  assert.throws(() => parseExpression('hasOwnProperty(1)'), /unknown function/)
+})
+
+test('derived expressions that expand geometrically are rejected', () => {
+  const m = model()
+  m.attributes = [{ name: 'x' }]
+  for (let i = 1; i <= 24; i++) m.attributes.push({ name: `y${i}`, expression: `${i === 1 ? 'x' : `y${i - 1}`} + ${i === 1 ? 'x' : `y${i - 1}`}` })
+  m.instances = [{ assetId: 'A', bindings: { x: 'X' } }]
+  const started = Date.now()
+  const { errors } = validateModel(m)
+  assert.ok(Date.now() - started < 2000)
+  assert.match(errors.map((e) => e.message).join('\n'), /attribute "y\d+": expression too complex/)
+  m.attributes = m.attributes.slice(0, 9)
+  assert.deepEqual(validateModel(m).errors, [])
+})
+
+test('exp and power guard overflow and underflow', () => {
+  const m = model()
+  m.attributes.push({ name: 'e', expression: 'exp(mw)' }, { name: 'p', expression: 'mw ^ mvar' })
+  const rt = compileModel(validateModel(m).model).views[2].query
+  assert.match(rt, /WHEN b\."mw" > 709 THEN NULL WHEN b\."mw" < -708 THEN 0::double precision ELSE exp\(b\."mw"\)/)
+  assert.match(rt, /b\."mvar"::numeric \* ln\(abs\(b\."mw"\)\)::numeric > 709 THEN NULL/)
+})
+
+test('state changes require continuity within the age limit', () => {
+  const m = model()
+  m.aggregates = ['1h']
+  m.attributes.push({ name: 'on', state: true, required: false })
+  const agg = compileModel(validateModel(m).model).views[4].query
+  assert.match(agg, /h\.time_tag <= lag\(h\.time_tag\) OVER w \+ b\.max_age AS changed/)
+  assert.match(agg, /"S\d first_t" <= c\d\.time_tag \+ interval/)
 })
