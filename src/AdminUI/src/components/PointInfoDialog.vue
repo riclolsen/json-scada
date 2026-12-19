@@ -4,7 +4,7 @@
     <!-- Anchored (display viewer) dialogs are :persistent so the page's own Esc
          handler controls the close order; a click outside still dismisses the
          topmost dialog only (Vuetify reports click:outside to the top overlay). -->
-    <v-dialog v-model="open" max-width="520" scrollable :content-class="cornerClass" :persistent="anchor !== null" no-click-animation @click:outside="open = false">
+    <v-dialog v-if="!commandOnly" v-model="open" max-width="520" scrollable :content-class="cornerClass" :persistent="anchor !== null" no-click-animation @click:outside="open = false">
       <v-card v-if="info.point">
         <v-card-title class="text-body-large">
           {{ info.point.key }} : {{ info.point.tag }}
@@ -113,6 +113,7 @@ import { userHasRight, storageAvailable, decodeQuality } from '../lib/viewerHelp
 
 const props = defineProps({
   modelValue: { type: Boolean, default: false },
+  directCommand: Boolean,
   pointKey: { type: [Number, String], default: 0 },
   // {x,y} client coords of the clicked object; when set, the dialog pins to the
   // opposite corner (so the object stays visible) and drops the scrim.
@@ -223,12 +224,13 @@ const command = reactive({
   ackText: '',
   handle: null,
 })
+const commandOnly = ref(false)
 const commandCooldown = ref(false)
 let cooldownTimer = null
 
 // Load the point whenever the dialog opens with a key
 watch(
-  () => [props.modelValue, props.pointKey],
+  () => [props.modelValue, props.pointKey, props.directCommand],
   ([isOpen, key], _, onCleanup) => {
     if (!isOpen || !key) return
     let stale = false
@@ -236,14 +238,18 @@ watch(
       stale = true
       clearInterval(infoTimer)
     })
-    loadPoint(key, () => stale)
+    commandOnly.value = props.directCommand
+    loadPoint(key, () => stale).catch(() => {
+      if (!stale()) emit('update:modelValue', false)
+    })
   },
   { immediate: true }
 )
 
 async function loadPoint(pointKey, stale) {
   const pts = await opc.readPoints([pointKey], true, cfg())
-  if (stale() || pts.length === 0) return
+  if (stale()) return
+  if (!pts.length) return emit('update:modelValue', false)
   const p = pts[0]
   info.point = p
   info.isAnalog = (p.flags & Flags.ANALOG) !== 0
@@ -258,6 +264,14 @@ async function loadPoint(pointKey, stale) {
   info.canSubstitute =
     p.manual && (userHasRight('enterManuals') || userHasRight('substituteValues'))
   updateCommandBlocked()
+  if (commandOnly.value) {
+    if (p.commandKey && userHasRight('sendCommands') && !info.commandBlocked) {
+      await openCommand(p.commandKey, stale)
+      if (stale() || command.open) return
+    }
+    // No usable command: keep the point details and any blocking reason visible.
+    commandOnly.value = false
+  }
   clearInterval(infoTimer)
   infoTimer = setInterval(async () => {
     if (!props.modelValue || !info.point) return
@@ -302,9 +316,9 @@ async function saveProperties() {
   open.value = false
 }
 
-async function openCommand(cmdKey) {
+async function openCommand(cmdKey, stale = () => false) {
   const pts = await opc.readPoints([cmdKey], true, cfg())
-  if (pts.length === 0) return
+  if (stale() || !pts.length) return
   const c = pts[0]
   command.point = info.point || c
   command.cmdKey = cmdKey
@@ -327,6 +341,7 @@ async function openCommand(cmdKey) {
 function closeCommand() {
   cmdActiveUntil = Date.now() + 600
   command.open = false
+  if (commandOnly.value) emit('update:modelValue', false)
 }
 
 async function executeCommand() {

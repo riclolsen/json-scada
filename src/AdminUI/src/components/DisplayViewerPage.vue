@@ -172,7 +172,8 @@
     <div ref="svgContainer" class="svg-container" :class="{ 'tm-pending': tmActive && !tmResult }" @wheel.prevent="onWheel"></div>
 
     <!-- Point Info + Command dialogs (shared component) -->
-    <PointInfoDialog v-if="infoOpen" ref="pointInfoRef" v-model="infoOpen" :point-key="infoKey" :anchor="infoAnchor" @saved="onPointSaved" />
+    <PointInfoDialog v-if="infoOpen" :key="infoKey" ref="pointInfoRef" v-model="infoOpen"
+      :point-key="infoKey" :anchor="infoAnchor" :direct-command="directCommand" @saved="onPointSaved" />
 
     <!-- Beep sounds -->
     <audio ref="criticalSound" src="/sounds/critical.wav"></audio>
@@ -186,7 +187,8 @@ import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import { loadViewersConfig, getViewersConfig } from '../lib/viewersConfig'
 import { onAccessDenied, writeAck } from '../lib/opcClient'
-import { OpcAcknowledge } from '../lib/opcCodes'
+import { OpcAcknowledge, OpcStatusCodes } from '../lib/opcCodes'
+import { userHasRight } from '../lib/viewerHelpers'
 import { SageEngine } from '../lib/sage/sageEngine'
 import { ALARM_BOX_WIDTH_PX } from '../lib/sage/sageAlarmBox'
 import { loadScreenList, screenUrl } from '../lib/screenList'
@@ -278,6 +280,7 @@ async function fitBar() {
 let barObserver = null
 
 const infoOpen = ref(false)
+const directCommand = ref(false)
 const infoKey = ref(0)
 const infoAnchor = ref(null)
 const pointInfoRef = ref(null)
@@ -401,7 +404,20 @@ let disposed = false
 let slideTimer = null
 let slideStart = 0
 
-function openPoint(key, pos) {
+async function openPoint(key, pos, action) {
+  if (action === 'ack') {
+    if (!userHasRight('ackAlarms')) return
+    try {
+      const response = await writeAck({ pointId: key, action: OpcAcknowledge.AckOneAlarm })
+      const result = response?.Body?.ResponseHeader?.ServiceResult
+      if (result !== OpcStatusCodes.Good && result !== OpcStatusCodes.GoodNoData)
+        statusMsg.value = t('common.error')
+    } catch {
+      statusMsg.value = t('common.error')
+    }
+    return
+  }
+  directCommand.value = action === 'command'
   infoKey.value = key
   infoAnchor.value = pos || null
   infoOpen.value = true

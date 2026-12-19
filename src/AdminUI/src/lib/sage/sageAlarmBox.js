@@ -98,9 +98,9 @@ export class AlarmBoxPanel {
       this.list.innerHTML = html
       this._html = html
       this.list.querySelectorAll('.sage-alm-row').forEach((r) => {
-        r.addEventListener('click', () => {
+        r.addEventListener('click', (ev) => {
           const k = parseInt(r.getAttribute('data-key'))
-          if (!isNaN(k)) this.onOpenPoint(k)
+          if (!isNaN(k)) this.onOpenPoint(k, ev)
         })
       })
     }

@@ -2,6 +2,7 @@
 // npm install --prefix /tmp/viewer-tools playwright-core
 // NODE_PATH=/tmp/viewer-tools/node_modules node tools/benchmark-display.mjs [baseline-dist] [dist]
 // Set REVISIT=1 to also time a fresh load of the same screen in the same engine.
+// SHORTCUTS=1 checks point clicks against simulated reads and writes.
 // REPLAY=1 runs the Time Machine regression check instead of timings.
 // Playwright handles every request locally. No running server or login is used.
 import { createRequire } from 'node:module'
@@ -144,6 +145,78 @@ async function checkReplay(page) {
   await page.waitForFunction(() => [...window.engine.valueByKey.values()].every((st) => st.value === 42))
 }
 
+async function checkShortcuts(page) {
+  page.setDefaultTimeout(5000)
+  const key = await page.evaluate(() => {
+    const engine = window.engine
+    clearTimeout(engine.refreshTimer)
+    const key = engine.resolveKey('TK101.LEVEL')
+    engine.valueByKey.get(key).flags |= 0x100
+    // Multiple bindings must not send multiple acknowledgements.
+    engine.wirePopup(document.getElementById('rect164'), 'TK101.LEVEL')
+    return key
+  })
+  const writes = []
+  let blocked = false
+  await page.route('**/Invoke/', async (route) => {
+    const { Body } = route.request().postDataJSON()
+    const json = readResponse(Body)
+    if (Body.NodesToWrite) {
+      writes.push(...Body.NodesToWrite)
+      json.ServiceId = 674
+      json.Body.ResponseHeader.ServiceResult = 0x00a50000
+    } else if (Body.NodesToRead?.[0]?.NodeId.Id === key) {
+      Object.assign(json.Body.Results[0]._Properties, {
+        commandOfSupervised: 98765, annotation: blocked ? 'Maintenance' : '',
+      })
+    }
+    await route.fulfill({ json })
+  })
+  const click = (modifiers = {}) => page.locator('#rect164').dispatchEvent('click', modifiers)
+  const dialog = page.locator('.v-dialog:visible')
+  const close = async () => {
+    await page.keyboard.press('Escape')
+    await dialog.waitFor({ state: 'hidden' })
+  }
+  await click({ ctrlKey: true })
+  await dialog.getByText('98765', { exact: true }).waitFor()
+  assert.equal(await dialog.count(), 1)
+  assert.equal(writes.length, 0)
+  await close()
+  await click()
+  await dialog.getByRole('button', { name: 'Command' }).waitFor()
+  await close()
+  blocked = true
+  await click({ ctrlKey: true })
+  await dialog.getByText('Command blocked by annotation').waitFor()
+  await close()
+  const ack = page.waitForResponse((r) => r.url() === origin + '/Invoke/' && r.request().postDataJSON().Body.NodesToWrite)
+  await click({ shiftKey: true })
+  await (await ack).finished()
+  assert.equal(writes.length, 1)
+  assert.equal(writes[0].NodeId.Id, key)
+  assert.equal(writes[0].AttributeId, 100000004)
+  assert.equal(writes[0].Value.Body, 0x100)
+  assert.equal(await dialog.count(), 0)
+  await page.evaluate(() => { window.engine.timeMachine = true })
+  await click({ ctrlKey: true })
+  await click({ shiftKey: true })
+  assert.equal(await dialog.count(), 0)
+  await page.evaluate(() => { window.engine.timeMachine = false })
+  blocked = false
+  await page.context().addCookies([{
+    url: origin, name: 'json-scada-user',
+    value: encodeURIComponent(JSON.stringify({ username: 'test', rights: {} })),
+  }])
+  await click({ shiftKey: true })
+  await click({ ctrlKey: true })
+  const command = dialog.getByRole('button', { name: 'Command' })
+  await command.waitFor()
+  assert.ok(await command.isDisabled())
+  assert.equal(writes.length, 1)
+  await close()
+}
+
 async function measure(build, screen) {
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 } })
   const errors = []
@@ -151,7 +224,7 @@ async function measure(build, screen) {
   await page.context().addCookies([{
     url: origin,
     name: 'json-scada-user',
-    value: encodeURIComponent(JSON.stringify({ username: 'test', rights: { isAdmin: true } })),
+    value: encodeURIComponent(JSON.stringify({ username: 'test', rights: { isAdmin: true, sendCommands: true, ackAlarms: true } })),
   }])
   let jsBytes = 0
   await page.route('**/*', async (route) => {
@@ -182,10 +255,11 @@ async function measure(build, screen) {
   await page.goto(origin + '/#/display-viewer?screen=' + screen)
   await page.waitForFunction(() => window.boundFrame, null, { timeout: 10000 })
   if (screen === 'plc_level_control') {
-    await checkReplay(page)
+    if (process.env.SHORTCUTS === '1') await checkShortcuts(page)
+    else await checkReplay(page)
     await page.close()
     assert.deepEqual(errors, [])
-    console.log(build, 'Time Machine passed')
+    console.log(build, process.env.SHORTCUTS === '1' ? 'Point shortcuts passed' : 'Time Machine passed')
     return
   }
   if (screen === 'kor1')
@@ -233,7 +307,7 @@ async function measure(build, screen) {
 }
 
 try {
-  if (process.env.REPLAY === '1') {
+  if (process.env.REPLAY === '1' || process.env.SHORTCUTS === '1') {
     for (const build of builds) await measure(build, 'plc_level_control')
   } else for (const screen of ['kaw2', 'svedala-overview', 'kor1']) {
     const samples = Object.fromEntries(builds.map((build) => [build, []]))

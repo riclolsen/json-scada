@@ -14,7 +14,7 @@
  */
 
 import * as opc from '../opcClient'
-import { OpcNamespaceMongodb, OpcStatusCodes, OpcValueTypes } from '../opcCodes'
+import { Flags, OpcNamespaceMongodb, OpcStatusCodes, OpcValueTypes } from '../opcCodes'
 import { buildColorTable, traduzCor } from './sageColors'
 import { printf } from './sageFormat'
 import { initRadarChart, drawRadar, initArcChart, drawArc } from './sageCharts'
@@ -93,11 +93,7 @@ export class SageEngine {
     this.preview = new PreviewOverlay(cfg)
     this.pinnedPanel = new PinnedAnnotationsPanel(cfg)
     this.pinnedTimer = null
-    this.alarmBox = new AlarmBoxPanel(cfg, (k) => {
-      this.highlightByKey(k)
-      // alarm box sits top-right, so anchor there -> dialog opens bottom-left
-      this.onOpenPoint(k, { x: window.innerWidth - 40, y: 60 })
-    }, alarmBoxHost)
+    this.alarmBox = new AlarmBoxPanel(cfg, (key, ev) => this.pointClick(ev, key), alarmBoxHost)
     this.screenFilter = '' // group1 filter from #set_filter markup
     this.queryKeys = new Set()
     this.jsonKeys = new Set() // points whose valueJson is requested (subset of queryKeys)
@@ -1096,15 +1092,35 @@ export class SageEngine {
     // placeholder points used for static coloring, not clickable.
     const n = parseInt(tag)
     if (n === 99999 || n === 0) return
-    el.style.cursor = 'pointer'
-    el.addEventListener('click', (ev) => {
-      ev.stopPropagation()
-      const key = this.resolveKey(tag)
-      if (key === undefined) return
-      this.highlight(el)
-      this.onOpenPoint(key, { x: ev.clientX, y: ev.clientY })
-    })
+    // One handler per object, even when several bindings target it. An
+    // explicit popup replaces the implicit tag and prevents later overrides.
+    if (el._popupTag === undefined) {
+      el.style.cursor = 'pointer'
+      el.addEventListener('click', (ev) => {
+        if (!el.blockPopup) this.pointClick(ev, this.resolveKey(el._popupTag), el)
+      })
+    }
+    el._popupTag = tag
     this.registerAnnotation(el, tag)
+  }
+
+  pointClick(ev, key, el) {
+    ev.stopPropagation()
+    if (key === undefined || this.editorPreview) return
+    const shortcut = ev.ctrlKey || ev.shiftKey
+    if (shortcut) {
+      ev.preventDefault()
+      if (this.timeMachine || ev.button !== 0 || ev.ctrlKey === ev.shiftKey || ev.altKey || ev.metaKey) return
+    }
+    if (ev.shiftKey) {
+      // Alarm box rows are already filtered to alarmed points.
+      if (!el || (this.getFlags(key) & Flags.ALARMED)) this.onOpenPoint(key, null, 'ack')
+      return
+    }
+    if (el) this.highlight(el)
+    else this.highlightByKey(key)
+    const pos = el ? { x: ev.clientX, y: ev.clientY } : { x: window.innerWidth - 40, y: 60 }
+    this.onOpenPoint(key, pos, ev.ctrlKey ? 'command' : 'info')
   }
 
   // --- selected-object highlight (animated box) ------------------------------
@@ -1262,13 +1278,7 @@ export class SageEngine {
     badge.style.display = 'none'
     const title = document.createElementNS(SVGNS, 'title')
     badge.appendChild(title)
-    badge.addEventListener('click', (ev) => {
-      ev.stopPropagation()
-      const key = this.resolveKey(el._annotTag)
-      if (key === undefined) return
-      this.highlight(el)
-      this.onOpenPoint(key, { x: ev.clientX, y: ev.clientY })
-    })
+    badge.addEventListener('click', (ev) => this.pointClick(ev, this.resolveKey(el._annotTag), el))
     el.parentNode.appendChild(badge)
     el._annotBadge = badge
     return badge
