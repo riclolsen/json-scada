@@ -660,7 +660,7 @@ MongoDB time series collection written by _cs_data_processor_ (and the Go _cs_da
 | Written by | _cs_data_processor_ directly (`insertMany`, `w: 0`) | _cs_data_processor_ writes SQL files, `src/process_pg_sql` (`process_pg_hist` service) loads them |
 | Retention | `expireAfterSeconds` = `histRetentionDays` (60 days by default) | TimescaleDB `add_retention_policy('hist', INTERVAL '45 days')` in `sql/create_tables.sql` (`sql/delete_old.sql` for manual pruning) |
 | Quality fields | `invalid`, `timeTagAtSource`, `timeTagAtSourceOk`, `cot` | `time_tag_at_source`, `flags` bit mask |
-| Read by | _OPC-UA-Server_ HistoryRead (default backend, `historian: "mongodb"`) | _server_realtime_auth_ `/Invoke` HistoryRead and GraphQL, Grafana, Metabase, _OPC-UA-Server_ with `historian: "postgresql"` |
+| Read by | _OPC-UA-Server_ HistoryRead (default backend, `historian: "mongodb"`), _server_realtime_auth_ `/Invoke` HistoryRead when every node has `NodeId.Namespace` 2 (AdminUI Trend Viewer, display live plots and Time Machine) | _server_realtime_auth_ `/Invoke` HistoryRead (other namespaces) and GraphQL, Grafana, Metabase, _OPC-UA-Server_ with `historian: "postgresql"` |
 
 ## _users_ collection
 

@@ -1843,7 +1843,7 @@ export class SageEngine {
     if (!isNaN(k) && this.valueByKey.has(k)) tag = this.valueByKey.get(k).tag
     try {
       const begin = new Date(Date.now() - b.windowSec * 1000)
-      const hist = await opc.readHistory(tag, begin, new Date())
+      const hist = await opc.readHistory(tag, begin, new Date()) // MongoDB hist
       b.vals = hist.map((h) => h.value)
       b.times = hist.map((h) => h.time)
       b.histLoaded = true

@@ -16,7 +16,6 @@ import {
   OpcFilterOperator,
   OpcOperand,
   OpcAcknowledge,
-  OpcNamespacePostgresql,
   TimestampsToReturn,
   Flags,
   BEEP_POINTKEY,
@@ -809,9 +808,11 @@ export async function writeEventAck({ pointId, eventId, action }) {
 }
 
 // --- single-tag history (display live plots) ---------------------------------
-// Reads raw historical samples for one tag from the historian (Postgresql namespace).
+// Reads raw historical samples for one tag from the historian: the MongoDB
+// hist collection (default) or, with namespace OpcNamespacePostgresql, the
+// PostgreSQL hist table. Used by the Trend Viewer and the display live plots.
 // Returns [{ value, time(ms) }] oldest-first.
-export async function readHistory(tag, timeBegin, timeEnd) {
+export async function readHistory(tag, timeBegin, timeEnd, namespace = OpcNamespaceMongodb) {
   const handle = newHandle()
   const req = {
     ServiceId: OpcServiceCode.HistoryReadRequest,
@@ -837,7 +838,7 @@ export async function readHistory(tag, timeBegin, timeEnd) {
           NodeId: {
             IdType: OpcKeyType.String,
             Id: tag,
-            Namespace: OpcNamespacePostgresql,
+            Namespace: namespace,
           },
           AttributeId: OpcAttributeId.Value,
         },
@@ -863,7 +864,7 @@ export async function readHistory(tag, timeBegin, timeEnd) {
 
 // --- historical point-in-time snapshot (Time Machine) ------------------------
 // Reads the value each given tag had at instant `timeSnap` (StartTime==EndTime),
-// from the historian (Postgresql namespace). Returns
+// from the MongoDB hist collection (last sample within half a day). Returns
 // [{ tag, value, type, quality, serverTime(ms) }] for tags that had a sample.
 export async function readHistorySnapshot(tags, timeSnap) {
   if (!Array.isArray(tags) || tags.length === 0) return []
@@ -885,7 +886,7 @@ export async function readHistorySnapshot(tags, timeSnap) {
         ParameterData: { IsModified: false, StartTime: iso, EndTime: iso },
       },
       NodesToRead: tags.map((t) => ({
-        NodeId: { IdType: OpcKeyType.String, Id: t, Namespace: OpcNamespacePostgresql },
+        NodeId: { IdType: OpcKeyType.String, Id: t, Namespace: OpcNamespaceMongodb },
         AttributeId: OpcAttributeId.Value,
       })),
     },
