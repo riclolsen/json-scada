@@ -138,6 +138,12 @@
     "slideshow": "Слайд-шоу",
     "silence": "Отключить звуковой сигнал",
     "timeMachine": "Машина времени",
+    "tmPlay": "Воспроизвести",
+    "tmPause": "Пауза",
+    "tmStep": "Шаг",
+    "tmEvery": "Интервал",
+    "tmLoading": "Загрузка…",
+    "tmPoints": "Точки: {found}/{total}",
     "timeMachineExit": "В реальном времени"
   },
   "eventsViewer": {

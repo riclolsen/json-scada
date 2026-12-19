@@ -2874,6 +2874,7 @@ function maskConnectionString(cs) {
           ) {
             try {
               const histColl = db.collection(COLL_HIST)
+              const newest = req.body.Body._NewestFirst === true
               const pointInTime = startTs.getTime() === endTs.getTime()
               let lists
               if (pointInTime) {
@@ -2901,7 +2902,7 @@ function maskConnectionString(cs) {
                   allowedTags.map((tag) =>
                     histColl
                       .find({ tag: tag, timeTag: { $gte: startTs, $lte: endTs } })
-                      .sort({ timeTag: 1 })
+                      .sort({ timeTag: newest ? -1 : 1 })
                       .limit(rowLimit)
                       .toArray()
                   )
@@ -2921,7 +2922,8 @@ function maskConnectionString(cs) {
               const docsByTag = new Map()
               let count = 0
               allowedTags.forEach((tag, i) => {
-                docsByTag.set(tag, lists[i])
+                // Limit from the requested end, but keep responses chronological.
+                docsByTag.set(tag, newest ? lists[i].reverse() : lists[i])
                 count += lists[i].length
               })
 

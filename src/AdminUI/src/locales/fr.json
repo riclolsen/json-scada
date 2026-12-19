@@ -138,6 +138,12 @@
     "slideshow": "Diaporama",
     "silence": "Silence bip",
     "timeMachine": "Machine à remonter le temps",
+    "tmPlay": "Lecture",
+    "tmPause": "Pause",
+    "tmStep": "Pas",
+    "tmEvery": "Toutes les",
+    "tmLoading": "Chargement…",
+    "tmPoints": "{found}/{total} points",
     "timeMachineExit": "En direct"
   },
   "eventsViewer": {

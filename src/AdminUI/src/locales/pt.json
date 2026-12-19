@@ -138,6 +138,12 @@
     "slideshow": "Apresentação de slides",
     "silence": "Silenciar bipe",
     "timeMachine": "Máquina do Tempo",
+    "tmPlay": "Reproduzir",
+    "tmPause": "Pausar",
+    "tmStep": "Passo",
+    "tmEvery": "A cada",
+    "tmLoading": "Carregando…",
+    "tmPoints": "{found}/{total} pontos",
     "timeMachineExit": "Ao vivo"
   },
   "eventsViewer": {

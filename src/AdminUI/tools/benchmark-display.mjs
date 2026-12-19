@@ -2,6 +2,7 @@
 // npm install --prefix /tmp/viewer-tools playwright-core
 // NODE_PATH=/tmp/viewer-tools/node_modules node tools/benchmark-display.mjs [baseline-dist] [dist]
 // Set REVISIT=1 to also time a fresh load of the same screen in the same engine.
+// REPLAY=1 runs the Time Machine regression check instead of timings.
 // Playwright handles every request locally. No running server or login is used.
 import { createRequire } from 'node:module'
 import { existsSync, readFileSync } from 'node:fs'
@@ -31,6 +32,116 @@ function readResponse({ RequestHeader, NodesToRead = [] }) {
       })),
     },
   }
+}
+
+// Hold the first seek until the next one has rendered, including its plots.
+async function checkReplay(page) {
+  const held = []
+  const date = page.locator('.tm-fields input[type=date]')
+  const time = page.locator('.tm-fields input[type=time]')
+  await page.route('**/Invoke/', async (route) => {
+    const body = route.request().postDataJSON().Body
+    if (!body.HistoryReadDetails) return route.fallback()
+    const { StartTime, EndTime } = body.HistoryReadDetails.ParameterData
+    const end = Date.parse(EndTime)
+    const value = new Date(end).getSeconds()
+    const snapshot = StartTime === EndTime
+    const response = {
+      ServiceId: 665,
+      Body: {
+        ResponseHeader: { RequestHandle: body.RequestHeader.RequestHandle, ServiceResult: 0 },
+        Results: body.NodesToRead.map(({ NodeId }) => ({
+          NodeId,
+          StatusCode: 0,
+          HistoryData: (snapshot ? [0] : [-300000, 0]).map((offset) => ({
+            Value: { Type: 11, Body: value, Quality: 0 },
+            ServerTimestamp: new Date(end + offset).toISOString(),
+          })),
+        })),
+      },
+    }
+    if (end === new Date(2024, 0, 1, 12, 34, 14).getTime()) response.Body.Results = []
+    if (end === new Date(2024, 0, 1, 12, 34, 15).getTime())
+      response.Body.ResponseHeader.ServiceResult = 0x80000000
+    if (end === new Date(2024, 0, 1, 12, 34, 12).getTime()) {
+      held.push({ route, response, snapshot, newest: body._NewestFirst, span: end - Date.parse(StartTime) })
+      return
+    }
+    await route.fulfill({ json: response })
+  })
+  await page.locator('[title="Time Machine"]').first().click()
+  assert.ok(await page.locator('.display-datetime').isVisible())
+  await date.fill('2024-01-01')
+  await time.fill('12:34:12')
+  const count = await page.evaluate(() => window.engine.plotBindings.length)
+  assert.ok(count)
+  for (let i = 0; i < 100 && held.length < count + 1; i++) await page.waitForTimeout(25)
+  assert.equal(held.length, count + 1)
+  assert.equal(await page.locator('.dd-date').textContent(), '2024-01-01')
+  assert.equal(await page.locator('.dd-time').textContent(), '12:34:12')
+  assert.ok(await page.locator('.tm-pending').evaluate((container) =>
+    [container, container.querySelector('svg')].every((el) => {
+      const style = getComputedStyle(el)
+      return style.filter === 'none' && style.opacity === '1'
+    })
+  ), 'Seeking should keep the display sharp and at full opacity')
+  for (const request of held.filter((r) => !r.snapshot)) {
+    assert.equal(request.newest, true)
+    assert.equal(request.span, 600000)
+  }
+  await page.locator('.tm-steps button').nth(2).click()
+  assert.ok(await page.evaluate(() => window.engine.plotBindings.every(
+    (b) => !b.vals.length && !b.times.length && !b.poly.hasAttribute('points')
+  )))
+  await page.waitForFunction(() => !document.querySelector('.tm-pending'))
+  await Promise.all(held.map(async ({ route, response }) => {
+    await route.fulfill({ json: response })
+    await (await route.request().response()).finished()
+  }))
+  await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))))
+  assert.ok(await page.evaluate(() => {
+    const engine = window.engine
+    const end = new Date(2024, 0, 1, 12, 34, 13).getTime()
+    return [...engine.valueByKey.values()].every((st) => st.value === 13) &&
+      engine.plotBindings.every((b) => b.times.length === 2 && b.times[1] === end &&
+        b.vals.every((v) => v === 13) && b.poly.getAttribute('points'))
+  }))
+  for (const label of ['No data', 'Error!']) {
+    await page.locator('.tm-steps button').nth(2).click()
+    await page.waitForFunction((text) => document.querySelector('.tm-status').innerText === text, label)
+    assert.ok(await page.evaluate(() => window.engine.plotBindings.every((b) => !b.times.length)))
+  }
+  await time.fill('00:00:00')
+  await page.locator('.tm-steps button').nth(1).click()
+  assert.equal(await date.inputValue(), '2023-12-31')
+  assert.equal(await time.inputValue(), '23:59:59')
+  await page.setViewportSize({ width: 360, height: 760 })
+  await page.waitForFunction(() => {
+    const bar = document.querySelector('.tm-bar')
+    return bar.scrollWidth <= bar.clientWidth
+  })
+  await page.locator('.tm-track input').press('ArrowLeft')
+  assert.equal(await time.inputValue(), '23:59:58')
+  const play = page.locator('.tm-play')
+  const step = page.locator('.tm-playback input')
+  await step.fill('0')
+  assert.ok(await play.isDisabled())
+  await step.fill('7')
+  await page.locator('.tm-playback select').selectOption('0.5')
+  await play.click()
+  await page.waitForFunction(() => document.querySelector('.tm-fields input[type=time]').value === '00:00:12')
+  await play.click()
+  assert.equal(await date.inputValue(), '2024-01-01')
+  await page.waitForTimeout(750)
+  assert.equal(await time.inputValue(), '00:00:12')
+  assert.equal(await page.locator('.dd-date').textContent(), '2024-01-01')
+  assert.equal(await page.locator('.dd-time').textContent(), '00:00:12')
+  assert.equal(await play.getAttribute('aria-label'), 'Play')
+  await play.click()
+  await page.locator('.tm-track input').press('ArrowLeft')
+  assert.equal(await play.getAttribute('aria-label'), 'Play')
+  await page.locator('.tm-live').click()
+  await page.waitForFunction(() => [...window.engine.valueByKey.values()].every((st) => st.value === 42))
 }
 
 async function measure(build, screen) {
@@ -70,6 +181,13 @@ async function measure(build, screen) {
   })
   await page.goto(origin + '/#/display-viewer?screen=' + screen)
   await page.waitForFunction(() => window.boundFrame, null, { timeout: 10000 })
+  if (screen === 'plc_level_control') {
+    await checkReplay(page)
+    await page.close()
+    assert.deepEqual(errors, [])
+    console.log(build, 'Time Machine passed')
+    return
+  }
   if (screen === 'kor1')
     await page.waitForFunction(() => window.engine.svgEl.querySelectorAll('[id^="vg_"]').length === 2)
   const revisit = process.env.REVISIT === '1'
@@ -115,7 +233,9 @@ async function measure(build, screen) {
 }
 
 try {
-  for (const screen of ['kaw2', 'svedala-overview', 'kor1']) {
+  if (process.env.REPLAY === '1') {
+    for (const build of builds) await measure(build, 'plc_level_control')
+  } else for (const screen of ['kaw2', 'svedala-overview', 'kor1']) {
     const samples = Object.fromEntries(builds.map((build) => [build, []]))
     for (let i = 0; i < runs; i++)
       for (const build of i % 2 ? [...builds].reverse() : builds)

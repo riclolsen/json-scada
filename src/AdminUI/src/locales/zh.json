@@ -138,6 +138,12 @@
     "slideshow": "幻灯片",
     "silence": "静音提示音",
     "timeMachine": "时间机器",
+    "tmPlay": "播放",
+    "tmPause": "暂停",
+    "tmStep": "步长",
+    "tmEvery": "间隔",
+    "tmLoading": "加载中…",
+    "tmPoints": "{found}/{total} 个测点",
     "timeMachineExit": "实时"
   },
   "eventsViewer": {

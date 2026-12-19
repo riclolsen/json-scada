@@ -138,6 +138,12 @@
     "slideshow": "Slideshow",
     "silence": "Silence beep",
     "timeMachine": "Time Machine",
+    "tmPlay": "Play",
+    "tmPause": "Pause",
+    "tmStep": "Step",
+    "tmEvery": "Every",
+    "tmLoading": "Loading…",
+    "tmPoints": "{found}/{total} points",
     "timeMachineExit": "Live"
   },
   "eventsViewer": {

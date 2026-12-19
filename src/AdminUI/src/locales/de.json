@@ -138,6 +138,12 @@
     "slideshow": "Diashow",
     "silence": "Piepton ausschalten",
     "timeMachine": "Zeitmaschine",
+    "tmPlay": "Abspielen",
+    "tmPause": "Pause",
+    "tmStep": "Schritt",
+    "tmEvery": "Alle",
+    "tmLoading": "Laden…",
+    "tmPoints": "{found}/{total} Punkte",
     "timeMachineExit": "Live"
   },
   "eventsViewer": {

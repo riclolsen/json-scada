@@ -138,6 +138,12 @@
     "slideshow": "نمایش اسلاید",
     "silence": "بوق بی‌صدا",
     "timeMachine": "ماشین زمان",
+    "tmPlay": "پخش",
+    "tmPause": "مکث",
+    "tmStep": "گام",
+    "tmEvery": "هر",
+    "tmLoading": "در حال بارگذاری…",
+    "tmPoints": "نقاط: {found}/{total}",
     "timeMachineExit": "زنده"
   },
   "eventsViewer": {

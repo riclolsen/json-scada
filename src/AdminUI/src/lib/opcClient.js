@@ -812,7 +812,7 @@ export async function writeEventAck({ pointId, eventId, action }) {
 // hist collection (default) or, with namespace OpcNamespacePostgresql, the
 // PostgreSQL hist table. Used by the Trend Viewer and the display live plots.
 // Returns [{ value, time(ms) }] oldest-first.
-export async function readHistory(tag, timeBegin, timeEnd, namespace = OpcNamespaceMongodb) {
+export async function readHistory(tag, timeBegin, timeEnd, namespace = OpcNamespaceMongodb, newestFirst = false) {
   const handle = newHandle()
   const req = {
     ServiceId: OpcServiceCode.HistoryReadRequest,
@@ -824,6 +824,7 @@ export async function readHistory(tag, timeBegin, timeEnd, namespace = OpcNamesp
         ReturnDiagnostics: 2,
         AuthenticationToken: null,
       },
+      ...(newestFirst && { _NewestFirst: true }),
       TimestampsToReturn: TimestampsToReturn.Server,
       HistoryReadDetails: {
         ParameterTypeId: OpcServiceCode.ReadRawModifiedDetails,
@@ -852,8 +853,12 @@ export async function readHistory(tag, timeBegin, timeEnd, namespace = OpcNamesp
       OpcServiceCode.ServiceFault,
     ])
   )
-    return []
-  if (data.Body.ResponseHeader.ServiceResult !== OpcStatusCodes.Good) return []
+    throw new Error('Invalid history response')
+  if (data.Body.ResponseHeader.ServiceResult === OpcStatusCodes.GoodNoData) return []
+  if (data.Body.ResponseHeader.ServiceResult !== OpcStatusCodes.Good) {
+    checkAccessDenied(data)
+    throw new Error('History read failed')
+  }
   const r0 = data.Body.Results && data.Body.Results[0]
   if (!r0 || !Array.isArray(r0.HistoryData)) return []
   return r0.HistoryData.map((n) => ({
@@ -898,13 +903,13 @@ export async function readHistorySnapshot(tags, timeSnap) {
       OpcServiceCode.ServiceFault,
     ])
   )
-    return []
+    throw new Error('Invalid snapshot response')
   if (
     data.Body.ResponseHeader.ServiceResult !== OpcStatusCodes.Good &&
     data.Body.ResponseHeader.ServiceResult !== OpcStatusCodes.GoodNoData
   ) {
     checkAccessDenied(data)
-    return []
+    throw new Error('Snapshot read failed')
   }
   const out = []
   if (Array.isArray(data.Body.Results))

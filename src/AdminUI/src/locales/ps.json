@@ -138,6 +138,12 @@
     "slideshow": "سلایډ شو",
     "silence": "د چوپتیا بیپ",
     "timeMachine": "د وخت ماشین",
+    "tmPlay": "پیل",
+    "tmPause": "تمول",
+    "tmStep": "ګام",
+    "tmEvery": "هر",
+    "tmLoading": "بارېږي…",
+    "tmPoints": "ټکي: {found}/{total}",
     "timeMachineExit": "ژوندی"
   },
   "eventsViewer": {

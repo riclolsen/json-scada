@@ -138,6 +138,12 @@
     "slideshow": "عرض الشرائح",
     "silence": "كتم الصفير",
     "timeMachine": "آلة الزمن",
+    "tmPlay": "تشغيل",
+    "tmPause": "إيقاف مؤقت",
+    "tmStep": "الخطوة",
+    "tmEvery": "كل",
+    "tmLoading": "جارٍ التحميل…",
+    "tmPoints": "النقاط: {found}/{total}",
     "timeMachineExit": "مباشر"
   },
   "eventsViewer": {

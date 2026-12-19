@@ -138,6 +138,12 @@
     "slideshow": "スライドショー",
     "silence": "ビープ音を停止",
     "timeMachine": "タイムマシン",
+    "tmPlay": "再生",
+    "tmPause": "一時停止",
+    "tmStep": "ステップ",
+    "tmEvery": "間隔",
+    "tmLoading": "読み込み中…",
+    "tmPoints": "{found}/{total} 点",
     "timeMachineExit": "ライブ"
   },
   "eventsViewer": {

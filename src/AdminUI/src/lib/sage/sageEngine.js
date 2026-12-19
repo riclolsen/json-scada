@@ -14,7 +14,7 @@
  */
 
 import * as opc from '../opcClient'
-import { OpcStatusCodes, OpcValueTypes } from '../opcCodes'
+import { OpcNamespaceMongodb, OpcStatusCodes, OpcValueTypes } from '../opcCodes'
 import { buildColorTable, traduzCor } from './sageColors'
 import { printf } from './sageFormat'
 import { initRadarChart, drawRadar, initArcChart, drawArc } from './sageCharts'
@@ -123,6 +123,7 @@ export class SageEngine {
     this.loadSeq = 0 // bumped per loadScreen: a superseded load stops at its next await
     this.pass = 0
     this.timeMachine = false // historical-replay mode (pauses realtime polling)
+    this.historySeq = 0
     this.tmTime = null
     this.highlightEl = null // animated box around the selected object
 
@@ -1463,7 +1464,8 @@ export class SageEngine {
 
   async refresh(previous, pending) {
     const seq = this.loadSeq
-    const stale = () => this.disposed || seq !== this.loadSeq || this.timeMachine
+    const historySeq = this.historySeq
+    const stale = () => this.disposed || seq !== this.loadSeq || this.timeMachine || historySeq !== this.historySeq
     if (stale()) return
     try {
       const keys = [...this.queryKeys]
@@ -1556,35 +1558,73 @@ export class SageEngine {
   // Exit resumes realtime polling (next refresh reloads live values).
   exitTimeMachine() {
     if (!this.timeMachine) return
+    this.resetPlots()
+    this.clearReplayValues()
+    this.applyBindings()
     this.timeMachine = false
     this.tmTime = null
+    this.pass = 0
     this.refresh()
   }
 
-  // Render the screen as it was at instant `date`: snapshot every screen point
-  // from the historian and re-apply. Points without a sample show as failed.
-  async gotoTime(date) {
-    if (this.disposed) return
-    this.timeMachine = true
+  resetPlots() {
+    ++this.historySeq
+    this._plotsFilled = false
+    for (const b of this.plotBindings) {
+      b.vals = []
+      b.times = []
+      b.histLoaded = false
+      b.poly.removeAttribute('points')
+    }
+  }
+
+  // Invalidate pending reads immediately, even while the slider is moving.
+  prepareReplay(date) {
     this.tmTime = date
-    const tags = []
-    this.valueByKey.forEach((st) => {
-      if (st.tag) tags.push(st.tag)
-    })
-    if (tags.length === 0) return
-    // blank to failed first; snapshot then overwrites points that had a sample
+    this.resetPlots()
+    this.clearReplayValues()
+  }
+
+  clearReplayValues() {
     this.valueByKey.forEach((st) => {
       st.value = 0
-      st.flags |= 0x83
+      st.valueStr = ''
+      st.flags = (st.flags & 0x20) | 0x83
       // the historian keeps no valueJson: !JSON members show failed in replay
       st.json = undefined
       st.jsonRaw = undefined
       // valueString is replayed only for points whose history holds text
       st.valueString = undefined
     })
-    try {
-      const snap = await opc.readHistorySnapshot(tags, date)
-      if (this.tmTime !== date) return // a newer request superseded this one
+  }
+
+  async gotoTime() {
+    const date = this.tmTime
+    const seq = this.loadSeq
+    const historySeq = this.historySeq
+    const stale = () => this.disposed || seq !== this.loadSeq || historySeq !== this.historySeq
+    if (!date || stale()) return
+    // A screen opened during replay needs its key-to-tag map before history reads.
+    if (!this.pass && this.queryKeys.size) {
+      try {
+        const points = await opc.readPoints([...this.queryKeys], true, this.cfg, this.jsonKeys)
+        if (stale()) return
+        this.ingest(points, true)
+        this.pass++
+        this.clearReplayValues()
+      } catch {
+        if (!stale()) return { failed: true }
+        return
+      }
+    }
+    const tags = [...this.valueByKey.values()].map((st) => st.tag).filter(Boolean)
+    const [snapshot, ...plots] = await Promise.allSettled([
+      opc.readHistorySnapshot(tags, date),
+      ...this.plotBindings.map((b) => this.fillPlotHistory(b, date)),
+    ])
+    if (stale()) return
+    if (snapshot.status === 'fulfilled') {
+      const snap = snapshot.value
       for (const s of snap) {
         const key = this.keyByTag.get(s.tag)
         if (key === undefined) continue
@@ -1605,12 +1645,14 @@ export class SageEngine {
           if (typeof s.value === 'string') st.valueString = s.value
         }
       }
-      this.onStatus('')
-    } catch (e) {
-      this.onStatus('Historian error')
     }
     this.applyBindings()
     this.updateAnnotations()
+    return {
+      failed: snapshot.status === 'rejected' || plots.some((p) => p.status === 'rejected'),
+      found: snapshot.value?.length || 0,
+      total: tags.length,
+    }
   }
 
   // Map normalized points into display-semantics value state (V/F arrays).
@@ -1699,6 +1741,7 @@ export class SageEngine {
         const want =
           this.jsonKeys.has(String(key)) || (cur && this.jsonKeys.has(cur.tag)) ? new Set([String(key)]) : undefined
         const points = await opc.readPoints([key], true, this.cfg, want)
+        if (this.timeMachine || this.disposed) return
         if (points.length) {
           this.ingest(points, true)
           this.applyBindings()
@@ -1827,35 +1870,38 @@ export class SageEngine {
   // --- live trend plots ------------------------------------------------------
   fillAllPlots() {
     const seq = this.loadSeq
+    const historySeq = this.historySeq
     this.plotBindings.forEach((b, i) => {
       // stagger the historian queries slightly
       setTimeout(() => {
-        if (!this.disposed && seq === this.loadSeq) this.fillPlotHistory(b)
+        if (!this.disposed && seq === this.loadSeq && historySeq === this.historySeq)
+          this.fillPlotHistory(b).catch(() => {}) // realtime samples still accumulate
       }, 200 * i)
     })
   }
 
-  async fillPlotHistory(b) {
+  async fillPlotHistory(b, end = new Date()) {
     // members of valueJson / valueString: realtime samples only (the history is the parent's)
     if (parseJsonRef(b.tag) || parseStrRef(b.tag)) return
     let tag = b.tag
-    const k = parseInt(tag)
-    if (!isNaN(k) && this.valueByKey.has(k)) tag = this.valueByKey.get(k).tag
-    try {
-      const begin = new Date(Date.now() - b.windowSec * 1000)
-      const hist = await opc.readHistory(tag, begin, new Date()) // MongoDB hist
-      b.vals = hist.map((h) => h.value)
-      b.times = hist.map((h) => h.time)
-      b.histLoaded = true
-    } catch (e) {
-      /* leave empty; realtime samples will accumulate */
-    }
+    if (/^\d+$/.test(tag)) tag = this.valueByKey.get(Number(tag))?.tag
+    if (!tag) return
+    const seq = this.loadSeq
+    const historySeq = this.historySeq
+    const begin = new Date(end.getTime() - b.windowSec * 1000)
+    const hist = await opc.readHistory(tag, begin, end, OpcNamespaceMongodb, this.timeMachine)
+    if (this.disposed || seq !== this.loadSeq || historySeq !== this.historySeq) return
+    b.vals = hist.map((h) => typeof h.value === 'boolean' ? (h.value ? 0 : 1) : h.value)
+    b.times = hist.map((h) => h.time)
+    b.histLoaded = true
   }
 
   updatePlot(b, el, vt) {
-    const now = Date.now()
-    b.vals.push(vt)
-    b.times.push(now)
+    const now = this.tmTime?.getTime() ?? Date.now()
+    if (!this.timeMachine) {
+      b.vals.push(vt)
+      b.times.push(now)
+    }
     let bb
     try {
       bb = el.getBBox()
@@ -1869,7 +1915,7 @@ export class SageEngine {
     let pts = ''
     for (let k = b.vals.length - 1; k >= 0; k--) {
       const age = now - b.times[k]
-      if (age > win) {
+      if (age < 0 || age > win) {
         b.vals.splice(k, 1)
         b.times.splice(k, 1)
         continue
