@@ -313,6 +313,7 @@ function maskConnectionString(cs) {
     })
 
   const PROXIED_PREFIXES = ['/grafana', '/metabase', '/nodered', '/n8n', '/log-io', '/supervisor']
+  if (process.env.JS_DBX === 'true') PROXIED_PREFIXES.push('/dbx')
   app.disable('x-powered-by')
   // security headers of the pages and data of this server (proxied apps such
   // as Grafana keep their own framing policy); JS_ALLOW_FRAMING=true lets

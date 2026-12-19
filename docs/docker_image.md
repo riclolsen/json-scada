@@ -19,6 +19,7 @@ It includes
 - OPC UA Client.
 - MQTT Sparkplug B.
 - Metabase.
+- [DBX Web](https://github.com/t8y2/dbx) under **Engineering → DBX** for administrators. The all-in-one container shares one workspace among admins. Its local MongoDB and PostgreSQL profiles open `json_scada` with write access. DBX listens on loopback and uses the JSON-SCADA session through `/dbx/`. Keep port 4224 private.
 - IEC 61131-3 soft-PLC with the tank level control demo (connection `LEVELDEMO`, project `level_control` listed in the Admin UI PLC Programs page, display `plc_level_control`).
 - And more.
 
@@ -34,10 +35,13 @@ The image declares no volumes, so everything lives in the container's writable l
 
     sudo docker run -p 80:80 -p 9000:9000 -d --name=json_scada \
       -v scada-mongodb:/var/lib/mongodb -v scada-postgresql:/var/lib/postgresql -v scada-grafana:/var/lib/grafana \
+      -v scada-dbx:/var/lib/dbx \
       -v scada-svg:/app/json-scada/svg -v scada-conf:/app/json-scada/conf -v scada-etc:/etc \
       ricardolo/json-scada:latest
 
 A named volume that is empty on first use is filled from the image content of its folder. Keep the same volume set when upgrading; the files in `/etc`, `conf` and `svg` then come from the volumes, not the new image.
+
+DBX seeds both profiles only on first use. Keep the entire `/var/lib/dbx` volume, including its hidden key, to preserve profile changes and saved credentials.
 
 The MCP server for AI assistants listens at http://127.0.0.1:6001/mcp once its `mcp_server` program is started from Supervisor.
 

@@ -13,6 +13,7 @@ app = Path("app/json-scada")
 # Leave the non-root Swarm commands, their dependencies and every volume in place.
 groups = {
     "cim": [app / "src/cim-ems/.venv"],
+    "dbx": [Path("opt/dbx/dbx-web-bin")],
     "grafana": [Path("usr/share/grafana/bin"), Path("usr/share/grafana/public")],
     "telegraf": [Path("usr/bin/telegraf")],
     "java": [Path("usr/lib/jvm")],

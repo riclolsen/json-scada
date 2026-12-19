@@ -186,7 +186,7 @@ RUN cd src/cs_data_processor && npm install \
     && cd ../OPC-UA-Server && npm install \
     && cd ../mqtt-sparkplug && npm install \
     && cd ../mcp-json-scada-db && npm install && npm run build && npm prune --omit=dev \
-    && cd ../AdminUI && npm install && npm run build && rm -rf node_modules \
+    && cd ../AdminUI && npm install && VITE_DBX=true npm run build && rm -rf node_modules \
     && cd ../svgedit && npm install && npm run build \
     && test -f dist/editor/index.html && rm -rf node_modules
 
@@ -236,6 +236,20 @@ COPY ./svg/ /app/json-scada/svg/
 RUN chmod -R o+w /app/json-scada/svg
 
 # ==============================================================================
+# DBX Web with embedded browser assets
+FROM builder AS dbx
+RUN set -eu; \
+    case "${TARGETARCH:-$(dpkg --print-architecture)}" in \
+      amd64) arch=x64; sha=d53cc9f53f70b3622246391e135dd34c1354167c6401f27776ef8e6bafb00a26 ;; \
+      arm64) arch=arm64; sha=34a3e80a8e7dd99768cb4066bac6f0a5df3a9cfca63c1db920fb7e4f85f099d6 ;; \
+      *) exit 1 ;; \
+    esac; \
+    mkdir /opt/dbx; cd /opt/dbx; \
+    curl -fsSL --retry 3 "https://github.com/t8y2/dbx/releases/download/v0.6.83/DBX_0.6.83_${arch}-browser-static.tar.gz" -o /tmp/dbx.tgz; \
+    echo "$sha  /tmp/dbx.tgz" | sha256sum -c -; \
+    tar -xzf /tmp/dbx.tgz --strip-components=2 "dbx-linux-${arch}-browser-static/bin/dbx-web-bin"; \
+    for file in LICENSE NOTICE; do curl -fsSL --retry 3 "https://raw.githubusercontent.com/t8y2/dbx/v0.6.83/$file" -o "$file"; done
+
 # METABASE
 # ==============================================================================
 FROM builder AS metabase
@@ -522,6 +536,9 @@ cd /docker-entrypoint-initdb.d/mongo && ./init.sh && ./init-demo.sh && touch /ap
 # ==============================================================================
 # SUPERVISOR CONFIGURATION
 # ==============================================================================
+COPY --from=dbx /opt/dbx/ /opt/dbx/
+COPY docker-dbx.py /opt/dbx/seed.py
+RUN useradd --system --create-home --home-dir /var/lib/dbx dbx
 COPY supervisord.conf /etc/supervisor/supervisord.conf
     
 # Add swappiness to /etc/sysctl.conf for mongodb
@@ -589,6 +606,7 @@ EXPOSE 6001
 # No VOLUME instruction: Docker would create anonymous volumes that are easy to
 # orphan. Data stays in the container's writable layer; to keep it across
 # container re-creation, mount named volumes (see docs/docker_image.md) on:
+#   /var/lib/dbx
 #   /var/lib/mongodb  /var/lib/postgresql  /var/lib/grafana
 #   /app/json-scada/svg  /app/json-scada/conf  /etc
 

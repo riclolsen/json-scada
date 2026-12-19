@@ -41,6 +41,9 @@ export const navGroups = [
   {
     key: 'engineering',
     items: [
+      ...(import.meta.env?.VITE_DBX === 'true'
+        ? [{ id: 'dbx', titleKey: 'dashboard.dbx', route: '/dbx', page: '/#/dbx', adminOnly: true, right: 'dbx' }]
+        : []),
       { id: 'admin', titleKey: 'dashboard.admin', route: '/admin', page: '/#/admin', adminOnly: true },
       { id: 'cimEms', titleKey: 'dashboard.cimEms', route: '/cim-ems', page: '/#/cim-ems' },
       {

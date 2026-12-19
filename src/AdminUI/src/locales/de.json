@@ -36,6 +36,7 @@
     "admin": "Verwaltung",
     "apollo": "Apollo",
     "grafana": "Grafana",
+    "dbx": "DBX",
     "metabase": "Metabase",
     "nodered": "NodeRED",
     "n8n": "n8n",

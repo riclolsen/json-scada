@@ -48,6 +48,10 @@ const routes = [
   { path: '/svg-edit', component: () => import('../components/SVGEditPage.vue') },
 ]
 
+if (import.meta.env.VITE_DBX === 'true') {
+  routes.push({ path: '/dbx', component: () => import('../components/DbxPage.vue') })
+}
+
 const router = createRouter({
   history: createWebHashHistory(),
   routes,

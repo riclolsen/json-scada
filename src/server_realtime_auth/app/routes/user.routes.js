@@ -43,6 +43,21 @@ module.exports = function (
     httpProxy(grafanaServer)
   )
 
+  // Docker image only. DBX trusts its loopback client, so guard every request.
+  if (process.env.JS_DBX === 'true') {
+    app.use(
+      '/dbx',
+      [authJwt.verifyToken, authJwt.isAdmin],
+      (req, _, next) => {
+        delete req.headers.cookie
+        delete req.headers['x-access-token']
+        delete req.headers.authorization
+        next()
+      },
+      withMountedUrl(createProxyMiddleware({ target: 'http://127.0.0.1:4224' }))
+    )
+  }
+
   // reverse proxy for metabase
   app.use(
     '/metabase',

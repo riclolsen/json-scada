@@ -97,6 +97,7 @@ const pageTitle = computed(() => {
     '/trend-viewer': 'trendViewer.title',
     '/log-viewer': 'dashboard.logViewer',
     '/about': 'dashboard.about',
+    '/dbx': 'dashboard.dbx',
     '/admin': 'dashboard.admin',
     '/cim-ems': 'dashboard.cimEms',
     '/grafana': 'dashboard.grafana',
@@ -182,6 +183,7 @@ const setLoggedInUser = (username) => {
   const account = getUserObj()
   loggedInUser.value = account?.username || username
   isLDAPUser.value = !!account?.isLDAPUser
+  if (import.meta.env.VITE_DBX === 'true' && account?.rights?.isAdmin) checkLogin()
 }
 
 const logout = () => {

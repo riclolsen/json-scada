@@ -36,6 +36,7 @@
     "admin": "مسؤل",
     "apollo": "أبولو",
     "grafana": "جرافانا",
+    "dbx": "DBX",
     "metabase": "قاعدة البيانات",
     "nodered": "Node-RED",
     "n8n": "n8n",
