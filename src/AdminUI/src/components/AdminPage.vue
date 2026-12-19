@@ -1,12 +1,38 @@
 <template>
   <div class="admin-root">
-    <!-- one row: title, then the section tabs; a tab's tooltip describes its section -->
-    <header class="admin-header">
-      <div class="admin-title">
-        <NavIcon name="admin" :size="20" class="admin-title-icon" />
-        <h1 class="admin-h1 text-title-medium">{{ $t('admin.title') }}</h1>
-      </div>
+    <!-- one row: the section tabs; a tab's tooltip describes its section -->
+    <header ref="header" class="admin-header">
+      <!-- narrow page: the tabs collapse into a menu, as the Viewers' toolbars do -->
+      <v-menu v-if="width < compactBelow">
+        <template #activator="{ props }">
+          <v-btn
+            v-bind="props"
+            size="small"
+            variant="outlined"
+            append-icon="mdi-chevron-down"
+            class="admin-section-menu"
+          >
+            <NavIcon :name="currentSection.icon" :size="18" class="me-2" />
+            {{ $t(currentSection.titleKey) }}
+          </v-btn>
+        </template>
+        <v-list density="compact">
+          <v-list-item
+            v-for="s in sections"
+            :key="s.key"
+            :active="activeTab === s.key"
+            :title="$t(s.titleKey)"
+            :subtitle="$t('admin.sections.' + s.key)"
+            @click="activeTab = s.key"
+          >
+            <template #prepend>
+              <NavIcon :name="s.icon" :size="18" class="me-3" />
+            </template>
+          </v-list-item>
+        </v-list>
+      </v-menu>
       <v-tabs
+        v-else
         v-model="activeTab"
         color="primary"
         density="compact"
@@ -75,7 +101,7 @@
 </template>
 
 <script setup>
-  import { ref, watch } from 'vue'
+  import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
   import { useRoute, useRouter } from 'vue-router'
   import NavIcon from './NavIcon.vue'
   import UserManagementTab from './UserManagementTab.vue'
@@ -92,6 +118,20 @@
   const router = useRouter()
   const tabOf = (q) => (sections.some((s) => s.key === q) ? q : 'users')
   const activeTab = ref(tabOf(route.query.tab))
+
+  const currentSection = computed(
+    () => sections.find((x) => x.key === activeTab.value) || sections[0]
+  )
+
+  // the drawer can change the available width without a window resize
+  const compactBelow = 900
+  const header = ref(null)
+  const width = ref(Infinity)
+  const observer = new ResizeObserver(([entry]) => {
+    width.value = entry.contentRect.width
+  })
+  onMounted(() => observer.observe(header.value))
+  onUnmounted(() => observer.disconnect())
 
   const usersRef = ref(null)
   const rolesRef = ref(null)
@@ -160,20 +200,6 @@
     background: rgb(var(--v-theme-surface));
     padding: 6px 12px 6px 20px;
   }
-  .admin-title {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    flex: 0 0 auto;
-    white-space: nowrap;
-  }
-  .admin-h1 {
-    margin: 0;
-    line-height: 1;
-  }
-  .admin-title-icon {
-    color: rgb(var(--v-theme-primary));
-  }
   .admin-tabs {
     flex: 1 1 auto;
     min-width: 0;
@@ -190,9 +216,6 @@
     .admin-header {
       padding: 0 4px 0 12px;
       gap: 8px;
-    }
-    .admin-h1 {
-      display: none;
     }
     .admin-body {
       padding: 12px 8px 16px;
