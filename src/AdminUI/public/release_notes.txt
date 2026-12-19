@@ -148,6 +148,11 @@ Notes for version 0.77:
 * Digital points now write qualifier changes (such as a double point reported as 00 or 11 with the same resulting value) to realtimeData, so the intermediate state reaches the HMI.
 * Event points (isEvent) invalidated by a link loss now become valid again when the link returns. An unacknowledged trip stays ON with its source time, and the OFF state of an event no longer sets alarmed or the alarm time.
 * The Display Viewer loads and refreshes faster: direct-linked SVGs are fetched with the viewer bundle, recent point queries are reused on revisits and Point Info loads on demand. The default live-read interval is now 1.5 seconds.
+* The Trend Viewer, Display Viewer plots and Time Machine now read history from the MongoDB hist collection. Samples stored only in PostgreSQL no longer appear in these views.
+* Time Machine now lets you enter local time to the second, step by one second or one minute, and set the step size and interval for automatic playback. The top-right clock follows the selected time.
+* Changing the replay time clears old samples and reloads each plot for the period ending at the selected instant. The display stays sharp while the toolbar shows loading progress and how many points have data. Replay now includes text values.
+* In the live Display Viewer, Ctrl+click a point to open its command dialog. You still need to select Execute to send the command. Shift+click acknowledges that point's alarms without silencing the global beep. Both shortcuts respect user permissions and are disabled during replay.
+* The Admin page drops the Admin Dashboard heading and replaces the section tabs with a menu when the header is narrower than 900 pixels.
 * The Events Viewer and Alarms Viewer query faster, using indexed time sorting, and the Events Viewer realtime event limit was increased. The aggregated alarm view shows the extra occurrences of each alarm.
 * OPC UA client updated to gopcua v0.9.5 (security release) and OPC UA server updated to node-opcua v2.196.0.
 * The Docker image is smaller: immutable runtime files are compressed during the build and extracted at first start, development dependencies and duplicate driver binaries are pruned, and the Metabase JAR is verified.
