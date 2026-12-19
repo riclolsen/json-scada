@@ -140,6 +140,9 @@ Inkscape+SAGE:
 
 Notes for version 0.77:
 
+* New Data Modelling: AI assistants can discover how equipment is bound to tags and generate quality-aware PostgreSQL/TimescaleDB historian views from JSON data models and equipment templates. The MCP server validates, compiles, previews, deploys and audits the views with the create_postgresql_view, update_postgresql_view and delete_postgresql_view tools, guided by the new json-scada-data-modelling skill.
+* The MCP server now proxies Grafana's MCP server (grafana_* tools) to search and read dashboards and datasources and, when administration tools are enabled, to edit them. It is on by default and uses a per-installation service account token (JS_MCPJSDB_GRAFANA_TOKEN overrides it, JS_MCPJSDB_GRAFANA_MCP=false turns it off).
+* The Docker image no longer declares anonymous volumes. Mount named volumes to persist data (see docs/docker_image.md).
 * Fixed alarm loss in both data processors: alarm list writes are no longer dropped when the queue is full. A full alarm queue now pauses the change stream and source queue readers, failed alarm batches are retried with backoff, and new alarms are written as upserts so a retry cannot duplicate them or overwrite an acknowledgement. Added the queue_alarms gauge.
 * Fixed the double point conversion of the IEC 60870-5-101/104 clients: OFF (01) and ON (10) were both converted to true and the 00/11 states were not flagged. Bitstring text is restored as well.
 * Digital points now write qualifier changes (such as a double point reported as 00 or 11 with the same resulting value) to realtimeData, so the intermediate state reaches the HMI.

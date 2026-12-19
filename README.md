@@ -103,6 +103,19 @@ The Model Context Protocol (MCP) server connects AI assistants to {json:scada} o
 </details>
 
 <details>
+<summary><strong>Data Modelling</strong> — Shape historian data into equipment views</summary>
+
+An AI assistant can turn raw tag history into models that engineers and BI tools understand. It discovers how equipment is bound to tags, then builds PostgreSQL/TimescaleDB views with one column per equipment attribute, quality flags and aggregates.
+
+- **Describe equipment once.** JSON data models and reusable equipment templates map tags to named attributes such as voltage, state or flow.
+- **Review before deploying.** The MCP server validates and compiles a model, previews the SQL and sample rows, and records deployments for audit.
+- **Manage views safely.** Views are created, replaced and dropped only through the `create_postgresql_view`, `update_postgresql_view` and `delete_postgresql_view` tools.
+
+[Data modelling skill](.agents/skills/json-scada-data-modelling/SKILL.md) · [MCP server tools](src/mcp-json-scada-db/README.md)
+
+</details>
+
+<details>
 <summary><strong>CIM-EMS</strong> — Analyze power networks</summary>
 
 CIM-EMS combines a CIM/CGMES network model with SCADA measurements and switch states. Engineers can import a model revision, review how equipment maps to tags and run studies on a schedule or on demand. The driver publishes results as tags for use in displays and trends.
@@ -201,6 +214,7 @@ Field drivers ingest telemetry and execute commands via **MongoDB**, which holds
 ### Integrate & Extend
 - [Developer Guide](https://github.com/riclolsen/json-scada/blob/master/docs/DEVELOPER_GUIDE.md) · [Custom Data Processor](https://github.com/riclolsen/json-scada/blob/master/src/cs_custom_processor/README.md) · [Custom Developments (AI-assisted)](https://github.com/riclolsen/json-scada/blob/master/src/custom-developments/README.md)
 - [MCP Server (AI Tools)](https://github.com/riclolsen/json-scada/blob/master/src/mcp-json-scada-db/README.md) · [Command-Line Client (`jscli`)](https://github.com/riclolsen/json-scada/blob/master/src/jscli/README.md) · [DeepWiki](https://deepwiki.com/riclolsen/json-scada)
+- [Data Modelling Skill (`json-scada-data-modelling`)](https://github.com/riclolsen/json-scada/blob/master/.agents/skills/json-scada-data-modelling/SKILL.md) · [Historian Views & Models (MCP)](https://github.com/riclolsen/json-scada/blob/master/src/mcp-json-scada-db/README.md)
 - [Node-RED Guide](https://github.com/riclolsen/json-scada/blob/master/docs/nodered-integration.md) & [Driver](https://github.com/riclolsen/json-scada/blob/master/src/node-red-driver/README.md) · [n8n Guide](https://github.com/riclolsen/json-scada/blob/master/docs/n8n-integration.md) & [Driver](https://github.com/riclolsen/json-scada/blob/master/src/n8n-client/README.md)
 
 ## Online Demo
