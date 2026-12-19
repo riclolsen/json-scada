@@ -41,9 +41,6 @@ export const navGroups = [
   {
     key: 'engineering',
     items: [
-      ...(import.meta.env?.VITE_DBX === 'true'
-        ? [{ id: 'dbx', titleKey: 'dashboard.dbx', route: '/dbx', page: '/#/dbx', adminOnly: true, right: 'dbx' }]
-        : []),
       { id: 'admin', titleKey: 'dashboard.admin', route: '/admin', page: '/#/admin', adminOnly: true },
       { id: 'cimEms', titleKey: 'dashboard.cimEms', route: '/cim-ems', page: '/#/cim-ems' },
       {
@@ -71,6 +68,9 @@ export const navGroups = [
       { id: 'n8n', titleKey: 'dashboard.n8n', route: '/n8n', page: '/#/n8n', adminOnly: true },
       { id: 'apollo', titleKey: 'dashboard.apollo', route: '/apollo', page: '/#/apollo', adminOnly: true },
       { id: 'logViewer', titleKey: 'dashboard.logViewer', route: '/log-viewer', page: '/log-viewer-ui', adminOnly: true },
+      ...(import.meta.env?.VITE_DBX === 'true'
+        ? [{ id: 'dbx', titleKey: 'dashboard.dbx', route: '/dbx', page: '/#/dbx', adminOnly: true, right: 'dbx' }]
+        : []),
     ],
   },
 ]
