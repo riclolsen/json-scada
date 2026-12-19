@@ -24,4 +24,4 @@ require (
 replace github.com/riclolsen/json-scada/src/go-common => ../go-common
 
 // deviation D36: the riclolsen fork adds security event reporting.
-replace github.com/gopcua/opcua => github.com/riclolsen/opcua v0.0.0-20261219161623-6bd88d525f9c
+replace github.com/gopcua/opcua => github.com/riclolsen/opcua v0.0.0-20261219163254-1fcd12540e3c

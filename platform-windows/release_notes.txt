@@ -155,6 +155,7 @@ Notes for version 0.77:
 * The Admin page drops the Admin Dashboard heading and replaces the section tabs with a menu when the header is narrower than 900 pixels.
 * The Events Viewer and Alarms Viewer query faster, using indexed time sorting, and the Events Viewer realtime event limit was increased. The aggregated alarm view shows the extra occurrences of each alarm.
 * OPC UA client updated to gopcua v0.9.5 (security release) and OPC UA server updated to node-opcua v2.196.0.
+* OPC UA client 0.3.2 decodes extension objects with an XML body, such as those in the OPC Foundation reference server's variant arrays. They caused decoding errors and a reconnection every 10 to 15 seconds. Its library also has the latest upstream gopcua reconnection and subscription fixes.
 * The Docker image is smaller: immutable runtime files are compressed during the build and extracted at first start, development dependencies and duplicate driver binaries are pruned, and the Metabase JAR is verified.
 * Translations fixed.
 
