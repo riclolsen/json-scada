@@ -63,9 +63,15 @@ export interface GrafanaMcpConfig {
 
 const env = (name: string) => (process.env[ENV_PREFIX + name] || '').trim()
 
+// Windows: the copy in the bundled Grafana runtime (installed by build.bat and
+// update_grafana_runtime.ps1), else bin\mcp-grafana.exe of older installations.
+// Linux and Docker: bin/mcp-grafana.
 export function defaultGrafanaMcpCommand(): string {
-  const exe = process.platform === 'win32' ? 'mcp-grafana.exe' : 'mcp-grafana'
-  return path.join(path.resolve(srcDir(), '..'), 'bin', exe)
+  const root = path.resolve(srcDir(), '..')
+  if (process.platform !== 'win32') return path.join(root, 'bin', 'mcp-grafana')
+  const runtimeExe = path.join(root, 'platform-windows', 'grafana-runtime', 'bin', 'mcp-grafana.exe')
+  const legacyExe = path.join(root, 'bin', 'mcp-grafana.exe')
+  return fs.existsSync(runtimeExe) || !fs.existsSync(legacyExe) ? runtimeExe : legacyExe
 }
 
 // Reads the JS_MCPJSDB_GRAFANA_* variables (call after the service settings

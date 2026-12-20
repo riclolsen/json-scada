@@ -75,7 +75,7 @@ The server expects a MongoDB connection string. You can configure this via envir
 - `JS_MCPJSDB_GRAFANA_URL`: Grafana base URL (defaults to `http://127.0.0.1:3000`).
 - `JS_MCPJSDB_GRAFANA_ORG_ID`: Grafana organization ID (defaults to Grafana's default organization).
 - `JS_MCPJSDB_GRAFANA_WRITE`: `true` or `false` to offer or hide the Grafana write tools (dashboards, folders, datasources, alert rules, annotations). Defaults to `true` only when the admin tools are enabled.
-- `JS_MCPJSDB_GRAFANA_MCP_COMMAND`: Path of the `mcp-grafana` binary (defaults to `bin/mcp-grafana`, `bin\mcp-grafana.exe` on Windows, in the installation folder).
+- `JS_MCPJSDB_GRAFANA_MCP_COMMAND`: Path of the `mcp-grafana` binary (defaults to `bin/mcp-grafana` in the installation folder; on Windows `platform-windows\grafana-runtime\bin\mcp-grafana.exe`, or `bin\mcp-grafana.exe` when only that one exists).
 - `JS_MCPJSDB_GRAFANA_MCP_ARGS`: Extra `mcp-grafana` command line arguments, separated by spaces, such as `--enabled-tools=search,datasource,dashboard` or `--disable-alerting`.
 - `JS_MCPJSDB_GRAFANA_MCP_URL`: Streamable HTTP endpoint of an `mcp-grafana` that is already running (for example `http://127.0.0.1:8000/mcp`). When set, it is used instead of starting the binary, and that server's own flags and credentials apply.
 - `JS_MCPJSDB_GRAFANA_MCP_TOKEN`: Bearer token sent to `JS_MCPJSDB_GRAFANA_MCP_URL` (the `--server-auth-token` of that `mcp-grafana`).

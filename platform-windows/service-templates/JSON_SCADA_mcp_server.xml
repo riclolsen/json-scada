@@ -1,6 +1,6 @@
 <service>
   <!-- JS_MCPJSDB_ADMIN_USERNAME / JS_MCPJSDB_ADMIN_PASSWORD enable the admin tools; use a dedicated AdminUI user. -->
-  <!-- Grafana tools (bin\mcp-grafana.exe, grafana_* tools) are on by default with a service account token created on first start and kept in MongoDB; set JS_MCPJSDB_GRAFANA_TOKEN to use your own token, JS_MCPJSDB_GRAFANA_MCP=false to turn them off. -->
+  <!-- Grafana tools (platform-windows\grafana-runtime\bin\mcp-grafana.exe, grafana_* tools) are on by default with a service account token created on first start and kept in MongoDB; set JS_MCPJSDB_GRAFANA_TOKEN to use your own token, JS_MCPJSDB_GRAFANA_MCP=false to turn them off. -->
   <id>JSON_SCADA_mcp_server</id>
   <name>JSON_SCADA_mcp_server</name>
   <description>JSON-SCADA mcp_server</description>

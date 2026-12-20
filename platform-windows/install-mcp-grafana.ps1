@@ -1,9 +1,9 @@
-# Installs Grafana's MCP server (mcp-grafana) release binary into the JSON-SCADA bin folder,
+# Installs Grafana's MCP server (mcp-grafana) release binary into the bundled Grafana runtime's bin folder,
 # after checking its SHA-256 against the release checksums. mcp-json-scada-db proxies it as
 # its grafana_* tools. Never fails the build: prints a warning instead.
 param(
   [string]$Version = '2.10.0',
-  [string]$BinPath = 'C:\json-scada\bin'
+  [string]$BinPath = 'C:\json-scada\platform-windows\grafana-runtime\bin'
 )
 $ErrorActionPreference = 'Stop'
 $base = "https://github.com/grafana/mcp-grafana/releases/download/v$Version"
@@ -20,6 +20,8 @@ try {
   $actual = (Get-FileHash -Path (Join-Path $tmp $zip) -Algorithm SHA256).Hash.ToUpper()
   if ($actual -ne $expected) { throw "checksum mismatch for $zip" }
   Expand-Archive -Path (Join-Path $tmp $zip) -DestinationPath $tmp
+  New-Item -ItemType Directory -Path $BinPath -Force | Out-Null
+  Copy-Item -Path (Join-Path $tmp 'LICENSE') -Destination (Join-Path $BinPath 'mcp-grafana.LICENSE') -Force -ErrorAction SilentlyContinue
   Copy-Item -Path (Join-Path $tmp 'mcp-grafana.exe') -Destination (Join-Path $BinPath 'mcp-grafana.exe') -Force
   Write-Host "mcp-grafana $Version installed"
 } catch {
