@@ -30,6 +30,21 @@ import { readSvgSkillFile } from './tools/skills.js'
 const SHIPPED_FILES = [
   'graphql-api-apps/SKILL.md',
   'iec61131-programming/SKILL.md',
+  'json-scada-data-modelling/SKILL.md',
+  'json-scada-data-modelling/assets/minute.sql',
+  'json-scada-data-modelling/assets/smoke.sql',
+  'json-scada-data-modelling/assets/transformer-model.json',
+  'json-scada-data-modelling/assets/library/battery_storage.json',
+  'json-scada-data-modelling/assets/library/circuit_breaker.json',
+  'json-scada-data-modelling/assets/library/feeder.json',
+  'json-scada-data-modelling/assets/library/generator.json',
+  'json-scada-data-modelling/assets/library/power_transformer.json',
+  'json-scada-data-modelling/assets/library/pump.json',
+  'json-scada-data-modelling/assets/library/pv_inverter.json',
+  'json-scada-data-modelling/assets/library/tank.json',
+  'json-scada-data-modelling/assets/library/three_phase_meter.json',
+  'json-scada-data-modelling/assets/library/weather_station.json',
+  'json-scada-data-modelling/assets/transformer.sql',
   'protocol-driver-development/SKILL.md',
 ]
 

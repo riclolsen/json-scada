@@ -56,7 +56,7 @@ export const defaultConfig = {
   EventsViewer_AckTxtColor: '#757575', // acknowledged — legible on both themes
   EventsViewer_ElimTxtColor: '#9E9E9E', // eliminated/removed (until gone) — legible on both themes
   EventsViewer_RefreshTime: 12, // seconds
-  EventsViewer_MaxRealtimeEvents: 750,
+  EventsViewer_MaxRealtimeEvents: 1000,
   EventsViewer_MaxHistoricalEvents: 2500,
   // 0=GPS(field), 1=local, 2=choose default GPS, 3=choose default local
   EventsViewer_TimeGPSorLocal: 2,
@@ -74,7 +74,7 @@ export const defaultConfig = {
   },
 
   // Display (Screen) Viewer ---------------------------------------------------
-  ScreenViewer_RefreshTime: 3, // seconds
+  ScreenViewer_RefreshTime: 1.5, // seconds
   ScreenViewer_SVGMaxWidth: 3840,
   ScreenViewer_SVGMaxHeight: 2160,
   ScreenViewer_Background: '#DDDDDD',

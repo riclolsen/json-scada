@@ -11,8 +11,8 @@ Connect substation and plant equipment, monitor live SVG diagrams, investigate a
 
 [![License: GPL v3](https://img.shields.io/badge/license-GPLv3-blue)](LICENSE)
 [![Platforms](https://img.shields.io/badge/platforms-Linux%20x86--64%20%7C%20ARM64%20%7C%20Windows-informational)](docs/install.md)
-[![Latest Release](https://img.shields.io/github/v/release/riclolsen/json-scada?include_prereleases)](https://github.com/riclolsen/json-scada/releases)
-[![Ask DeepWiki](https://deepwiki.com/badge.svg)](https://deepwiki.com/riclolsen/json-scada)
+[![Latest Release](https://img.shields.io/github/v/release/riclolsen/json-scada?include_prereleases)](https://github.com/riclolsen/json-scada/releases/latest)
+[![Ask DeepWiki](https://img.shields.io/badge/Ask-DeepWiki-0A66C2)](https://deepwiki.com/riclolsen/json-scada)
 
 [Quick Start](#quick-start) · [Screenshots](#screenshots) · [Protocols](#protocols) · [Architecture](#architecture) · [Documentation](#documentation) · [Online Demo](#online-demo) · [Enterprise Services](#contributing-license--enterprise-services)
 
@@ -88,6 +88,100 @@ All major utility, industrial, and IIoT protocols run as modular, redundancy-awa
 | **IIoT, Video** | Telegraf / ONVIF | [Telegraf](src/telegraf-listener/README.md) · [ONVIF Camera](src/camera-onvif/README.md) | SNMP/APIs/DBs. PTZ & RTSP video |
 | **Power & Utility** | CIM/CGMES-EMS | [CIM-EMS](src/cim-ems/README.md) | CIM/CGMES-EMS studies |
 
+## Modules
+
+<details>
+<summary><strong>MCP</strong> — Connect AI assistants to SCADA data</summary>
+
+The Model Context Protocol (MCP) server connects AI assistants to {json:scada} over standard input/output or Streamable HTTP. An assistant can follow a question from a display down to the field connection that supplies its data.
+
+- **Explore a display.** Read an SVG diagram, identify the tags bound to its elements and compare live readings with historical values.
+- **Diagnose a stale reading.** Check point quality, driver status and connection health, then search process logs for errors around the last update.
+- **Act on findings.** The server can send commands to control points. Optional administration tools use configured AdminUI credentials to manage tags and connections, restart services and deploy PLC projects.
+
+[MCP server setup and tools](src/mcp-json-scada-db/README.md)
+
+</details>
+
+<details>
+<summary><strong>Data Modelling</strong> — Shape historian data into equipment views</summary>
+
+An AI assistant can turn raw tag history into models that engineers and BI tools understand. It discovers how equipment is bound to tags, then builds PostgreSQL/TimescaleDB views with one column per equipment attribute, quality flags and aggregates.
+
+- **Describe equipment once.** JSON data models and reusable equipment templates map tags to named attributes such as voltage, state or flow.
+- **Review before deploying.** The MCP server validates and compiles a model, previews the SQL and sample rows, and records deployments for audit.
+- **Manage views safely.** Views are created, replaced and dropped only through the `create_postgresql_view`, `update_postgresql_view` and `delete_postgresql_view` tools.
+
+[Data modelling skill](.agents/skills/json-scada-data-modelling/SKILL.md) · [MCP server tools](src/mcp-json-scada-db/README.md)
+
+</details>
+
+<details>
+<summary><strong>CIM-EMS</strong> — Analyze power networks</summary>
+
+CIM-EMS combines a CIM/CGMES network model with SCADA measurements and switch states. Engineers can import a model revision, review how equipment maps to tags and run studies on a schedule or on demand. The driver publishes results as tags for use in displays and trends.
+
+- **Load flow** calculates bus voltages and power flows through the network.
+- **State estimation** combines measurements to estimate network conditions and flags readings that disagree with the estimate.
+- **N-1 contingency analysis** simulates individual equipment outages to identify cases that could cause operating limit violations.
+
+The [Svedala demo](src/cim-ems/README.md#svedala-demo) pairs a simulated field network with an overview and single-line diagrams for 58 substations.
+
+[CIM-EMS configuration and examples](src/cim-ems/README.md)
+
+</details>
+
+<details>
+<summary><strong>Soft PLC</strong> — Run IEC 61131-3 control logic</summary>
+
+The built-in IEC 61131-3 runtime executes control programs in cyclic tasks. Each PLC connection runs a project that can combine Structured Text (ST), Ladder Diagram (LD), Function Block Diagram (FBD) and Sequential Function Chart (SFC).
+
+- **Connect logic to the plant.** Read SCADA tags as inputs, publish program variables with units and alarms, accept operator setpoints and issue commands through field drivers.
+- **Manage revisions.** Use **PLC Programs** in AdminUI to check and save a project, deploy a version or roll back to a previous one.
+- **Try a control loop.** In the [level control demo](src/iec61131-go/examples/level_control/README.md), a PID controller adjusts an inlet valve as pump demand changes. The display shows tank level, alarms and trends.
+
+[Soft PLC programming and deployment](src/iec61131-go/README.md)
+
+</details>
+
+<details>
+<summary><strong>Security Events</strong> — Investigate protocol and access problems</summary>
+
+Protocol drivers record unexpected peers, malformed messages, TLS handshake failures and unauthorized commands. Users with the `viewSecEvents` permission can investigate these records in **Security Events** in AdminUI.
+
+- **Narrow the search.** Filter by minimum severity and category. Enable automatic refresh to watch for new events while troubleshooting a connection.
+- **Trace the source.** Use the timestamp, node, driver and connection to locate the affected service. Where available, peer addresses and session IDs help distinguish clients on the same connection.
+- **Interpret repeated events.** Drivers may combine identical events within one second. Check the count when assessing frequency. The `secEventsRetentionDays` setting controls how long records remain available.
+
+[Event fields and retention](docs/schema.md#secevents-collection)
+
+</details>
+
+<details>
+<summary><strong>Historian</strong> — Keep and analyze time series</summary>
+
+The historian stores tag values and their changes over time in PostgreSQL/TimescaleDB, alongside the real-time MongoDB database. Data processors queue SQL files that a loader service writes to the database, so field data collection is not blocked while the historian is unavailable.
+
+- **Store history.** Values are written to the `hist` table according to each point's historian settings (period and dead band). The latest value of each tag is kept in `realtime_data`.
+- **Keep ingestion running.** While PostgreSQL is unreachable, files accumulate in the `sql/` queue folder and load in order when the database returns.
+- **Analyze.** Use trends in the web interface, Grafana and Metabase dashboards, and SQL queries over the stored series.
+
+[Historian loader (process_pg_sql)](src/process_pg_sql/README.md) · [Database scripts](sql/AGENTS.md)
+
+</details>
+
+<details>
+<summary><strong>1-way replication</strong> — Copy data across air-gapped networks</summary>
+
+The `mongofw` forwarder and the `mongowr` writer copy real-time data from a source system to a destination system over UDP, with no return path. This suits data diodes, tap devices and firewalls that only permit one direction.
+
+- **Forward changes.** `mongofw` captures point changes and security events from MongoDB change streams, then compresses and broadcasts them.
+- **Keep both sides consistent.** An hourly point-list sync creates, renames and deletes points on the destination. Missed security events are replayed within a configurable interval.
+- **Detect loss.** `mongowr` tracks message sequence numbers and logs gaps as lost messages.
+
+[Forwarder (mongofw)](src/mongofw/README.md) · [Writer (mongowr)](src/mongowr/README.md)
+
+</details>
 
 ## Architecture
 
@@ -114,13 +208,14 @@ Field drivers ingest telemetry and execute commands via **MongoDB**, which holds
 - [Ubuntu 24.04/26.04 Installer](docs/install.md#ubuntu-24042604-scripted-installation) · [RHEL/Rocky/Alma 9/10 Installer](docs/install.md#rhel-910-and-compatible-systems-rockyalmaoracle-linux-scripted-installation) · [Windows Installer](https://github.com/riclolsen/json-scada/releases/latest) · [Windows Build](docs/build_windows.md)
 
 ### Core Services, Security & Visualization
-- [Schema Documentation](docs/schema.md) · [Security Events (`secEvents`)](docs/schema.md#secevents-collection) · [Shadow Alarm Comparison](src/alarm-management-go/README.md)
+- [Schema Documentation](docs/schema.md) · [Security Events (`secEvents`)](docs/schema.md#secevents-collection)
 - [SVG Synoptic Display Editor](src/svg-display-editor/README.md) · [Report Generators](docs/report_generators.md) · [Realtime Server & Auth](src/server_realtime_auth/README.md)
 - [Change Stream Data Processor (Node.js)](src/cs_data_processor/README.md) · [(Go)](src/cs_data_processor-go/README.md) · [1-Way Replication (`mongofw` / `mongowr`)](src/mongowr/README.md)
 
 ### Integrate & Extend
 - [Developer Guide](docs/DEVELOPER_GUIDE.md) · [Custom Data Processor](src/cs_custom_processor/README.md) · [Custom Developments (AI-assisted)](src/custom-developments/README.md)
 - [MCP Server (AI Tools)](src/mcp-json-scada-db/README.md) · [Command-Line Client (`jscli`)](src/jscli/README.md) · [DeepWiki](https://deepwiki.com/riclolsen/json-scada)
+- [Data Modelling Skill (`json-scada-data-modelling`)](.agents/skills/json-scada-data-modelling/SKILL.md) · [Historian Views & Models (MCP)](src/mcp-json-scada-db/README.md)
 - [Node-RED Guide](docs/nodered-integration.md) & [Driver](src/node-red-driver/README.md) · [n8n Guide](docs/n8n-integration.md) & [Driver](src/n8n-client/README.md)
 
 ## Online Demo

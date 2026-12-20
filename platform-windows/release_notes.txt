@@ -138,6 +138,59 @@ Inkscape+SAGE:
 
 -------------------------------------------------------------------
 
+Notes for version 0.77:
+
+* New Data Modelling: AI assistants can discover how equipment is bound to tags and generate quality-aware PostgreSQL/TimescaleDB historian views from JSON data models and equipment templates. The MCP server validates, compiles, previews, deploys and audits the views with the create_postgresql_view, update_postgresql_view and delete_postgresql_view tools, guided by the new json-scada-data-modelling skill.
+* The MCP server now proxies Grafana's MCP server (grafana_* tools) to search and read dashboards and datasources and, when administration tools are enabled, to edit them. It is on by default and uses a per-installation service account token (JS_MCPJSDB_GRAFANA_TOKEN overrides it, JS_MCPJSDB_GRAFANA_MCP=false turns it off).
+* In the all-in-one Docker images, administrators can open DBX Web from Engineering, directly below Log Viewer. DBX uses the current JSON-SCADA session and provides local MongoDB and PostgreSQL connections to json_scada. Mount a named volume at /var/lib/dbx to preserve the shared workspace when recreating the container.
+* When upgrading with an existing /etc volume, merge the new DBX service account and Supervisor settings from the image. Older volumes hide these settings and prevent DBX from appearing in AdminUI.
+* The Docker image no longer declares anonymous volumes. Mount named volumes to persist data (see docs/docker_image.md).
+* Fixed alarm loss in both data processors: alarm list writes are no longer dropped when the queue is full. A full alarm queue now pauses the change stream and source queue readers, failed alarm batches are retried with backoff, and new alarms are written as upserts so a retry cannot duplicate them or overwrite an acknowledgement. Added the queue_alarms gauge.
+* Fixed the double point conversion of the IEC 60870-5-101/104 clients: OFF (01) and ON (10) were both converted to true and the 00/11 states were not flagged. Bitstring text is restored as well.
+* Digital points now write qualifier changes (such as a double point reported as 00 or 11 with the same resulting value) to realtimeData, so the intermediate state reaches the HMI.
+* Event points (isEvent) invalidated by a link loss now become valid again when the link returns. An unacknowledged trip stays ON with its source time, and the OFF state of an event no longer sets alarmed or the alarm time.
+* The Display Viewer loads and refreshes faster: direct-linked SVGs are fetched with the viewer bundle, recent point queries are reused on revisits and Point Info loads on demand. The default live-read interval is now 1.5 seconds.
+* The Trend Viewer, Display Viewer plots and Time Machine now read history from the MongoDB hist collection. Samples stored only in PostgreSQL no longer appear in these views.
+* Time Machine now lets you enter local time to the second, step by one second or one minute, and set the step size and interval for automatic playback. The top-right clock follows the selected time.
+* Changing the replay time clears old samples and reloads each plot for the period ending at the selected instant. The display stays sharp while the toolbar shows loading progress and how many points have data. Replay now includes text values.
+* In the live Display Viewer, Ctrl+click a point to open its command dialog. You still need to select Execute to send the command. Shift+click acknowledges that point's alarms without silencing the global beep. Both shortcuts respect user permissions and are disabled during replay.
+* The Admin page drops the Admin Dashboard heading and replaces the section tabs with a menu when the header is narrower than 900 pixels.
+* The Events Viewer and Alarms Viewer query faster, using indexed time sorting, and the Events Viewer realtime event limit was increased. The aggregated alarm view shows the extra occurrences of each alarm.
+* OPC UA client updated to gopcua v0.9.5 (security release) and OPC UA server updated to node-opcua v2.196.0.
+* OPC UA client 0.3.2 decodes extension objects with an XML body, such as those in the OPC Foundation reference server's variant arrays. They caused decoding errors and a reconnection every 10 to 15 seconds. Its library also has the latest upstream gopcua reconnection and subscription fixes.
+* The Docker image is smaller: immutable runtime files are compressed during the build and extracted at first start, development dependencies and duplicate driver binaries are pruned, and the Metabase JAR is verified.
+* Translations fixed.
+* Nodejs updated to v26.15.1.
+* MongoDB Compass updated to v1.54.1.
+* Metabase updated to v0.66.2 (OSS).
+* Node-red updated to v5.0.12.
+* PHP updated to 8.4.29.
+* DBX updated to v0.6.83.
+* PostgreSQL updated to v18.7.
+* TimescaleDB updated to 2.32.3.
+* Telegraf updated to v1.41.0.
+* New scripts to easily update Windows runtimes like nodejs, grafana, etc.
+
+To quickly run the system after installed, open the JSON-SCADA desktop folder and:
+
+* On the JSON-SCADA desktop folder: execute "_Start_Services".
+* On the JSON-SCADA desktop folder: execute "_JSON SCADA WEB".
+* Default login credentials: username=admin password=jsonscada.
+* Metabase credentials: username=json@scada.com password=jsonscada123.
+* To access the MCP server: start the service (Admin > System > MCP server) and config your agent to access http://localhost:6001/mcp.
+
+Requirements and recommendations:
+
+* Windows 10/11 64 bits or Server >=2019, Windows PowerShell. At least 12GB RAM and 30GB of free space in the "C:" drive.
+* MongoDB requires AVX instructions on x86 CPU. Use a modern x86 CPU with 6 cores or more.
+* Administrative rights. Corporate Windows policies may cause problems with the creation of services and the opening of TCP ports.
+* Free TCP ports 6688, 6689, 27017, 5432, 80, 443, 8080, 3000, 3001, 9000, 20000. Other ports may be required for optional services and protocols.
+* If the server already has MongoDB, PostgreSQL, Grafana, Metabase, Nginx or another webserver, please uninstall, disable or watch out for possible conflicts.
+* To update previously installed JSON-SCADA, backup your current project before installing a new version.
+* If using VirtualBox configure "paravirtualization interface"=KVM, otherwise Nodejs errors may occur.
+
+-------------------------------------------------------------------
+
 Notes for version 0.76:
 
 * LDAP and Active Directory sign-in can now be configured in the AdminUI (Admin > System > LDAP / AD), with group to role mapping and a connection test that saves nothing. Saved settings override the environment variables and configuration file, and apply at the next directory sign-in without a restart. A bind password entered there is stored in MongoDB in recoverable form: restrict access to the database and its backups.

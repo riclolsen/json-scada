@@ -1,11 +1,28 @@
 import { createRouter, createWebHashHistory } from 'vue-router'
+import { screenUrl } from '../lib/screenList'
+import { loadViewersConfig } from '../lib/viewersConfig'
 import LoginPage from '../components/LoginPage.vue'
 
 const routes = [
   { path: '/', redirect: '/login' },
   { path: '/login', component: LoginPage },
   { path: '/dashboard', component: () => import('../components/DashboardPage.vue') },
-  { path: '/display-viewer', component: () => import('../components/DisplayViewerPage.vue') },
+  {
+    path: '/display-viewer',
+    component: () => import('../components/DisplayViewerPage.vue'),
+    beforeEnter(to) {
+      // Overlap the SVG download and decoding with the lazy viewer bundle.
+      // Route-local metadata keeps the result scoped to this navigation.
+      to.meta.viewerConfig = loadViewersConfig()
+      const { screen, SELTELA, SVGFILE } = to.query
+      const url = screenUrl(screen || SELTELA || SVGFILE)
+      if (url) {
+        to.meta.svgText = fetch(url)
+          .then((response) => response.text())
+          .catch(() => null)
+      }
+    },
+  },
   { path: '/svg-preview', component: () => import('../components/SVGPreviewPage.vue') },
   { path: '/tabular-viewer', component: () => import('../components/TabularViewerPage.vue') },
   { path: '/alarms-viewer', component: () => import('../components/AlarmsViewerPage.vue') },
@@ -30,6 +47,10 @@ const routes = [
   { path: '/custom-developments', component: () => import('../components/CustomDevelopmentsPage.vue') },
   { path: '/svg-edit', component: () => import('../components/SVGEditPage.vue') },
 ]
+
+if (import.meta.env.VITE_DBX === 'true') {
+  routes.push({ path: '/dbx', component: () => import('../components/DbxPage.vue') })
+}
 
 const router = createRouter({
   history: createWebHashHistory(),

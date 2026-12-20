@@ -1,0 +1,102 @@
+{
+  "format": "json-scada-data-model/1",
+  "name": "pv_inverter",
+  "schema": "models",
+  "version": 1,
+  "description": "Photovoltaic inverter: AC and DC power, irradiance and temperature.",
+  "maxAgeSeconds": 300,
+  "aggregates": [
+    "15min",
+    "1h",
+    "1d"
+  ],
+  "properties": [
+    {
+      "name": "rated_kw",
+      "type": "number",
+      "description": "AC nameplate in kW"
+    }
+  ],
+  "attributes": [
+    {
+      "name": "ac_kw",
+      "description": "AC active power",
+      "unit": "kW",
+      "hints": {
+        "keywords": [
+          "AC power",
+          "active power",
+          "kW"
+        ],
+        "units": [
+          "kW",
+          "W",
+          "MW"
+        ]
+      }
+    },
+    {
+      "name": "dc_kw",
+      "description": "DC input power",
+      "unit": "kW",
+      "required": false,
+      "hints": {
+        "keywords": [
+          "DC power",
+          "PV power"
+        ],
+        "units": [
+          "kW",
+          "W"
+        ]
+      }
+    },
+    {
+      "name": "irradiance",
+      "description": "Plane-of-array irradiance",
+      "unit": "W/m²",
+      "required": false,
+      "hints": {
+        "keywords": [
+          "irradiance",
+          "POA",
+          "solar radiation"
+        ],
+        "units": [
+          "W/m²",
+          "W/m2"
+        ]
+      }
+    },
+    {
+      "name": "temp",
+      "description": "Inverter temperature",
+      "unit": "°C",
+      "required": false,
+      "maxAgeSeconds": 900,
+      "hints": {
+        "keywords": [
+          "temperature",
+          "heatsink"
+        ],
+        "units": [
+          "°C",
+          "C"
+        ]
+      }
+    },
+    {
+      "name": "efficiency_pct",
+      "description": "Conversion efficiency",
+      "unit": "%",
+      "expression": "ac_kw / dc_kw * 100"
+    },
+    {
+      "name": "capacity_pct",
+      "description": "Output against the nameplate",
+      "unit": "%",
+      "expression": "ac_kw / rated_kw * 100"
+    }
+  ],
+  "instances": []
+}

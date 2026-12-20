@@ -105,36 +105,75 @@
       v-show="clockShown"
       ref="clockEl"
       class="display-datetime"
-      :class="{ 'tm-clock': tmActive, 'dt-no-alarmbox': !alarmBoxVisible }"
+      :class="{ 'text-warning': tmActive, 'dt-no-alarmbox': !alarmBoxVisible }"
     >
-      <div class="dd-date">{{ dateStr }}</div>
-      <div class="dd-time">{{ timeStr }}</div>
+      <div class="dd-date">{{ tmActive ? tmDate : clockDate }}</div>
+      <div class="dd-time">{{ tmActive ? tmTimeStr : clockTime }}</div>
     </div>
 
     <!-- Time Machine controls -->
-    <div v-if="tmActive" class="tm-bar px-2">
-      <v-icon size="small" class="mr-2">mdi-history</v-icon>
-      <span class="text-body-small mr-2">{{ $t('displayViewer.timeMachine') }}</span>
-      <input type="date" v-model="tmDate" :max="todayStr" min="2013-01-01" class="tm-date" @change="tmChanged" />
-      <span class="tm-time mx-3">{{ tmTimeStr }}</span>
-      <input
-        type="range"
-        min="0"
-        :max="tmSliderMax"
-        v-model.number="tmSeconds"
-        class="tm-slider"
-        @change="tmChanged"
-      />
-      <v-btn size="small" variant="tonal" class="ml-3" @click="exitTimeMachine">
-        {{ $t('displayViewer.timeMachineExit') }}
-      </v-btn>
+    <div v-if="tmActive" class="tm-bar" @keydown.esc.stop="exitTimeMachine">
+      <div class="tm-row">
+        <strong><v-icon size="small">mdi-history</v-icon> {{ $t('displayViewer.timeMachine') }}</strong>
+        <div class="tm-fields">
+          <input type="date" :value="tmDate" min="2013-01-01" :max="localDateStr(tmNow)"
+            :aria-label="$t('eventsViewer.columns.date')" @change="editTime($event)" />
+          <input type="time" step="1" :value="tmTimeStr" :aria-label="$t('eventsViewer.columns.time')"
+            @change="editTime($event)" />
+        </div>
+        <div class="tm-steps" dir="ltr">
+          <v-btn v-for="step in [-60, -1, 1, 60]" :key="step" size="small" variant="tonal"
+            :disabled="step < 0 ? tmInstant <= tmMin : tmInstant >= tmNow.getTime()"
+            @click="seek(tmInstant + step * 1000)">
+            {{ step < 0 ? '−' : '+' }}{{ Math.abs(step) === 60 ? '1 min' : '1 s' }}
+          </v-btn>
+        </div>
+        <div class="tm-playback">
+          <v-btn class="tm-play" size="small" variant="flat"
+            :icon="tmPlaying ? 'mdi-pause' : 'mdi-play'"
+            :aria-label="tmPlayLabel" :title="tmPlayLabel"
+            :disabled="!tmPlaying && (!validStep || tmInstant >= tmNow.getTime() || !tmResult)"
+            @click="togglePlayback" />
+          <label>{{ $t('displayViewer.tmStep') }}
+            <input type="number" min="1" step="1" v-model.number="tmStep" :aria-invalid="!validStep" /> s
+          </label>
+          <label>{{ $t('displayViewer.tmEvery') }}
+            <select v-model.number="tmInterval">
+              <option v-for="seconds in [0.5, 1, 2, 5, 10, 30, 60]" :key="seconds" :value="seconds">
+                {{ seconds }} s
+              </option>
+            </select>
+          </label>
+        </div>
+        <span role="status" class="tm-status">
+          <template v-if="!tmResult">
+            <v-progress-circular indeterminate size="14" width="2" /> {{ $t('displayViewer.tmLoading') }}
+          </template>
+          <template v-else-if="tmResult.failed">{{ $t('common.error') }}</template>
+          <template v-else-if="!tmResult.found">{{ $t('tabularViewer.noData') }}</template>
+          <template v-else>{{ $t('displayViewer.tmPoints', tmResult) }}</template>
+        </span>
+        <v-btn size="small" icon="mdi-refresh" variant="text" :title="$t('common.refresh')"
+          :aria-label="$t('common.refresh')" @click="seek(tmInstant)" />
+        <v-btn class="tm-live" size="small" variant="flat" @click="exitTimeMachine">
+          {{ $t('displayViewer.timeMachineExit') }}
+        </v-btn>
+      </div>
+      <div class="tm-track" dir="ltr">
+        <span>{{ hms(tmStart) }}</span>
+        <input type="range" :min="tmStart" :max="tmEnd" step="1000" :value="tmInstant"
+          :aria-label="$t('displayViewer.timeMachine')" :aria-valuetext="tmDate + ' ' + tmTimeStr"
+          @input="seek($event.target.valueAsNumber)" />
+        <span v-if="tmDate !== localDateStr(tmNow)">{{ hms(tmEnd) }}</span>
+      </div>
     </div>
 
     <!-- SVG mount -->
-    <div ref="svgContainer" class="svg-container" @wheel.prevent="onWheel"></div>
+    <div ref="svgContainer" class="svg-container" :class="{ 'tm-pending': tmActive && !tmResult }" @wheel.prevent="onWheel"></div>
 
     <!-- Point Info + Command dialogs (shared component) -->
-    <PointInfoDialog ref="pointInfoRef" v-model="infoOpen" :point-key="infoKey" :anchor="infoAnchor" @saved="onPointSaved" />
+    <PointInfoDialog v-if="infoOpen" :key="infoKey" ref="pointInfoRef" v-model="infoOpen"
+      :point-key="infoKey" :anchor="infoAnchor" :direct-command="directCommand" @saved="onPointSaved" />
 
     <!-- Beep sounds -->
     <audio ref="criticalSound" src="/sounds/critical.wav"></audio>
@@ -143,15 +182,18 @@
 </template>
 
 <script setup>
-import { ref, computed, watch, inject, nextTick, onMounted, onUnmounted } from 'vue'
+import { ref, defineAsyncComponent, computed, watch, inject, nextTick, onMounted, onUnmounted } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import { loadViewersConfig, getViewersConfig } from '../lib/viewersConfig'
 import { onAccessDenied, writeAck } from '../lib/opcClient'
-import { OpcAcknowledge } from '../lib/opcCodes'
+import { OpcAcknowledge, OpcStatusCodes } from '../lib/opcCodes'
+import { userHasRight } from '../lib/viewerHelpers'
 import { SageEngine } from '../lib/sage/sageEngine'
 import { ALARM_BOX_WIDTH_PX } from '../lib/sage/sageAlarmBox'
 import { loadScreenList, screenUrl } from '../lib/screenList'
-import PointInfoDialog from './PointInfoDialog.vue'
+
+const PointInfoDialog = defineAsyncComponent(() => import('./PointInfoDialog.vue'))
 
 const router = useRouter()
 const route = router.currentRoute
@@ -238,37 +280,76 @@ async function fitBar() {
 let barObserver = null
 
 const infoOpen = ref(false)
+const directCommand = ref(false)
 const infoKey = ref(0)
 const infoAnchor = ref(null)
 const pointInfoRef = ref(null)
 
 // --- Time Machine (historical replay) ---
 const tmActive = ref(false)
-const tmDate = ref('')
-const tmSeconds = ref(0)
-const todayStr = ref('')
+const tmMin = new Date(2013, 0, 1).getTime()
+const tmNow = ref(new Date())
+const tmInstant = ref(Date.now())
+const tmResult = ref(null)
 let tmDebounce = null
+let tmClock = null
+const tmDate = computed(() => localDateStr(new Date(tmInstant.value)))
+const hms = (ms) => new Date(ms).toTimeString().slice(0, 8)
+const tmTimeStr = computed(() => hms(tmInstant.value))
+const tmStart = computed(() => new Date(tmInstant.value).setHours(0, 0, 0, 0))
+const tmEnd = computed(() => Math.min(new Date(tmInstant.value).setHours(23, 59, 59, 0), tmNow.value.getTime()))
+const { t } = useI18n()
+const tmPlaying = ref(false)
+const tmStep = ref(60)
+const tmInterval = ref(2)
+const validStep = computed(() => Number.isSafeInteger(tmStep.value) && tmStep.value > 0)
+const tmPlayLabel = computed(() => t(tmPlaying.value ? 'displayViewer.tmPause' : 'displayViewer.tmPlay'))
+let playbackTimer = null
 
-const tmTimeStr = computed(() => fmtHMS(tmSeconds.value))
-const tmSliderMax = computed(() => (tmDate.value === todayStr.value ? nowSeconds() : 86399))
-
-// date/time shown top-right (left of the alarm box): replay time in Time Machine,
-// otherwise the live wall clock
-const dateStr = computed(() => (tmActive.value ? tmDate.value : clockDate.value))
-const timeStr = computed(() => (tmActive.value ? tmTimeStr.value : clockTime.value))
-
-function nowSeconds() {
-  const d = new Date()
-  return d.getHours() * 3600 + d.getMinutes() * 60 + d.getSeconds()
+function pausePlayback() {
+  clearTimeout(playbackTimer)
+  tmPlaying.value = false
 }
-function fmtHMS(s) {
-  s = Math.max(0, Math.floor(s))
-  const h = Math.floor(s / 3600)
-  const m = Math.floor((s % 3600) / 60)
-  const ss = s % 60
-  const p = (n) => String(n).padStart(2, '0')
-  return `${p(h)}:${p(m)}:${p(ss)}`
+
+function advancePlayback() {
+  const next = tmInstant.value + tmStep.value * 1000
+  seek(next, true)
+  if (next >= tmNow.value.getTime()) pausePlayback()
 }
+
+function togglePlayback() {
+  if (tmPlaying.value) return pausePlayback()
+  tmPlaying.value = true
+  advancePlayback()
+}
+
+// Schedule only after the previous snapshot and all plots have finished.
+function schedulePlayback() {
+  clearTimeout(playbackTimer)
+  if (!tmPlaying.value || !tmResult.value) return
+  if (tmResult.value.failed) return pausePlayback()
+  playbackTimer = setTimeout(advancePlayback, tmInterval.value * 1000)
+}
+
+watch(tmInterval, schedulePlayback)
+watch(tmStep, () => {
+  if (!validStep.value) pausePlayback()
+})
+
+function updateNow() {
+  tmNow.value = new Date(Math.floor(Date.now() / 1000) * 1000)
+}
+
+function editTime({ target }) {
+  const isDate = target.type === 'date'
+  if (target.value && target.validity.valid) {
+    const date = isDate ? target.value : tmDate.value
+    const time = isDate ? tmTimeStr.value : target.value
+    seek(new Date(date + 'T' + time).getTime())
+  }
+  target.value = isDate ? tmDate.value : tmTimeStr.value
+}
+
 function localDateStr(d) {
   const p = (n) => String(n).padStart(2, '0')
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`
@@ -282,29 +363,35 @@ function toggleTimeMachine() {
   if (!engine) return
   if (slideshow.value) toggleSlideshow()
   tmActive.value = true
-  todayStr.value = localDateStr(new Date())
-  tmDate.value = todayStr.value
-  tmSeconds.value = nowSeconds()
+  updateNow()
+  tmClock = setInterval(updateNow, 1000)
   engine.enterTimeMachine()
-  tmChanged()
+  seek(tmNow.value.getTime())
 }
 
 function exitTimeMachine() {
+  pausePlayback()
   tmActive.value = false
+  clearInterval(tmClock)
   clearTimeout(tmDebounce)
   if (engine) engine.exitTimeMachine()
 }
 
-function tmChanged() {
+function seek(ms, playback = false) {
+  if (!playback) pausePlayback()
+  if (!Number.isFinite(ms) || !engine || !tmActive.value) return
+  updateNow()
+  tmInstant.value = Math.min(tmNow.value.getTime(), Math.max(tmMin, ms))
+  tmResult.value = null
+  engine.prepareReplay(new Date(tmInstant.value))
   clearTimeout(tmDebounce)
-  tmDebounce = setTimeout(() => {
-    if (!engine || !tmActive.value || !tmDate.value) return
-    const [y, mo, d] = tmDate.value.split('-').map(Number)
-    const dt = new Date(y, mo - 1, d, 0, 0, 0, 0)
-    dt.setSeconds(tmSeconds.value)
-    if (dt > new Date()) dt.setTime(Date.now())
-    engine.gotoTime(dt)
-  }, 500)
+  tmDebounce = setTimeout(async () => {
+    const result = await engine.gotoTime()
+    if (result) {
+      tmResult.value = result
+      schedulePlayback()
+    }
+  }, playback ? 0 : 180)
 }
 
 const criticalSound = ref(null)
@@ -317,7 +404,20 @@ let disposed = false
 let slideTimer = null
 let slideStart = 0
 
-function openPoint(key, pos) {
+async function openPoint(key, pos, action) {
+  if (action === 'ack') {
+    if (!userHasRight('ackAlarms')) return
+    try {
+      const response = await writeAck({ pointId: key, action: OpcAcknowledge.AckOneAlarm })
+      const result = response?.Body?.ResponseHeader?.ServiceResult
+      if (result !== OpcStatusCodes.Good && result !== OpcStatusCodes.GoodNoData)
+        statusMsg.value = t('common.error')
+    } catch {
+      statusMsg.value = t('common.error')
+    }
+    return
+  }
+  directCommand.value = action === 'command'
   infoKey.value = key
   infoAnchor.value = pos || null
   infoOpen.value = true
@@ -334,12 +434,15 @@ function onPointSaved(key) {
   if (engine) engine.refreshPoint(key)
 }
 
-function loadScreenByRef(ref) {
+function loadScreenByRef(ref, svgText) {
   const url = screenUrl(ref)
   if (!url || !engine) return
   selectedScreen.value = matchItemValue(ref)
   loadedScreenRef = ref
-  engine.loadScreen(url).catch((e) => (statusMsg.value = e.message))
+  pausePlayback()
+  engine.loadScreen(url, { svgText }).then(() => {
+    if (!disposed && tmActive.value && loadedScreenRef === ref) seek(tmInstant.value)
+  }).catch((e) => (statusMsg.value = e.message))
   // reflect in route without reload
   router.replace({
     path: '/display-viewer',
@@ -456,7 +559,7 @@ function snapshotSvg() {
 
 function onKeydown(e) {
   const tag = (e.target && e.target.tagName) || ''
-  if (tag === 'INPUT' || tag === 'TEXTAREA' || (e.target && e.target.isContentEditable)) return
+  if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA' || (e.target && e.target.isContentEditable)) return
 
   // Escape: close the command dialog first (it's :persistent here, so it won't
   // close itself), then leave Time Machine, then close the point-info dialog.
@@ -571,9 +674,12 @@ function onKeydown(e) {
 
 onMounted(async () => {
   onAccessDenied(() => router.push('/login'))
-  const [cfg, screens] = await Promise.all([loadViewersConfig(), loadScreenList()])
+  const entry = route.value
+  const svgText = entry.meta.svgText
+  delete entry.meta.svgText
+  const screens = loadScreenList()
+  const cfg = await (entry.meta.viewerConfig || loadViewersConfig())
   if (disposed) return
-  screenItems.value = screens
 
   engine = new SageEngine({
     container: svgContainer.value,
@@ -591,12 +697,9 @@ onMounted(async () => {
     alarmBoxHost: rootEl.value?.$el || null,
   })
 
-  const initial =
-    route.value.query.screen ||
-    route.value.query.SELTELA ||
-    route.value.query.SVGFILE ||
-    (screenItems.value[0] && screenItems.value[0].value)
-  if (initial) loadScreenByRef(initial)
+  const { screen, SELTELA, SVGFILE } = route.value.query
+  const initial = screen || SELTELA || SVGFILE
+  if (initial) loadScreenByRef(initial, route.value === entry ? svgText : null)
 
   window.addEventListener('keydown', onKeydown)
   if (typeof ResizeObserver !== 'undefined' && rootEl.value?.$el) {
@@ -604,6 +707,14 @@ onMounted(async () => {
     barObserver.observe(rootEl.value.$el)
   }
   fitBar()
+
+  // Only the default screen needs the menu. A link may have changed while
+  // the server was resolving the display list, so match the current selection.
+  const items = await screens
+  if (disposed) return
+  screenItems.value = items
+  if (loadedScreenRef) selectedScreen.value = matchItemValue(loadedScreenRef)
+  else if (items.length) loadScreenByRef(items[0].value)
 })
 
 watch(alarmBeep, (active) => {
@@ -615,15 +726,17 @@ watch(alarmBeep, (active) => {
 })
 
 // toolbar contents or the alarm box changed: fit again
-watch([alarmBoxShown, alarmBeep, barHidden, () => clockDate.value.length], () => fitBar())
+watch([tmActive, alarmBoxShown, alarmBeep, barHidden, () => clockDate.value.length], () => fitBar())
 
 onUnmounted(() => {
   disposed = true
+  pausePlayback()
   if (barObserver) barObserver.disconnect()
   if (engine) engine.dispose()
   clearInterval(beepTimer)
   clearInterval(slideTimer)
   clearTimeout(tmDebounce)
+  clearInterval(tmClock)
   window.removeEventListener('keydown', onKeydown)
 })
 </script>
@@ -644,43 +757,86 @@ onUnmounted(() => {
   overflow: hidden;
   position: relative;
 }
+/* Show the incoming layout without presenting authored values as live. */
+.svg-container[inert] :deep(> svg) {
+  filter: blur(3px) saturate(0.65);
+  opacity: 0.85;
+}
 .svg-container :deep(svg) {
   width: 100%;
   height: 100%;
 }
 .tm-bar {
+  container-type: inline-size;
+  flex: 0 0 auto;
+  padding: 6px 12px;
+  background: var(--tm-bg, #225c47);
+  color: white;
+  font-size: 0.82rem;
+  font-variant-numeric: tabular-nums;
+  max-height: 48vh;
+  overflow: auto;
+}
+.tm-row, .tm-playback, .tm-fields, .tm-steps, .tm-track, .tm-status {
   display: flex;
   align-items: center;
-  overflow-x: auto;
-  scrollbar-width: thin;
+  gap: 6px;
+}
+.tm-row {
+  flex-wrap: wrap;
+  gap: 5px 10px;
+}
+@container (max-width: 580px) {
+  .tm-row strong { order: -2; }
+  .tm-live { order: -1; margin-inline-start: auto; }
+  .tm-fields, .tm-steps { flex: 1 0 100%; }
+  .tm-fields input, .tm-steps :deep(.v-btn) { flex: 1; }
+  .tm-status { margin-inline-end: auto; }
+}
+.tm-playback {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.tm-playback label {
   white-space: nowrap;
-  background-color: var(--tm-bg, #2e7d32);
-  color: #fff;
-  height: 40px;
-  flex: 0 0 auto;
 }
-.tm-bar .v-icon {
-  color: #fff;
+.tm-playback input {
+  width: 72px;
 }
-.tm-date {
-  background: #fff;
-  color: #000;
-  border-radius: 3px;
-  padding: 1px 4px;
-  font-size: 0.85rem;
+.tm-playback input[aria-invalid="true"] {
+  outline: 2px solid #ffb74d;
 }
-.tm-time {
-  font-family: monospace;
-  font-size: 0.95rem;
-  min-width: 70px;
+.tm-fields input, .tm-playback input, .tm-playback select {
+  color-scheme: light;
+  color: #152c24;
+  background: white;
+  padding: 3px 5px;
+  border-radius: 4px;
+  min-width: 0;
+  height: 30px;
 }
-.tm-slider {
-  flex: 1 1 auto;
-  accent-color: #fff;
+.tm-steps :deep(.v-btn) {
+  min-width: 44px;
+  padding-inline: 8px;
+  text-transform: none;
+  letter-spacing: normal;
 }
-.tm-clock {
-  color: #ffb74d;
-  font-weight: 600;
+.tm-status {
+  margin-inline-start: auto;
+}
+.tm-track {
+  margin-top: 4px;
+  font: 12px monospace;
+}
+.tm-track input {
+  flex: 1;
+  min-width: 40px;
+  height: 24px;
+  accent-color: #ffcf75;
+  cursor: ew-resize;
+}
+.tm-pending {
+  pointer-events: none;
 }
 /* the toolbar's padding-right (barReserve) keeps the status text clear of the
    clock and of the alarm box, which sit over the toolbar's right end */
@@ -727,8 +883,5 @@ onUnmounted(() => {
 /* no alarm box -> use the full right edge */
 .display-datetime.dt-no-alarmbox {
   right: 8px;
-}
-.display-datetime.tm-clock {
-  color: #ffb74d;
 }
 </style>

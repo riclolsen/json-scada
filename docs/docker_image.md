@@ -10,7 +10,7 @@ It includes
 
 - MongoDB Community as the core database server.
 - PostgreSQL/TimescaleDB for time series historian.
-- Grafana for dashboards.
+- Grafana for dashboards with the PostgreSQL data source. PostgreSQL is the only plugin shipped in the bundled plugin directories. Automatic plugin preinstallation is disabled. Existing Grafana volumes keep their plugins.
 - IEC 60870-5-104 Client that connects to the online demo for data acquisition.
 - IEC 60870-5-104 Server listening on the localhost.
 - DNP3 Server.
@@ -19,6 +19,7 @@ It includes
 - OPC UA Client.
 - MQTT Sparkplug B.
 - Metabase.
+- [DBX Web](https://github.com/t8y2/dbx) under **Engineering → DBX** for administrators. The all-in-one container shares one workspace among admins. Its local MongoDB and PostgreSQL profiles open `json_scada` with write access. DBX listens on loopback and uses the JSON-SCADA session through `/dbx/`. Keep port 4224 private.
 - IEC 61131-3 soft-PLC with the tank level control demo (connection `LEVELDEMO`, project `level_control` listed in the Admin UI PLC Programs page, display `plc_level_control`).
 - And more.
 
@@ -29,6 +30,18 @@ Be sure to have the ports free. The ports are: 80, 9000, 4840, 2404, 20000 and 6
     sudo docker pull ricardolo/json-scada:latest
     sudo docker run -p 80:80 -p 9000:9000 -p 4840:4840 -p 2404:2404 -p 20000:20000 -p 6001:6001 -d --name=json_scada ricardolo/json-scada:latest
     # open http://127.0.0.1:80 on a browser
+
+The image declares no volumes, so everything lives in the container's writable layer and is lost when the container is removed (stopping and restarting it keeps the data). To keep the data across container re-creation or image upgrades, mount named volumes on the stateful folders:
+
+    sudo docker run -p 80:80 -p 9000:9000 -d --name=json_scada \
+      -v scada-mongodb:/var/lib/mongodb -v scada-postgresql:/var/lib/postgresql -v scada-grafana:/var/lib/grafana \
+      -v scada-dbx:/var/lib/dbx \
+      -v scada-svg:/app/json-scada/svg -v scada-conf:/app/json-scada/conf -v scada-etc:/etc \
+      ricardolo/json-scada:latest
+
+A named volume that is empty on first use is filled from the image content of its folder. Keep the same volume set when upgrading; the files in `/etc`, `conf` and `svg` then come from the volumes, not the new image.
+
+DBX seeds both profiles only on first use. Keep the entire `/var/lib/dbx` volume, including its hidden key, to preserve profile changes and saved credentials.
 
 The MCP server for AI assistants listens at http://127.0.0.1:6001/mcp once its `mcp_server` program is started from Supervisor.
 
@@ -41,7 +54,11 @@ Or with Podman
 
 ## Access Instructions
 
-Wait until images are pulled, the databases are seeded and the protocol communication begins.
+On the first start of each container, the default entrypoint extracts the packaged services locally and verifies the Metabase JAR before starting Supervisor. No additional downloads are required. Allow several minutes for startup and budget about 4 GB of writable container space for extraction on amd64, in addition to database and log storage. Restarting the same container reuses the files. Recreating it repeats extraction.
+
+Keep the default entrypoint for the all-in-one image. The non-root Swarm commands below are available directly and skip extraction. Other programs that need packaged files must run after preparation, for example with `docker exec` in the running container.
+
+Wait for database seeding and protocol communication to begin.
 
 Open http://127.0.0.1 on a browser (like Chrome, Safari or Firefox).
 
@@ -59,6 +76,8 @@ Go to the json-scada folder to create the image.
 
     cd json-scada
     sudo docker build --pull --no-cache -t json-scada:latest -f Dockerfile .
+
+The build compresses groups of runtime files in parallel. Use `--build-arg PACK_JOBS=2` to reduce the number of concurrent archive jobs from four on a memory-constrained builder.
 
 The build compiles the drivers in a separate builder stage, so the image carries the runtimes (Node.js, Java, Python) but no compilers or Go toolchain. To change a driver, rebuild the image or use [compile-docker](../compile-docker/README.md).
 

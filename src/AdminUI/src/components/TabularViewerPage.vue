@@ -397,7 +397,7 @@ async function pollTick() {
   }
   clearTimeout(pollTimer)
   const base = cfg.value.TabularViewer_RefreshTime * 1000
-  pollTimer = setTimeout(pollTick, alarms ? base / 1.5 : base)
+  pollTimer = setTimeout(pollTick, alarms ? base / 1.5 : base / 1.25)
 }
 
 // Invalidate in-flight reads before changing the selection or pausing. A

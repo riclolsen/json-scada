@@ -55,11 +55,11 @@ What that buys, measured (see *Measuring and comparing latency* below):
 - **Parallel conversion with ordering preserved.** Events are sharded across
   workers by a hash of the point `_id`, so two updates of the same point are
   never reordered while different points proceed in parallel.
-- **The cursor is never blocked.** The read loop only copies the event and
-  hands it off, so a slow database or a slow batch cannot stall the change
-  stream. Under sustained overload the oldest queued event is dropped and
-  counted in `droppedOnBackpressure` rather than letting the backlog grow
-  without bound.
+- **Back pressure instead of loss.** The read loop only copies the event and
+  hands it off. When the change channel is full it waits for room, and the
+  resume token only advances past events already handed over, so no change
+  event is dropped: a lost event could hide an alarm. A full alarm list
+  queue stalls the workers, which then stall the reader the same way.
 - **Batched SOE inserts.** Node.js issues one `insertOne` per SOE entry; here
   they are grouped into one `insertMany`, which is why the Go `soeWrite`
   count is the number of batches rather than the number of entries.
@@ -96,7 +96,11 @@ The alarm list and the retention job are implemented in both as well (`alarmlist
 
 - **Alarm list** (`alarmlist.go`, `limits.go`). Each alarm occurrence is one `alarmsData` document:
   the point's earlier active alarms are deactivated, then the new one is inserted, in order, through a
-  single `alarmWriter` goroutine. `limits.go` computes `alarmRange` (-3..3 levels, with hysteresis and
+  single `alarmWriter` goroutine. A full alarm queue pauses the change readers instead of dropping
+  alarms, and a failed write is retried with the same batch until it succeeds (backoff 100 ms to
+  5 s). Each new alarm gets its `_id` before the first attempt and is written as an upsert with
+  `$setOnInsert`, so a retry after a lost reply neither duplicates it, ends it, nor overwrites its
+  acknowledgement. A batch holds at most one change per point. `limits.go` computes `alarmRange` (-3..3 levels, with hysteresis and
   escalation). The contract is in [docs/schema.md](../../docs/schema.md).
 - **Data retention** (`retention.go`). Instance 1, while active, once a day deletes `soeData`,
   acknowledged inactive `alarmsData` and `secEvents` older than their retention, and sets the `hist`

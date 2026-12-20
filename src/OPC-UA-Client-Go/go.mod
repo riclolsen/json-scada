@@ -3,7 +3,7 @@ module opcua-client
 go 1.26.0
 
 require (
-	github.com/gopcua/opcua v0.9.4
+	github.com/gopcua/opcua v0.9.5
 	github.com/riclolsen/json-scada/src/go-common v0.0.0
 	github.com/youmark/pkcs8 v0.0.0-20240726163527-a2c0da244d78
 	go.mongodb.org/mongo-driver/v2 v2.11.0
@@ -24,4 +24,4 @@ require (
 replace github.com/riclolsen/json-scada/src/go-common => ../go-common
 
 // deviation D36: the riclolsen fork adds security event reporting.
-replace github.com/gopcua/opcua => github.com/riclolsen/opcua v0.0.0-20261208113246-81806f8123be
+replace github.com/gopcua/opcua => github.com/riclolsen/opcua v0.0.0-20261219163254-1fcd12540e3c

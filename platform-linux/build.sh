@@ -144,6 +144,26 @@ cp iccp-client-linux-$ARCHITECTURE ../../../bin/iccp-client
 chmod +x ../../../bin/iccp-client
 cd ..
 
+# Grafana MCP server (proxied by mcp-json-scada-db as its grafana_* tools):
+# release binary, checksum verified; the build goes on without it on failure
+MCP_GRAFANA_VERSION=2.10.0
+case $ARCHITECTURE in amd64) GARCH=x86_64 ;; *) GARCH=arm64 ;; esac
+JS_BIN=$(cd ../../bin && pwd)
+MCPG_TMP=$(mktemp -d)
+if (cd "$MCPG_TMP" \
+    && BASE=https://github.com/grafana/mcp-grafana/releases/download/v$MCP_GRAFANA_VERSION \
+    && TGZ=mcp-grafana_Linux_$GARCH.tar.gz \
+    && curl -fsSLO "$BASE/$TGZ" \
+    && curl -fsSLO "$BASE/mcp-grafana_${MCP_GRAFANA_VERSION}_checksums.txt" \
+    && grep " $TGZ\$" "mcp-grafana_${MCP_GRAFANA_VERSION}_checksums.txt" | sha256sum -c - \
+    && tar xzf "$TGZ" mcp-grafana \
+    && install -m 0755 mcp-grafana "$JS_BIN/mcp-grafana"); then
+  echo "mcp-grafana $MCP_GRAFANA_VERSION installed"
+else
+  echo "WARNING: mcp-grafana not installed (download or checksum failed); the MCP server runs without the Grafana tools"
+fi
+rm -rf "$MCPG_TMP"
+
 # release some disk space
 rm -rf ~/.cache
 

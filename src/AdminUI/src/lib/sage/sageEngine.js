@@ -14,7 +14,7 @@
  */
 
 import * as opc from '../opcClient'
-import { OpcStatusCodes, OpcValueTypes } from '../opcCodes'
+import { Flags, OpcNamespaceMongodb, OpcStatusCodes, OpcValueTypes } from '../opcCodes'
 import { buildColorTable, traduzCor } from './sageColors'
 import { printf } from './sageFormat'
 import { initRadarChart, drawRadar, initArcChart, drawArc } from './sageCharts'
@@ -83,6 +83,7 @@ export class SageEngine {
     this.onAlarmBox = onAlarmBox || (() => {}) // reports alarm-box visibility
     this.colorTable = buildColorTable(cfg)
 
+    this.screenQueries = new Map() // recent request shapes only, never point values or DOM
     this.svgEl = null
     this.bindings = []
     this.liveBindings = []
@@ -92,11 +93,7 @@ export class SageEngine {
     this.preview = new PreviewOverlay(cfg)
     this.pinnedPanel = new PinnedAnnotationsPanel(cfg)
     this.pinnedTimer = null
-    this.alarmBox = new AlarmBoxPanel(cfg, (k) => {
-      this.highlightByKey(k)
-      // alarm box sits top-right, so anchor there -> dialog opens bottom-left
-      this.onOpenPoint(k, { x: window.innerWidth - 40, y: 60 })
-    }, alarmBoxHost)
+    this.alarmBox = new AlarmBoxPanel(cfg, (key, ev) => this.pointClick(ev, key), alarmBoxHost)
     this.screenFilter = '' // group1 filter from #set_filter markup
     this.queryKeys = new Set()
     this.jsonKeys = new Set() // points whose valueJson is requested (subset of queryKeys)
@@ -122,6 +119,7 @@ export class SageEngine {
     this.loadSeq = 0 // bumped per loadScreen: a superseded load stops at its next await
     this.pass = 0
     this.timeMachine = false // historical-replay mode (pauses realtime polling)
+    this.historySeq = 0
     this.tmTime = null
     this.highlightEl = null // animated box around the selected object
 
@@ -378,12 +376,25 @@ export class SageEngine {
     this.valueByKey.clear()
     this.keyByTag.clear()
     this.editorPreview = !!opts.previewSvg
+    // On revisits overlap a fresh full read with fetching and parsing the SVG.
+    // A superseded load may never await the speculative request.
+    const previous = !this.editorPreview && !this.timeMachine && this.screenQueries.get(svgUrl)
+    const started = performance.now()
+    const pending = previous && this.readDisplay(previous.keys, true, previous.jsonKeys)
+    if (pending) pending.catch(() => {})
+
     let text
     if (!this.editorPreview) {
-      const resp = await fetch(svgUrl)
-      if (stale()) return
-      text = await resp.text()
-      if (stale()) return
+      if (opts.svgText) {
+        text = await opts.svgText
+        if (stale()) return
+      }
+      if (text == null) {
+        const resp = await fetch(svgUrl)
+        if (stale()) return
+        text = await resp.text()
+        if (stale()) return
+      }
     }
     // Measure the viewport before insertion to avoid laying out the whole
     // authored SVG only to invalidate it immediately with the fitted viewBox.
@@ -410,10 +421,16 @@ export class SageEngine {
       }
       this.container.replaceChildren(svg)
     } else {
+      // Keep the preview measurable, but block clicks and keyboard focus
+      // until the first refresh has applied the screen's bindings.
+      this.container.inert = true
       this.container.innerHTML = text
     }
     this.svgEl = this.container.querySelector('svg')
-    if (!this.svgEl) throw new Error('No <svg> root in ' + svgUrl)
+    if (!this.svgEl) {
+      this.container.inert = false
+      throw new Error('No <svg> root in ' + svgUrl)
+    }
 
     // initial viewBox from authored size (read BEFORE overriding width/height)
     this.computeInitialZoom(opts, width, height)
@@ -434,8 +451,22 @@ export class SageEngine {
       }
     } else await this.runEmbeddedScripts()
     if (stale()) return
-    this.parse()
-    await this.refresh()
+    try {
+      this.parse()
+      if (!this.editorPreview) {
+        this.screenQueries.delete(svgUrl)
+        if (this.queryKeys.size) {
+          this.screenQueries.set(svgUrl, { keys: [...this.queryKeys], jsonKeys: new Set(this.jsonKeys) })
+          if (this.screenQueries.size > 8) this.screenQueries.delete(this.screenQueries.keys().next().value)
+        }
+      }
+      // A slow SVG download must not show data older than a polling interval.
+      const fresh = pending && performance.now() - started < this.cfg.ScreenViewer_RefreshTime * 1000
+      await this.refresh(fresh ? previous : null, pending)
+    } finally {
+      // A failed read still leaves the screen usable while polling retries.
+      if (!stale()) this.container.inert = false
+    }
     if (stale()) return
     this.startPinnedAnnotations()
   }
@@ -1061,15 +1092,35 @@ export class SageEngine {
     // placeholder points used for static coloring, not clickable.
     const n = parseInt(tag)
     if (n === 99999 || n === 0) return
-    el.style.cursor = 'pointer'
-    el.addEventListener('click', (ev) => {
-      ev.stopPropagation()
-      const key = this.resolveKey(tag)
-      if (key === undefined) return
-      this.highlight(el)
-      this.onOpenPoint(key, { x: ev.clientX, y: ev.clientY })
-    })
+    // One handler per object, even when several bindings target it. An
+    // explicit popup replaces the implicit tag and prevents later overrides.
+    if (el._popupTag === undefined) {
+      el.style.cursor = 'pointer'
+      el.addEventListener('click', (ev) => {
+        if (!el.blockPopup) this.pointClick(ev, this.resolveKey(el._popupTag), el)
+      })
+    }
+    el._popupTag = tag
     this.registerAnnotation(el, tag)
+  }
+
+  pointClick(ev, key, el) {
+    ev.stopPropagation()
+    if (key === undefined || this.editorPreview) return
+    const shortcut = ev.ctrlKey || ev.shiftKey
+    if (shortcut) {
+      ev.preventDefault()
+      if (this.timeMachine || ev.button !== 0 || ev.ctrlKey === ev.shiftKey || ev.altKey || ev.metaKey) return
+    }
+    if (ev.shiftKey) {
+      // Alarm box rows are already filtered to alarmed points.
+      if (!el || (this.getFlags(key) & Flags.ALARMED)) this.onOpenPoint(key, null, 'ack')
+      return
+    }
+    if (el) this.highlight(el)
+    else this.highlightByKey(key)
+    const pos = el ? { x: ev.clientX, y: ev.clientY } : { x: window.innerWidth - 40, y: 60 }
+    this.onOpenPoint(key, pos, ev.ctrlKey ? 'command' : 'info')
   }
 
   // --- selected-object highlight (animated box) ------------------------------
@@ -1227,13 +1278,7 @@ export class SageEngine {
     badge.style.display = 'none'
     const title = document.createElementNS(SVGNS, 'title')
     badge.appendChild(title)
-    badge.addEventListener('click', (ev) => {
-      ev.stopPropagation()
-      const key = this.resolveKey(el._annotTag)
-      if (key === undefined) return
-      this.highlight(el)
-      this.onOpenPoint(key, { x: ev.clientX, y: ev.clientY })
-    })
+    badge.addEventListener('click', (ev) => this.pointClick(ev, this.resolveKey(el._annotTag), el))
     el.parentNode.appendChild(badge)
     el._annotBadge = badge
     return badge
@@ -1420,17 +1465,29 @@ export class SageEngine {
   }
 
   // --- refresh loop ----------------------------------------------------------
-  async refresh() {
+  readDisplay(keys, full, jsonKeys) {
+    return Promise.all([
+      opc.readPoints(keys, full, this.cfg, jsonKeys),
+      this.editorPreview ? [] : opc.readPoints([opc.BEEP_POINTKEY], true, this.cfg),
+    ])
+  }
+
+  async refresh(previous, pending) {
     const seq = this.loadSeq
-    const stale = () => this.disposed || seq !== this.loadSeq || this.timeMachine
+    const historySeq = this.historySeq
+    const stale = () => this.disposed || seq !== this.loadSeq || this.timeMachine || historySeq !== this.historySeq
     if (stale()) return
     try {
       const keys = [...this.queryKeys]
       const full = this.pass === 0
-      const [points, beep] = await Promise.all([
-        opc.readPoints(keys, full, this.cfg, this.jsonKeys),
-        this.editorPreview ? [] : opc.readPoints([opc.BEEP_POINTKEY], true, this.cfg),
-      ])
+      // Scripts and edited SVGs can change the request even at the same URL.
+      const matches = full && previous && previous.keys.length === keys.length &&
+        keys.every((key, i) => previous.keys[i] === key) &&
+        previous.jsonKeys.size === this.jsonKeys.size &&
+        [...this.jsonKeys].every((key) => previous.jsonKeys.has(key))
+      const [points, beep] = await (matches
+        ? pending
+        : this.readDisplay(keys, full, this.jsonKeys))
       if (stale()) return
       if (keys.length > 0) {
         this.ingest(points, full)
@@ -1511,35 +1568,73 @@ export class SageEngine {
   // Exit resumes realtime polling (next refresh reloads live values).
   exitTimeMachine() {
     if (!this.timeMachine) return
+    this.resetPlots()
+    this.clearReplayValues()
+    this.applyBindings()
     this.timeMachine = false
     this.tmTime = null
+    this.pass = 0
     this.refresh()
   }
 
-  // Render the screen as it was at instant `date`: snapshot every screen point
-  // from the historian and re-apply. Points without a sample show as failed.
-  async gotoTime(date) {
-    if (this.disposed) return
-    this.timeMachine = true
+  resetPlots() {
+    ++this.historySeq
+    this._plotsFilled = false
+    for (const b of this.plotBindings) {
+      b.vals = []
+      b.times = []
+      b.histLoaded = false
+      b.poly.removeAttribute('points')
+    }
+  }
+
+  // Invalidate pending reads immediately, even while the slider is moving.
+  prepareReplay(date) {
     this.tmTime = date
-    const tags = []
-    this.valueByKey.forEach((st) => {
-      if (st.tag) tags.push(st.tag)
-    })
-    if (tags.length === 0) return
-    // blank to failed first; snapshot then overwrites points that had a sample
+    this.resetPlots()
+    this.clearReplayValues()
+  }
+
+  clearReplayValues() {
     this.valueByKey.forEach((st) => {
       st.value = 0
-      st.flags |= 0x83
+      st.valueStr = ''
+      st.flags = (st.flags & 0x20) | 0x83
       // the historian keeps no valueJson: !JSON members show failed in replay
       st.json = undefined
       st.jsonRaw = undefined
       // valueString is replayed only for points whose history holds text
       st.valueString = undefined
     })
-    try {
-      const snap = await opc.readHistorySnapshot(tags, date)
-      if (this.tmTime !== date) return // a newer request superseded this one
+  }
+
+  async gotoTime() {
+    const date = this.tmTime
+    const seq = this.loadSeq
+    const historySeq = this.historySeq
+    const stale = () => this.disposed || seq !== this.loadSeq || historySeq !== this.historySeq
+    if (!date || stale()) return
+    // A screen opened during replay needs its key-to-tag map before history reads.
+    if (!this.pass && this.queryKeys.size) {
+      try {
+        const points = await opc.readPoints([...this.queryKeys], true, this.cfg, this.jsonKeys)
+        if (stale()) return
+        this.ingest(points, true)
+        this.pass++
+        this.clearReplayValues()
+      } catch {
+        if (!stale()) return { failed: true }
+        return
+      }
+    }
+    const tags = [...this.valueByKey.values()].map((st) => st.tag).filter(Boolean)
+    const [snapshot, ...plots] = await Promise.allSettled([
+      opc.readHistorySnapshot(tags, date),
+      ...this.plotBindings.map((b) => this.fillPlotHistory(b, date)),
+    ])
+    if (stale()) return
+    if (snapshot.status === 'fulfilled') {
+      const snap = snapshot.value
       for (const s of snap) {
         const key = this.keyByTag.get(s.tag)
         if (key === undefined) continue
@@ -1560,12 +1655,14 @@ export class SageEngine {
           if (typeof s.value === 'string') st.valueString = s.value
         }
       }
-      this.onStatus('')
-    } catch (e) {
-      this.onStatus('Historian error')
     }
     this.applyBindings()
     this.updateAnnotations()
+    return {
+      failed: snapshot.status === 'rejected' || plots.some((p) => p.status === 'rejected'),
+      found: snapshot.value?.length || 0,
+      total: tags.length,
+    }
   }
 
   // Map normalized points into display-semantics value state (V/F arrays).
@@ -1654,6 +1751,7 @@ export class SageEngine {
         const want =
           this.jsonKeys.has(String(key)) || (cur && this.jsonKeys.has(cur.tag)) ? new Set([String(key)]) : undefined
         const points = await opc.readPoints([key], true, this.cfg, want)
+        if (this.timeMachine || this.disposed) return
         if (points.length) {
           this.ingest(points, true)
           this.applyBindings()
@@ -1782,35 +1880,38 @@ export class SageEngine {
   // --- live trend plots ------------------------------------------------------
   fillAllPlots() {
     const seq = this.loadSeq
+    const historySeq = this.historySeq
     this.plotBindings.forEach((b, i) => {
       // stagger the historian queries slightly
       setTimeout(() => {
-        if (!this.disposed && seq === this.loadSeq) this.fillPlotHistory(b)
+        if (!this.disposed && seq === this.loadSeq && historySeq === this.historySeq)
+          this.fillPlotHistory(b).catch(() => {}) // realtime samples still accumulate
       }, 200 * i)
     })
   }
 
-  async fillPlotHistory(b) {
+  async fillPlotHistory(b, end = new Date()) {
     // members of valueJson / valueString: realtime samples only (the history is the parent's)
     if (parseJsonRef(b.tag) || parseStrRef(b.tag)) return
     let tag = b.tag
-    const k = parseInt(tag)
-    if (!isNaN(k) && this.valueByKey.has(k)) tag = this.valueByKey.get(k).tag
-    try {
-      const begin = new Date(Date.now() - b.windowSec * 1000)
-      const hist = await opc.readHistory(tag, begin, new Date())
-      b.vals = hist.map((h) => h.value)
-      b.times = hist.map((h) => h.time)
-      b.histLoaded = true
-    } catch (e) {
-      /* leave empty; realtime samples will accumulate */
-    }
+    if (/^\d+$/.test(tag)) tag = this.valueByKey.get(Number(tag))?.tag
+    if (!tag) return
+    const seq = this.loadSeq
+    const historySeq = this.historySeq
+    const begin = new Date(end.getTime() - b.windowSec * 1000)
+    const hist = await opc.readHistory(tag, begin, end, OpcNamespaceMongodb, this.timeMachine)
+    if (this.disposed || seq !== this.loadSeq || historySeq !== this.historySeq) return
+    b.vals = hist.map((h) => typeof h.value === 'boolean' ? (h.value ? 0 : 1) : h.value)
+    b.times = hist.map((h) => h.time)
+    b.histLoaded = true
   }
 
   updatePlot(b, el, vt) {
-    const now = Date.now()
-    b.vals.push(vt)
-    b.times.push(now)
+    const now = this.tmTime?.getTime() ?? Date.now()
+    if (!this.timeMachine) {
+      b.vals.push(vt)
+      b.times.push(now)
+    }
     let bb
     try {
       bb = el.getBBox()
@@ -1824,7 +1925,7 @@ export class SageEngine {
     let pts = ''
     for (let k = b.vals.length - 1; k >= 0; k--) {
       const age = now - b.times[k]
-      if (age > win) {
+      if (age < 0 || age > win) {
         b.vals.splice(k, 1)
         b.times.splice(k, 1)
         continue
@@ -1925,8 +2026,20 @@ export class SageEngine {
         if (fill[0] === '@') fill = fill.slice(1)
         if (stroke[0] === '@') stroke = stroke.slice(1)
       }
-      el.style.fill = fill || b.initfill
-      el.style.stroke = stroke || b.initstroke
+      // CSSOM normalizes colors. Compare both the requested and serialized
+      // values so scripts or other bindings can still change the same element.
+      fill = fill || b.initfill
+      stroke = stroke || b.initstroke
+      if (fill !== b.lastFill || el.style.fill !== b.cssFill) {
+        el.style.fill = fill
+        b.lastFill = fill
+        b.cssFill = el.style.fill
+      }
+      if (stroke !== b.lastStroke || el.style.stroke !== b.cssStroke) {
+        el.style.stroke = stroke
+        b.lastStroke = stroke
+        b.cssStroke = el.style.stroke
+      }
     }
   }
 

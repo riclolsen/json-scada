@@ -1,0 +1,103 @@
+{
+  "format": "json-scada-data-model/1",
+  "name": "battery_storage",
+  "schema": "models",
+  "version": 1,
+  "description": "Battery energy storage system: power, state of charge and health.",
+  "maxAgeSeconds": 300,
+  "aggregates": [
+    "15min",
+    "1h",
+    "1d"
+  ],
+  "properties": [
+    {
+      "name": "rated_kw",
+      "type": "number",
+      "description": "Power rating in kW"
+    },
+    {
+      "name": "capacity_kwh",
+      "type": "number",
+      "description": "Usable energy in kWh"
+    }
+  ],
+  "attributes": [
+    {
+      "name": "kw",
+      "description": "Active power (positive discharge)",
+      "unit": "kW",
+      "hints": {
+        "keywords": [
+          "active power",
+          "kW",
+          "BESS power"
+        ],
+        "units": [
+          "kW",
+          "MW"
+        ]
+      }
+    },
+    {
+      "name": "soc_pct",
+      "description": "State of charge",
+      "unit": "%",
+      "hints": {
+        "keywords": [
+          "SOC",
+          "state of charge"
+        ],
+        "units": [
+          "%"
+        ]
+      }
+    },
+    {
+      "name": "soh_pct",
+      "description": "State of health",
+      "unit": "%",
+      "required": false,
+      "maxAgeSeconds": 86400,
+      "hints": {
+        "keywords": [
+          "SOH",
+          "state of health"
+        ],
+        "units": [
+          "%"
+        ]
+      }
+    },
+    {
+      "name": "temp",
+      "description": "Battery temperature",
+      "unit": "°C",
+      "required": false,
+      "maxAgeSeconds": 900,
+      "hints": {
+        "keywords": [
+          "temperature",
+          "cell temperature"
+        ],
+        "units": [
+          "°C",
+          "C"
+        ]
+      }
+    },
+    {
+      "name": "stored_kwh",
+      "description": "Energy stored",
+      "unit": "kWh",
+      "expression": "soc_pct / 100 * capacity_kwh"
+    },
+    {
+      "name": "power_pct",
+      "description": "Power against the rating",
+      "unit": "%",
+      "expression": "kw / rated_kw * 100"
+    }
+  ],
+  "instances": []
+}

@@ -18,7 +18,7 @@ C# driver (`src/OPC-UA-Client`, removed from the repository): same `protocolDriv
 ## Local Contracts
 
 - **Language:** Go 1.26, module `opcua-client`, flat driver `package main` plus the benchmark command
-- **Library:** `github.com/gopcua/opcua` v0.9.4 (MIT, pure Go), replaced in `go.mod` by the
+- **Library:** `github.com/gopcua/opcua` v0.9.5 (MIT, pure Go), replaced in `go.mod` by the
   `github.com/riclolsen/opcua` fork at a pinned commit of its `main` (the gopcua module path is
   kept, so imports do not change): it adds the `secevent` package, `opcua.SecurityEventHandler`,
   `Client.RemoteMAC` and stricter secure channel checks. **Pin the commit**, the API is pre-v1;

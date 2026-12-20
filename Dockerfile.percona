@@ -7,12 +7,9 @@
 # Build command: sudo docker build --pull --no-cache -t json-scada:percona -f Dockerfile.percona .
 # Run command: sudo docker run -p 80:80 -p 9000:9000 -p 4840:4840 -p 2404:2404 -p 20000:20000 -i -t json-scada:latest
 #
-# Two stages: "builder" compiles the Go, Java and Node.js components and the
-# CIM-EMS Python environment with the full toolchains; the final image copies
-# only their results (src/, bin/, nodered-runtime/) and carries runtimes only.
-# Both stages use the same base image, so native modules and the CIM-EMS venv
-# (built at its final path) run unchanged. .dockerignore keeps host build
-# output (node_modules, dist, .venv, ...) out of the build context.
+# Build on Ubuntu 24.04 throughout. The final stage copies the prepared
+# filesystem once, without retaining package-install or uncompressed layers.
+# Increase PACK_JOBS for faster builds on hosts with extra RAM.
 # ==============================================================================
 
 # ==============================================================================
@@ -149,6 +146,19 @@ RUN ARCH=${TARGETARCH:-$(dpkg --print-architecture)} && \
     cp iccp-client-linux-${ARCH} /app/json-scada/bin/iccp-client && \
     chmod +x /app/json-scada/bin/iccp-client
 
+# Grafana MCP server (proxied by mcp-json-scada-db as its grafana_* tools)
+ARG MCP_GRAFANA_VERSION=2.10.0
+RUN ARCH=${TARGETARCH:-$(dpkg --print-architecture)} && \
+    case "$ARCH" in amd64) GARCH=x86_64 ;; arm64) GARCH=arm64 ;; *) echo "no mcp-grafana for $ARCH" && exit 1 ;; esac && \
+    BASE=https://github.com/grafana/mcp-grafana/releases/download/v${MCP_GRAFANA_VERSION} && \
+    TGZ=mcp-grafana_Linux_${GARCH}.tar.gz && \
+    mkdir -p /tmp/mcp-grafana && cd /tmp/mcp-grafana && \
+    curl -fsSLO "$BASE/$TGZ" && curl -fsSLO "$BASE/mcp-grafana_${MCP_GRAFANA_VERSION}_checksums.txt" && \
+    grep " $TGZ\$" "mcp-grafana_${MCP_GRAFANA_VERSION}_checksums.txt" | sha256sum -c - && \
+    tar xzf "$TGZ" mcp-grafana && \
+    install -m 0755 mcp-grafana /app/json-scada/bin/mcp-grafana && \
+    cd / && rm -rf /tmp/mcp-grafana
+
 # PLC4J client (Java)
 RUN cd src/plc4j-client && \
     mvn -B -ntp -DskipTests package && \
@@ -160,13 +170,13 @@ RUN cd src/plc4j-client && \
 # BUILD NODE.JS PROJECTS
 # ==============================================================================
 RUN cd src/cs_data_processor && npm install \
-    && cd ../cs_custom_processor && npm install && npm run build \
+    && cd ../cs_custom_processor && npm install && npm run build && npm prune --omit=dev \
     && cd ../config_server_for_excel && npm install \
     && cd ../grafana_alert2event && npm install \
     && cd ../demo_simul && npm install \
     && cd ../updateUser && npm install \
     && cd ../alarm_beep && npm install \
-    && cd ../node-red-driver && npm install && npm run build \
+    && cd ../node-red-driver && npm install && npm run build && npm prune --omit=dev \
     && cd ../n8n-client && npm install \
     && cd ../carbone-reports && npm install \
     && cd ../backup-mongo && npm install \
@@ -179,8 +189,8 @@ RUN cd src/cs_data_processor && npm install \
     && cd ../process_pg_sql && npm install \
     && cd ../OPC-UA-Server && npm install \
     && cd ../mqtt-sparkplug && npm install \
-    && cd ../mcp-json-scada-db && npm install && npm run build \
-    && cd ../AdminUI && npm install && npm run build && rm -rf node_modules \
+    && cd ../mcp-json-scada-db && npm install && npm run build && npm prune --omit=dev \
+    && cd ../AdminUI && npm install && VITE_DBX=true npm run build && rm -rf node_modules \
     && cd ../svgedit && npm install && npm run build \
     && test -f dist/editor/index.html && rm -rf node_modules
 
@@ -220,12 +230,42 @@ RUN if [ "${TARGETARCH:-$(dpkg --print-architecture)}" = "amd64" ]; then \
        else echo "CIM-EMS skipped: no pypowsybl wheel for ${TARGETARCH}"; fi
 
 # ==============================================================================
-# FINAL IMAGE
-# ==============================================================================
-FROM ubuntu:24.04
+# Keep the installed drivers in bin/, without a second copy of the JAR or
+# the ICCP binaries for both architectures in the final src/ layer.
+RUN rm -rf src/plc4j-client/target \
+    && rm src/iccp/iccp-client/iccp-client-linux-* src/iccp/iccp-server/iccp-server-linux-*
 
-LABEL maintainer="JSON-SCADA"
-LABEL description="Multi-service container with Node.js, Java, Python, PostgreSQL/TimescaleDB, MongoDB, Grafana, Telegraf, Nginx"
+# Prepare writable displays before copying them into the runtime layer.
+COPY ./svg/ /app/json-scada/svg/
+RUN chmod -R o+w /app/json-scada/svg
+
+# ==============================================================================
+# DBX Web with embedded browser assets
+FROM builder AS dbx
+RUN set -eu; \
+    case "${TARGETARCH:-$(dpkg --print-architecture)}" in \
+      amd64) arch=x64; sha=d53cc9f53f70b3622246391e135dd34c1354167c6401f27776ef8e6bafb00a26 ;; \
+      arm64) arch=arm64; sha=34a3e80a8e7dd99768cb4066bac6f0a5df3a9cfca63c1db920fb7e4f85f099d6 ;; \
+      *) exit 1 ;; \
+    esac; \
+    mkdir /opt/dbx; cd /opt/dbx; \
+    curl -fsSL --retry 3 "https://github.com/t8y2/dbx/releases/download/v0.6.83/DBX_0.6.83_${arch}-browser-static.tar.gz" -o /tmp/dbx.tgz; \
+    echo "$sha  /tmp/dbx.tgz" | sha256sum -c -; \
+    tar -xzf /tmp/dbx.tgz --strip-components=2 "dbx-linux-${arch}-browser-static/bin/dbx-web-bin"; \
+    for file in LICENSE NOTICE; do curl -fsSL --retry 3 "https://raw.githubusercontent.com/t8y2/dbx/v0.6.83/$file" -o "$file"; done
+
+# METABASE
+# ==============================================================================
+FROM builder AS metabase
+RUN mkdir -p /app/json-scada/metabase \
+    && wget -q --inet4-only https://downloads.metabase.com/v0.63.17.x/metabase.jar -O /app/json-scada/metabase/metabase.jar
+COPY docker-metabase.py /opt/scada-image/metabase.py
+RUN python3 -I /opt/scada-image/metabase.py pack
+
+# ==============================================================================
+# RUNTIME FILESYSTEM
+# ==============================================================================
+FROM ubuntu:24.04 AS runtime
 
 # Prevent interactive prompts during package installation
 ENV DEBIAN_FRONTEND=noninteractive
@@ -237,7 +277,9 @@ ARG TARGETARCH
 # BASE SYSTEM PACKAGES AND RUNTIMES
 # ==============================================================================
 # Java runs Metabase and the PLC4J client; python3 runs the CIM-EMS venv.
-RUN apt update && apt install -y \
+# Keep Java font rendering, timezone data and archive support explicit.
+RUN apt update && apt install -y --no-install-recommends \
+    fontconfig fonts-dejavu-core libharfbuzz0b tzdata xz-utils \
     openjdk-21-jre-headless \
     python3 \
     sasl2-bin \
@@ -248,7 +290,6 @@ RUN apt update && apt install -y \
     lsb-release \
     ca-certificates \
     apt-transport-https \
-    software-properties-common \
     supervisor \
     unzip \
     nano \
@@ -316,14 +357,12 @@ RUN mkdir -p /etc/apt/keyrings/ \
     && echo "deb [signed-by=/etc/apt/keyrings/grafana.gpg] https://apt.grafana.com stable main" > /etc/apt/sources.list.d/grafana.list \
     && apt update \
     && apt install -y grafana \
+    && for dir in /usr/share/grafana/data/plugins-bundled /var/lib/grafana/plugins-bundled; do \
+         test -s "$dir/grafana-postgresql-datasource/plugin.json" \
+         && find "$dir" -mindepth 1 -maxdepth 1 ! -name grafana-postgresql-datasource -exec rm -rf -- {} + \
+         || exit 1; \
+       done \
     && rm -rf /var/lib/apt/lists/*
-
-# ==============================================================================
-# METABASE
-# ==============================================================================
-RUN mkdir -p /app/json-scada/metabase/ \
-    && wget --inet4-only https://downloads.metabase.com/v0.63.17.x/metabase.jar -O /app/json-scada/metabase/metabase.jar \
-    && chmod +x /app/json-scada/metabase/metabase.jar 
 
 # ==============================================================================
 # TELEGRAF (Latest)
@@ -369,8 +408,8 @@ WORKDIR /app/json-scada
 COPY --from=builder /app/json-scada/src/ /app/json-scada/src/
 COPY --from=builder /app/json-scada/bin/ /app/json-scada/bin/
 COPY --from=builder /app/json-scada/nodered-runtime/ /app/json-scada/nodered-runtime/
-COPY ./svg/ /app/json-scada/svg/
-RUN chmod o+w -R /app/json-scada/svg
+COPY --from=builder /app/json-scada/svg/ /app/json-scada/svg/
+RUN chmod o+w /app/json-scada/svg
 COPY ./.agents/skills/ /app/json-scada/.agents/skills/
 RUN mkdir -p /app/json-scada/log
 
@@ -461,13 +500,11 @@ COPY ./conf-templates/json-scada.json /app/json-scada/conf/json-scada.json
 # writable by the service user - the chown of conf/ further below covers it.
 COPY ./conf-templates/node-red-settings.js /app/json-scada/conf/node-red-settings.js
 RUN mkdir -p /app/json-scada/conf/node-red
-COPY ./sql/ /app/json-scada/sql/
+COPY --chown=jsonscada:root ./sql/ /app/json-scada/sql/
 
 # The sql dir must be writable by the jsonscada service user: cs_data_processor
 # writes pg_*.sql files there and src/process_pg_sql removes them after loading.
-# This must run after the COPY above, which resets ownership/perms to root:root.
-RUN chown -R jsonscada /app/json-scada/sql \
-    && chmod u+rwx /app/json-scada/sql
+RUN chown jsonscada /app/json-scada/sql && chmod u+rwx /app/json-scada/sql
 
 # Make scripts executable
 RUN chmod +x /docker-entrypoint-initdb.d/mongo/*.sh \
@@ -513,10 +550,45 @@ cd /docker-entrypoint-initdb.d/mongo && ./init.sh && ./init-demo.sh && touch /ap
 # ==============================================================================
 # SUPERVISOR CONFIGURATION
 # ==============================================================================
+COPY --from=dbx /opt/dbx/ /opt/dbx/
+COPY docker-dbx.py /opt/dbx/seed.py
+RUN useradd --system --create-home --home-dir /var/lib/dbx dbx
 COPY supervisord.conf /etc/supervisor/supervisord.conf
     
 # Add swappiness to /etc/sysctl.conf for mongodb
 RUN echo "vm.swappiness=1" >> /etc/sysctl.conf
+
+# ==============================================================================
+# PACK IMMUTABLE RUNTIME FILES
+# ==============================================================================
+# Use the builder's binutils without installing a compiler in the runtime.
+FROM builder AS stripped
+COPY --from=runtime /usr/share/grafana/bin/grafana /stripped/grafana
+COPY --from=runtime /usr/lib/postgresql/18/lib/timescaledb*.so /stripped/pg/
+RUN strip --strip-unneeded /stripped/grafana /stripped/pg/*.so
+
+FROM runtime AS packed
+COPY --from=stripped /stripped/grafana /usr/share/grafana/bin/grafana
+COPY --from=stripped /stripped/pg/ /usr/lib/postgresql/18/lib/
+ARG PACK_JOBS=4
+COPY docker-pack.py /tmp/docker-pack.py
+RUN mkdir -p /app/json-scada/metabase \
+    && find /usr/share/grafana/public -name '*.js.map' -delete \
+    && python3 -I /tmp/docker-pack.py && rm /tmp/docker-pack.py
+
+FROM scratch
+COPY --from=packed / /
+COPY --from=metabase /opt/scada-image/ /opt/scada-image/
+COPY docker-start.py /opt/scada-image/start.py
+
+LABEL maintainer="JSON-SCADA"
+LABEL description="Multi-service container with Node.js, Java, Python, PostgreSQL/TimescaleDB, MongoDB, Grafana, Telegraf, Nginx"
+
+LABEL org.opencontainers.image.version="24.04"
+# Keep Grafana from downloading the omitted plugins at startup.
+ENV GF_PLUGINS_PREINSTALL_DISABLED=true
+ENV DEBIAN_FRONTEND=noninteractive TZ=UTC NODE_OPTIONS=--max-old-space-size=10000
+ENV MONGO_INITDB_DATABASE=json_scada PGDATABASE=json_scada PGUSER=postgres PGHOST=localhost PGPORT=5432
 
 # ==============================================================================
 # EXPOSE PORTS
@@ -543,14 +615,19 @@ EXPOSE 20000
 EXPOSE 6001
 
 # ==============================================================================
-# VOLUMES
+# PERSISTENCE
 # ==============================================================================
-VOLUME ["/var/lib/mongodb", "/var/lib/postgresql", "/var/lib/grafana", "/app/json-scada/svg", "/app/json-scada/conf", "/etc"]
+# No VOLUME instruction: Docker would create anonymous volumes that are easy to
+# orphan. Data stays in the container's writable layer; to keep it across
+# container re-creation, mount named volumes (see docs/docker_image.md) on:
+#   /var/lib/dbx
+#   /var/lib/mongodb  /var/lib/postgresql  /var/lib/grafana
+#   /app/json-scada/svg  /app/json-scada/conf  /etc
 
 # ==============================================================================
 # HEALTHCHECK
 # ==============================================================================
-HEALTHCHECK --interval=30s --timeout=10s --start-period=60s --retries=3 \
+HEALTHCHECK --interval=30s --timeout=10s --start-period=5m --retries=3 \
     CMD curl -f http://localhost:8080 || exit 1
 
 # ==============================================================================
@@ -558,4 +635,5 @@ HEALTHCHECK --interval=30s --timeout=10s --start-period=60s --retries=3 \
 # ==============================================================================
 WORKDIR /app
 
+ENTRYPOINT ["/usr/bin/python3", "-I", "/opt/scada-image/start.py"]
 CMD ["/usr/bin/supervisord", "-c", "/etc/supervisor/supervisord.conf"]

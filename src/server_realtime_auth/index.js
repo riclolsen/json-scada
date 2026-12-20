@@ -39,6 +39,7 @@ const ALLOW_FRAMING = (process.env.JS_ALLOW_FRAMING || '').toLowerCase() === 'tr
 const QUERYJSON_AP = '/queryJSON' // API Access point for special custom queries returning JSON
 const COLL_REALTIME = 'realtimeData'
 const COLL_SOE = 'soeData'
+const COLL_HIST = 'hist' // MongoDB historian (time series collection)
 const COLL_ALARMS = 'alarmsData'
 const COLL_COMMANDS = 'commandsQueue'
 const COLL_ACTIONS = 'userActions'
@@ -159,6 +160,7 @@ const { authJwt } = require('./app/middlewares')
 const UserRights = require('./app/services/user-rights')
 const { clientAddress } = require('./app/services/client-address')
 const { propertyProblem, finiteNumber } = require('./app/services/point-properties')
+const { findSortedLimited } = require('./app/services/sorted-limit')
 const {
   findCommandPoint,
   commandRefusal,
@@ -311,6 +313,7 @@ function maskConnectionString(cs) {
     })
 
   const PROXIED_PREFIXES = ['/grafana', '/metabase', '/nodered', '/n8n', '/log-io', '/supervisor']
+  if (process.env.JS_DBX === 'true') PROXIED_PREFIXES.push('/dbx')
   app.disable('x-powered-by')
   // security headers of the pages and data of this server (proxied apps such
   // as Grafana keep their own framing policy); JS_ALLOW_FRAMING=true lets
@@ -2231,6 +2234,11 @@ function maskConnectionString(cs) {
                 })
               } else {
                 // no NodesToRead so it is a filtered query
+                // JSON-SCADA extension: with Body._ValueStringInBody === true
+                // the valueString of string and json points is sent only once,
+                // as Value.Body (not repeated in _Properties.valueString)
+                const valueStringInBody =
+                  req.body.Body._ValueStringInBody === true
                 results.map((node) => {
                   let Value = {}
                   if (node.type === 'string' || node.type === 'json')
@@ -2267,7 +2275,10 @@ function maskConnectionString(cs) {
                     Value: Value,
                     _Properties: {
                       _id: node._id,
-                      valueString: node.valueString,
+                      ...(valueStringInBody &&
+                      (node.type === 'string' || node.type === 'json')
+                        ? {}
+                        : { valueString: node.valueString }),
                       valueDefault: node.valueDefault,
                       alarmed: node.alarmed,
                       ...(node.type === 'analog'
@@ -2644,24 +2655,24 @@ function maskConnectionString(cs) {
             } else {
               let results = []
               try {
-                results = await db
-                  .collection(COLL_SOE)
-                  .find(
-                    {
-                      $and: [
-                        filterDateGte,
-                        filterDateLte,
-                        filterGroup,
-                        filterPriority,
-                        filterUserGroup,
-                        { ack: { $lte: endDateTime !== null ? 2 : 1 } }, // when realtime query (endDate=null) filter out eliminated (ack=2) events
-                      ],
-                    },
-                    {}
-                  )
-                  .sort(sort)
-                  .limit(limitValues)
-                  .toArray()
+                // sorted on the indexed time field in MongoDB, ties completed
+                // and ordered in JavaScript (a sort on the three fields read
+                // and sorted every matching event)
+                results = await findSortedLimited(
+                  db.collection(COLL_SOE),
+                  {
+                    $and: [
+                      filterDateGte,
+                      filterDateLte,
+                      filterGroup,
+                      filterPriority,
+                      filterUserGroup,
+                      { ack: { $lte: endDateTime !== null ? 2 : 1 } }, // when realtime query (endDate=null) filter out eliminated (ack=2) events
+                    ],
+                  },
+                  sort,
+                  limitValues
+                )
               } catch (err) {
                 results = []
               }
@@ -2851,6 +2862,145 @@ function maskConnectionString(cs) {
               "time_tag> ($1::timestamptz - INTERVAL '0.5 day') and " +
               'tag = ANY($2) group by tag'
             queryParams = [startTs, allowedTags]
+          }
+
+          // NodeId.Namespace 2 (mongodb) on every node: read the MongoDB
+          // historian (hist time series collection) instead of PostgreSQL
+          if (
+            Array.isArray(req.body.Body.NodesToRead) &&
+            req.body.Body.NodesToRead.length > 0 &&
+            req.body.Body.NodesToRead.every(
+              (node) => node?.NodeId?.Namespace === opc.NamespaceMongodb
+            )
+          ) {
+            try {
+              const histColl = db.collection(COLL_HIST)
+              const newest = req.body.Body._NewestFirst === true
+              const pointInTime = startTs.getTime() === endTs.getTime()
+              let lists
+              if (pointInTime) {
+                // last sample of each tag within half a day before the instant
+                // (as the PostgreSQL query), in one aggregation for all tags
+                const last = await histColl
+                  .aggregate([
+                    {
+                      $match: {
+                        tag: { $in: allowedTags },
+                        timeTag: {
+                          $lte: startTs,
+                          $gt: new Date(startTs.getTime() - 12 * 3600 * 1000),
+                        },
+                      },
+                    },
+                    { $sort: { timeTag: -1 } },
+                    { $group: { _id: '$tag', doc: { $first: '$$ROOT' } } },
+                  ])
+                  .toArray()
+                const byTag = new Map(last.map((r) => [r._id, [r.doc]]))
+                lists = allowedTags.map((tag) => byTag.get(tag) || [])
+              } else
+                lists = await Promise.all(
+                  allowedTags.map((tag) =>
+                    histColl
+                      .find({ tag: tag, timeTag: { $gte: startTs, $lte: endTs } })
+                      .sort({ timeTag: newest ? -1 : 1 })
+                      .limit(rowLimit)
+                      .toArray()
+                  )
+                )
+              // digital points return booleans, as from PostgreSQL
+              const digital = new Set(
+                (
+                  await db
+                    .collection(COLL_REALTIME)
+                    .find(
+                      { tag: { $in: allowedTags }, type: 'digital' },
+                      { projection: { tag: 1 } }
+                    )
+                    .toArray()
+                ).map((d) => d.tag)
+              )
+              const docsByTag = new Map()
+              let count = 0
+              allowedTags.forEach((tag, i) => {
+                // Limit from the requested end, but keep responses chronological.
+                docsByTag.set(tag, newest ? lists[i].reverse() : lists[i])
+                count += lists[i].length
+              })
+
+              const Results = [] // [{ StatusCode, ContinuationPoint, HistoryData[], NodeId }]
+              for (const node of req.body.Body.NodesToRead) {
+                if (node?.AttributeId != opc.AttributeId.Value) continue
+                const HistoryReadResult = {
+                  StatusCode: opc.StatusCode.BadNotFound,
+                  HistoryData: [],
+                  ContinuationPoint: null,
+                  NodeId: null,
+                }
+                if (
+                  node.NodeId?.IdType === opcIdTypeString &&
+                  typeof node.NodeId.Id === 'string'
+                ) {
+                  HistoryReadResult.NodeId = node.NodeId
+                  const isDigital = digital.has(node.NodeId.Id)
+                  for (const doc of docsByTag.get(node.NodeId.Id) || []) {
+                    HistoryReadResult.StatusCode = opc.StatusCode.Good
+                    let Type = opc.DataType.Double
+                    let Body = doc.value
+                    if (typeof Body === 'string') Type = opc.DataType.String
+                    else if (isDigital) {
+                      Type = opc.DataType.Boolean
+                      Body = Number(Body) !== 0
+                    } else Body = Number(Body)
+                    HistoryReadResult.HistoryData.push({
+                      Value: {
+                        Type,
+                        Body,
+                        Quality: doc.invalid
+                          ? opc.StatusCode.Bad
+                          : opc.StatusCode.Good,
+                      },
+                      SourceTimestamp: returnSourceTimestamp
+                        ? doc.timeTagAtSource ?? null
+                        : undefined,
+                      ServerTimestamp: returnServerTimestamp
+                        ? doc.timeTag
+                        : undefined,
+                    })
+                  }
+                }
+                Results.push(HistoryReadResult)
+              }
+
+              OpcResp.Body.Results = Results
+              OpcResp.Body.ResponseHeader.ServiceResult = opc.StatusCode.Good
+              OpcResp.Body.ResponseHeader.StringTable = [
+                opc.getStatusCodeName(opc.StatusCode.Good),
+                opc.getStatusCodeText(opc.StatusCode.Good),
+                'Query time: ' + (new Date().getTime() - tini) + ' ms',
+              ]
+              res.send(OpcResp)
+              Log.log(
+                'HistoryRead (MongoDB) returned ' +
+                  count +
+                  ' values. Elapsed ' +
+                  (new Date().getTime() - tini) +
+                  ' ms',
+                Log.levelDetailed
+              )
+            } catch (err) {
+              Log.log('HistoryRead (MongoDB) error: ' + err.message)
+              OpcResp.ServiceId = opc.ServiceCode.ServiceFault
+              OpcResp.Body.ResponseHeader.ServiceResult =
+                opc.StatusCode.BadServerNotConnected
+              OpcResp.Body.ResponseHeader.StringTable = [
+                opc.getStatusCodeName(opc.StatusCode.BadServerNotConnected),
+                opc.getStatusCodeText(opc.StatusCode.BadServerNotConnected),
+                'Database error!',
+              ]
+              if (!res.headersSent) res.send(OpcResp)
+            }
+            return
           }
 
           // read data from postgreSQL

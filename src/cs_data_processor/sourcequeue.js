@@ -230,6 +230,7 @@ async function submitQueued(o, rt, batch) {
       continue
     }
     if (!('value' in fd)) continue // as the fullDocument.value filter of the change stream
+    while (o.alarmWriter?.space) await o.alarmWriter.space
     let handler = o.getHandler()
     while (!handler && o.waitForHandler) {
       await sleep(100)
@@ -250,6 +251,7 @@ async function submitQueued(o, rt, batch) {
       },
       true
     )
+    o.onHandled?.(r)
   }
   return true
 }

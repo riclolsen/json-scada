@@ -10,8 +10,8 @@
   "license": "ISC",
   "dependencies": {
     "mongodb": "^7.10.0",
-    "node-opcua": "^2.194.0",
-    "node-opcua-aggregates": "^2.194.0",
+    "node-opcua": "^2.196.0",
+    "node-opcua-aggregates": "^2.196.0",
     "pg": "^8.23.1"
   }
 }

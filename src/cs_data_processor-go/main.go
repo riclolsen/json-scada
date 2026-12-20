@@ -59,7 +59,7 @@ func main() {
 	proc := NewProcessor(cfg)
 	M.SetGaugeProvider(proc.QueueDepths)
 	StartMetricsReporter(cfg)
-	proc.StartWorkers()
+	proc.StartWorkers(ctx)
 	proc.StartWriters(ctx)
 	StartRedundancy(ctx, cfg, 5*time.Second, proc)
 	StartMaintenance(ctx, cfg)
@@ -211,16 +211,18 @@ func runChangeStream(ctx context.Context, cfg Config, proc *Processor) {
 		if cfg.CSBatchLookup {
 			resumeToken = readLookupBatches(connCtx, cfg, cs, db, proc, resumeToken)
 		} else {
-			// ---- read loop: the only thing done here is copying the event and
-			// handing it to the workers, so the cursor is never the bottleneck
+			// Advance only after admission. A blocked handoff can be
+			// interrupted by the connection watchdog.
 			for cs.Next(connCtx) {
 				recvAt, recvHr := time.Now(), hrNow()
 				M.Inc(CntChangesReceived, 1)
 				raw := bson.Raw(bytes.Clone(cs.Current))
+				if !proc.SubmitWait(connCtx, changeEvent{raw: raw, recvAt: recvAt, recvHr: recvHr}) {
+					break
+				}
 				if tok := cs.ResumeToken(); tok != nil {
 					resumeToken = bson.Raw(bytes.Clone(tok))
 				}
-				proc.Submit(changeEvent{raw: raw, recvAt: recvAt, recvHr: recvHr})
 			}
 		}
 
@@ -262,10 +264,16 @@ func readLookupBatches(ctx context.Context, cfg Config, cs *mongo.ChangeStream, 
 			pendingToken = bson.Raw(bytes.Clone(tok))
 		}
 		if it, ok := lookupItemFrom(cs.Current, recvAt, recvHr); ok {
+			it.token = pendingToken
 			batch = append(batch, it)
 		}
 		if cs.RemainingBatchLength() == 0 || len(batch) >= int(cfg.CSBatchSize) {
-			submitQueued(ctx, rt, proc, batch)
+			if n := submitQueued(ctx, rt, proc, batch); n < len(batch) {
+				if n > 0 {
+					resumeToken = batch[n-1].token
+				}
+				return resumeToken
+			}
 			batch = batch[:0]
 			if pendingToken != nil {
 				resumeToken = pendingToken

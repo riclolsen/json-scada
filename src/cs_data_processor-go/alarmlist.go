@@ -15,12 +15,14 @@ package main
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"time"
 
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
+	"go.mongodb.org/mongo-driver/v2/mongo/writeconcern"
 )
 
 // alarmMaxBatch is the most alarm changes written in one ordered bulk write.
@@ -28,9 +30,9 @@ const alarmMaxBatch = 500
 
 // alarmOp is the alarm list change of one processed point update.
 type alarmOp struct {
-	pointKey   any    // the point _id
-	deactivate bool   // end the earlier active alarms of the point
-	doc        bson.D // the new alarm, nil when none
+	pointKey   bson.RawValue // the point _id
+	deactivate bool          // end the earlier active alarms of the point
+	doc        bson.D        // the new alarm, nil when none
 	now        time.Time
 }
 
@@ -104,20 +106,32 @@ func alarmDocument(fd rawDoc, a alarmFields) bson.D {
 	return d
 }
 
-// models are the bulk write operations of the change: deactivate the earlier
-// active alarms of the point, then insert the new alarm.
+// Build once per change, before retrying. If MongoDB applied the writes
+// but lost the reply, exclude our own occurrence from deactivation and
+// leave its acknowledgement and other fields untouched on replay.
 func (op alarmOp) models() []mongo.WriteModel {
 	var m []mongo.WriteModel
+	var id bson.ObjectID
+	if op.doc != nil {
+		id = bson.NewObjectID()
+	}
 	if op.deactivate {
+		filter := bson.D{{Key: "pointKey", Value: op.pointKey}, {Key: "active", Value: true}}
+		if op.doc != nil {
+			filter = append(filter, bson.E{Key: "_id", Value: bson.D{{Key: "$ne", Value: id}}})
+		}
 		m = append(m, mongo.NewUpdateManyModel().
-			SetFilter(bson.D{{Key: "pointKey", Value: op.pointKey}, {Key: "active", Value: true}}).
+			SetFilter(filter).
 			SetUpdate(bson.D{{Key: "$set", Value: bson.D{
 				{Key: "active", Value: false},
 				{Key: "timeTagNormal", Value: op.now},
 			}}}))
 	}
 	if op.doc != nil {
-		m = append(m, mongo.NewInsertOneModel().SetDocument(op.doc))
+		m = append(m, mongo.NewUpdateOneModel().
+			SetFilter(bson.D{{Key: "_id", Value: id}}).
+			SetUpdate(bson.D{{Key: "$setOnInsert", Value: op.doc}}).
+			SetUpsert(true))
 	}
 	return m
 }
@@ -128,42 +142,69 @@ func (p *Processor) emitAlarm(op alarmOp) {
 	}
 	select {
 	case p.alarmCh <- op:
-	default:
-		M.Inc(CntDropped, 1)
-		Log(LogLevelMin, "Alarm list - queue full, alarm dropped")
+	case <-p.alarmDone:
 	}
 }
 
-// alarmWriter writes the alarm list changes in order, batching the changes
-// already waiting into one ordered bulk write.
 func (p *Processor) alarmWriter(ctx context.Context) {
-	for {
-		var batch []mongo.WriteModel
-		select {
-		case <-ctx.Done():
-			return
-		case op := <-p.alarmCh:
-			batch = append(batch, op.models()...)
+	opts := options.Collection()
+	if !p.cfg.mongoClientOptions().WriteConcern.Acknowledged() {
+		opts.SetWriteConcern(writeconcern.W1())
+	}
+	p.writeAlarms(ctx, func(batch []mongo.WriteModel) error {
+		if !Mongo.WaitReady(ctx) {
+			return ctx.Err()
 		}
+		_, _, _, _, db, ok := Mongo.Handles()
+		if !ok || db == nil {
+			return errors.New("database disconnected")
+		}
+		_, err := db.Collection(AlarmsDataCollectionName, opts).
+			BulkWrite(ctx, batch, options.BulkWrite().SetOrdered(true))
+		return err
+	})
+}
+
+// Each retryable batch contains at most one change per point. Otherwise
+// replaying an earlier change could deactivate a later occurrence.
+func (p *Processor) writeAlarms(ctx context.Context, write func([]mongo.WriteModel) error) {
+	var next *alarmOp
+	for ctx.Err() == nil {
+		var first alarmOp
+		if next != nil {
+			first, next = *next, nil
+		} else {
+			select {
+			case <-ctx.Done():
+				return
+			case first = <-p.alarmCh:
+			}
+		}
+		batch := first.models()
+		seen := map[string]bool{idKey(first.pointKey): true}
 	drain:
-		for len(batch) < alarmMaxBatch {
+		for len(seen) < alarmMaxBatch {
 			select {
 			case op := <-p.alarmCh:
+				key := idKey(op.pointKey)
+				if seen[key] {
+					next = &op
+					break drain
+				}
+				seen[key] = true
 				batch = append(batch, op.models()...)
 			default:
 				break drain
 			}
 		}
-		if len(batch) == 0 || !Mongo.WaitReady(ctx) {
-			continue
-		}
-		if _, _, _, _, db, ok := Mongo.Handles(); ok && db != nil {
-			_, err := db.Collection(AlarmsDataCollectionName).
-				BulkWrite(ctx, batch, options.BulkWrite().SetOrdered(true))
-			if err != nil && ctx.Err() == nil {
-				M.Inc(CntErrors, 1)
-				Log(LogLevelMin, "Alarm list - error: %v", err)
+		for delay := 100 * time.Millisecond; ctx.Err() == nil; delay = min(2*delay, 5*time.Second) {
+			err := write(batch)
+			if err == nil || ctx.Err() != nil {
+				break
 			}
+			M.Inc(CntErrors, 1)
+			Log(LogLevelMin, "Alarm list - retrying %d changes in %v: %v", len(seen), delay, err)
+			sleepCtx(ctx, delay)
 		}
 	}
 }

@@ -126,7 +126,12 @@ Unit tests: `npm test`.
 
 A new alarm condition of a point (analog `alarmRange` change, digital state change or alarm) first
 ends the point's earlier active alarms (`active: false`, `timeTagNormal`), then inserts the new one
-in `alarmsData`, in order, through one writer (`alarmlist.js`). The contract is in the
+in `alarmsData`, in order, through one writer (`alarmlist.js`). Alarms are never dropped: when
+20,000 changes are waiting, the change stream and source queue readers pause until the writer
+catches up, and a failed write is retried with the same batch (backoff 100 ms to 5 s). Each new
+alarm gets its `_id` before the first attempt and is written as an upsert with `$setOnInsert`, so a
+retry after a lost reply neither duplicates it, ends it, nor overwrites its acknowledgement. The
+`queue_alarms` gauge shows the waiting changes. The contract is in the
 [Schema Documentation](../../docs/schema.md). The Go implementation does the same
 (`../cs_data_processor-go/alarmlist.go`).
 

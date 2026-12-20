@@ -11,3 +11,23 @@
 # Not used by the Dockerfile
 demo-docker/bin
 log
+
+# Local benchmark captures include database exports and generated SQL.
+src/benchmark/
+**/.pytest_cache
+**/*.egg-info
+**/.astro
+
+# Host executables. The builder needs both ICCP Linux architectures.
+src/cs_data_processor-go/cs_data_processor
+src/iec61850/iec61850_client/iec61850_client
+src/iec61850/iec61850_server/iec61850_server
+src/iccp/iccp-client/iccp-client
+src/iccp/iccp-server/iccp-server
+src/iccp/*/*.exe
+
+# PostgreSQL loader queues belong to the running instance.
+sql/pg_hist_*.sql
+sql/pg_rtdata_*.sql
+sql/pg_*.sql.tmp
+sql/pg_*.sql.failed

@@ -169,6 +169,7 @@ func (p *Processor) queuedEventRaw(ev changeEvent) bson.Raw {
 
 // queuedItem is one queued value on its way to the point lookup.
 type queuedItem struct {
+	token  bson.Raw // batch lookup only, for interrupted handoffs
 	id     bson.RawValue
 	sdu    bson.Raw
 	recvAt time.Time
@@ -176,10 +177,10 @@ type queuedItem struct {
 }
 
 // submitQueued resolves the point documents of a batch with one $in query
-// and hands the values, in order, to the workers.
-func submitQueued(ctx context.Context, rt *mongo.Collection, proc *Processor, batch []queuedItem) {
+// and returns the number handled in order, including known skips.
+func submitQueued(ctx context.Context, rt *mongo.Collection, proc *Processor, batch []queuedItem) int {
 	if len(batch) == 0 {
-		return
+		return 0
 	}
 	start := hrNow()
 	ids := make([]any, 0, len(batch))
@@ -201,14 +202,14 @@ func submitQueued(ctx context.Context, rt *mongo.Collection, proc *Processor, ba
 			break
 		}
 		if ctx.Err() != nil {
-			return
+			return 0
 		}
 		M.Inc(CntErrors, 1)
 		Log(LogLevelMin, "Source queue - Error on lookup! %v", err)
 		sleepCtx(ctx, time.Second)
 	}
 	M.Stage(StageQueueLookup).ObserveHrSince(start)
-	for _, it := range batch {
+	for i, it := range batch {
 		fd, ok := docs[idKey(it.id)]
 		if !ok {
 			M.Inc(CntQueueUnknownPoint, 1)
@@ -221,9 +222,10 @@ func submitQueued(ctx context.Context, rt *mongo.Collection, proc *Processor, ba
 		// keeps the values, so waiting only adds lag, dropping loses the
 		// point's latest value
 		if !proc.SubmitWait(ctx, changeEvent{queued: true, fd: fd, sdu: it.sdu, recvAt: it.recvAt, recvHr: it.recvHr}) {
-			return
+			return i
 		}
 	}
+	return len(batch)
 }
 
 // lookupPoints reads the point documents of ids, keyed by idKey.

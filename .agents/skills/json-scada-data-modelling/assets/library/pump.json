@@ -1,0 +1,98 @@
+{
+  "format": "json-scada-data-model/1",
+  "name": "pump",
+  "schema": "models",
+  "version": 1,
+  "description": "Centrifugal pump: flow, pressures, motor current and running state (1 running).",
+  "maxAgeSeconds": 300,
+  "historyAnchor": "flow",
+  "aggregates": [
+    "15min",
+    "1h",
+    "1d"
+  ],
+  "attributes": [
+    {
+      "name": "running",
+      "description": "Running state (1 running)",
+      "state": true,
+      "maxAgeSeconds": 2678400,
+      "hints": {
+        "keywords": [
+          "running",
+          "run status",
+          "on"
+        ]
+      }
+    },
+    {
+      "name": "flow",
+      "description": "Flow rate",
+      "unit": "m³/h",
+      "hints": {
+        "keywords": [
+          "flow"
+        ],
+        "units": [
+          "m³/h",
+          "m3/h",
+          "l/s"
+        ]
+      }
+    },
+    {
+      "name": "suction_bar",
+      "description": "Suction pressure",
+      "unit": "bar",
+      "required": false,
+      "hints": {
+        "keywords": [
+          "suction pressure",
+          "inlet pressure"
+        ],
+        "units": [
+          "bar",
+          "kPa"
+        ]
+      }
+    },
+    {
+      "name": "discharge_bar",
+      "description": "Discharge pressure",
+      "unit": "bar",
+      "required": false,
+      "hints": {
+        "keywords": [
+          "discharge pressure",
+          "outlet pressure"
+        ],
+        "units": [
+          "bar",
+          "kPa"
+        ]
+      }
+    },
+    {
+      "name": "motor_amps",
+      "description": "Motor current",
+      "unit": "A",
+      "required": false,
+      "hints": {
+        "keywords": [
+          "motor current",
+          "amps"
+        ],
+        "units": [
+          "A"
+        ]
+      }
+    },
+    {
+      "name": "differential_bar",
+      "description": "Differential pressure",
+      "unit": "bar",
+      "expression": "discharge_bar - suction_bar"
+    }
+  ],
+  "instances": []
+}

@@ -1,0 +1,4 @@
+interface:
+  display_name: "JSON-SCADA Data Modelling"
+  short_description: "Build PostgreSQL and TimescaleDB asset views"
+  default_prompt: "Use $json-scada-data-modelling to map JSON-SCADA tags to equipment and draft validated PostgreSQL historian views."

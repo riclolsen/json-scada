@@ -13,6 +13,8 @@ exports.userBoard = (req, res) => {
   const rights = {}
   for (const [k, v] of Object.entries(req.rights || {}))
     if (typeof v === 'boolean') rights[k] = v
+  // Only the supervised all-in-one container runs the local DBX service.
+  if (process.env.JS_DBX === 'true' && rights.isAdmin) rights.dbx = true
   res.status(200).send({ ok: true, rights })
 }
 

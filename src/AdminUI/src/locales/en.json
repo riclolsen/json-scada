@@ -36,6 +36,7 @@
     "admin": "Admin",
     "apollo": "Apollo",
     "grafana": "Grafana",
+    "dbx": "DBX",
     "metabase": "Metabase",
     "nodered": "NodeRed",
     "n8n": "n8n",
@@ -138,6 +139,12 @@
     "slideshow": "Slideshow",
     "silence": "Silence beep",
     "timeMachine": "Time Machine",
+    "tmPlay": "Play",
+    "tmPause": "Pause",
+    "tmStep": "Step",
+    "tmEvery": "Every",
+    "tmLoading": "Loading…",
+    "tmPoints": "{found}/{total} points",
     "timeMachineExit": "Live"
   },
   "eventsViewer": {

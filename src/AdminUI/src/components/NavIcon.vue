@@ -46,6 +46,8 @@
     // Grafana: trend chart on axes
     grafana:
       '<path d="M3.5 3.5v17h17"/><path d="m7 15 4-5 3 3 5.5-7"/><circle cx="19.5" cy="6" r=".6"/>',
+    dbx:
+      '<ellipse cx="11" cy="5" rx="8" ry="3"/><path d="M3 5v13c0 1.7 3.6 3 8 3M19 5v5M3 11c0 1.7 3.6 3 8 3m3 0 3 3-3 3m5 0h3"/>',
     // Metabase: database / BI
     metabase:
       '<ellipse cx="12" cy="5.5" rx="7" ry="2.5"/><path d="M5 5.5v13c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5v-13"/>' +

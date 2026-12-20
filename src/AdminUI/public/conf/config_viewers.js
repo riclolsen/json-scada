@@ -20,7 +20,7 @@
 //
 //var EventsViewer_RefreshTime = 12; // refresh time in seconds (digital changes triggers a faster refresh)
 //
-// var EventsViewer_MaxRealtimeEvents = 750; // maximum number of realtime events to show 
+// var EventsViewer_MaxRealtimeEvents = 1000; // maximum number of realtime events to show
 //var EventsViewer_MaxHistoricalEvents = 2500; // maximum number of historical events to query from server at each request
 //
 //// Event time tag configuration
@@ -63,7 +63,7 @@
 //var TabularViewer_FailTxtColor = '#AAAAAA'; // failed value color
 //var TabularViewer_AckTxtColor = 'rgb(17, 91, 151)'; // acknowledged alarm color
 //
-//var TabularViewer_RefreshTime = 3; // refresh time (seconds)
+//var TabularViewer_RefreshTime = 3; // base polling delay in seconds (regular Tabular divides by 1.25)
 //
 //
 //// locale and time zone for date/time formatting (leave empty for browser defaults)
@@ -83,7 +83,7 @@
 //
 //// Screen Viewer ---------------------------------------------------------------------------------
 //
-//var ScreenViewer_RefreshTime = 3; // refresh time in seconds (digital changes triggers a faster refresh) 
+//var ScreenViewer_RefreshTime = 1.5; // seconds between live display reads
 //
 //// SVG Screen dimensions (must match <svg> tag dimensions on SVG screens)
 //// <svg width="3840" height="2160">

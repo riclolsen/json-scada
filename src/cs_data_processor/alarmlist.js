@@ -16,7 +16,11 @@
  * order, through one ordered queue so the alarms of a point never swap.
  */
 
-const { Double } = require('mongodb')
+const { Double, ObjectId } = require('mongodb')
+const { setTimeout: sleep } = require('node:timers/promises')
+const Queue = require('queue-fifo')
+const { idKey } = require('./rtcoalesce')
+const { M, Counter } = require('./metrics')
 const Log = require('./simple-logger')
 
 const MaxPending = 20000 // alarm writes waiting for the database
@@ -64,43 +68,81 @@ function alarmDocument(fd, a) {
 // then insert the new alarm (doc may be null)
 function alarmOps(pointKey, deactivate, doc, now) {
   const ops = []
+  // Reuse this identity after a lost reply. A retry must neither end its
+  // own occurrence nor overwrite an operator's acknowledgement.
+  const id = doc ? new ObjectId() : null
   if (deactivate)
     ops.push({
       updateMany: {
-        filter: { pointKey: pointKey, active: true },
+        filter: { pointKey, active: true, ...(id && { _id: { $ne: id } }) },
         update: { $set: { active: false, timeTagNormal: now } },
       },
     })
-  if (doc) ops.push({ insertOne: { document: doc } })
+  if (doc)
+    ops.push({
+      updateOne: {
+        filter: { _id: id },
+        update: { $setOnInsert: doc },
+        upsert: true,
+      },
+    })
   return ops
 }
 
-// Ordered writer: the operations of every change are written one change
-// after the other, so the alarms of a point keep their order.
+// One ordered writer. Readers wait for space before admitting more changes.
 class AlarmWriter {
-  constructor(getCollection) {
+  constructor(getCollection, maxPending = MaxPending) {
     this.getCollection = getCollection
-    this.chain = Promise.resolve()
-    this.pending = 0
+    this.maxPending = maxPending
+    this.queue = new Queue()
+    this.flushing = null
+    this.space = null
   }
 
-  write(ops) {
-    if (ops.length === 0) return
-    if (this.pending >= MaxPending) {
-      Log.log('Alarm list - too many pending writes, alarm dropped')
-      return
+  get pending() {
+    return this.queue.size()
+  }
+
+  write(pointKey, deactivate, doc, now) {
+    if (!deactivate && !doc) return
+    this.queue.enqueue({ key: idKey(pointKey), ops: alarmOps(pointKey, deactivate, doc, now) })
+    if (this.pending >= this.maxPending && !this.space)
+      this.space = new Promise((resolve) => { this.resume = resolve })
+    if (!this.flushing) this.flushing = this.flush()
+  }
+
+  async flush() {
+    while (this.pending) {
+      // A replay of an earlier change must not deactivate a later alarm.
+      const seen = new Set()
+      const batch = []
+      while (this.pending && seen.size < 500) {
+        const { key, ops } = this.queue.peek()
+        if (seen.has(key)) break
+        seen.add(key)
+        batch.push(...ops)
+        this.queue.dequeue()
+      }
+      if (this.space && this.pending < this.maxPending) {
+        this.resume()
+        this.space = this.resume = null
+      }
+      for (let delay = 100; ; delay = Math.min(delay * 2, 5000)) {
+        try {
+          const coll = this.getCollection()
+          if (!coll) throw new Error('database disconnected')
+          const options = { ordered: true }
+          if (coll.writeConcern?.w === 0) options.writeConcern = { w: 1 }
+          await coll.bulkWrite(batch, options)
+          break
+        } catch (err) {
+          M.inc(Counter.Errors)
+          Log.log('Alarm list - retrying ' + seen.size + ' changes in ' + delay + 'ms: ' + err, Log.levelMin)
+          await sleep(delay)
+        }
+      }
     }
-    this.pending++
-    this.chain = this.chain
-      .then(async () => {
-        const coll = this.getCollection()
-        if (!coll) throw new Error('no database')
-        await coll.bulkWrite(ops, { ordered: true })
-      })
-      .catch((err) => Log.log('Alarm list - error: ' + err))
-      .finally(() => {
-        this.pending--
-      })
+    this.flushing = null
   }
 }
 

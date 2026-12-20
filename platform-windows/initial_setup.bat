@@ -28,9 +28,10 @@ if errorlevel 1 (
   sc query JSON_SCADA_mongodb
 )
 ping -n 3 127.0.0.1
-mongodb-runtime\bin\mongo json_scada < ..\mongo_seed\a_rs-init.js
-ping -n 5 127.0.0.1
-mongodb-runtime\bin\mongo json_scada < ..\mongo_seed\b_create-db.js
+mongodb-runtime\bin\mongosh --quiet json_scada --file ..\mongo_seed\a_rs-init.js
+rem wait (up to 60 s) until this node is the replica set primary
+mongodb-runtime\bin\mongosh --quiet json_scada --eval "for(let i=0;i<60&&!db.hello().isWritablePrimary;i++)sleep(1000)"
+mongodb-runtime\bin\mongosh --quiet json_scada --file ..\mongo_seed\b_create-db.js
 mongodb-runtime\bin\mongoimport --db json_scada --collection protocolDriverInstances --type json --file ..\mongo_seed_demo\demo_instances.json 
 mongodb-runtime\bin\mongoimport --db json_scada --collection protocolConnections --type json --file ..\mongo_seed_demo\demo_connections.json 
 mongodb-runtime\bin\mongoimport --db json_scada --collection realtimeData --type json --file ..\mongo_seed_demo\demo_data.json 
@@ -45,4 +46,4 @@ mongodb-runtime\bin\mongoimport --db json_scada --collection cimModels --type js
 mongodb-runtime\bin\mongoimport --db json_scada --collection cimMeasurementBindings --type json --file ..\mongo_seed_demo\demo_cim_bindings.json 
 mongodb-runtime\bin\mongoimport --db json_scada --collection cimArtifacts.files --type json --file ..\mongo_seed_demo\demo_cim_artifacts_files.json 
 mongodb-runtime\bin\mongoimport --db json_scada --collection cimArtifacts.chunks --type json --file ..\mongo_seed_demo\demo_cim_artifacts_chunks.json 
-mongodb-runtime\bin\mongo json_scada --eval "db.realtimeData.updateMany({_id:{$gt:0}},{$set:{dbId:'demo'}})"
+mongodb-runtime\bin\mongosh --quiet json_scada --eval "db.realtimeData.updateMany({_id:{$gt:0}},{$set:{dbId:'demo'}})"

@@ -16,7 +16,6 @@ import {
   OpcFilterOperator,
   OpcOperand,
   OpcAcknowledge,
-  OpcNamespacePostgresql,
   TimestampsToReturn,
   Flags,
   BEEP_POINTKEY,
@@ -277,8 +276,12 @@ function normalizePoint(element, cfg, gridOnly = false) {
     valueRaw: body,
     // only when requested (readPoints jsonKeys); null when the point has none
     valueJson: prop.valueJson,
-    // raw valueString as stored (valueStr above is formatted for display)
-    valueString: prop.valueString,
+    // raw valueString as stored (valueStr above is formatted for display);
+    // filtered reads send it only as Value.Body for string and json points
+    valueString:
+      prop.valueString === undefined && valType === OpcValueTypes.String
+        ? body
+        : prop.valueString,
   }
 }
 
@@ -298,6 +301,8 @@ export async function readFiltered({ station, bay, onlyAlarms, gridOnly = false 
       },
       Namespace: OpcNamespaceMongodb,
       ContentFilter: buildContentFilter(station, bay, onlyAlarms),
+      // string/json values only in Value.Body (normalizePoint restores valueString)
+      _ValueStringInBody: true,
       MaxAge: 0,
       TimestampsToReturn: TimestampsToReturn.Both,
     },
@@ -803,9 +808,11 @@ export async function writeEventAck({ pointId, eventId, action }) {
 }
 
 // --- single-tag history (display live plots) ---------------------------------
-// Reads raw historical samples for one tag from the historian (Postgresql namespace).
+// Reads raw historical samples for one tag from the historian: the MongoDB
+// hist collection (default) or, with namespace OpcNamespacePostgresql, the
+// PostgreSQL hist table. Used by the Trend Viewer and the display live plots.
 // Returns [{ value, time(ms) }] oldest-first.
-export async function readHistory(tag, timeBegin, timeEnd) {
+export async function readHistory(tag, timeBegin, timeEnd, namespace = OpcNamespaceMongodb, newestFirst = false) {
   const handle = newHandle()
   const req = {
     ServiceId: OpcServiceCode.HistoryReadRequest,
@@ -817,6 +824,7 @@ export async function readHistory(tag, timeBegin, timeEnd) {
         ReturnDiagnostics: 2,
         AuthenticationToken: null,
       },
+      ...(newestFirst && { _NewestFirst: true }),
       TimestampsToReturn: TimestampsToReturn.Server,
       HistoryReadDetails: {
         ParameterTypeId: OpcServiceCode.ReadRawModifiedDetails,
@@ -831,7 +839,7 @@ export async function readHistory(tag, timeBegin, timeEnd) {
           NodeId: {
             IdType: OpcKeyType.String,
             Id: tag,
-            Namespace: OpcNamespacePostgresql,
+            Namespace: namespace,
           },
           AttributeId: OpcAttributeId.Value,
         },
@@ -845,8 +853,12 @@ export async function readHistory(tag, timeBegin, timeEnd) {
       OpcServiceCode.ServiceFault,
     ])
   )
-    return []
-  if (data.Body.ResponseHeader.ServiceResult !== OpcStatusCodes.Good) return []
+    throw new Error('Invalid history response')
+  if (data.Body.ResponseHeader.ServiceResult === OpcStatusCodes.GoodNoData) return []
+  if (data.Body.ResponseHeader.ServiceResult !== OpcStatusCodes.Good) {
+    checkAccessDenied(data)
+    throw new Error('History read failed')
+  }
   const r0 = data.Body.Results && data.Body.Results[0]
   if (!r0 || !Array.isArray(r0.HistoryData)) return []
   return r0.HistoryData.map((n) => ({
@@ -857,7 +869,7 @@ export async function readHistory(tag, timeBegin, timeEnd) {
 
 // --- historical point-in-time snapshot (Time Machine) ------------------------
 // Reads the value each given tag had at instant `timeSnap` (StartTime==EndTime),
-// from the historian (Postgresql namespace). Returns
+// from the MongoDB hist collection (last sample within half a day). Returns
 // [{ tag, value, type, quality, serverTime(ms) }] for tags that had a sample.
 export async function readHistorySnapshot(tags, timeSnap) {
   if (!Array.isArray(tags) || tags.length === 0) return []
@@ -879,7 +891,7 @@ export async function readHistorySnapshot(tags, timeSnap) {
         ParameterData: { IsModified: false, StartTime: iso, EndTime: iso },
       },
       NodesToRead: tags.map((t) => ({
-        NodeId: { IdType: OpcKeyType.String, Id: t, Namespace: OpcNamespacePostgresql },
+        NodeId: { IdType: OpcKeyType.String, Id: t, Namespace: OpcNamespaceMongodb },
         AttributeId: OpcAttributeId.Value,
       })),
     },
@@ -891,13 +903,13 @@ export async function readHistorySnapshot(tags, timeSnap) {
       OpcServiceCode.ServiceFault,
     ])
   )
-    return []
+    throw new Error('Invalid snapshot response')
   if (
     data.Body.ResponseHeader.ServiceResult !== OpcStatusCodes.Good &&
     data.Body.ResponseHeader.ServiceResult !== OpcStatusCodes.GoodNoData
   ) {
     checkAccessDenied(data)
-    return []
+    throw new Error('Snapshot read failed')
   }
   const out = []
   if (Array.isArray(data.Body.Results))

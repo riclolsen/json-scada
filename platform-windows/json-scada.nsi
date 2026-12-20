@@ -9,6 +9,8 @@ SetCompressor lzma ; do not use /SOLID, it fails to build!
 SetCompressorDictSize 128
 SetDatablockOptimize On
 
+!define ExcludeJsMaps "/x *.js.map /x *.mjs.map /x *.cjs.map"
+
 Unicode True
 ; RequestExecutionLevel user
 RequestExecutionLevel admin
@@ -22,8 +24,8 @@ RequestExecutionLevel admin
 
 ;--------------------------------
 
-!define VERSION "v.0.76"
-!define VERSION_ "0.76.0.0"
+!define VERSION "v.0.77"
+!define VERSION_ "0.77.0.0"
 
 ; PostgreSQL major version bundled in postgresql-runtime (PGBIN_1), read from pg_ctl.exe at compile time.
 ; Upgrades over data of another major keep the old runtime (see upgrade.ps1).
@@ -269,10 +271,10 @@ SetRegView 64
   File /a "..\LICENSE"
 
   SetOutPath $INSTDIR\.agents\skills
-  File /a /r "..\.agents\skills\*.*"
+  File /a /r ${ExcludeJsMaps} "..\.agents\skills\*.*"
   
   SetOutPath $INSTDIR\bin
-  File /a /r "..\bin\*.*"
+  File /a /r ${ExcludeJsMaps} "..\bin\*.*"
 
   ; preserve previous start_services.bat (all scripts are also in $BACKUP_DIR on upgrades)
   ${If} ${FileExists} "$INSTDIR\platform-windows\start_services.bat"
@@ -331,57 +333,57 @@ SetRegView 64
   RMDir /r "$INSTDIR\platform-windows\nodejs-runtime\node_modules\npm"
   RMDir /r "$INSTDIR\platform-windows\nodejs-runtime\node_modules\corepack"
   SetOutPath $INSTDIR\platform-windows\nodejs-runtime
-  File /a /r "..\platform-windows\nodejs-runtime\*.*"
+  File /a /r ${ExcludeJsMaps} "..\platform-windows\nodejs-runtime\*.*"
 
   ; Python with the CIM-EMS package and its pinned dependencies installed by
   ; build.bat (src\cim-ems\install.bat). Replaced as a whole so removed packages do not linger.
   RMDir /r "$INSTDIR\platform-windows\python-runtime"
   SetOutPath $INSTDIR\platform-windows\python-runtime
-  File /a /r /x tests /x __pycache__ "..\platform-windows\python-runtime\*.*"
+  File /a /r ${ExcludeJsMaps} /x tests /x __pycache__ "..\platform-windows\python-runtime\*.*"
 
   SetOutPath $INSTDIR\platform-windows\telegraf-runtime
   File /a "..\platform-windows\telegraf-runtime\telegraf.exe"
   File /a "..\platform-windows\telegraf-runtime\*.conf"
 
   SetOutPath $INSTDIR\docs
-  File /a /r "..\docs\*.*"
+  File /a /r ${ExcludeJsMaps} "..\docs\*.*"
   
   SetOutPath $INSTDIR\platform-windows\jdk-runtime
-  File /a /r /x jmods "..\platform-windows\jdk-runtime\*.*"
+  File /a /r ${ExcludeJsMaps} /x jmods /x src.zip "..\platform-windows\jdk-runtime\*.*"
 
   SetOutPath $INSTDIR\platform-windows\metabase-runtime
   File /a "..\platform-windows\metabase-runtime\metabase.jar"
 
   SetOutPath $INSTDIR\platform-windows\grafana-runtime
-  File /a /r /x *.map /x "docs" "..\platform-windows\grafana-runtime\*.*"
+  File /a /r /x *.map /x "docs" /x gpx_mongodb_datasource_linux_* /x gpx_mongodb_datasource_darwin_* "..\platform-windows\grafana-runtime\*.*"
 
   SetOutPath $INSTDIR\mongo_seed_demo
-  File /a /r "..\demo-docker\mongo_seed\files\*.*"
+  File /a /r ${ExcludeJsMaps} "..\demo-docker\mongo_seed\files\*.*"
 
   SetOutPath $INSTDIR\mongo_seed_demo
   File /a /r "..\mongo_seed\a_rs-init.js"
 
   SetOutPath $INSTDIR\mongo_seed
-  File /a /r "..\mongo_seed\*.*"
+  File /a /r ${ExcludeJsMaps} "..\mongo_seed\*.*"
 
   SetOutPath $INSTDIR\platform-windows\mongodb-compass-runtime
-  File /a /r "..\platform-windows\mongodb-compass-runtime\*.*"
+  File /a /r ${ExcludeJsMaps} "..\platform-windows\mongodb-compass-runtime\*.*"
 
   SetOutPath $INSTDIR\platform-windows\mongodb-runtime
-  File /a /r /x *.pdb "..\platform-windows\mongodb-runtime\*.*"
+  File /a /r ${ExcludeJsMaps} /x *.pdb "..\platform-windows\mongodb-runtime\*.*"
 
   ; mongod.cfg is the live configuration: never overwrite it (the samples are refreshed)
   SetOutPath $INSTDIR\platform-windows\mongodb-conf
-  File /a /r /x mongod.cfg "..\platform-windows\mongodb-conf\*.*"
+  File /a /r ${ExcludeJsMaps} /x mongod.cfg "..\platform-windows\mongodb-conf\*.*"
   SetOverwrite off
   File /a "..\platform-windows\mongodb-conf\mongod.cfg"
   SetOverwrite on
 
   SetOutPath $INSTDIR\platform-windows\postgresql-runtime
-  File /a /r /x doc /x include /x StackBuilder /x *.pdb /x "pgAdmin 4" "..\platform-windows\postgresql-runtime\*.*"
+  File /a /r ${ExcludeJsMaps} /x doc /x include /x StackBuilder /x *.pdb /x "pgAdmin 4" "..\platform-windows\postgresql-runtime\*.*"
 
   SetOutPath $INSTDIR\platform-windows\dbx-runtime
-  File /a /r "..\platform-windows\dbx-runtime\*.*"
+  File /a /r ${ExcludeJsMaps} "..\platform-windows\dbx-runtime\*.*"
 
   SetOutPath $INSTDIR\sql
   File /a "..\sql\create_tables.sql"
@@ -390,10 +392,10 @@ SetRegView 64
   File /a "..\sql\*.md"
 
   SetOutPath $INSTDIR\platform-windows\nginx_php-runtime
-  File /r /x *.log "..\platform-windows\nginx_php-runtime\*.*" 
+  File /r ${ExcludeJsMaps} /x *.log "..\platform-windows\nginx_php-runtime\*.*"
 
   SetOutPath $INSTDIR\conf-templates
-  File /a "..\conf-templates\*.*"
+  File /a ${ExcludeJsMaps} "..\conf-templates\*.*"
 
   ; preserve previous screen_list
   ; Rename $INSTDIR\src\htdocs\svg\screen_list.js $INSTDIR\src\htdocs\svg\screen_list.js.bak
@@ -435,54 +437,54 @@ SetRegView 64
   SetOutPath $INSTDIR\svg\.agents\skills\svg-scada
   File /a "..\svg\.agents\skills\svg-scada\SKILL.md"
   SetOutPath $INSTDIR\src\AdminUI
-  File /a /x *_plan.md  "..\src\AdminUI\*.*"
+  File /a ${ExcludeJsMaps} /x *_plan.md  "..\src\AdminUI\*.*"
   SetOutPath $INSTDIR\src\AdminUI\src
-  File /a /r "..\src\AdminUI\src\*.*"
+  File /a /r ${ExcludeJsMaps} "..\src\AdminUI\src\*.*"
   SetOutPath $INSTDIR\src\AdminUI\dist
-  File /a /r   "..\src\AdminUI\dist\*.*"
+  File /a /r ${ExcludeJsMaps}   "..\src\AdminUI\dist\*.*"
   File /a    ".\release_notes.txt"
 
   SetOutPath $INSTDIR\src\svgedit\dist\editor
-  File /a /r "..\src\svgedit\dist\editor\*.*"
+  File /a /r ${ExcludeJsMaps} "..\src\svgedit\dist\editor\*.*"
   
   SetOutPath $INSTDIR\src\camera-onvif
-  File /a /r /x ffmpeg.exe /x *.bak /x snapshot.jpg	 "..\src\camera-onvif\*.*"
+  File /a /r ${ExcludeJsMaps} /x ffmpeg.exe /x *.bak /x snapshot.jpg	 "..\src\camera-onvif\*.*"
   File /a "..\platform-windows\ffmpeg.exe"
 
   SetOutPath $INSTDIR\src\demo_simul
-  File /a /r "..\src\demo_simul\*.*"
+  File /a /r ${ExcludeJsMaps} "..\src\demo_simul\*.*"
 
   SetOutPath $INSTDIR\src\mongofw
-  File /a /r "..\src\mongofw\*.*"
+  File /a /r ${ExcludeJsMaps} "..\src\mongofw\*.*"
 
   SetOutPath $INSTDIR\src\mongowr
-  File /a /r "..\src\mongowr\*.*"
+  File /a /r ${ExcludeJsMaps} "..\src\mongowr\*.*"
 
   SetOutPath $INSTDIR\src\grafana_alert2event
-  File /a /r "..\src\grafana_alert2event\*.*"
+  File /a /r ${ExcludeJsMaps} "..\src\grafana_alert2event\*.*"
 
   SetOutPath $INSTDIR\src\alarm_beep
-  File /a /r "..\src\alarm_beep\*.*"
+  File /a /r ${ExcludeJsMaps} "..\src\alarm_beep\*.*"
 
   SetOutPath $INSTDIR\src\backup-mongo
-  File /a /r "..\src\backup-mongo\*.*"
+  File /a /r ${ExcludeJsMaps} "..\src\backup-mongo\*.*"
 
   SetOutPath $INSTDIR\src\oshmi2json
-  File /a /r "..\src\oshmi2json\*.*"
+  File /a /r ${ExcludeJsMaps} "..\src\oshmi2json\*.*"
 
   SetOutPath $INSTDIR\src\oshmi_sync
-  File /a /r "..\src\oshmi_sync\*.*"
+  File /a /r ${ExcludeJsMaps} "..\src\oshmi_sync\*.*"
 
   SetOutPath $INSTDIR\src\cs_data_processor
-  File /a /r "..\src\cs_data_processor\*.*"
+  File /a /r ${ExcludeJsMaps} "..\src\cs_data_processor\*.*"
 
   SetOutPath $INSTDIR\src\cs_custom_processor
   File /a "..\src\cs_custom_processor\*.json"
   File /a "..\src\cs_custom_processor\README.md"
   SetOutPath $INSTDIR\src\cs_custom_processor\src
-  File /a /r "..\src\cs_custom_processor\src\*.*"
+  File /a /r ${ExcludeJsMaps} "..\src\cs_custom_processor\src\*.*"
   SetOutPath $INSTDIR\src\cs_custom_processor\dist
-  File /a /r "..\src\cs_custom_processor\dist\*.*"
+  File /a /r ${ExcludeJsMaps} "..\src\cs_custom_processor\dist\*.*"
   ;SetOutPath $INSTDIR\src\cs_custom_processor\node_modules
   ;File /a /r "..\src\cs_custom_processor\node_modules\*.*"
 
@@ -490,99 +492,99 @@ SetRegView 64
   File /a /r "..\src\mcp-json-scada-db\*.json"
   File /a /r "..\src\mcp-json-scada-db\*.md"
   SetOutPath $INSTDIR\src\mcp-json-scada-db\src
-  File /a /r "..\src\mcp-json-scada-db\src\*.*"
+  File /a /r ${ExcludeJsMaps} "..\src\mcp-json-scada-db\src\*.*"
   SetOutPath $INSTDIR\src\mcp-json-scada-db\dist
-  File /a /r "..\src\mcp-json-scada-db\dist\*.*"
+  File /a /r ${ExcludeJsMaps} "..\src\mcp-json-scada-db\dist\*.*"
   SetOutPath $INSTDIR\src\mcp-json-scada-db\node_modules
-  File /a /r "..\src\mcp-json-scada-db\node_modules\*.*"
+  File /a /r ${ExcludeJsMaps} "..\src\mcp-json-scada-db\node_modules\*.*"
   SetOutPath $INSTDIR\src\mcp-json-scada-db\examples
-  File /a /r "..\src\mcp-json-scada-db\examples\*.*"
+  File /a /r ${ExcludeJsMaps} "..\src\mcp-json-scada-db\examples\*.*"
   ; IEC 61131-3 level control demo project (deployed by initial_setup.bat)
   SetOutPath $INSTDIR\src\iec61131-go\examples\level_control
-  File /a /r "..\src\iec61131-go\examples\level_control\*.*"
+  File /a /r ${ExcludeJsMaps} "..\src\iec61131-go\examples\level_control\*.*"
 
   SetOutPath $INSTDIR\src\config_server_for_excel
   File /a "..\src\config_server_for_excel\README.md"
   File /a "..\src\config_server_for_excel\*.js"
   File /a "..\src\config_server_for_excel\*.json"
   SetOutPath $INSTDIR\src\config_server_for_excel\node_modules
-  File /a /r "..\src\config_Server_for_excel\node_modules\*.*"
+  File /a /r ${ExcludeJsMaps} "..\src\config_Server_for_excel\node_modules\*.*"
 
   SetOutPath $INSTDIR\src\server_realtime_auth
-  File /a /r "..\src\server_realtime_auth\*.*"
+  File /a /r ${ExcludeJsMaps} "..\src\server_realtime_auth\*.*"
 
   SetOutPath $INSTDIR\src\updateUser
-  File /a /r "..\src\updateUser\*.*"
+  File /a /r ${ExcludeJsMaps} "..\src\updateUser\*.*"
 
   SetOutPath $INSTDIR\src\telegraf-listener
-  File /a /r "..\src\telegraf-listener\*.*"
+  File /a /r ${ExcludeJsMaps} "..\src\telegraf-listener\*.*"
 
   SetOutPath $INSTDIR\src\process_pg_sql
-  File /a /r "..\src\process_pg_sql\*.*"
+  File /a /r ${ExcludeJsMaps} "..\src\process_pg_sql\*.*"
 
   SetOutPath $INSTDIR\src\cim-ems
-  File /a /r /x .venv /x __pycache__ /x spike /x data /x build /x *.egg-info /x *_plan.md "..\src\cim-ems\*.*"
+  File /a /r ${ExcludeJsMaps} /x .venv /x __pycache__ /x spike /x data /x build /x *.egg-info /x *_plan.md "..\src\cim-ems\*.*"
 
   SetOutPath $INSTDIR\src\mqtt-sparkplug
   File /a "..\src\mqtt-sparkplug\*.js"
   File /a "..\src\mqtt-sparkplug\*.json"
   File /a "..\src\mqtt-sparkplug\*.md"
   SetOutPath $INSTDIR\src\mqtt-sparkplug\node_modules
-  File /a /r "..\src\mqtt-sparkplug\node_modules\*.*"
+  File /a /r ${ExcludeJsMaps} "..\src\mqtt-sparkplug\node_modules\*.*"
 
   SetOutPath $INSTDIR\src\OPC-UA-Server
   File /a "..\src\OPC-UA-Server\*.js"
   File /a "..\src\OPC-UA-Server\*.json"
   File /a /x *_plan.md "..\src\OPC-UA-Server\*.md"
   SetOutPath $INSTDIR\src\OPC-UA-Server\node_modules
-  File /a /r "..\src\OPC-UA-Server\node_modules\*.*"
+  File /a /r ${ExcludeJsMaps} "..\src\OPC-UA-Server\node_modules\*.*"
 
   SetOutPath $INSTDIR\src\n8n-client
   File /a "..\src\n8n-client\*.js"
   File /a "..\src\n8n-client\*.json"
   File /a "..\src\n8n-client\*.md"
   SetOutPath $INSTDIR\src\n8n-client\node_modules
-  File /a /r "..\src\n8n-client\node_modules\*.*"
+  File /a /r ${ExcludeJsMaps} "..\src\n8n-client\node_modules\*.*"
 
   SetOutPath $INSTDIR\src\node-red-driver
   File /a "..\src\node-red-driver\*.json"
   File /a "..\src\node-red-driver\*.md"
   SetOutPath $INSTDIR\src\node-red-driver\node_modules
-  File /a /r "..\src\node-red-driver\node_modules\*.*"
+  File /a /r ${ExcludeJsMaps} "..\src\node-red-driver\node_modules\*.*"
   SetOutPath $INSTDIR\src\node-red-driver\src
-  File /a /r "..\src\node-red-driver\src\*.*"
+  File /a /r ${ExcludeJsMaps} "..\src\node-red-driver\src\*.*"
   SetOutPath $INSTDIR\src\node-red-driver\dist
-  File /a /r "..\src\node-red-driver\dist\*.*"
+  File /a /r ${ExcludeJsMaps} "..\src\node-red-driver\dist\*.*"
   
   SetOutPath $INSTDIR\src\carbone-reports
-  File /a /r "..\src\carbone-reports\*.*"
+  File /a /r ${ExcludeJsMaps} "..\src\carbone-reports\*.*"
 
   SetOutPath $INSTDIR\src\log-io
-  File /a "..\src\log-io\*.*"
+  File /a ${ExcludeJsMaps} "..\src\log-io\*.*"
   SetOutPath $INSTDIR\src\log-io\inputs\file
-  File /a /r "..\src\log-io\inputs\file\*.*"
+  File /a /r ${ExcludeJsMaps} "..\src\log-io\inputs\file\*.*"
   SetOutPath $INSTDIR\src\log-io\server
-  File /a /r "..\src\log-io\server\*.*"
+  File /a /r ${ExcludeJsMaps} "..\src\log-io\server\*.*"
   SetOutPath $INSTDIR\src\log-io\ui
-  File /a "..\src\log-io\ui\*.*"
+  File /a ${ExcludeJsMaps} "..\src\log-io\ui\*.*"
   SetOutPath $INSTDIR\src\log-io\ui\src
-  File /a /r "..\src\log-io\ui\src\*.*"
+  File /a /r ${ExcludeJsMaps} "..\src\log-io\ui\src\*.*"
   SetOutPath $INSTDIR\src\log-io\ui\public
-  File /a /r "..\src\log-io\ui\public\*.*"
+  File /a /r ${ExcludeJsMaps} "..\src\log-io\ui\public\*.*"
   SetOutPath $INSTDIR\src\log-io\ui\build
-  File /a /r "..\src\log-io\ui\build\*.*"
+  File /a /r ${ExcludeJsMaps} "..\src\log-io\ui\build\*.*"
 
   SetOutPath $INSTDIR\src\custom-developments
   File /a    "..\src\custom-developments\README.md"
   SetOutPath $INSTDIR\src\custom-developments\basic_bargraph
-  File /a /r /x node_modules "..\src\custom-developments\basic_bargraph\*.*"
+  File /a /r ${ExcludeJsMaps} /x node_modules "..\src\custom-developments\basic_bargraph\*.*"
   SetOutPath $INSTDIR\src\custom-developments\advanced_dashboard
-  File /a /r /x node_modules "..\src\custom-developments\advanced_dashboard\*.*"
+  File /a /r ${ExcludeJsMaps} /x node_modules "..\src\custom-developments\advanced_dashboard\*.*"
   SetOutPath $INSTDIR\src\custom-developments\substation-3d-kor1
-  File /a /r /x node_modules "..\src\custom-developments\substation-3d-kor1\*.*"
+  File /a /r ${ExcludeJsMaps} /x node_modules "..\src\custom-developments\substation-3d-kor1\*.*"
 
   SetOutPath $INSTDIR\src\custom-developments\transformer_with_command
-  File /a /r /x node_modules "..\src\custom-developments\transformer_with_command\*.*"
+  File /a /r ${ExcludeJsMaps} /x node_modules "..\src\custom-developments\transformer_with_command\*.*"
 
   ;SetOutPath $INSTDIR\platform-windows\browser-runtime
   ;File /a /r "..\platform-windows\browser-runtime\*.*"
@@ -592,7 +594,7 @@ SetRegView 64
 
   ; nodered
   SetOutPath $INSTDIR\platform-windows\nodered-runtime
-  File /a /r "..\platform-windows\nodered-runtime\*.*"
+  File /a /r ${ExcludeJsMaps} "..\platform-windows\nodered-runtime\*.*"
 
   ; ua-edge-translator
   ;SetOutPath $INSTDIR\platform-windows\ua-edge-translator-runtime
@@ -600,7 +602,7 @@ SetRegView 64
 
   ; Inkscape + SCADA extension
   SetOutPath $INSTDIR\platform-windows\inkscape-runtime
-  File /a /r /x "*.com" "..\platform-windows\inkscape-runtime\*.*"
+  File /a /r ${ExcludeJsMaps} /x "*.com" "..\platform-windows\inkscape-runtime\*.*"
   ;SetOutPath $INSTDIR\platform-windows\inkscape-runtime\share\inkscape\extensions
   ;File /a /r "..\src\inkscape-extension\scada.inx"
   ;File /a /r "..\src\inkscape-extension\scada.py"
@@ -616,12 +618,12 @@ SetRegView 64
   ;File /a /r "..\Opc.Ua.CertificateGenerator\*.*"  
 
   SetOutPath $INSTDIR\conf-templates
-  File /a "..\conf-templates\*.*"  
+  File /a ${ExcludeJsMaps} "..\conf-templates\*.*"
 
   SetOverwrite off
 
   SetOutPath $INSTDIR\src\AdminUI\public\conf
-  File /a /r "..\src\AdminUI\public\conf\*.*"
+  File /a /r ${ExcludeJsMaps} "..\src\AdminUI\public\conf\*.*"
 
   SetOutPath $INSTDIR\svg
   File /a "..\conf-templates\*.svg"
