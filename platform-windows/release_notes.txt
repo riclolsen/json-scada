@@ -160,6 +160,15 @@ Notes for version 0.77:
 * OPC UA client 0.3.2 decodes extension objects with an XML body, such as those in the OPC Foundation reference server's variant arrays. They caused decoding errors and a reconnection every 10 to 15 seconds. Its library also has the latest upstream gopcua reconnection and subscription fixes.
 * The Docker image is smaller: immutable runtime files are compressed during the build and extracted at first start, development dependencies and duplicate driver binaries are pruned, and the Metabase JAR is verified.
 * Translations fixed.
+* Nodejs updated to v26.15.1.
+* MongoDB Compass updated to v1.54.1.
+* Metabase updated to v0.66.2 (OSS).
+* Node-red updated to v5.0.12.
+* PHP updated to 8.4.29.
+* DBX updated to v0.6.83.
+* PostgreSQL updated to v18.7.
+* TimescaleDB updated to 2.32.3.
+* Telegraf updated to v1.41.0.
 
 To quickly run the system after installed, open the JSON-SCADA desktop folder and:
 
