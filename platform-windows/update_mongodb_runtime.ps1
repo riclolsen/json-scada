@@ -18,7 +18,7 @@
 
   The folder holds several products, so files are replaced one by one: every file that gets overwritten is
   first moved to <RuntimeDir>.bak-<timestamp> and moved back if anything fails. Files that are not part of
-  the new packages (the legacy mongo.exe shell, mongosync, Install-Compass.ps1, vc_redist.x64.exe, ...) are
+  the new packages (mongosync, Install-Compass.ps1, vc_redist.x64.exe, ...) are
   left alone. *.pdb debug symbols are only updated where they already exist (the installers leave them out),
   unless -IncludePdb or -ExcludePdb is given.
 
