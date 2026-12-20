@@ -169,6 +169,7 @@ Notes for version 0.77:
 * PostgreSQL updated to v18.7.
 * TimescaleDB updated to 2.32.3.
 * Telegraf updated to v1.41.0.
+* New scripts to easily update Windows runtimes like nodejs, grafana, etc.
 
 To quickly run the system after installed, open the JSON-SCADA desktop folder and:
 
