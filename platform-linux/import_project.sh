@@ -22,17 +22,36 @@ mongosh --quiet --eval "db.protocolDriverInstances.deleteMany({})" "$mongoConnec
 mongosh --quiet --eval "db.users.deleteMany({})" "$mongoConnectionString"
 mongosh --quiet --eval "db.roles.deleteMany({})" "$mongoConnectionString"
 
-mongoimport --uri "$mongoConnectionString" --db $database --collection roles  $FLAGS --file roles.json
-mongoimport --uri "$mongoConnectionString" --db $database --collection users $FLAGS --file users.json 
-mongoimport --uri "$mongoConnectionString" --db $database --collection processInstances $FLAGS --file processInstances.json
-mongoimport --uri "$mongoConnectionString" --db $database --collection protocolDriverInstances $FLAGS --file protocolDriverInstances.json
-mongoimport --uri "$mongoConnectionString" --db $database --collection protocolConnections $FLAGS --file protocolConnections.json
-mongoimport --uri "$mongoConnectionString" --db $database --collection realtimeData $FLAGS --file realtimeData.json
+rc=0
+# import COLLECTION FILE: a failure sets the exit code of the script
+import() {
+  mongoimport --uri "$mongoConnectionString" --db $database --collection $1 $FLAGS --file $2 || rc=1
+}
+# The running processes recreate their own records (process instances, system
+# tags) right after the collections are emptied. Delete the records of the
+# project by their unique keys immediately before importing them, so that the
+# import does not fail with duplicate keys.
+# reimport COLLECTION FILE KEY[,KEY]
+reimport() {
+  mongoimport --uri "$mongoConnectionString" --db $database --collection $1 --mode=delete --upsertFields=$3 --file $2 || rc=1
+  import $1 $2
+}
+
+import roles roles.json
+import users users.json
+reimport processInstances processInstances.json processName,processInstanceNumber
+import protocolDriverInstances protocolDriverInstances.json
+import protocolConnections protocolConnections.json
+reimport realtimeData realtimeData.json tag
 # optional historical data
 # mongoimport --uri "$mongoConnectionString" --db $database --collection hist --file hist.json $FLAGS
 # mongoimport --uri "$mongoConnectionString" --db $database --collection backfillData --file backfillData.json $FLAGS
 # mongoimport --uri "$mongoConnectionString" --db $database --collection soeData --file soeData.json $FLAGS
 # mongoimport --uri "$mongoConnectionString" --db $database --collection userActions --file userActions.json $FLAGS
 
-cp $TMPPATH/*.svg $SVGPATH/
-cp $TMPPATH/screen_list.js $SVGPATH/
+# displays and screen list (a project may have no screen_list.js)
+cp $TMPPATH/*.svg $SVGPATH/ || rc=1
+if [ -f $TMPPATH/screen_list.js ]; then
+  cp $TMPPATH/screen_list.js $SVGPATH/ || rc=1
+fi
+exit $rc
