@@ -17,7 +17,6 @@
 
 'use strict'
 
-const os = require('node:os')
 const Log = require('../../simple-logger')
 const LoadConfig = require('../../load-config')
 const config = require('../config/auth.config')
@@ -2532,16 +2531,19 @@ const IS_WINDOWS = process.platform === 'win32'
 
 // Installation root used by the maintenance scripts. Read once at startup from
 // the same JS_INSTALL_DIR override the process manager honours; it is server
-// configuration, never anything a request can influence. Note that the scripts
-// themselves still derive their own paths from ~/json-scada (c:\json-scada on
-// Windows), so an override that does not match the real install makes them fail
-// to be found rather than run against the wrong tree.
+// configuration, never anything a request can influence. Without the override,
+// Linux uses the root derived from this module's location (the same as the
+// process manager: /app/json-scada in the Docker image, ~/json-scada on native
+// installs), and the Linux scripts derive their paths from their own folder the
+// same way. The Windows .bat scripts still use c:\json-scada, so an override
+// that does not match the real install makes them fail to be found rather than
+// run against the wrong tree.
 const JS_ROOT_DIR =
   process.env.JS_INSTALL_DIR && process.env.JS_INSTALL_DIR.trim() !== ''
     ? path.resolve(process.env.JS_INSTALL_DIR.trim())
     : IS_WINDOWS
       ? 'c:\\json-scada'
-      : path.join(os.homedir(), 'json-scada')
+      : require('../services/process-manager/paths').installRoot()
 const PLATFORM_SCRIPTS_DIR = path.join(
   JS_ROOT_DIR,
   IS_WINDOWS ? 'platform-windows' : 'platform-linux'

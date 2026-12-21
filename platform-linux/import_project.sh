@@ -2,15 +2,15 @@
 
 # to be completed and tested
 
-JSPATH=~/json-scada
+# installation root: JS_INSTALL_DIR, else the parent of this script's folder
+# (/app/json-scada in the Docker image, ~/json-scada on native installs)
+JSPATH=${JS_INSTALL_DIR:-$(cd "$(dirname "$0")/.." && pwd)}
 TMPPATH=$JSPATH/tmp
-MONGOBIN=/usr/bin
-JAVAPATH=/usr/bin
-TARPATH=/usr/bin
 SVGPATH=$JSPATH/svg
-# read JSON config file
-mongoConnectionString=$(jq -r '.mongoConnectionString' $JSPATH/conf/json-scada.json)
-database=$(jq -r '.mongoDatabaseName' $JSPATH/conf/json-scada.json)
+CONFFILE=${JS_CONFIG_FILE:-$JSPATH/conf/json-scada.json}
+# read JSON config file (node is always installed, jq is not)
+mongoConnectionString=$(node -e 'console.log(require(process.argv[1]).mongoConnectionString)' "$CONFFILE")
+database=$(node -e 'console.log(require(process.argv[1]).mongoDatabaseName)' "$CONFFILE")
 FLAGS=--mode=upsert
 
 cd $TMPPATH
