@@ -56,7 +56,7 @@ Multiple behaviors can be combined by embedding multiple JSON objects in the sam
 - **Limit Constants:** `"a"` (alarm), `"f"` (failed), `"1"` (off), `"2"` (on).
 - **List order:** entries are tested in order and the **last** match wins (a digital matches `"1"` when off or on, `"2"` only when on; an analog matches every limit at or below its value), so list digital states as `"1"`, `"2"`, then `"a"`/`"f"`, and analog limits in ascending order.
 - **JSON:** `{"attr":"color", "tag":"TAG_NAME", "list":[{"data":"1", "param":"red|", "tag":"%n"}, {"data":"2", "param":"green|", "tag":"%n"}, {"data":"f", "param":"gray|", "tag":"%n"}]}`. All fields are required to ensure proper parsing and functionality.
-- **Attribute Hack:** Use the prefix `"attrib:"` followed by SVG properties for the "data" field of "list" arrray (e.g., `{"data":"attrib: style=fill:red;text-decoration:underline;"}`) to manipulate SVG properties instead of just colors.
+- **Attribute Hack:** Put `"attrib: NAME=VALUE"` (with a space after the colon) in the "param" field of a "list" entry to set an SVG attribute instead of colors, e.g. `{"data":"n","param":"attrib: visibility=visible","tag":"%n"}`. `"script: CODE"` in "param" runs a snippet with `thisobj` set to the element.
 - Example: `inkscape:label="{&quot;attr&quot;:&quot;color&quot;,&quot;list&quot;:[{&quot;data&quot;:&quot;-99999&quot;,&quot;param&quot;:&quot;-cor-11|&quot;,&quot;tag&quot;:&quot;%n&quot;},{&quot;data&quot;:&quot;-500&quot;,&quot;param&quot;:&quot;-cor-20|&quot;,&quot;tag&quot;:&quot;%n&quot;},{&quot;data&quot;:&quot;500&quot;,&quot;param&quot;:&quot;-cor-11|&quot;,&quot;tag&quot;:&quot;%n&quot;},{&quot;data&quot;:&quot;c&quot;,&quot;param&quot;:&quot;-cor-41|&quot;,&quot;tag&quot;:&quot;%n&quot;},{&quot;data&quot;:&quot;n&quot;,&quot;param&quot;:&quot;-cor-42|&quot;,&quot;tag&quot;:&quot;%n&quot;},{&quot;data&quot;:&quot;f&quot;,&quot;param&quot;:&quot;-cor-12|&quot;,&quot;tag&quot;:&quot;%n&quot;}]}"`.
 
 ### 3. Bar, Opacity, Rotate, Slider
@@ -77,7 +77,7 @@ Multiple behaviors can be combined by embedding multiple JSON objects in the sam
 - **Popup:** `{"attr":"popup","height":400,"src":"TAG_OR_ACTION","width":500,"x":100,"y":100}`
   _Popup Actions: `block` (block the popup from opening), `notrace` ( allow point info dialog when object is clicked but do not highlight the object when accessed), `preview:URL` (Show a preview of the URL in a window when mouse hovers over the element)._
 - **Open (URL):** `{"attr":"open","height":400,"istag":0,"src":"http://localhost:8080/index.html","type":"_self|_blank|_shared","width":500,"x":100,"y":100}`
-- **Open (Trends):** `{"attr":"open","height":400,"istag":1,"src":"TAG_NAME","type":"_self|_blank|_shared","width":500,"x":100,"y":100}`\_(Draws a line-trend inside a`<rect>`)\_.
+- **Open (Trends):** `{"attr":"open","height":100,"istag":1,"src":"TAG_NAME","type":"_self","width":3600,"x":0,"y":0}` _(Draws a live line trend inside a `<rect>`, starting from the point's recent history. For trends, `y` is the value at the bottom of the rect, `height` the value span to its top and `width` the time window in seconds; `src` may append `|` and a polyline style, e.g. `"TAG|fill:none;stroke:#1A3A7A"`.)_
 - All fields are required to ensure proper parsing and functionality.
 
 ### 6. Faceplate (Indirect Variables)
