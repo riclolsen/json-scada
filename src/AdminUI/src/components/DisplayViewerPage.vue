@@ -105,7 +105,7 @@
       v-show="clockShown"
       ref="clockEl"
       class="display-datetime"
-      :class="{ 'text-warning': tmActive, 'dt-no-alarmbox': !alarmBoxVisible }"
+      :class="{ 'text-warning': tmActive, 'dt-no-alarmbox': !alarmBoxVisible, 'dt-passive': barHidden }"
       :title="withKey($t('displayViewer.toggleToolbar'), 'F10') + '\n' + withKey($t('displayViewer.snapshot'), 'Shift+Enter')"
     >
       <div class="dd-date">{{ tmActive ? tmDate : clockDate }}</div>
@@ -875,6 +875,10 @@ onUnmounted(() => {
   font-family: tahoma, sans-serif;
   /* follow the theme like the rest of the toolbar text */
   color: rgb(var(--v-theme-on-surface));
+}
+/* over the display while the toolbar is hidden: let clicks reach the points */
+.display-datetime.dt-passive {
+  pointer-events: none;
 }
 .display-datetime .dd-date {
   font-size: 10px;
