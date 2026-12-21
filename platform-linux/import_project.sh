@@ -13,7 +13,16 @@ mongoConnectionString=$(node -e 'console.log(require(process.argv[1]).mongoConne
 database=$(node -e 'console.log(require(process.argv[1]).mongoDatabaseName)' "$CONFFILE")
 FLAGS=--mode=upsert
 
-cd $TMPPATH
+cd $TMPPATH || exit 1
+
+# nothing is deleted unless every file to import is there (an empty file is
+# fine: mongoexport writes one for an empty collection)
+for f in roles users processInstances protocolDriverInstances protocolConnections realtimeData; do
+  if [ ! -f $f.json ]; then
+    echo "Project file not found: $TMPPATH/$f.json, nothing was changed!"
+    exit 1
+  fi
+done
 
 mongosh --quiet --eval "db.realtimeData.deleteMany({})" "$mongoConnectionString"
 mongosh --quiet --eval "db.processInstances.deleteMany({})" "$mongoConnectionString"
@@ -30,11 +39,20 @@ import() {
 # The running processes recreate their own records (process instances, system
 # tags) right after the collections are emptied. Delete the records of the
 # project by their unique keys immediately before importing them, so that the
-# import does not fail with duplicate keys.
+# import does not fail with duplicate keys. A process can still recreate a
+# record between the delete and the import (drivers create their status tags
+# while starting). The upsert import can be repeated safely, so try again
+# (delete, import) up to 30 times before giving up; if all fail, the collection
+# is left partly imported and the script exits non-zero.
 # reimport COLLECTION FILE KEY[,KEY]
 reimport() {
-  mongoimport --uri "$mongoConnectionString" --db $database --collection $1 --mode=delete --upsertFields=$3 --file $2 || rc=1
-  import $1 $2
+  n=0
+  while [ $n -lt 30 ]; do
+    n=$((n + 1))
+    mongoimport --uri "$mongoConnectionString" --db $database --collection $1 --mode=delete --upsertFields=$3 --file $2
+    mongoimport --uri "$mongoConnectionString" --db $database --collection $1 $FLAGS --file $2 && return 0
+  done
+  rc=1
 }
 
 import roles roles.json
