@@ -397,6 +397,10 @@ COPY --from=builder /app/json-scada/nodered-runtime/ /app/json-scada/nodered-run
 COPY --from=builder /app/json-scada/svg/ /app/json-scada/svg/
 RUN chmod o+w /app/json-scada/svg
 COPY ./.agents/skills/ /app/json-scada/.agents/skills/
+# maintenance scripts run by server_realtime_auth (project export/import, restarts)
+COPY --chmod=755 ./platform-linux/export_project.sh ./platform-linux/import_project.sh ./platform-linux/restart_processes.sh ./platform-linux/restart_protocols.sh /app/json-scada/platform-linux/
+# project export/import work folder, written by those scripts as the service user
+RUN install -d -o jsonscada -m 700 /app/json-scada/tmp
 RUN mkdir -p /app/json-scada/log
 
 # ==============================================================================

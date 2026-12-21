@@ -2,18 +2,27 @@
 
 # to be completed and tested
 
-JSPATH=~/json-scada
+# installation root: JS_INSTALL_DIR, else the parent of this script's folder
+# (/app/json-scada in the Docker image, ~/json-scada on native installs)
+JSPATH=${JS_INSTALL_DIR:-$(cd "$(dirname "$0")/.." && pwd)}
 TMPPATH=$JSPATH/tmp
-MONGOBIN=/usr/bin
-JAVAPATH=/usr/bin
-TARPATH=/usr/bin
 SVGPATH=$JSPATH/svg
-# read JSON config file
-mongoConnectionString=$(jq -r '.mongoConnectionString' $JSPATH/conf/json-scada.json)
-database=$(jq -r '.mongoDatabaseName' $JSPATH/conf/json-scada.json)
+CONFFILE=${JS_CONFIG_FILE:-$JSPATH/conf/json-scada.json}
+# read JSON config file (node is always installed, jq is not)
+mongoConnectionString=$(node -e 'console.log(require(process.argv[1]).mongoConnectionString)' "$CONFFILE")
+database=$(node -e 'console.log(require(process.argv[1]).mongoDatabaseName)' "$CONFFILE")
 FLAGS=--mode=upsert
 
-cd $TMPPATH
+cd $TMPPATH || exit 1
+
+# nothing is deleted unless every file to import is there (an empty file is
+# fine: mongoexport writes one for an empty collection)
+for f in roles users processInstances protocolDriverInstances protocolConnections realtimeData; do
+  if [ ! -f $f.json ]; then
+    echo "Project file not found: $TMPPATH/$f.json, nothing was changed!"
+    exit 1
+  fi
+done
 
 mongosh --quiet --eval "db.realtimeData.deleteMany({})" "$mongoConnectionString"
 mongosh --quiet --eval "db.processInstances.deleteMany({})" "$mongoConnectionString"
@@ -22,17 +31,45 @@ mongosh --quiet --eval "db.protocolDriverInstances.deleteMany({})" "$mongoConnec
 mongosh --quiet --eval "db.users.deleteMany({})" "$mongoConnectionString"
 mongosh --quiet --eval "db.roles.deleteMany({})" "$mongoConnectionString"
 
-mongoimport --uri "$mongoConnectionString" --db $database --collection roles  $FLAGS --file roles.json
-mongoimport --uri "$mongoConnectionString" --db $database --collection users $FLAGS --file users.json 
-mongoimport --uri "$mongoConnectionString" --db $database --collection processInstances $FLAGS --file processInstances.json
-mongoimport --uri "$mongoConnectionString" --db $database --collection protocolDriverInstances $FLAGS --file protocolDriverInstances.json
-mongoimport --uri "$mongoConnectionString" --db $database --collection protocolConnections $FLAGS --file protocolConnections.json
-mongoimport --uri "$mongoConnectionString" --db $database --collection realtimeData $FLAGS --file realtimeData.json
+rc=0
+# import COLLECTION FILE: a failure sets the exit code of the script
+import() {
+  mongoimport --uri "$mongoConnectionString" --db $database --collection $1 $FLAGS --file $2 || rc=1
+}
+# The running processes recreate their own records (process instances, system
+# tags) right after the collections are emptied. Delete the records of the
+# project by their unique keys immediately before importing them, so that the
+# import does not fail with duplicate keys. A process can still recreate a
+# record between the delete and the import (drivers create their status tags
+# while starting). The upsert import can be repeated safely, so try again
+# (delete, import) up to 30 times before giving up; if all fail, the collection
+# is left partly imported and the script exits non-zero.
+# reimport COLLECTION FILE KEY[,KEY]
+reimport() {
+  n=0
+  while [ $n -lt 30 ]; do
+    n=$((n + 1))
+    mongoimport --uri "$mongoConnectionString" --db $database --collection $1 --mode=delete --upsertFields=$3 --file $2
+    mongoimport --uri "$mongoConnectionString" --db $database --collection $1 $FLAGS --file $2 && return 0
+  done
+  rc=1
+}
+
+import roles roles.json
+import users users.json
+reimport processInstances processInstances.json processName,processInstanceNumber
+import protocolDriverInstances protocolDriverInstances.json
+import protocolConnections protocolConnections.json
+reimport realtimeData realtimeData.json tag
 # optional historical data
 # mongoimport --uri "$mongoConnectionString" --db $database --collection hist --file hist.json $FLAGS
 # mongoimport --uri "$mongoConnectionString" --db $database --collection backfillData --file backfillData.json $FLAGS
 # mongoimport --uri "$mongoConnectionString" --db $database --collection soeData --file soeData.json $FLAGS
 # mongoimport --uri "$mongoConnectionString" --db $database --collection userActions --file userActions.json $FLAGS
 
-cp $TMPPATH/*.svg $SVGPATH/
-cp $TMPPATH/screen_list.js $SVGPATH/
+# displays and screen list (a project may have no screen_list.js)
+cp $TMPPATH/*.svg $SVGPATH/ || rc=1
+if [ -f $TMPPATH/screen_list.js ]; then
+  cp $TMPPATH/screen_list.js $SVGPATH/ || rc=1
+fi
+exit $rc
