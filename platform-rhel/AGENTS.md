@@ -21,7 +21,7 @@ Automated installation and configuration scripts for deploying JSON-SCADA on RHE
 - **Upgrades:** re-running the installer over an existing installation upgrades it through `../platform-linux/install-lib.sh` (see [platform-linux/AGENTS.md](../platform-linux/AGENTS.md)): config files via `js_install_config`/`js_install_inis`, database init and demo import only without existing data, programs restored at the end. Installations made from `platform-rhel9/` or `platform-rhel10/` upgrade by running this installer; `js_unmodified` also checks the git history of those former paths
 - **Process manager:** Supervisor (`supervisord.conf`); `.ini` commands that call scripts in this folder use `/home/jsonscada/json-scada/platform-rhel/`
 - **CIM-EMS driver:** `cim_ems.ini` and the Svedala demo field simulator `cim_ems_demo_field.ini` (both `autostart=false`); the venv is created by `platform-linux/build.sh` (x86-64 only)
-- One `.ini` file per service (same structure as Ubuntu platform)
+- One `.ini` file per service (same structure as Ubuntu platform). Name each log `log/<program>.log` after its `[program:]`, the name the AdminUI process manager and MCP diagnostics use; only `cs_data_processor-go` shares `cs_data_processor.log`
 - IEC 61850: only `iec61850client.ini`/`iec61850server.ini`, which run the Go drivers `bin/iec61850_client`/`bin/iec61850_server` built by `platform-linux/build.sh`; no separate Go-variant programs
 - **No `telegraf.ini`** — RHEL uses separate `telegraf-input-*.conf` files
 - **No `grafana_server.ini`, `json_scada_http_open.conf`** — fewer config variants than Ubuntu

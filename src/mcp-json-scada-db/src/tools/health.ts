@@ -64,9 +64,9 @@ export function serviceLogName(driverOrProcess: string, instance = 1): string {
   return instance > 1 ? `${key}_${instance}` : key
 }
 
-// Instance 1 log names written by the shipped platform-ubuntu and platform-rhel
-// supervisor configs where they differ from the program name used by the
-// AdminUI process manager and the Windows services.
+// Instance 1 log names that platform-ubuntu and platform-rhel supervisor configs
+// of older releases wrote instead of the program name (still found until the
+// configs are reinstalled).
 const INSTALLER_LOG: Record<string, string[]> = {
   opcuaclient: ['opcua_client'],
   opcuaserver: ['opcua_server'],
