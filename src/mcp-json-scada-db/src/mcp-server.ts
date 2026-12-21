@@ -106,7 +106,7 @@ function buildServer(skills: SkillCatalog, postgresUrl: string): McpServer {
   registerCollectionsTools(server, mgr);
   registerInspectTools(server, mgr);
   registerHistoryTools(server, mgr);
-  registerPostgresViewTools(server, postgresUrl);
+  registerPostgresViewTools(server, postgresUrl, mgr);
   registerDataModelTools(server, postgresUrl);
   registerAlarmTools(server, mgr);
   registerSecurityEventTools(server, mgr);
@@ -123,7 +123,7 @@ function buildServer(skills: SkillCatalog, postgresUrl: string): McpServer {
   registerCalculationsReadTools(server, mgr);
   registerSystemTagTools(server, mgr);
   registerCustomDevTools(server, mgr);
-  if (grafana) registerGrafanaTools(server, grafana);
+  if (grafana) registerGrafanaTools(server, grafana, mgr);
 
   if (adminApi.enabled) {
     registerDriverTools(server, adminApi);
