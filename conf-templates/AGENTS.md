@@ -26,6 +26,7 @@ Template configuration files for all JSON-SCADA services: Nginx web server, Mong
 - `config_viewers.js` — viewer configuration
 - `customized_module.js` — custom module configuration
 - `iccp_config.txt` — ICCP driver configuration
+- `log.io-file.json` — Windows log viewer inputs (copied to `conf\` on install only). Each `/json-scada/log/<logname>.out.log` path must be the `<logname>` of a `platform-windows/service-templates` service; `opcdaserver.log` is written by the OPC DA server itself
 - Grafana dashboards in `grafana-dashboards/` subdirectory
 - `json-scada-config.xlsm` / `.ods` — Excel/LibreOffice config workbooks
 - TLS/cert files: `nginx.crt`, `nginx.key`, `openssl.cnf`

@@ -64,29 +64,58 @@ export function serviceLogName(driverOrProcess: string, instance = 1): string {
   return instance > 1 ? `${key}_${instance}` : key
 }
 
+// Instance 1 log names written by the shipped platform-ubuntu and platform-rhel
+// supervisor configs where they differ from the program name used by the
+// AdminUI process manager and the Windows services.
+const INSTALLER_LOG: Record<string, string[]> = {
+  opcuaclient: ['opcua_client'],
+  opcuaserver: ['opcua_server'],
+  iccpclient: ['iccp_client'],
+  iccpserver: ['iccp_server'],
+  mqttsparkplugclient: ['mqtt-sparkplug'],
+  telegraf_listener: ['telegraf-listener'],
+}
+
+// Every log file base name a driver instance may write, preferred name first
+export function serviceLogNames(driverOrProcess: string, instance = 1): string[] {
+  const key = serviceLogName(driverOrProcess, instance)
+  return [key, ...(INSTALLER_LOG[key] ?? [])]
+}
+
+// The current log file of the first name that has one, else the preferred name's hint
+export function existingLogHint(names: string[], files: { file: string }[]): string {
+  for (const name of names) {
+    const f = files.find((x) => !isRotatedLog(x.file) && logBaseName(x.file).toLowerCase() === name.toLowerCase())
+    if (f) return f.file
+  }
+  return logFileHint(names[0])
+}
+
 const PROCESS_LOG: Record<string, string> = {
   CS_DATA_PROCESSOR: 'cs_data_processor',
   CS_CUSTOM_PROCESSOR: 'cs_custom_processor',
   CALCULATIONS: 'calculations',
   SERVER_REALTIME: 'server_realtime',
   SERVER_REALTIME_AUTH: 'server_realtime_auth',
-  PG_HIST: 'pg_hist',
-  PG_RTDATA: 'pg_rtdata',
+  PG_HIST: 'process_pg_hist',
+  PG_RTDATA: 'process_pg_rtdata',
   MONGOFW: 'mongofw',
   MONGOWR: 'mongowr',
   ALARM_BEEP: 'alarm_beep',
 }
 
-async function logsFor(baseNames: string[], sinceMinutes: number, maxMatches: number) {
+// Each group lists the alternative base names of one process, preferred first
+async function logsFor(groups: string[][], sinceMinutes: number, maxMatches: number) {
   try {
     const files = await listLogFiles()
     const since = new Date(Date.now() - sinceMinutes * 60000)
     const out = []
-    for (const base of baseNames) {
+    for (const names of groups) {
       // supervisor: <base>.log; WinSW: <base>.out.log and <base>.err.log
-      const found = files.filter((x) => !isRotatedLog(x.file) && logBaseName(x.file).toLowerCase() === base.toLowerCase())
+      const wanted = new Set(names.map((n) => n.toLowerCase()))
+      const found = files.filter((x) => !isRotatedLog(x.file) && wanted.has(logBaseName(x.file).toLowerCase()))
       if (!found.length) {
-        out.push({ file: logFileHint(base), found: false })
+        out.push({ file: logFileHint(names[0]), found: false })
         continue
       }
       for (const f of found) {
@@ -223,10 +252,11 @@ export function registerHealthTools(server: McpServer, mgr: ConnectionManager) {
         if (typeof mongo['oplogWindowHours'] === 'number' && (mongo['oplogWindowHours'] as number) < 1)
           findings.push(`Oplog window only ${mongo['oplogWindowHours']} h: change streams may lose position after outages`)
 
+        const logFiles = await listLogFiles().catch(() => [])
         const processes = (await mgr.getProcessInstancesCollection().find().toArray()).map((p) => {
           const a = aliveInfo(p, now)
           if (p.enabled !== false && !a['alive'])
-            findings.push(`Process ${p.processName} #${p.processInstanceNumber} not alive (${since(p.activeNodeKeepAliveTimeTag, now)}): see read_log ${logFileHint(PROCESS_LOG[String(p.processName)] ?? String(p.processName).toLowerCase())}`)
+            findings.push(`Process ${p.processName} #${p.processInstanceNumber} not alive (${since(p.activeNodeKeepAliveTimeTag, now)}): see read_log ${existingLogHint([PROCESS_LOG[String(p.processName)] ?? String(p.processName).toLowerCase()], logFiles)}`)
           return {
             processName: p.processName,
             instance: p.processInstanceNumber,
@@ -258,7 +288,7 @@ export function registerHealthTools(server: McpServer, mgr: ConnectionManager) {
           const a = aliveInfo(d, now, newest.get(`${d.protocolDriver}#${d.protocolDriverInstanceNumber}`) ?? null)
           const nConns = conns.filter((c) => c['protocolDriver'] === d.protocolDriver && c['protocolDriverInstanceNumber'] === d.protocolDriverInstanceNumber).length
           if (d.enabled !== false && !a['alive'])
-            findings.push(`Driver ${d.protocolDriver} #${d.protocolDriverInstanceNumber} enabled but not alive (process stopped, crashing or not able to reach MongoDB): see read_log ${logFileHint(serviceLogName(d.protocolDriver, Number(d.protocolDriverInstanceNumber)))}`)
+            findings.push(`Driver ${d.protocolDriver} #${d.protocolDriverInstanceNumber} enabled but not alive (process stopped, crashing or not able to reach MongoDB): see read_log ${existingLogHint(serviceLogNames(d.protocolDriver, Number(d.protocolDriverInstanceNumber)), logFiles)}`)
           if (d.enabled !== false && !nConns) findings.push(`Driver ${d.protocolDriver} #${d.protocolDriverInstanceNumber} has no connections`)
           return {
             protocolDriver: d.protocolDriver,
@@ -438,8 +468,8 @@ export function registerHealthTools(server: McpServer, mgr: ConnectionManager) {
         if (cmds.some((c: any) => c.ack === false)) findings.push('Recent commands rejected (negative ack): check command addresses/ASDU and device permissions')
         if (cmds.length && conn.commandsEnabled === false) findings.push('commandsEnabled is false on this connection')
 
-        const bases = [serviceLogName(conn.protocolDriver, conn.protocolDriverInstanceNumber)]
-        const driverLogs = await logsFor(bases, logSinceMinutes, 25)
+        const bases = serviceLogNames(conn.protocolDriver, conn.protocolDriverInstanceNumber)
+        const driverLogs = await logsFor([bases], logSinceMinutes, 25)
         let mentions: unknown[] = []
         try {
           const name = String(conn.name || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
