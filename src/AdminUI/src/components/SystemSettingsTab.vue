@@ -231,6 +231,7 @@
                   v-for="p in pruneParts"
                   :key="p.key"
                   v-model="pruneSel[p.key]"
+                  :disabled="!!pruning"
                   :label="p.label"
                   density="compact"
                   hide-details
@@ -639,9 +640,20 @@
     { key: 'connections', label: t('admin.systemSettings.pruneConnections') },
     { key: 'tags', label: t('admin.systemSettings.pruneTags') },
     { key: 'cimModels', label: t('admin.systemSettings.pruneCim') },
+    { key: 'equipmentViews', label: t('admin.systemSettings.pruneEquipmentViews') },
+    { key: 'plcPrograms', label: t('admin.systemSettings.prunePlcPrograms') },
     { key: 'displays', label: t('admin.systemSettings.pruneDisplays') },
+    { key: 'mongoSoe', label: t('admin.systemSettings.pruneMongoSoe') },
+    { key: 'mongoAlarms', label: t('admin.systemSettings.pruneMongoAlarms') },
+    { key: 'mongoHistory', label: t('admin.systemSettings.pruneMongoHistory') },
+    { key: 'mongoSecEvents', label: t('secEvents.title') + ' (MongoDB)' },
+    { key: 'mongoUserActions', label: t('admin.tabs.userActions') + ' (MongoDB)' },
+    { key: 'pgHistory', label: t('admin.systemSettings.prunePgHistory') },
+    { key: 'pgRealtime', label: t('admin.systemSettings.prunePgRealtime') },
   ])
-  const pruneSel = ref({ connections: true, tags: true, cimModels: true, displays: true })
+  const pruneSel = ref(Object.fromEntries(
+    pruneParts.value.map(({ key }) => [key, ['connections', 'tags', 'cimModels', 'displays'].includes(key)])
+  ))
   const pruneAny = computed(() => Object.values(pruneSel.value).some(Boolean))
   const pruneReport = ref(null)
   const pruning = ref('')
@@ -650,6 +662,7 @@
 
   const pruneBody = (confirm) => ({ ...pruneSel.value, confirm })
   async function prunePreview() {
+    pruneReport.value = null
     pruning.value = 'preview'
     try {
       const json = await postJson('/Invoke/auth/pruneConfiguration', pruneBody(false))
@@ -666,7 +679,7 @@
     pruneDialog.value = true
   }
   async function pruneExecute() {
-    if (pruneWord.value !== PRUNE_WORD) return
+    if (pruning.value || pruneWord.value !== PRUNE_WORD) return
     pruning.value = 'execute'
     try {
       const json = await postJson('/Invoke/auth/pruneConfiguration', pruneBody(true))
@@ -686,15 +699,17 @@
     if (!r) return []
     const n = (part, key) => (r.dryRun ? part?.count : part?.[key] ?? part?.count)
     const rows = []
-    if (r.connections) {
-      const names = r.connections.names || []
+    for (const { key, label } of pruneParts.value) {
+      if (!r[key] || key === 'cimModels' || key === 'displays') continue
+      const names = r[key].names || []
       rows.push({
-        label: t('admin.systemSettings.pruneConnections'),
-        count: n(r.connections, 'deleted'),
+        label,
+        count: n(r[key], 'deleted'),
         detail: names.slice(0, 6).join(', ') + (names.length > 6 ? '…' : ''),
       })
     }
-    if (r.tags) rows.push({ label: t('admin.systemSettings.pruneTags'), count: n(r.tags, 'deleted') })
+    if (r.plcPrograms)
+      rows.push({ label: t('admin.iec61131.history'), count: r.plcPrograms.history })
     if (r.cimModels) {
       const src = r.dryRun ? r.cimModels : r.cimModels.deleted || r.cimModels
       const total = Object.entries(src)

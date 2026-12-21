@@ -37,6 +37,8 @@ const UserRights = require('../services/user-rights')
 const ProcessManager = require('../services/process-manager')
 const RestartScheduler = require('../services/restart-scheduler')
 const SystemSettings = require('../services/system-settings')
+const Prune = require('../services/configuration-prune')
+const { getPgPool } = require('../../pg-pool')
 const User = db.user
 const Role = db.role
 const Tag = db.tag
@@ -2963,7 +2965,7 @@ const PRUNE_TAG_FILTER = {
   tag: { $not: /^_System\./ },
 }
 
-// Removes the demo/example configuration so a system can start clean: every
+// Removes selected configuration and optional stored data. Defaults include every
 // protocol connection, every non-system tag, all CIM-EMS models/bindings/runs/
 // requests/artifacts and the shipped example displays. Driver instances, process
 // instances, users, roles and system settings stay. Dry run unless confirm: true.
@@ -3014,11 +3016,21 @@ exports.pruneConfiguration = async (req, res) => {
         )
     }
 
+    // New categories require explicit opt-in, including for older clients.
+    try {
+      Object.assign(out, await Prune.pruneData(mdb, getPgPool, b, execute))
+    } finally {
+      // Queue after clearing userActions so this audit entry survives, even on failure.
+      if (execute) registerUserAction(req, 'pruneConfiguration')
+    }
+    if (b.equipmentViews === true)
+      out.equipmentViews = await Prune.equipmentViews(getPgPool(), execute)
+    if (!execute && b.plcPrograms === true)
+      out.plcPrograms = await Prune.plcPrograms(mdb, false, !!out.connections, out.warnings)
     if (!execute) {
       res.status(200).send(out)
       return
     }
-    registerUserAction(req, 'pruneConfiguration')
 
     if (out.tags)
       out.tags.deleted = (await Tag.deleteMany(PRUNE_TAG_FILTER)).deletedCount
@@ -3056,6 +3068,8 @@ exports.pruneConfiguration = async (req, res) => {
         })
       }
     }
+    if (b.plcPrograms === true)
+      out.plcPrograms = await Prune.plcPrograms(mdb, true, !!out.connections, out.warnings)
     if (out.cimModels) {
       out.cimModels.deleted = {}
       for (const c of CIM_COLLECTIONS)
