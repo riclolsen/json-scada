@@ -29,7 +29,7 @@
         @click="ackAll">
         {{ $t('eventsViewer.toolbar.ackAll') }} (F8)
       </v-btn>
-      <v-btn v-if="alarmBeep" icon size="small" variant="text" color="error" :title="$t('eventsViewer.toolbar.silence')"
+      <v-btn v-if="alarmBeep" icon size="small" variant="text" color="error" :title="withKey($t('eventsViewer.toolbar.silence'), 'F9')"
         @click="silenceBeep">
         <v-icon>mdi-bell-off</v-icon>
       </v-btn>
@@ -42,10 +42,10 @@
           @click="showKeyCols = !showKeyCols">
           <v-icon>mdi-key</v-icon>
         </v-btn>
-        <v-btn icon size="small" variant="text" :title="$t('eventsViewer.toolbar.fontUp')" @click="fontInc(1)">
+        <v-btn icon size="small" variant="text" :title="withKey($t('eventsViewer.toolbar.fontUp'), '+')" @click="fontInc(1)">
           <v-icon>mdi-format-font-size-increase</v-icon>
         </v-btn>
-        <v-btn icon size="small" variant="text" :title="$t('eventsViewer.toolbar.fontDown')" @click="fontInc(-1)">
+        <v-btn icon size="small" variant="text" :title="withKey($t('eventsViewer.toolbar.fontDown'), '-')" @click="fontInc(-1)">
           <v-icon>mdi-format-font-size-decrease</v-icon>
         </v-btn>
         <v-btn icon size="small" variant="text" :title="$t('eventsViewer.toolbar.copy')" @click="copyGrid">
@@ -122,6 +122,7 @@ import {
   isInt,
   copyRowsToClipboard,
   getUserGroup1List,
+  withKey,
 } from '../lib/viewerHelpers'
 
 const PointInfoDialog = defineAsyncComponent(() => import('./PointInfoDialog.vue'))
@@ -143,6 +144,7 @@ const stationChecked = reactive({})
 const modes = computed(() => ['normal', 'aggregated', 'panic', 'frozen', 'historical'].map((key, index) => ({
   title: t('eventsViewer.modes.' + key),
   value: index,
+  key: String(index + 1),
 })))
 const mode = ref(props.mode || 0)
 const gpsTime = ref(1)

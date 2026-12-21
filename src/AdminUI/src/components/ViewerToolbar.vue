@@ -8,13 +8,14 @@
           </v-btn>
         </template>
         <v-list density="compact">
-          <v-list-item v-for="item in choices" :key="item.value" :title="item.title"
+          <v-list-item v-for="item in choices" :key="item.value" :title="item.title" :subtitle="item.key"
             :active="modelValue === item.value" @click="$emit('update:modelValue', item.value)" />
         </v-list>
       </v-menu>
       <v-btn-toggle v-else :model-value="modelValue" mandatory density="compact" variant="outlined"
         divided class="mr-2" @update:model-value="$emit('update:modelValue', $event)">
-        <v-btn v-for="item in choices" :key="item.value" :value="item.value" size="small">{{ item.title }}</v-btn>
+        <v-btn v-for="item in choices" :key="item.value" :value="item.value" size="small"
+          :title="withKey(item.title, item.key)">{{ item.title }}</v-btn>
       </v-btn-toggle>
     </template>
     <slot />
@@ -37,6 +38,7 @@
 
 <script setup>
 import { onMounted, onUnmounted, ref } from 'vue'
+import { withKey } from '../lib/viewerHelpers'
 
 defineProps({
   choices: { type: Array, default: () => [] },
