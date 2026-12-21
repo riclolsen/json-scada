@@ -106,6 +106,7 @@
       ref="clockEl"
       class="display-datetime"
       :class="{ 'text-warning': tmActive, 'dt-no-alarmbox': !alarmBoxVisible }"
+      :title="withKey($t('displayViewer.toggleToolbar'), 'F10') + '\n' + withKey($t('displayViewer.snapshot'), 'Shift+Enter')"
     >
       <div class="dd-date">{{ tmActive ? tmDate : clockDate }}</div>
       <div class="dd-time">{{ tmActive ? tmTimeStr : clockTime }}</div>
@@ -868,7 +869,9 @@ onUnmounted(() => {
   z-index: 7;
   text-align: right;
   line-height: 1.05;
-  pointer-events: none;
+  /* hover only: the hint lists the F10 and Shift+Enter shortcuts */
+  cursor: default;
+  user-select: none;
   font-family: tahoma, sans-serif;
   /* follow the theme like the rest of the toolbar text */
   color: rgb(var(--v-theme-on-surface));

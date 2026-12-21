@@ -145,7 +145,9 @@
     "tmEvery": "Toutes les",
     "tmLoading": "Chargement…",
     "tmPoints": "{found}/{total} points",
-    "timeMachineExit": "En direct"
+    "timeMachineExit": "En direct",
+    "toggleToolbar": "Masquer / afficher la barre d'outils",
+    "snapshot": "Capture SVG"
   },
   "eventsViewer": {
     "events": "Événements",
