@@ -21,7 +21,7 @@ cd /d %JSPATH%\platform-windows\
 if [%1]==[] ( SET "INPUTFILE=" ) ELSE ( SET "INPUTFILE=%1" )
 
 for /f "tokens=* delims=" %%a in ('jsonextractor.bat ..\conf\json-scada.json mongoConnectionString') do set "mongoConnectionString=%%~a"
-for /f "tokens=* delims=" %%a in ('jsonextractor.bat ..\conf\json-scada.json database') do set "database=%%~a"
+for /f "tokens=* delims=" %%a in ('jsonextractor.bat ..\conf\json-scada.json mongoDatabaseName') do set "database=%%~a"
 rem for /f "tokens=* delims=" %%a in ('jsonextractor.bat ..\conf\json-scada.json tlsCaPemFile') do set "tlsCaPemFile=%%~a"
 rem for /f "tokens=* delims=" %%a in ('jsonextractor.bat ..\conf\json-scada.json tlsClientPemFile') do set "tlsClientPemFile=%%~a"
 rem for /f "tokens=* delims=" %%a in ('jsonextractor.bat ..\conf\json-scada.json tlsClientKeyFile') do set "tlsClientKeyFile=%%~a"
@@ -48,29 +48,30 @@ if not [%INPUTFILE%]==[] (
      %JAVAPATH%\jar -xf %INPUTFILE% 
 ) 
 
+for %%c in (roles users processInstances protocolDriverInstances protocolConnections realtimeData) do if not exist "%%c.json" exit /b 1
 set FLAGS=--mode=upsert
 
-%MONGOBIN%\mongosh --quiet --eval "db.realtimeData.deleteMany({})" "%mongoConnectionString%"
-%MONGOBIN%\mongosh --quiet --eval "db.processInstances.deleteMany({})" "%mongoConnectionString%"
-%MONGOBIN%\mongosh --quiet --eval "db.protocolConnections.deleteMany({})" "%mongoConnectionString%"
-%MONGOBIN%\mongosh --quiet --eval "db.protocolDriverInstances.deleteMany({})" "%mongoConnectionString%"
-%MONGOBIN%\mongosh --quiet --eval "db.users.deleteMany({})" "%mongoConnectionString%"
-%MONGOBIN%\mongosh --quiet --eval "db.roles.deleteMany({})" "%mongoConnectionString%"
+%MONGOBIN%\mongosh --quiet --eval "db.realtimeData.deleteMany({})" "%mongoConnectionString%" || exit /b 1
+%MONGOBIN%\mongosh --quiet --eval "db.processInstances.deleteMany({})" "%mongoConnectionString%" || exit /b 1
+%MONGOBIN%\mongosh --quiet --eval "db.protocolConnections.deleteMany({})" "%mongoConnectionString%" || exit /b 1
+%MONGOBIN%\mongosh --quiet --eval "db.protocolDriverInstances.deleteMany({})" "%mongoConnectionString%" || exit /b 1
+%MONGOBIN%\mongosh --quiet --eval "db.users.deleteMany({})" "%mongoConnectionString%" || exit /b 1
+%MONGOBIN%\mongosh --quiet --eval "db.roles.deleteMany({})" "%mongoConnectionString%" || exit /b 1
 
-%MONGOBIN%\mongoimport.exe --uri "%mongoConnectionString%" --db %database% --collection roles  %FLAGS% --file roles.json
-%MONGOBIN%\mongoimport.exe --uri "%mongoConnectionString%" --db %database% --collection users %FLAGS% --file users.json 
-%MONGOBIN%\mongoimport.exe --uri "%mongoConnectionString%" --db %database% --collection processInstances %FLAGS% --file processInstances.json
-%MONGOBIN%\mongoimport.exe --uri "%mongoConnectionString%" --db %database% --collection protocolDriverInstances %FLAGS% --file protocolDriverInstances.json
-%MONGOBIN%\mongoimport.exe --uri "%mongoConnectionString%" --db %database% --collection protocolConnections %FLAGS% --file protocolConnections.json
-%MONGOBIN%\mongoimport.exe --uri "%mongoConnectionString%" --db %database% --collection realtimeData %FLAGS% --file realtimeData.json
+%MONGOBIN%\mongoimport.exe --uri "%mongoConnectionString%" --db %database% --collection roles  %FLAGS% --file roles.json || exit /b 1
+%MONGOBIN%\mongoimport.exe --uri "%mongoConnectionString%" --db %database% --collection users %FLAGS% --file users.json || exit /b 1
+%MONGOBIN%\mongoimport.exe --uri "%mongoConnectionString%" --db %database% --collection processInstances %FLAGS% --file processInstances.json || exit /b 1
+%MONGOBIN%\mongoimport.exe --uri "%mongoConnectionString%" --db %database% --collection protocolDriverInstances %FLAGS% --file protocolDriverInstances.json || exit /b 1
+%MONGOBIN%\mongoimport.exe --uri "%mongoConnectionString%" --db %database% --collection protocolConnections %FLAGS% --file protocolConnections.json || exit /b 1
+%MONGOBIN%\mongoimport.exe --uri "%mongoConnectionString%" --db %database% --collection realtimeData %FLAGS% --file realtimeData.json || exit /b 1
 rem optional historical data
 rem %MONGOBIN%\mongoimport.exe --uri "%mongoConnectionString%" --db %database% --collection hist --file hist.json %FLAGS%
 rem %MONGOBIN%\mongoimport.exe --uri "%mongoConnectionString%" --db %database% --collection backfillData --file backfillData.json %FLAGS%
 rem %MONGOBIN%\mongoimport.exe --uri "%mongoConnectionString%" --db %database% --collection soeData --file soeData.json %FLAGS%
 rem %MONGOBIN%\mongoimport.exe --uri "%mongoConnectionString%" --db %database% --collection userActions --file userActions.json %FLAGS%
 
-copy %TMPPATH%\*.svg %SVGPATH%\*.svg /Y
-copy %TMPPATH%\screen_list.js %SVGPATH%\ /Y
+if exist %TMPPATH%\*.svg copy %TMPPATH%\*.svg %SVGPATH%\*.svg /Y || exit /b 1
+if exist %TMPPATH%\screen_list.js copy %TMPPATH%\screen_list.js %SVGPATH%\ /Y || exit /b 1
 rem optional
 rem copy %TMPPATH%\ %JSPATH%\conf\*.* 
 

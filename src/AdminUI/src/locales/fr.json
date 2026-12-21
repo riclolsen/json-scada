@@ -1140,6 +1140,7 @@
       "autoRestartOnConnectionChange": "Redémarrage automatique du pilote en cas de changement de ses connexions",
       "backupTitle": "Sauvegarde du projet",
       "exportHint": "Télécharge un fichier zip avec les tags, connexions de protocole, instances de drivers et de processus, utilisateurs, rôles et vues SVG.",
+      "projectExtras": "Inclut aussi SoftPLC, CIM-EMS, les paramètres système, les applications personnalisées et les ressources des écrans. Restaurez uniquement des fichiers fiables. Vérifiez les identifiants après importation. Sélectionnez les services supplémentaires à exporter et restaurer.",
       "projectNameRule": "Lettres, chiffres, point, tiret et tiret bas uniquement",
       "importHint": "Remplace cette configuration par le contenu d’un fichier zip de projet. Le fichier doit contenir un utilisateur ayant un rôle administrateur.",
       "importConfirmTitle": "Remplacer la configuration ?",

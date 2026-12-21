@@ -5,29 +5,38 @@ const MODEL_FORMAT = 'json-scada-data-model/1'
 const BUCKETS = new Set(['1min', '5min', '10min', '15min', '30min', '1h', '1d'])
 const ident = (s) => '"' + s.replaceAll('"', '""') + '"'
 
+// Caller supplies a read-only transaction when inspecting arbitrary catalog views.
+async function deployedModels(client) {
+  const models = []
+  const { rows } = await client.query(`
+    SELECT n.nspname AS schema, c.relname AS view
+    FROM pg_catalog.pg_class c JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+    WHERE c.relkind = 'v' AND right(c.relname, 6) = '_model'
+      AND n.nspname NOT IN ('public', 'information_schema') AND left(n.nspname, 3) <> 'pg_'
+      AND (SELECT count(*) FROM pg_catalog.pg_attribute a WHERE a.attrelid = c.oid
+           AND a.attname IN ('format', 'name', 'spec') AND NOT a.attisdropped) = 3
+    ORDER BY 1, 2`)
+  for (const { schema, view } of rows) {
+    const result = await client.query(
+      `SELECT format, name, spec FROM ${ident(schema)}.${ident(view)} LIMIT 2`
+    )
+    if (result.rows.length !== 1) continue
+    const { format, name, spec } = result.rows[0]
+    if (format !== MODEL_FORMAT || spec?.format !== format || spec.schema !== schema ||
+        spec.name !== name || view !== name + '_model') continue
+    models.push(spec)
+  }
+  return models
+}
+
 async function equipmentViews(pool, execute) {
   const client = await pool.connect()
   const names = []
   const targets = []
   try {
     await client.query('BEGIN READ ONLY')
-    const { rows } = await client.query(`
-      SELECT n.nspname AS schema, c.relname AS view
-      FROM pg_catalog.pg_class c JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
-      WHERE c.relkind = 'v' AND right(c.relname, 6) = '_model'
-        AND n.nspname NOT IN ('public', 'information_schema') AND left(n.nspname, 3) <> 'pg_'
-        AND (SELECT count(*) FROM pg_catalog.pg_attribute a WHERE a.attrelid = c.oid
-             AND a.attname IN ('format', 'name', 'spec') AND NOT a.attisdropped) = 3
-      ORDER BY 1, 2`)
-    for (const { schema, view } of rows) {
-      const result = await client.query(
-        `SELECT format, name, spec FROM ${ident(schema)}.${ident(view)} LIMIT 2`
-      )
-      if (result.rows.length !== 1) continue
-      const { format, name, spec } = result.rows[0]
-      if (format !== MODEL_FORMAT || spec?.format !== format || spec.schema !== schema ||
-          spec.name !== name || view !== name + '_model') continue
-
+    for (const spec of await deployedModels(client)) {
+      const { schema, name } = spec
       const suffixes = ['model', 'assets', 'realtime', 'history']
       if (Array.isArray(spec.aggregates))
         suffixes.push(...spec.aggregates.filter((b) => BUCKETS.has(b)))
@@ -129,4 +138,4 @@ async function pruneData(db, getPool, selection, execute) {
   return report
 }
 
-module.exports = { equipmentViews, plcPrograms, pruneData }
+module.exports = { deployedModels, equipmentViews, plcPrograms, pruneData }

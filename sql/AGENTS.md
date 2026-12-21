@@ -12,7 +12,7 @@ SQL scripts for PostgreSQL/TimescaleDB database setup and maintenance (table cre
 ## Local Contracts
 
 - Files: SQL scripts (`.sql`), shell scripts (`.sh`)
-- `create_tables.sql` — main schema creation script
+- `create_tables.sql` — main schema creation script. The `json_scada` role owns the equipment view schema `models`. Grant schema usage to `grafana`. The project importer grants read access to the generated data views.
 - `delete_old.*` — old data cleanup/archival
 - Runtime queue (gitignored): `pg_hist_*.sql` / `pg_rtdata_*.sql` written by _cs_data_processor_ (as `*.tmp`, then renamed) and loaded/deleted by [src/process_pg_sql](../src/process_pg_sql/AGENTS.md); the folder must be writable by the service user
 - `grafanaappdb.sql` — Grafana application database schema

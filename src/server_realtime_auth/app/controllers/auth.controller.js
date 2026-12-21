@@ -38,6 +38,7 @@ const ProcessManager = require('../services/process-manager')
 const RestartScheduler = require('../services/restart-scheduler')
 const SystemSettings = require('../services/system-settings')
 const Prune = require('../services/configuration-prune')
+const ProjectArchive = require('../services/project-archive')
 const { getPgPool } = require('../../pg-pool')
 const User = db.user
 const Role = db.role
@@ -2693,6 +2694,36 @@ function spawnPlatformScript(action, args = []) {
   return child
 }
 
+function projectContext() {
+  return { db: db.mongoose.connection.db, root: JS_ROOT_DIR, getPool: getPgPool }
+}
+
+function runProjectScript(action, args) {
+  return new Promise((resolve, reject) => {
+    const cmd = spawnPlatformScript(action, args)
+    cmd.once('error', reject)
+    cmd.once('close', code => code === 0 ? resolve() :
+      reject(new Error(action + ' failed (exit code ' + code + '), see the server log!')))
+  })
+}
+
+function clearProjectFiles(zipPath) {
+  try {
+    for (const name of fs.readdirSync(PROJECT_TMP_DIR)) {
+      if (ProjectArchive.coreEntry(name)) fs.rmSync(path.join(PROJECT_TMP_DIR, name), { force: true })
+    }
+  } catch (err) {
+    Log.log(err)
+  }
+  if (zipPath) fs.rmSync(zipPath, { force: true })
+}
+
+function checkProjectSize(entries) {
+  if (entries.length > MAX_PROJECT_ENTRIES) throw new Error('Project file has too many entries!')
+  const unpacked = entries.reduce((n, e) => n + (Number(e.header?.size) || 0), 0)
+  if (unpacked > MAX_PROJECT_UNPACKED_BYTES) throw new Error('Project file too large when unpacked!')
+}
+
 // export project file: dump collections and some files to a zip file
 exports.exportProject = async (req, res) => {
   Log.log('Save project')
@@ -2717,36 +2748,22 @@ exports.exportProject = async (req, res) => {
     // The file name is passed as a separate argv entry and never reaches a
     // shell, so it cannot extend the command line.
     const release = takeProjectLock('exportProject')
-    let cmd
+    const filePath = path.join(PROJECT_TMP_DIR, project.fileName)
     try {
-      cmd = spawnPlatformScript('exportProject', [project.fileName])
-    } catch (e) {
-      release()
-      throw e
-    }
-    cmd.on('close', (code) => {
-      Log.log(`child process exited with code ${code}`)
-      // basename is a further guard even though the name is already validated.
-      const filePath = path.join(
-        PROJECT_TMP_DIR,
-        path.basename(project.fileName)
-      )
-      if (!fs.existsSync(filePath) || code != 0) {
-        release()
-        Log.log('Project file not found! ' + filePath)
-        res.status(200).send({ error: 'Project file not found!' })
-        return
-      }
+      await runProjectScript('exportProject', [project.fileName])
+      const zip = new AdmZip(filePath)
+      const problem = projectAdminProblem(zip)
+      if (problem) throw new Error(problem)
+      await ProjectArchive.extendArchive(zip, { ...projectContext(), options: project })
+      checkProjectSize(zip.getEntries())
+      const buffer = zip.toBuffer()
+      if (buffer.length > 100 * 1024 * 1024)
+        throw new Error('Project exceeds the 100 MB upload limit')
       registerUserAction(req, 'exportProject')
-      // the exported file holds the whole configuration: do not leave it behind
-      res.download(filePath, (err) => {
-        if (err) Log.log('Project download error: ' + err.message)
-        fs.unlink(filePath, (e) => {
-          if (e) Log.log('Could not remove ' + filePath + ': ' + e.message)
-          release()
-        })
-      })
-    })
+      res.attachment(project.fileName).send(buffer)
+    } finally {
+      try { clearProjectFiles(filePath) } finally { release() }
+    }
   } catch (err) {
     Log.log(err)
     res.status(200).send({ error: err.message || String(err) })
@@ -2757,8 +2774,7 @@ exports.exportProject = async (req, res) => {
 exports.importProject = async (req, res) => {
   Log.log('Import project')
   let zipPath = null // removed on any failure before the import starts
-  let started = false
-  let release = () => {}
+  let release
   try {
     if (!req.files || !req.files.projectFileData)
       throw new Error('No project file uploaded!')
@@ -2810,18 +2826,16 @@ exports.importProject = async (req, res) => {
     // Linux, and adm-zip writes entry names verbatim).
     const resolvedBase = path.resolve(projectPath)
     const entries = zip.getEntries()
-    // zip bomb guard: limits on the unpacked size and number of entries
-    if (entries.length > MAX_PROJECT_ENTRIES)
-      throw new Error('Project file has too many entries!')
-    const unpacked = entries.reduce((n, e) => n + (Number(e.header?.size) || 0), 0)
-    if (unpacked > MAX_PROJECT_UNPACKED_BYTES)
-      throw new Error('Project file too large when unpacked!')
+    checkProjectSize(entries)
+    const seen = new Set()
     for (const entry of entries) {
       const entryName = entry.entryName
       // directory entries legitimately end with '/', everything else must be a
       // plain relative path of non-empty, non-traversing segments
       const parts = entryName.replace(/\/+$/, '').split('/')
       if (
+        seen.has(entryName.toLowerCase()) ||
+        entryName.includes(':') ||
         entryName.includes('\\') ||
         entryName.startsWith('/') ||
         /^[a-zA-Z]:/.test(entryName) ||
@@ -2831,6 +2845,7 @@ exports.importProject = async (req, res) => {
       ) {
         throw new Error('Invalid ZIP entry name: ' + entryName)
       }
+      seen.add(entryName.toLowerCase())
       const resolvedTarget = path.resolve(projectPath, entryName)
       if (
         resolvedTarget !== resolvedBase &&
@@ -2847,67 +2862,37 @@ exports.importProject = async (req, res) => {
     const adminProblem = projectAdminProblem(zip)
     if (adminProblem) throw new Error(adminProblem)
 
-    zip.extractAllTo(projectPath, true)
-    Log.log('Files extracted to: ' + projectPath)
-
-    // the extracted files hold the whole configuration (users, connection
-    // passwords): remove them, and the zip, once the import is over
-    const cleanup = () => {
-      const files = [
-        zipPath,
-        ...entries
-          .filter((e) => !e.isDirectory)
-          .map((e) => path.resolve(projectPath, e.entryName)),
-      ]
-      for (const p of files)
-        try {
-          fs.unlinkSync(p)
-        } catch (e) {
-          if (e.code !== 'ENOENT') Log.log('Could not remove ' + p + ': ' + e.message)
-        }
-      release() // the directory is free again
-    }
-
-    // Fixed script, no shell, no arguments taken from the request.
-    let cmd
-    try {
-      cmd = spawnPlatformScript('importProject')
-    } catch (e) {
-      cleanup()
-      throw e
-    }
-    started = true
-    let spawnError = null
-    cmd.on('error', (e) => (spawnError = e))
-    cmd.on('close', (code) => {
-      Log.log(`child process exited with code ${code}`)
-      cleanup()
-      // users and roles were replaced behind the back of the rights cache
-      UserRights.invalidate()
-      registerUserAction(req, 'importProject', {
-        body: { projectFileName: safeName, exitCode: code },
-      })
-      if (spawnError || code !== 0) {
-        res.status(200).send({
-          error:
-            'Project import failed (' +
-            (spawnError ? spawnError.message : 'exit code ' + code) +
-            '), see the server log!',
-        })
-        return
-      }
-      res.status(200).send({ error: false })
+    const restore = await ProjectArchive.prepareArchive(zip, {
+      ...projectContext(),
+      equipment: req.body.equipment !== 'false',
+      grafana: req.body.grafana !== 'false',
     })
+    // Only the flat legacy payload goes through the platform scripts.
+    clearProjectFiles()
+    for (const entry of entries) {
+      if (!entry.isDirectory && ProjectArchive.coreEntry(entry.entryName))
+        fs.writeFileSync(path.join(projectPath, entry.entryName), entry.getData(), { flag: 'wx', mode: 0o600 })
+    }
+    let success = false
+    try {
+      await runProjectScript('importProject')
+      await restore()
+      success = true
+    } finally {
+      UserRights.invalidate()
+      SystemSettings.invalidate()
+      registerUserAction(req, 'importProject', {
+        body: { projectFileName: safeName, exitCode: success ? 0 : 1 },
+      })
+    }
+    res.status(200).send({ error: false })
   } catch (err) {
     Log.log(err)
-    if (!started) {
-      if (zipPath)
-        try {
-          fs.unlinkSync(zipPath)
-        } catch (e) {}
-      release()
-    }
     res.status(200).send({ error: err.message || String(err) })
+  } finally {
+    if (release) {
+      try { clearProjectFiles(zipPath) } finally { release() }
+    }
   }
 }
 

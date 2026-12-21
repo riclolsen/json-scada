@@ -1140,6 +1140,7 @@
       "autoRestartOnConnectionChange": "当驱动程序的连接发生变化时，自动重启驱动程序",
       "backupTitle": "项目备份",
       "exportHint": "下载包含标签、协议连接、驱动和进程实例、用户、角色及 SVG 画面的 zip 文件。",
+      "projectExtras": "还包括 SoftPLC、CIM-EMS、系统设置、自定义应用和画面资源。仅恢复可信文件。导入后请检查凭据。请选择要导出和恢复的其他服务。",
       "projectNameRule": "仅限字母、数字、点、连字符和下划线",
       "importHint": "用项目 zip 文件的内容替换该配置。文件中必须包含一个拥有管理员角色的用户。",
       "importConfirmTitle": "替换配置？",

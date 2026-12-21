@@ -1140,6 +1140,7 @@
       "autoRestartOnConnectionChange": "Reiniciar automáticamente el controlador cuando cambien sus conexiones.",
       "backupTitle": "Copia de seguridad del proyecto",
       "exportHint": "Descarga un archivo zip con los tags, conexiones de protocolo, instancias de drivers y procesos, usuarios, roles y pantallas SVG.",
+      "projectExtras": "También incluye SoftPLC, CIM-EMS, ajustes del sistema, aplicaciones personalizadas y recursos de pantallas. Restaure solo archivos de confianza. Revise las credenciales tras la importación. Seleccione los servicios adicionales para exportar y restaurar.",
       "projectNameRule": "Solo letras, dígitos, punto, guion y guion bajo",
       "importHint": "Reemplaza esa configuración con el contenido de un archivo zip de proyecto. El archivo debe contener un usuario con un rol de administrador.",
       "importConfirmTitle": "¿Reemplazar la configuración?",

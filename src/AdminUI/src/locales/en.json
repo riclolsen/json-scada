@@ -1140,6 +1140,7 @@
       "autoRestartOnConnectionChange": "Automatically restart the driver when its connections change",
       "backupTitle": "Project backup",
       "exportHint": "Downloads a zip file with the tags, protocol connections, driver and process instances, users, roles and SVG displays.",
+      "projectExtras": "Also includes SoftPLC, CIM-EMS, system settings, custom apps and display assets. Only restore trusted files. Recheck credentials after import. Select additional services for export and restore below.",
       "projectNameRule": "Letters, digits, dot, dash and underscore only",
       "importHint": "Replaces that configuration with the contents of a project zip file. The file must contain a user with an admin role.",
       "importConfirmTitle": "Replace the configuration?",

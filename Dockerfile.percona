@@ -409,7 +409,8 @@ COPY --from=builder /app/json-scada/src/ /app/json-scada/src/
 COPY --from=builder /app/json-scada/bin/ /app/json-scada/bin/
 COPY --from=builder /app/json-scada/nodered-runtime/ /app/json-scada/nodered-runtime/
 COPY --from=builder /app/json-scada/svg/ /app/json-scada/svg/
-RUN chmod o+w /app/json-scada/svg
+RUN chmod o+w /app/json-scada/svg \
+    && chown -R jsonscada /app/json-scada/src/custom-developments
 COPY ./.agents/skills/ /app/json-scada/.agents/skills/
 # maintenance scripts run by server_realtime_auth (project export/import, restarts)
 COPY --chmod=755 ./platform-linux/export_project.sh ./platform-linux/import_project.sh ./platform-linux/restart_processes.sh ./platform-linux/restart_protocols.sh /app/json-scada/platform-linux/

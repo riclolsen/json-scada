@@ -106,6 +106,13 @@
               <v-card-subtitle class="sys-wrap">{{ $t('admin.systemSettings.exportHint') }}</v-card-subtitle>
             </v-card-item>
             <v-card-text>
+              <div class="text-body-small sys-wrap">{{ $t('admin.systemSettings.projectExtras') }}</div>
+              <div class="prune-parts mb-3">
+                <v-checkbox v-model="includeEquipment" :label="$t('admin.systemSettings.pruneEquipmentViews')"
+                  :disabled="exporting || importing" density="compact" hide-details />
+                <v-checkbox v-model="includeGrafana" label="Grafana"
+                  :disabled="exporting || importing" density="compact" hide-details />
+              </div>
               <v-form ref="exportForm" class="sys-row" @submit.prevent="exportProject">
                 <v-text-field
                   v-model="projectName"
@@ -308,7 +315,12 @@
         <v-card-title class="d-flex align-center ga-2">
           <v-icon color="warning">mdi-alert-outline</v-icon>{{ $t('admin.systemSettings.importConfirmTitle') }}
         </v-card-title>
-        <v-card-text>{{ $t('admin.systemSettings.importConfirmText', { file: file?.name || '' }) }}</v-card-text>
+        <v-card-text>
+          {{ $t('admin.systemSettings.importConfirmText', { file: file?.name || '' }) }}
+          <p class="mt-2">{{ $t('admin.systemSettings.projectExtras') }}</p>
+          <v-checkbox v-model="includeEquipment" :label="$t('admin.systemSettings.pruneEquipmentViews')" density="compact" hide-details />
+          <v-checkbox v-model="includeGrafana" label="Grafana" density="compact" hide-details />
+        </v-card-text>
         <v-card-actions>
           <v-spacer></v-spacer>
           <v-btn variant="text" @click="importDialog = false">{{ $t('common.cancel') }}</v-btn>
@@ -504,6 +516,8 @@
       retentionOk(v) ||
       t('admin.systemSettings.retentionRule', { min: retentionLimits.value.min, max: retentionLimits.value.max }),
   }
+  const includeEquipment = ref(true)
+  const includeGrafana = ref(true)
   const exporting = ref(false)
   async function exportProject() {
     if (!projectNameValid.value) return
@@ -513,7 +527,7 @@
       const resp = await fetch('/Invoke/auth/exportProject', {
         method: 'post',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ project: { fileName } }),
+        body: JSON.stringify({ project: { fileName, equipment: includeEquipment.value, grafana: includeGrafana.value } }),
       })
       // a failure answers JSON { error }, a success the zip file (starts with "PK")
       const blob = await resp.blob()
@@ -590,12 +604,15 @@
       const formData = new FormData()
       formData.append('projectFileName', file.value.name)
       formData.append('projectFileData', file.value)
+      formData.append('equipment', String(includeEquipment.value))
+      formData.append('grafana', String(includeGrafana.value))
       const resp = await fetch('/Invoke/auth/importProject', { method: 'POST', body: formData })
       const json = await resp.json()
       if (json.error) throw json
       importSuccessful.value = true
       file.value = null
       fetchCounts()
+      fetchSystemSettings()
     } catch (err) {
       fileError.value = errText(err)
     } finally {

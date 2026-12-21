@@ -1,4 +1,6 @@
-#!/bin/bash
+#!/bin/sh
+set -e
+umask 077
 
 # installation root: JS_INSTALL_DIR, else the parent of this script's folder
 # (/app/json-scada in the Docker image, ~/json-scada on native installs)
@@ -27,15 +29,18 @@ mongoexport --uri "$mongoConnectionString" --db $database --collection roles --o
 # mongoexport --uri "$mongoConnectionString" --db $database --collection soeData --out $TMPPATH\soeData.json
 # mongoexport --uri "$mongoConnectionString" --db $database --collection userActions --out $TMPPATH\userActions.json
 
-cp $SVGPATH/*.svg $TMPPATH/
-cp $SVGPATH/screen_list.js $TMPPATH/
-# optional
-# copy $JSPATH/conf/*.* $TMPPATH/
+for f in "$SVGPATH"/*.svg "$SVGPATH/screen_list.js"; do
+  if [ -f "$f" ] && [ ! -L "$f" ]; then cp "$f" "$TMPPATH/"; fi
+done
 
-# zip files (project_name already ends in .zip); python3 when zip is missing
-cd $TMPPATH
+# Do not pass unmatched wildcards to the Python fallback.
+cd "$TMPPATH"
+set -- ./*.json
+for f in ./screen_list.js ./*.svg; do
+  if [ -f "$f" ]; then set -- "$@" "$f"; fi
+done
 if command -v zip >/dev/null 2>&1; then
-  zip -j "$TMPPATH/$project_name" $TMPPATH/*.json $TMPPATH/*.js $TMPPATH/*.svg
+  zip -j "$TMPPATH/$project_name" "$@"
 else
-  python3 -m zipfile -c "$TMPPATH/$project_name" $TMPPATH/*.json $TMPPATH/*.js $TMPPATH/*.svg
+  python3 -m zipfile -c "$TMPPATH/$project_name" "$@"
 fi

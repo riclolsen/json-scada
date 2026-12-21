@@ -1140,6 +1140,7 @@
       "autoRestartOnConnectionChange": "Der Treiber wird automatisch neu gestartet, wenn sich seine Verbindungen ändern.",
       "backupTitle": "Projektsicherung",
       "exportHint": "Lädt eine ZIP-Datei mit Tags, Protokollverbindungen, Treiber- und Prozessinstanzen, Benutzern, Rollen und SVG-Anzeigen herunter.",
+      "projectExtras": "Enthält auch SoftPLC, CIM-EMS, Systemeinstellungen, eigene Apps und Anzeigeelemente. Nur vertrauenswürdige Dateien importieren. Danach Zugangsdaten prüfen. Weitere Dienste für Export und Wiederherstellung auswählen.",
       "projectNameRule": "Nur Buchstaben, Ziffern, Punkt, Bindestrich und Unterstrich",
       "importHint": "Ersetzt diese Konfiguration durch den Inhalt einer Projekt-ZIP-Datei. Die Datei muss einen Benutzer mit einer Admin-Rolle enthalten.",
       "importConfirmTitle": "Konfiguration ersetzen?",
