@@ -1,0 +1,53 @@
+# DOX: src/bacnet-go — BACnet/IP Client Driver (Go)
+
+## Purpose
+
+Go BACnet/IP client (`protocolDriver: "BACNET"`) on
+[go-bacnet](https://github.com/otfabric/go-bacnet). There is no BACnet server driver.
+
+## Ownership
+
+- bacnet-go owns the driver, its tests and its `README.md` (the operator reference: configuration,
+  addressing, values, commands, statistics, security events)
+
+## Local Contracts
+
+- **Language:** Go 1.26, module `bacnet-go`, `cmd/` + `internal/` layout, listed in `src/go.work`
+- **Library:** `github.com/otfabric/go-bacnet`, pinned in `go.mod`. It is pre-1.0: review its
+  changelog and the APIs used here before a bump. Do not update it with `go get -u`.
+- **Names:** binary `bacnet-client(.exe)`, Supervisor program `bacnetclient`, Windows service
+  `JSON_SCADA_bacnetclient`, process-manager key `BACNET`, environment prefix `JS_BACNET_`
+- **Packages:**
+  - `cmd/bacnetclient` — entry point
+  - `internal/drv` — CLI/config start-up, instance document, BSON and JavaScript number conversions
+  - `internal/clientapp` — `config.go` (keys, defaults), `address.go` (object addresses),
+    `units.go` (object types, engineering units), `values.go` (decode and encode), `connection.go`
+    (socket, device search), `device.go` (session per device: integrity, COV, polling),
+    `publish.go` (ordered writer), `autotag.go`, `commands.go`, `secevents.go`, `app.go`
+    (start-up, redundancy, statistics)
+  - `src/go-common` via a `replace` directive
+- **Values** are written as whole `sourceDataUpdate` documents in the order they were read
+  (`nextSeq` before the request), so an older poll never overwrites a newer notification. The data
+  processor applies `kconv1`/`kconv2`.
+- **Commands** are written once. `client.WithTransactionOptions` retries apply to reads only; an
+  unconfirmed write is reported as such. Expiry, active node and session are checked again just
+  before the write. `commandsEnabled: false` also blocks writes in the library.
+- **Tags** are created by the active node only.
+- `TestReadmeDocumentsEveryConfigKey`: every key `config.go` reads and every security event kind
+  must be in `README.md`. A changed default, statistic or command result is a README change in the
+  same commit. New keys also go into the Admin UI BACnet card, all locales, and
+  `updateProtocolConnection` and the connection model of `src/server_realtime_auth`.
+
+## Work Guidance
+
+- Tests use an in-process device on loopback ports and must not send broadcasts
+
+## Verification
+
+- `go vet ./... && go test -race ./...`
+- Broadcast discovery, BBMD and routed devices are not covered by the tests: check them on a real
+  network after changing `connection.go`
+
+## Child DOX Index
+
+None

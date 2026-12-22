@@ -79,6 +79,7 @@ All major utility, industrial, and IIoT protocols run as modular, redundancy-awa
 | **Power & Utility** | ICCP / TASE.2 | [Client](https://github.com/riclolsen/json-scada/blob/master/src/iccp/iccp-client/README.md) · [Server](https://github.com/riclolsen/json-scada/blob/master/src/iccp/iccp-server/README.md) | Go, TCP/TLS |
 | **Industrial & PLC** | Modbus | [Client](https://github.com/riclolsen/json-scada/blob/master/src/modbus-go/cmd/modbusclient/README.md) · [Server](https://github.com/riclolsen/json-scada/blob/master/src/modbus-go/cmd/modbusserver/README.md) | Go, TCP/TLS/RTU/RTU-over-TCP, all byte orders |
 | **Solar** | SunSpec | [Client](https://github.com/riclolsen/json-scada/blob/master/src/modbus-go/cmd/sunspecclient/README.md) | Go, model discovery & auto-tags |
+| **Building Automation** | BACnet/IP | [Client](https://github.com/riclolsen/json-scada/blob/master/src/bacnet-go/README.md) | Go, Who-Is/BBMD discovery, COV, auto-tags, prioritized writes |
 | **Industrial & PLC** | Apache PLC4X | [PLC4J Client](https://github.com/riclolsen/json-scada/blob/master/src/plc4j-client/README.md) | S7, Modbus, and PLC4X protocols |
 | **Industrial & PLC** | IEC 61131-3 Soft-PLC | [Soft-PLC](https://github.com/riclolsen/json-scada/blob/master/src/iec61131-go/README.md) | Go (`nautilus` engine), ST/LD/FBD/SFC |
 | **OPC** | OPC UA | [Client](https://github.com/riclolsen/json-scada/blob/master/src/OPC-UA-Client-Go/README.md) · [Server](https://github.com/riclolsen/json-scada/blob/master/src/OPC-UA-Server/README.md) | Go client, Node.js server + HDA + PubSub |

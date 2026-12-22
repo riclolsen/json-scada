@@ -80,6 +80,7 @@ All major utility, industrial, and IIoT protocols run as modular, redundancy-awa
 | **Power & Utility** | ICCP / TASE.2 | [Client](src/iccp/iccp-client/README.md) · [Server](src/iccp/iccp-server/README.md) | Go, TCP/TLS |
 | **Industrial & PLC** | Modbus | [Client](src/modbus-go/cmd/modbusclient/README.md) · [Server](src/modbus-go/cmd/modbusserver/README.md) | Go, TCP/TLS/RTU/RTU-over-TCP, all byte orders |
 | **Solar** | SunSpec | [Client](src/modbus-go/cmd/sunspecclient/README.md) | Go, model discovery & auto-tags |
+| **Building Automation** | BACnet/IP | [Client](src/bacnet-go/README.md) | Go, Who-Is/BBMD discovery, COV, auto-tags, prioritized writes |
 | **Industrial & PLC** | Apache PLC4X | [PLC4J Client](src/plc4j-client/README.md) | S7, Modbus, and PLC4X protocols |
 | **Industrial & PLC** | IEC 61131-3 Soft-PLC | [Soft-PLC](src/iec61131-go/README.md) | Go (`nautilus` engine), ST/LD/FBD/SFC |
 | **OPC** | OPC UA | [Client](src/OPC-UA-Client-Go/README.md) · [Server](src/OPC-UA-Server/README.md) | Go client, Node.js server + HDA + PubSub |

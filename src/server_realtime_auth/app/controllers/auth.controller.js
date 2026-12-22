@@ -541,6 +541,7 @@ exports.updateProtocolConnection = async (req, res) => {
       'ICCP_SERVER',
       'MODBUS',
       'SUNSPEC',
+      'BACNET',
       'MODBUS_SERVER',
     ].includes(req?.body?.protocolDriver)
   ) {
@@ -568,6 +569,7 @@ exports.updateProtocolConnection = async (req, res) => {
       'IEC60870-5-101',
       'MODBUS',
       'SUNSPEC',
+      'BACNET',
       'IEC61131',
     ].includes(req?.body?.protocolDriver)
   ) {
@@ -875,6 +877,7 @@ exports.updateProtocolConnection = async (req, res) => {
       'ONVIF',
       'MODBUS',
       'SUNSPEC',
+      'BACNET',
     ].includes(req?.body?.protocolDriver)
   ) {
     if (!('giInterval' in req.body)) {
@@ -1282,6 +1285,52 @@ exports.updateProtocolConnection = async (req, res) => {
     }
     if (!('autoCreateUnimplemented' in req.body)) {
       req.body.autoCreateUnimplemented = false
+    }
+  }
+
+  // BACNET specific (the driver's defaults and ranges)
+  if (['BACNET'].includes(req?.body?.protocolDriver)) {
+    const text = (k) => {
+      req.body[k] = String(req.body[k] ?? '').trim()
+    }
+    const number = (k, def, min, max) => {
+      const v = req.body[k]
+      const n =
+        v === undefined || v === null || v === '' ? NaN : Math.floor(Number(v))
+      req.body[k] = Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : def
+    }
+    const list = (k) => {
+      const v = req.body[k]
+      const a = Array.isArray(v) ? v : v === undefined || v === null ? [] : [v]
+      return [...new Set(a.map((e) => String(e).trim()).filter((e) => e !== ''))]
+    }
+    // empty: every interface, port 47808 for broadcast discovery
+    text('ipAddressLocalBind')
+    text('networkInterface')
+    text('bbmdAddress')
+    // empty: discovery by broadcast (or through the BBMD)
+    req.body.ipAddresses = list('ipAddresses')
+    // empty: every device found
+    req.body.deviceInstances = list('deviceInstances')
+      .map(Number)
+      .filter((v) => Number.isInteger(v) && v >= 0 && v < 4194303)
+    // empty: the driver's default object types
+    req.body.objectTypes = list('objectTypes')
+    number('bbmdTtl', 60.0, 10, 65535)
+    number('timeoutMs', 3000.0, 100, 60000)
+    number('maxRetries', 2.0, 0, 10)
+    number('pollingInterval', 5000.0, 100, 86400000)
+    number('giInterval', 300.0, 5, 86400)
+    number('covLifetime', 300.0, 10, 86400)
+    number('commandPriority', 8.0, 0, 16)
+    if (!('useCov' in req.body)) {
+      req.body.useCov = true
+    }
+    if (!('covConfirmed' in req.body)) {
+      req.body.covConfirmed = false
+    }
+    if (!('autoCreateCommandTags' in req.body)) {
+      req.body.autoCreateCommandTags = true
     }
   }
 

@@ -2,6 +2,7 @@ go 1.27
 
 use (
 	./OPC-UA-Client-Go
+	./bacnet-go
 	./calculations
 	./cs_data_processor-go
 	./dnp3-go

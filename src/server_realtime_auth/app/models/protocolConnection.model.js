@@ -218,6 +218,17 @@ const ProtocolConnection = mongoose.model(
     autoCreateCommandTags: Boolean,
     autoCreateUnimplemented: Boolean,
 
+    // BACNET (no schema defaults: set for BACNET connections only, see updateProtocolConnection)
+    networkInterface: { type: String },
+    deviceInstances: { type: [Double], default: undefined },
+    bbmdAddress: { type: String },
+    bbmdTtl: { type: Double, min: 10, max: 65535 },
+    useCov: Boolean,
+    covLifetime: { type: Double, min: 10, max: 86400 },
+    covConfirmed: Boolean,
+    commandPriority: { type: Double, min: 0, max: 16 },
+    objectTypes: { type: [String], default: undefined },
+
     // MODBUS - polling and request shaping
     pollingInterval: { type: Double, min: 0, default: 1000.0 },
     maxRetries: { type: Double, min: 0, default: 2.0 },

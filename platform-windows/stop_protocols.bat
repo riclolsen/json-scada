@@ -31,6 +31,7 @@ net stop JSON_SCADA_telegraf_listener
 net stop JSON_SCADA_nodered_driver
 net stop JSON_SCADA_nodered_runtime
 net stop JSON_SCADA_n8nclient
+net stop JSON_SCADA_bacnetclient
 net stop JSON_SCADA_onvif
 ping -n 2
 

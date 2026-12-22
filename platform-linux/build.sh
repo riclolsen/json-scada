@@ -98,6 +98,11 @@ go build -ldflags="-s -w" -o ../../bin/modbus-client ./cmd/modbusclient
 go build -ldflags="-s -w" -o ../../bin/sunspec-client ./cmd/sunspecclient
 go build -ldflags="-s -w" -o ../../bin/modbus-server ./cmd/modbusserver
 
+# BACnet/IP client driver (service bacnetclient).
+cd ../bacnet-go
+go mod tidy
+go build -ldflags="-s -w" -o ../../bin/bacnet-client ./cmd/bacnetclient
+
 # IEC 61131-3 soft-PLC driver (service iec61131runtime).
 cd ../iec61131-go
 go mod tidy

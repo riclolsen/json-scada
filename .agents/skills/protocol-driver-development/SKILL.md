@@ -414,6 +414,7 @@ must keep `ServicesResourceTransformer` so PLC4X driver discovery works in the f
 | IEC 60870-5-104 client/server | `src/lib60870.netcore/iec104client`, `iec104server` | C# | Canonical client & server patterns, TagsCreation/TagsDestinations, SBO |
 | IEC 60870-5-101/103 (Go) | `src/iec60870-5/` | Go | Go rewrite of IEC drivers |
 | DNP3 client/server | `src/dnp3-go/cmd/dnp3client`, `dnp3server` | Go | autoCreateTags, TLS |
+| BACnet/IP client | `src/bacnet-go` | Go | One session per device, COV with polling fallback, auto-tags, prioritized writes |
 | OPC-UA client | `src/OPC-UA-Client` | C# | Subscriptions, browsing/auto-tag, certs |
 | OPC-UA server | `src/OPC-UA-Server` | Node.js | node-opcua, group1/topics filtering |
 | OPC-DA client/server | `src/OPC-DA-Client`, `src/OPC-DA-Server` | C# | Legacy COM interop |

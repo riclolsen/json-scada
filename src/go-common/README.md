@@ -145,6 +145,7 @@ from its own connection loop; a commands-only driver supplies neither.
 | `dnp3-go` server | — | — | no arbitration |
 | `modbus-go` client | yes | yes (callbacks) | `clientapp/commands.go`, `clientapp/app.go` |
 | `modbus-go` server | — | yes (callbacks) | `serverapp/app.go`; the only server that arbitrates, as its Node.js original did |
+| `bacnet-go` | yes | yes (callbacks) | `clientapp/commands.go`, `clientapp/app.go` |
 | `iec60870-5` clients | yes | yes (polled in `supervise`) | `cliapp/engine.go` (`RunCommandsStream`), `cmd/iec104client/main.go` (`supervise`) |
 | `iec60870-5` servers | — | — | no arbitration |
 | `OPC-UA-Client-Go` | yes | **no** (deviation D9) | `mongo_commands.go` (`watchCommands`), `redundancy.go` |

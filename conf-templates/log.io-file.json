@@ -226,6 +226,16 @@
     },
     {
       "source": "node1",
+      "stream": "bacnetclient",
+      "config": {
+        "path": "/json-scada/log/bacnetclient.out.log",
+        "watcherOptions": {
+          "usePolling": true
+        }
+      }
+    },
+    {
+      "source": "node1",
       "stream": "iec61131runtime",
       "config": {
         "path": "/json-scada/log/iec61131runtime.out.log",

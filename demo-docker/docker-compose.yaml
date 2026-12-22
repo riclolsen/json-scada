@@ -511,6 +511,14 @@ services:
     container_name: jsdemo_sunspecclient
     command: sh -c "sleep 70 && ./sunspec-client 1 1"
 
+  # BACnet/IP client (connection BACNETDEMO 3301, disabled). Broadcast discovery does not leave
+  # the Docker network: set the device addresses in ipAddresses or register with a BBMD.
+  bacnetclient:
+    <<: *go-driver
+    profiles: ["bacnet"]
+    container_name: jsdemo_bacnetclient
+    command: sh -c "sleep 70 && ./bacnet-client 1 1"
+
   telegraf_listener:
     image: node:22-alpine
     container_name: jsdemo_telegraf_listener

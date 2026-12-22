@@ -295,6 +295,7 @@
             'PLC4X',
             'MODBUS',
             'SUNSPEC',
+            'BACNET',
             'OPC-DA',
             'ICCP',
             'DNP3_SERVER',
@@ -326,6 +327,7 @@
               'IEC61850_SERVER',
               'MODBUS',
               'SUNSPEC',
+              'BACNET',
               'MODBUS_SERVER',
               'IEC60870-5-104',
               'IEC60870-5-104_SERVER',
@@ -1122,6 +1124,7 @@
                   'N8N',
                   'MODBUS',
                   'SUNSPEC',
+                  'BACNET',
                 ].includes(editedConnection.protocolDriver)
               "
             >
@@ -1169,6 +1172,7 @@
                   'N8N',
                   'MODBUS',
                   'SUNSPEC',
+                  'BACNET',
                 ].includes(editedConnection.protocolDriver)
               "
             >
@@ -3650,6 +3654,300 @@
           class="mt-6"
           tile
           variant="outlined"
+          v-if="editedConnection.protocolDriver === 'BACNET'"
+        >
+          <v-card-title>
+            <span class="text-headline-small">
+              {{ $t('admin.protocolConnections.bacnetParameters') }}
+            </span>
+          </v-card-title>
+
+          <v-list flat density="compact" shaped>
+            <v-list-item>
+              <v-row>
+                <v-col>
+                  <v-combobox
+                    :label="$t('admin.protocolConnections.bacnetAddresses')"
+                    hide-details="auto"
+                    v-model="editedConnection.ipAddresses"
+                    multiple
+                    chips
+                    closable-chips
+                  ></v-combobox>
+                </v-col>
+                <v-col>
+                  <v-list-item-title>
+                    {{ $t('admin.protocolConnections.bacnetAddressesTitle') }}
+                  </v-list-item-title>
+                  <v-list-item-subtitle>
+                    {{ $t('admin.protocolConnections.bacnetAddressesHint') }}
+                  </v-list-item-subtitle>
+                </v-col>
+              </v-row>
+            </v-list-item>
+            <v-list-item>
+              <v-row>
+                <v-col>
+                  <v-combobox
+                    :label="$t('admin.protocolConnections.deviceInstances')"
+                    hide-details="auto"
+                    v-model="editedConnection.deviceInstances"
+                    multiple
+                    chips
+                    closable-chips
+                  ></v-combobox>
+                </v-col>
+                <v-col>
+                  <v-list-item-title>
+                    {{ $t('admin.protocolConnections.deviceInstancesTitle') }}
+                  </v-list-item-title>
+                  <v-list-item-subtitle>
+                    {{ $t('admin.protocolConnections.deviceInstancesHint') }}
+                  </v-list-item-subtitle>
+                </v-col>
+              </v-row>
+            </v-list-item>
+            <v-list-item>
+              <v-row>
+                <v-col>
+                  <v-text-field
+                    type="text"
+                    :label="$t('admin.protocolConnections.bbmdAddress')"
+                    hide-details="auto"
+                    v-model="editedConnection.bbmdAddress"
+                  ></v-text-field>
+                </v-col>
+                <v-col>
+                  <v-list-item-title>
+                    {{ $t('admin.protocolConnections.bbmdAddressTitle') }}
+                  </v-list-item-title>
+                  <v-list-item-subtitle>
+                    {{ $t('admin.protocolConnections.bbmdAddressHint') }}
+                  </v-list-item-subtitle>
+                </v-col>
+              </v-row>
+            </v-list-item>
+            <v-list-item>
+              <v-row>
+                <v-col>
+                  <v-text-field
+                    type="number"
+                    min="10"
+                    max="65535"
+                    :label="$t('admin.protocolConnections.bbmdTtl')"
+                    hide-details="auto"
+                    :model-value="editedConnection.bbmdTtl ?? 60"
+                    @update:model-value="editedConnection.bbmdTtl = $event"
+                  ></v-text-field>
+                </v-col>
+                <v-col>
+                  <v-list-item-title>
+                    {{ $t('admin.protocolConnections.bbmdTtlTitle') }}
+                  </v-list-item-title>
+                  <v-list-item-subtitle>
+                    {{ $t('admin.protocolConnections.bbmdTtlHint') }}
+                  </v-list-item-subtitle>
+                </v-col>
+              </v-row>
+            </v-list-item>
+            <v-list-item>
+              <v-row>
+                <v-col>
+                  <v-text-field
+                    type="text"
+                    :label="$t('admin.protocolConnections.bindIpPort')"
+                    hide-details="auto"
+                    v-model="editedConnection.ipAddressLocalBind"
+                  ></v-text-field>
+                </v-col>
+                <v-col>
+                  <v-list-item-title>
+                    {{ $t('admin.protocolConnections.bindIpPortTitle') }}
+                  </v-list-item-title>
+                  <v-list-item-subtitle>
+                    {{ $t('admin.protocolConnections.bacnetBindHint') }}
+                  </v-list-item-subtitle>
+                </v-col>
+              </v-row>
+            </v-list-item>
+            <v-list-item>
+              <v-row>
+                <v-col>
+                  <v-text-field
+                    type="text"
+                    :label="$t('admin.protocolConnections.networkInterface')"
+                    hide-details="auto"
+                    v-model="editedConnection.networkInterface"
+                  ></v-text-field>
+                </v-col>
+                <v-col>
+                  <v-list-item-title>
+                    {{ $t('admin.protocolConnections.networkInterfaceTitle') }}
+                  </v-list-item-title>
+                  <v-list-item-subtitle>
+                    {{ $t('admin.protocolConnections.networkInterfaceHint') }}
+                  </v-list-item-subtitle>
+                </v-col>
+              </v-row>
+            </v-list-item>
+            <v-list-item>
+              <v-row>
+                <v-col>
+                  <v-text-field
+                    type="number"
+                    min="100"
+                    max="86400000"
+                    :label="$t('admin.protocolConnections.pollingInterval')"
+                    hide-details="auto"
+                    :model-value="editedConnection.pollingInterval ?? 5000"
+                    @update:model-value="editedConnection.pollingInterval = $event"
+                  ></v-text-field>
+                </v-col>
+                <v-col>
+                  <v-list-item-title>
+                    {{ $t('admin.protocolConnections.pollingIntervalTitle') }}
+                  </v-list-item-title>
+                  <v-list-item-subtitle>
+                    {{ $t('admin.protocolConnections.pollingIntervalHint') }}
+                  </v-list-item-subtitle>
+                </v-col>
+              </v-row>
+            </v-list-item>
+            <v-list-item>
+              <v-row>
+                <v-col>
+                  <v-text-field
+                    type="number"
+                    min="0"
+                    max="10"
+                    :label="$t('admin.protocolConnections.maxRetries')"
+                    hide-details="auto"
+                    :model-value="editedConnection.maxRetries ?? 2"
+                    @update:model-value="editedConnection.maxRetries = $event"
+                  ></v-text-field>
+                </v-col>
+                <v-col>
+                  <v-list-item-title>
+                    {{ $t('admin.protocolConnections.maxRetriesTitle') }}
+                  </v-list-item-title>
+                  <v-list-item-subtitle>
+                    {{ $t('admin.protocolConnections.maxRetriesHint') }}
+                  </v-list-item-subtitle>
+                </v-col>
+              </v-row>
+            </v-list-item>
+            <v-list-item>
+              <v-switch
+                :model-value="editedConnection.useCov ?? true"
+                @update:model-value="editedConnection.useCov = $event"
+                inset
+                color="primary"
+                :label="`${$t('admin.protocolConnections.useCov')}${
+                  (editedConnection.useCov ?? true) ? $t('common.true') : $t('common.false')
+                }`"
+                class="mb-n6"
+              ></v-switch>
+            </v-list-item>
+            <v-list-item>
+              <v-row>
+                <v-col>
+                  <v-text-field
+                    type="number"
+                    min="10"
+                    max="86400"
+                    :label="$t('admin.protocolConnections.covLifetime')"
+                    hide-details="auto"
+                    :model-value="editedConnection.covLifetime ?? 300"
+                    @update:model-value="editedConnection.covLifetime = $event"
+                  ></v-text-field>
+                </v-col>
+                <v-col>
+                  <v-list-item-title>
+                    {{ $t('admin.protocolConnections.covLifetimeTitle') }}
+                  </v-list-item-title>
+                  <v-list-item-subtitle>
+                    {{ $t('admin.protocolConnections.covLifetimeHint') }}
+                  </v-list-item-subtitle>
+                </v-col>
+              </v-row>
+            </v-list-item>
+            <v-list-item>
+              <v-switch
+                :model-value="editedConnection.covConfirmed ?? false"
+                @update:model-value="editedConnection.covConfirmed = $event"
+                inset
+                color="primary"
+                :label="`${$t('admin.protocolConnections.covConfirmed')}${
+                  (editedConnection.covConfirmed ?? false) ? $t('common.true') : $t('common.false')
+                }`"
+                class="mb-n6"
+              ></v-switch>
+            </v-list-item>
+            <v-list-item>
+              <v-row>
+                <v-col>
+                  <v-text-field
+                    type="number"
+                    min="0"
+                    max="16"
+                    :label="$t('admin.protocolConnections.commandPriority')"
+                    hide-details="auto"
+                    :model-value="editedConnection.commandPriority ?? 8"
+                    @update:model-value="editedConnection.commandPriority = $event"
+                  ></v-text-field>
+                </v-col>
+                <v-col>
+                  <v-list-item-title>
+                    {{ $t('admin.protocolConnections.commandPriorityTitle') }}
+                  </v-list-item-title>
+                  <v-list-item-subtitle>
+                    {{ $t('admin.protocolConnections.commandPriorityHint') }}
+                  </v-list-item-subtitle>
+                </v-col>
+              </v-row>
+            </v-list-item>
+            <v-list-item>
+              <v-switch
+                :model-value="editedConnection.autoCreateCommandTags ?? true"
+                @update:model-value="editedConnection.autoCreateCommandTags = $event"
+                inset
+                color="primary"
+                :label="`${$t('admin.protocolConnections.autoCreateCommandTags')}${
+                  (editedConnection.autoCreateCommandTags ?? true) ? $t('common.true') : $t('common.false')
+                }`"
+                class="mb-n6"
+              ></v-switch>
+            </v-list-item>
+            <v-list-item>
+              <v-row>
+                <v-col>
+                  <v-combobox
+                    :items="bacnetObjectTypeItems"
+                    :label="$t('admin.protocolConnections.objectTypes')"
+                    hide-details="auto"
+                    v-model="editedConnection.objectTypes"
+                    multiple
+                    chips
+                    closable-chips
+                  ></v-combobox>
+                </v-col>
+                <v-col>
+                  <v-list-item-title>
+                    {{ $t('admin.protocolConnections.objectTypesTitle') }}
+                  </v-list-item-title>
+                  <v-list-item-subtitle>
+                    {{ $t('admin.protocolConnections.objectTypesHint') }}
+                  </v-list-item-subtitle>
+                </v-col>
+              </v-row>
+            </v-list-item>
+          </v-list>
+        </v-card>
+
+        <v-card
+          class="mt-6"
+          tile
+          variant="outlined"
           v-if="
             ['MODBUS', 'SUNSPEC', 'MODBUS_SERVER'].includes(
               editedConnection.protocolDriver
@@ -5078,6 +5376,32 @@
     'RTU over TLS Passive',
   ]
 
+  // object types BACNET creates tags for by default (others can be typed)
+  const bacnetObjectTypeItems = [
+    'analog-input',
+    'analog-output',
+    'analog-value',
+    'binary-input',
+    'binary-output',
+    'binary-value',
+    'multi-state-input',
+    'multi-state-output',
+    'multi-state-value',
+    'loop',
+    'accumulator',
+    'pulse-converter',
+    'bitstring-value',
+    'characterstring-value',
+    'date-value',
+    'datetime-value',
+    'integer-value',
+    'large-analog-value',
+    'positive-integer-value',
+    'time-value',
+    'lighting-output',
+    'binary-lighting-output',
+  ]
+
   const driverNameItems = [
     'IEC60870-5-104',
     'IEC60870-5-104_SERVER',
@@ -5090,6 +5414,7 @@
     'DNP3_SERVER',
     'MODBUS',
     'SUNSPEC',
+    'BACNET',
     'MODBUS_SERVER',
     'IEC61131',
     'MQTT-SPARKPLUG-B',

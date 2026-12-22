@@ -15,6 +15,7 @@ It includes
 - IEC 60870-5-104 Server listening on the localhost.
 - DNP3 Server.
 - Modbus client and server (Go).
+- BACnet/IP client (Go). Broadcast discovery does not cross a Docker bridge network: use device addresses or a BBMD.
 - OPC UA Server.
 - OPC UA Client.
 - MQTT Sparkplug B.

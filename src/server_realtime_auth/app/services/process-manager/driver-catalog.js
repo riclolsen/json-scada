@@ -203,6 +203,13 @@ const CATALOG = {
     passConfPath: true,
     defaultStartMode: 'manual',
   },
+  BACNET: {
+    key: 'bacnetclient',
+    type: 'exe',
+    exe: '{bin}/bacnet-client',
+    passConfPath: true,
+    defaultStartMode: 'manual',
+  },
   IEC61131: {
     key: 'iec61131runtime',
     type: 'exe',
