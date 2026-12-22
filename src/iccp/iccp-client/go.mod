@@ -4,7 +4,7 @@ go 1.26.0
 
 require (
 	github.com/riclolsen/json-scada/src/go-common v0.0.0
-	github.com/riclolsen/tase2 v0.5.4
+	github.com/riclolsen/tase2 v0.5.10
 	go.mongodb.org/mongo-driver/v2 v2.11.0
 )
 
