@@ -16,7 +16,7 @@ mongo-cxx-driver, OpenSSL, vcpkg or CMake.
 ## Local Contracts
 
 - **Language:** Go 1.26, module `dnp3-go`, `cmd/` + `internal/` layout as in `src/iec60870-5`
-- **Library:** `github.com/dscsystems/go-dnp3` v0.9.1 (GPLv3+, pure Go) — **pin the version**,
+- **Library:** `github.com/dscsystems/go-dnp3` v0.11.0 (GPLv3+, pure Go) — **pin the version**,
   the API is pre-1.0 and the SKILL.md in that repo says so explicitly. JSON-SCADA is GPL-3.0, so
   the copyleft is not a problem; note it rather than re-litigating it.
   - Used beyond the basics: device attributes (group 0) on the server and read by the client
@@ -70,6 +70,13 @@ mongo-cxx-driver, OpenSSL, vcpkg or CMake.
     behind a wrapper: `dnp3util` makes up for both (see Work Guidance).
   - v0.9.1 corrects `dnp3.Version` and uses a wider object count for command headers with more
     than 255 objects. The JSON-SCADA client sends one command at a time.
+  - v0.11.0 adds master management requests, delivery of g34/g50v4/g121/g122, and outstation
+    options (`DatabaseConfig.Indexes`, `Config.Clock`, `FrozenEventsOnChange`, observers), all
+    unused. Behaviour changes that do apply: a command echo that does not account for the command
+    is `CommandUndefined` and no OPERATE follows such a SELECT; cancelling a request's context
+    withdraws what was not yet sent; a selection is operated only by the master and connection
+    that made it; events sent but not confirmed are offered again after a reconnect.
+    `outstation.Config` is no longer comparable. Nothing in this module changed.
   - Stats counters available if the stats document ever wants them:
     `outstation.Stats.RepeatedRequests`/`IncompleteRequests`, `master.Stats.FragmentsDiscarded`.
   - Before the next bump, diff the API of the packages this module imports rather than trusting
