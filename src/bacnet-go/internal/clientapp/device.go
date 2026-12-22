@@ -42,10 +42,11 @@ type device struct {
 	cl   *client.Client
 	inst uint32
 
-	online atomic.Bool
-	gi     atomic.Bool
-	wake   chan struct{}
-	cmds   chan bson.M
+	online      atomic.Bool
+	gi          atomic.Bool
+	prioWritten atomic.Bool // a command was written: read its priority array
+	wake        chan struct{}
+	cmds        chan bson.M
 
 	mu        sync.Mutex
 	target    client.Target
@@ -53,6 +54,7 @@ type device struct {
 	name      string
 	subs      map[bacnet.ObjectIdentifier]*covSub
 	stateText map[bacnet.ObjectIdentifier][]string
+	prios     map[bacnet.ObjectIdentifier]*priorityState
 
 	// used by the device goroutine only
 	noRPM       bool
@@ -76,7 +78,7 @@ type covSub struct {
 func newDevice(c *Connection, cl *client.Client, inst uint32, t client.Target, static string) *device {
 	return &device{c: c, cl: cl, inst: inst, target: t, static: static, wake: make(chan struct{}, 1),
 		cmds: make(chan bson.M, commandQueueSize), subs: map[bacnet.ObjectIdentifier]*covSub{},
-		stateText: map[bacnet.ObjectIdentifier][]string{}}
+		stateText: map[bacnet.ObjectIdentifier][]string{}, prios: map[bacnet.ObjectIdentifier]*priorityState{}}
 }
 
 func (d *device) object() bacnet.ObjectIdentifier {
@@ -205,6 +207,7 @@ func (d *device) invalidate() {
 func (d *device) session(ctx context.Context) (up bool, err error) {
 	d.noRPM, d.covOff, d.covTimeouts, d.tagsDone = false, false, 0, false
 	d.skip, d.covRefused = map[string]bool{}, map[bacnet.ObjectIdentifier]time.Time{}
+	d.resetPriorities() // a restarted device has lost them
 	id, err := d.identify(ctx)
 	if err != nil {
 		return false, err
@@ -215,7 +218,7 @@ func (d *device) session(ctx context.Context) (up bool, err error) {
 	d.c.secIdentified(d, id)
 
 	d.gi.Store(true)
-	var nextPoll time.Time
+	var nextPoll, nextPrio time.Time
 	for {
 		if ctx.Err() != nil {
 			return true, ctx.Err()
@@ -238,6 +241,21 @@ func (d *device) session(ctx context.Context) (up bool, err error) {
 			}
 			nextPoll = start.Add(d.c.Cfg.PollingInterval)
 		}
+		next := nextPoll
+		if every := d.c.Cfg.PriorityCheckInterval; every > 0 {
+			all := gi || !time.Now().Before(nextPrio)
+			if all {
+				nextPrio = time.Now().Add(every)
+			}
+			if d.prioWritten.Swap(false) || all {
+				if err := d.checkPriorities(ctx, !all); err != nil {
+					return true, err
+				}
+			}
+			if nextPrio.Before(next) {
+				next = nextPrio
+			}
+		}
 		more, err := d.syncSubs(ctx)
 		if err != nil {
 			return true, err
@@ -245,7 +263,7 @@ func (d *device) session(ctx context.Context) (up bool, err error) {
 		if more {
 			continue
 		}
-		t := time.NewTimer(time.Until(nextPoll))
+		t := time.NewTimer(time.Until(next))
 		select {
 		case <-ctx.Done():
 		case <-d.wake:

@@ -1323,6 +1323,8 @@ exports.updateProtocolConnection = async (req, res) => {
     number('giInterval', 300.0, 5, 86400)
     number('covLifetime', 300.0, 10, 86400)
     number('commandPriority', 8.0, 0, 16)
+    // 0: do not look for writes by other hosts
+    number('priorityCheckInterval', 60.0, 0, 86400)
     if (!('useCov' in req.body)) {
       req.body.useCov = true
     }

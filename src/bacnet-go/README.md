@@ -64,6 +64,7 @@ db.protocolConnections.insertOne({
   covConfirmed: false,
 
   commandPriority: 8.0,
+  priorityCheckInterval: 60.0,
 
   autoCreateTags: true,
   autoCreateCommandTags: true,
@@ -98,6 +99,7 @@ takes the default; numbers outside the range are moved to its nearest end.
 | `covLifetime` | `300` | Lifetime of a subscription in seconds, 10 to 86400; it is renewed before it ends. |
 | `covConfirmed` | `false` | Ask for confirmed notifications, which the device repeats until they are acknowledged. |
 | `commandPriority` | `8` | Priority, 1 (highest) to 16, of commands whose address has none. `0` writes without a priority. |
+| `priorityCheckInterval` | `60` | Period, in seconds, of the reads of the priority arrays that detect [writes by other hosts](#writes-by-other-hosts), 10 to 86400. `0` does not read them. |
 | `autoCreateTags` | `false` | Create the tags of the objects found, see [Automatic tag creation](#automatic-tag-creation). The Admin UI turns it on for new connections. |
 | `autoCreateCommandTags` | `true` | With `autoCreateTags`, also create command tags for the objects that take commands. |
 | `objectTypes` | `[]` | Object types that get tags, by name, alias or number. Empty uses the [default types](#automatic-tag-creation). Tags that exist are read whatever this list says. |
@@ -308,17 +310,42 @@ write the devices. Keep the devices on a separate network. The driver reports wh
 | `cmd.rejected` | A command refused by the driver or by the device. |
 | `cmd.stale_time` | A command older than its expiry: not executed. |
 | `cmd.unnecessary` | A command to the value the supervised tag already had (the command is still sent). |
-| `flood.controls` | More than 10 commands to a device within 10 seconds. |
-| `proto.bad_frame`, `proto.txn_mismatch`, `proto.peer_mismatch` | A malformed frame, an answer to no pending request, an answer from another address (reported by the library). |
+| `cmd.overwritten`, `cmd.foreign_write` | Another host changed a point, see [Writes by other hosts](#writes-by-other-hosts). |
+| `flood.controls` | More than 10 commands of the connection within 10 seconds. |
+| `conn.registration_failed` | The BBMD refused the registration (`value` tells how it failed), or did not answer and none is valid. |
+| `conn.registration_lost`, `conn.registration_restored` | The registration ended without a renewal; the driver is registered again after a reported failure. |
+| `proto.bad_frame` | A malformed frame. |
+| `proto.txn_mismatch` | An answer of another type than the pending request. |
+| `proto.peer_mismatch` | An answer from another address than the request went to, or a message only the BBMD sends from a host that is not the BBMD. |
+| `proto.unsolicited_response` | More than 20 answers to no pending request within a minute, for each device known. Late answers look the same, hence the limit; the library does not tell the sender. |
 
 A repeating condition is reported once every 10 minutes, with the number of occurrences in
 `count`.
+
+### Writes by other hosts
+
+BACnet does not tell who wrote a value. Every `priorityCheckInterval`, on each integrity cycle and
+after each command, the driver reads the Priority_Array of the outputs and commandable values that
+have a present value tag, and compares it with the one before:
+
+- `cmd.overwritten` (warning): the value this driver wrote was replaced or released at its own
+  priority. A device that restarts so quickly that the driver does not miss it loses the values
+  written, which looks like a release.
+- `cmd.foreign_write` (notice): a value was written, changed or released at another priority from 1
+  to `commandPriority`, those that win over this driver's commands. It can be an operator of the
+  building automation system or a program of the device. Priority 6 is left out: the device writes
+  it to keep minimum on and off times.
+
+`previous` and `value` are the values at that priority (`null` when none), `fields.priority` is the
+priority. Not detected: writes at lower priorities, writes undone between two reads, objects
+without a Priority_Array, and what changed while the driver was stopped, the device offline or the
+node inactive. Another {json:scada} connection that commands the same device is another host too.
 
 ## Testing
 
 `go test ./...` runs the driver against an in-process BACnet/IP device on loopback ports:
 discovery by address, automatic tags, COV and polling, fallbacks for devices without
-ReadPropertyMultiple or COV, commands and refused commands, loss and return of a device, and the
-security events. Broadcast discovery, a BBMD and routed devices need a real network and are not
+ReadPropertyMultiple or COV, commands and refused commands, loss and return of a device, writes by
+another client, a BBMD that refuses the registration, and other security events. Broadcast discovery, a BBMD and routed devices need a real network and are not
 covered: the go-bacnet `examples/server` program in containers on a Docker network can stand in for
 devices that answer broadcasts.

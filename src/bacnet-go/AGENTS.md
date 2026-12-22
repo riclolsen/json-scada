@@ -23,8 +23,8 @@ Go BACnet/IP client (`protocolDriver: "BACNET"`) on
   - `internal/clientapp` — `config.go` (keys, defaults), `address.go` (object addresses),
     `units.go` (object types, engineering units), `values.go` (decode and encode), `connection.go`
     (socket, device search), `device.go` (session per device: integrity, COV, polling),
-    `publish.go` (ordered writer), `autotag.go`, `commands.go`, `secevents.go`, `app.go`
-    (start-up, redundancy, statistics)
+    `publish.go` (ordered writer), `autotag.go`, `commands.go`, `priority.go` (writes by other
+    hosts), `secevents.go`, `app.go` (start-up, redundancy, statistics)
   - `src/go-common` via a `replace` directive
 - **Values** are written as whole `sourceDataUpdate` documents in the order they were read
   (`nextSeq` before the request), so an older poll never overwrites a newer notification. The data
@@ -32,6 +32,10 @@ Go BACnet/IP client (`protocolDriver: "BACNET"`) on
 - **Commands** are written once. `client.WithTransactionOptions` retries apply to reads only; an
   unconfirmed write is reported as such. Expiry, active node and session are checked again just
   before the write. `commandsEnabled: false` also blocks writes in the library.
+- **Present value writes** go through `device.writeStarts`, or the priority check reports the
+  driver's own command as a write by another host.
+- **BBMD events** depend on the text and fields of go-bacnet's `foreign_device` diagnostics, which
+  may change: compare them with `secForeignDevice` when the library is updated.
 - **Tags** are created by the active node only.
 - `TestReadmeDocumentsEveryConfigKey`: every key `config.go` reads and every security event kind
   must be in `README.md`. A changed default, statistic or command result is a README change in the

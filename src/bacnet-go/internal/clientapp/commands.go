@@ -224,7 +224,13 @@ func (d *device) execute(ctx context.Context, doc bson.M) error {
 		}
 	}
 	c.secCommand(doc, num, asdu != asduString && asdu != asduNull)
-	if err := d.cl.WriteProperty(ctx, d.getTarget(), a.Object, a.Ref(), v, prio); err != nil {
+	written := func(error) {}
+	if a.PresentValue() {
+		written = d.writeStarts(a.Object, prio, asdu == asduNull)
+	}
+	err = d.cl.WriteProperty(ctx, d.getTarget(), a.Object, a.Ref(), v, prio)
+	written(err)
+	if err != nil {
 		return err
 	}
 	c.stat(func(s *Stats) { s.Writes++ })

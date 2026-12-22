@@ -3907,6 +3907,29 @@
               </v-row>
             </v-list-item>
             <v-list-item>
+              <v-row>
+                <v-col>
+                  <v-text-field
+                    type="number"
+                    min="0"
+                    max="86400"
+                    :label="$t('admin.protocolConnections.priorityCheckInterval')"
+                    hide-details="auto"
+                    :model-value="editedConnection.priorityCheckInterval ?? 60"
+                    @update:model-value="editedConnection.priorityCheckInterval = $event"
+                  ></v-text-field>
+                </v-col>
+                <v-col>
+                  <v-list-item-title>
+                    {{ $t('admin.protocolConnections.priorityCheckIntervalTitle') }}
+                  </v-list-item-title>
+                  <v-list-item-subtitle>
+                    {{ $t('admin.protocolConnections.priorityCheckIntervalHint') }}
+                  </v-list-item-subtitle>
+                </v-col>
+              </v-row>
+            </v-list-item>
+            <v-list-item>
               <v-switch
                 :model-value="editedConnection.autoCreateCommandTags ?? true"
                 @update:model-value="editedConnection.autoCreateCommandTags = $event"

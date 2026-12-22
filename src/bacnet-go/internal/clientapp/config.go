@@ -62,6 +62,9 @@ type Config struct {
 	// CommandPriority is the priority of commands whose address has none;
 	// 0 writes without a priority.
 	CommandPriority int
+	// PriorityCheckInterval is the period of the reads of the priority
+	// arrays that detect writes by others; 0 does not read them.
+	PriorityCheckInterval time.Duration
 
 	AutoCreateTags        bool
 	AutoCreateCommandTags bool
@@ -106,6 +109,9 @@ func Normalize(doc bson.M) Config {
 
 		KeepProtocolRunningWhileInactive: drv.Bool(doc, "keepProtocolRunningWhileInactive", false),
 		PeerIdentification:               drv.Bool(doc, "peerIdentification", true),
+	}
+	if s := drv.Num(doc, "priorityCheckInterval", 60); s > 0 {
+		c.PriorityCheckInterval = time.Duration(clamp(s, 10, 86400)) * time.Second
 	}
 	c.Name = strings.TrimSpace(drv.Str(doc, "name", ""))
 	if c.Name == "" {

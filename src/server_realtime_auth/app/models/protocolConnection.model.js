@@ -227,6 +227,7 @@ const ProtocolConnection = mongoose.model(
     covLifetime: { type: Double, min: 10, max: 86400 },
     covConfirmed: Boolean,
     commandPriority: { type: Double, min: 0, max: 16 },
+    priorityCheckInterval: { type: Double, min: 0, max: 86400 },
     objectTypes: { type: [String], default: undefined },
 
     // MODBUS - polling and request shaping

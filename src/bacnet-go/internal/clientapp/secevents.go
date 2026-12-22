@@ -51,11 +51,18 @@ const (
 	KindCmdObjectUnknown = "cmd.object_unknown"
 	KindCmdUnnecessary   = "cmd.unnecessary"
 	KindCmdStaleTime     = "cmd.stale_time"
+	KindCmdOverwritten   = "cmd.overwritten"
+	KindCmdForeignWrite  = "cmd.foreign_write"
 	KindFloodControls    = "flood.controls"
+
+	KindBBMDFailed   = "conn.registration_failed"
+	KindBBMDLost     = "conn.registration_lost"
+	KindBBMDRestored = "conn.registration_restored"
 
 	KindProtoBadFrame     = "proto.bad_frame"
 	KindProtoTxnMismatch  = "proto.txn_mismatch"
 	KindProtoPeerMismatch = "proto.peer_mismatch"
+	KindProtoUnsolicited  = "proto.unsolicited_response"
 )
 
 type kindInfo struct{ category, severity, technique string }
@@ -71,16 +78,24 @@ var catalogue = map[string]kindInfo{
 	KindCmdObjectUnknown:        {"control", "warning", "T0855"},
 	KindCmdUnnecessary:          {"control", "notice", "T0855"},
 	KindCmdStaleTime:            {"control", "warning", "T0831"},
+	KindCmdOverwritten:          {"control", "warning", "T0855"},
+	KindCmdForeignWrite:         {"control", "notice", "T0855"},
 	KindFloodControls:           {"flood", "warning", "T0806"},
+	KindBBMDFailed:              {"connection", "warning", ""},
+	KindBBMDLost:                {"connection", "warning", ""},
+	KindBBMDRestored:            {"connection", "info", ""},
 	KindProtoBadFrame:           {"protocol", "notice", "T0866"},
 	KindProtoTxnMismatch:        {"protocol", "notice", "T0830"},
 	KindProtoPeerMismatch:       {"protocol", "warning", "T0830"},
+	KindProtoUnsolicited:        {"protocol", "warning", "T0856"},
 }
 
 // Detection limits.
 const (
 	commandFloodMax    = 10
 	commandFloodWindow = 10 * time.Second
+	unsolicitedMax     = 20 // per device known, since late answers look the same
+	unsolicitedWindow  = time.Minute
 	repeatEvery        = 10 * time.Minute
 	maxOnce            = 10000
 	maxIdentityDevices = 200 // devices listed in stats.peerIdentity
@@ -99,7 +114,10 @@ type clientSec struct {
 	keys     map[string]string // identity keys, by name
 	devices  map[uint32]bson.M
 	identity bson.M // the document published; replaced, never modified
-	timeout  time.Time
+
+	bbmdDown      bool // a failed or lost BBMD registration was reported
+	unsolicitedAt time.Time
+	unsolicited   int // since unsolicitedAt
 }
 
 // SetSecurity sets, before Start, where the security events go (nil: only
@@ -173,17 +191,23 @@ func (c *Connection) secOnce(key string, e jssecevents.Event) {
 	}
 }
 
-// secRepeat reports e at most once per repeatEvery for key.
-func (c *Connection) secRepeat(key string, e jssecevents.Event) {
-	if ok, n := c.sec.repeat.Allow(key, time.Now()); ok {
+// secRepeat reports e at most once per repeatEvery for key. It tells whether
+// it did.
+func (c *Connection) secRepeat(key string, e jssecevents.Event) bool {
+	ok, n := c.sec.repeat.Allow(key, time.Now())
+	if ok {
 		e.Count = n
 		c.secEmit(e)
 	}
+	return ok
 }
 
 func (d *device) event(kind string) jssecevents.Event {
-	return jssecevents.Event{Kind: kind, PeerAddress: d.getTarget().Endpoint.String(),
-		Fields: bson.M{"deviceInstance": int(d.inst)}}
+	return d.c.deviceEvent(kind, d.inst, d.getTarget())
+}
+
+func (c *Connection) deviceEvent(kind string, inst uint32, t client.Target) jssecevents.Event {
+	return jssecevents.Event{Kind: kind, PeerAddress: t.Endpoint.String(), Fields: bson.M{"deviceInstance": int(inst)}}
 }
 
 // --- identification ---------------------------------------------------------
@@ -402,7 +426,13 @@ func (c *Connection) secDiagnostic(d client.Diagnostic) {
 		kind = KindProtoTxnMismatch
 	case "duplicate_device_instance":
 		kind = KindPeerDuplicate
-	case "foreign_device", "transport", "queue_drop":
+	case "unknown_invoke_id":
+		c.secUnsolicited()
+		return
+	case "foreign_device":
+		c.secForeignDevice(d)
+		return
+	case "transport", "queue_drop":
 		jslog.Log(jslog.LevelDetailed, "%s: %s: %s", c.Cfg.Name, d.Kind, d.Message)
 		return
 	default:
@@ -420,6 +450,72 @@ func (c *Connection) secDiagnostic(d client.Diagnostic) {
 		e.Fields = f
 	}
 	c.secRepeat("diag|"+d.Kind, e)
+}
+
+// secUnsolicited counts the answers to no pending request. A late answer, or
+// the second one to a repeated request, is one too: only many are reported.
+// The library does not tell where they come from.
+func (c *Connection) secUnsolicited() {
+	s, now := &c.sec, time.Now()
+	s.mu.Lock()
+	if now.Sub(s.unsolicitedAt) >= unsolicitedWindow {
+		s.unsolicitedAt, s.unsolicited = now, 0
+	}
+	s.unsolicited++
+	n := s.unsolicited
+	s.mu.Unlock()
+	if n <= unsolicitedMax {
+		return
+	}
+	c.mu.Lock()
+	limit := unsolicitedMax * max(1, len(c.devices))
+	c.mu.Unlock()
+	if n != limit+1 { // once per window
+		return
+	}
+	c.secRepeat("unsolicited", jssecevents.Event{Kind: KindProtoUnsolicited, Source: "library", Action: "blocked",
+		Detail: fmt.Sprintf("more than %d answers to no pending request within %s", limit, unsolicitedWindow)})
+}
+
+// secForeignDevice reports the state of the registration with the BBMD, and
+// hosts that pose as it.
+func (c *Connection) secForeignDevice(d client.Diagnostic) {
+	jslog.Log(jslog.LevelDetailed, "%s: %s: %s %v", c.Cfg.Name, d.Kind, d.Message, d.Fields)
+	e := jssecevents.Event{Source: "library", PeerAddress: c.Cfg.BBMD}
+	failure, failed := d.Fields["failure"]
+	_, valid := d.Fields["valid_for"]
+	from, peer := d.Fields["from"]
+	switch {
+	case failed && valid: // a renewal got no answer, the registration still holds
+		return
+	case failed:
+		e.Kind, e.Value, e.Error = KindBBMDFailed, fmt.Sprint(failure), fmt.Sprint(d.Fields["error"])
+		e.Detail = "not registered with the BBMD: no broadcasts from other subnets"
+	case strings.HasSuffix(d.Message, "registration recovered"):
+		c.sec.mu.Lock()
+		down := c.sec.bbmdDown
+		c.sec.bbmdDown = false
+		c.sec.mu.Unlock()
+		if down {
+			e.Kind, e.Detail = KindBBMDRestored, "registered with the BBMD again"
+			c.secEmit(e)
+		}
+		return
+	case strings.HasPrefix(d.Message, "foreign-device registration expired"):
+		e.Kind, e.Detail = KindBBMDLost, "the registration with the BBMD ended without a renewal"
+	case peer && (strings.HasPrefix(d.Message, "Forwarded-NPDU from non-BBMD") || strings.HasPrefix(d.Message, "BVLC-Result from unexpected")):
+		e.Kind, e.Action, e.PeerAddress = KindProtoPeerMismatch, "blocked", fmt.Sprint(from)
+		e.Detail = "a host that is not the BBMD sent a message only the BBMD sends"
+		c.secRepeat("diag|bbmd_peer|"+e.PeerAddress, e)
+		return
+	default: // broadcasts of the local subnet and late results are normal
+		return
+	}
+	if c.secRepeat("bbmd|"+e.Kind, e) {
+		c.sec.mu.Lock()
+		c.sec.bbmdDown = true
+		c.sec.mu.Unlock()
+	}
 }
 
 // secReadRefused reports, once, a configured tag whose object or property the
