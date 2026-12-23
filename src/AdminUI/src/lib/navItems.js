@@ -51,6 +51,13 @@ export const navGroups = [
         rightOrAdmin: 'iec61131Deploy',
       },
       {
+        id: 'equipment',
+        titleKey: 'equipment.title',
+        route: '/equipment-models',
+        page: '/#/equipment-models',
+        adminOnly: true,
+      },
+      {
         id: 'secEvents',
         titleKey: 'dashboard.secEventsViewer',
         route: '/sec-events-viewer',

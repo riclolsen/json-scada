@@ -107,11 +107,11 @@ The Model Context Protocol (MCP) server connects AI assistants to {json:scada} o
 <details>
 <summary><strong>Data Modelling</strong> — Shape historian data into equipment views</summary>
 
-An AI assistant can turn raw tag history into models that engineers and BI tools understand. It discovers how equipment is bound to tags, then builds PostgreSQL/TimescaleDB views with one column per equipment attribute, quality flags and aggregates.
+Turn raw tag history into models that engineers and BI tools understand. Administrators edit, preview and deploy them in the AdminUI (**Engineering > Equipment Models**). An AI assistant can also build them: it discovers how equipment is bound to tags, then builds PostgreSQL/TimescaleDB views with one column per equipment attribute, quality flags and aggregates.
 
 - **Describe equipment once.** JSON data models and reusable equipment templates map tags to named attributes such as voltage, state or flow.
 - **Review before deploying.** The MCP server validates and compiles a model, previews the SQL and sample rows, and records deployments for audit.
-- **Manage views safely.** Views are created, replaced and dropped only through the `create_postgresql_view`, `update_postgresql_view` and `delete_postgresql_view` tools.
+- **Manage views safely.** The AdminUI deploys each model in one transaction. Over MCP, views are created, replaced and dropped only through the `create_postgresql_view`, `update_postgresql_view` and `delete_postgresql_view` tools.
 
 [Data modelling skill](.agents/skills/json-scada-data-modelling/SKILL.md) · [MCP server tools](src/mcp-json-scada-db/README.md)
 

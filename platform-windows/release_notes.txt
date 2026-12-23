@@ -141,6 +141,7 @@ Inkscape+SAGE:
 Notes for version 0.78:
 
 * New BACnet/IP client driver (BACNET protocol): discovery by broadcast, BBMD or address, automatic tag creation, COV subscriptions with polling fallback, prioritized commands with release, redundancy and statistics. It reports security events such as BBMD registration failures, unsolicited replies and priority array writes made by others.
+* New Equipment Models page in the AdminUI (Engineering) to create, edit, validate, preview and deploy equipment data models as PostgreSQL views, from templates or JSON files, with tag search and discovery of similar assets.
 * New High Performance HMI (ANSI/ISA-101) skill for AI assistants to design, build and audit displays, with a Level 2 display template. It is also published by the MCP server.
 * Project files now also save and restore SoftPLC programs, equipment data models, CIM-EMS data, settings, Grafana dashboards, apps and display assets. Projects saved by earlier versions can still be imported. Secrets are kept from the destination system, and the equipment and Grafana restore can be switched off.
 * The AdminUI configuration clean-up now also covers equipment views, SoftPLC programs and stored data.

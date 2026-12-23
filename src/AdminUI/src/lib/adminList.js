@@ -46,7 +46,7 @@ export function toCsv(rows, columns) {
 
 // Saves text as a file; the BOM makes spreadsheet tools read the CSV as UTF-8.
 export function downloadText(filename, text, mime = 'text/csv') {
-  const blob = new Blob(['﻿' + text], { type: mime + ';charset=utf-8' })
+  const blob = new Blob([(mime === 'text/csv' ? '\uFEFF' : '') + text], { type: mime + ';charset=utf-8' })
   const a = document.createElement('a')
   a.href = URL.createObjectURL(blob)
   a.download = filename

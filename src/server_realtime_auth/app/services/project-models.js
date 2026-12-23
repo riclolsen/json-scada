@@ -71,4 +71,4 @@ async function prepareModels(pool, specs) {
   return () => modelTransaction(pool, 'write', deploy)
 }
 
-module.exports = { exportModels, prepareModels }
+module.exports = { exportModels, modelTransaction, prepareModels }
