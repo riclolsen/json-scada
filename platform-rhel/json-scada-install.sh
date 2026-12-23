@@ -1,8 +1,7 @@
 #!/bin/bash
 
 # INSTALL SCRIPT FOR JSON-SCADA ON RHEL 9/10 AND COMPATIBLE PLATFORMS (ROCKY, ALMA; x86-64 AND ARM64)
-# username is supposed to be jsonscada
-JS_USERNAME=jsonscada
+# Runs JSON-SCADA in this checkout as the user that owns it, whatever its name and folder.
 JS_EL=$(rpm -E %rhel)
 case $JS_EL in
     9|10) ;;
@@ -14,9 +13,9 @@ case $(uname -m) in
     *) echo "Unsupported CPU architecture: $(uname -m)"; exit 1 ;;
 esac
 
-# Execute commands below to prepare for this script:
+# Execute commands below, as the user that will run JSON-SCADA, to prepare for this script:
 # sudo dnf -y install git
-# cd /home/jsonscada
+# cd ~
 # git clone --recurse-submodules https://github.com/riclolsen/json-scada --config core.autocrlf=input
 # cd json-scada/platform-rhel
 # sudo sh ./json-scada-install.sh
@@ -26,10 +25,10 @@ esac
 # Default credentials: admin / jsonscada
 # Metabase credentials: json@scada.com / jsonscada123
 
-sudo -u $JS_USERNAME sh -c 'mkdir -p ../log'
+cd "$(dirname "$0")" || exit 1
 sudo chmod +x *.sh
 
-# Re-running this script over an existing installation upgrades it: databases, conf/ and locally
+# Sets JS_USERNAME, JS_HOME and JS_ROOT. Re-running this script over an existing installation upgrades it: databases, conf/ and locally
 # changed configuration files are kept (see ../platform-linux/install-lib.sh).
 . ../platform-linux/install-lib.sh
 js_begin
@@ -200,7 +199,7 @@ js_install_inis . /etc/supervisord.d grafana.ini
 js_install_config supervisord.conf /etc/supervisord.conf
 JS_SUPCONF_RC=$?
 # JSON-SCADA process manager: dir for driver services created from the AdminUI.
-# Owned by jsonscada so services can be managed without root; scanned by supervisord.
+# Owned by the service user so services can be managed without root; scanned by supervisord.
 sudo -u $JS_USERNAME mkdir -p "$JS_ROOT/conf/supervisor.d"
 # installers before 0.72 could point the include at /root
 [ "$JS_ROOT" = /root/json-scada ] || sudo sed -i "s#/root/json-scada/conf/supervisor.d#$JS_ROOT/conf/supervisor.d#" /etc/supervisord.conf
@@ -264,9 +263,8 @@ sudo semodule -X 300 -i json-scada-mongod.cil
 
 # Install a local Node-RED runtime for the NODE-RED driver.
 # The driver also works with a remote or containerized Node-RED.
-sudo -u $JS_USERNAME bash -c 'cd ~/json-scada && mkdir -p nodered-runtime && npm install --prefix nodered-runtime node-red@4 node-red-contrib-jsonscada'
-sudo -u $JS_USERNAME bash -c '[ -f ~/json-scada/conf/node-red-settings.js ] || cp ~/json-scada/conf-templates/node-red-settings.js ~/json-scada/conf/node-red-settings.js'
-sudo -u $JS_USERNAME bash -c 'mkdir -p ~/json-scada/conf/node-red'
+sudo -u $JS_USERNAME sh -c 'cd .. && mkdir -p nodered-runtime conf/node-red && npm install --prefix nodered-runtime node-red@4 node-red-contrib-jsonscada'
+sudo -u $JS_USERNAME sh -c 'cd .. && { [ -f conf/node-red-settings.js ] || cp conf-templates/node-red-settings.js conf/node-red-settings.js; }'
 # Then enable the nodered_driver (and optionally nodered_runtime) supervisor programs.
 
 cd ../platform-linux 
@@ -277,7 +275,6 @@ sudo systemctl restart nginx
 sudo systemctl start supervisord
 sudo systemctl restart telegraf
 
-cd /home/jsonscada
 sleep 10
 [ "$JS_IS_UPGRADE" = 1 ] || sudo supervisorctl status
 js_finish

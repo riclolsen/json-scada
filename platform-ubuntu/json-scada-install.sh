@@ -1,8 +1,7 @@
 #!/bin/bash
 
 # INSTALL SCRIPT FOR JSON-SCADA ON UBUNTU 24.04 AND 26.04 (x86-64 AND ARM64)
-# username is supposed to be jsonscada
-JS_USERNAME=jsonscada
+# Runs JSON-SCADA in this checkout as the user that owns it, whatever its name and folder.
 JS_UBUNTU=$(. /etc/os-release && echo "$VERSION_ID")
 case $JS_UBUNTU in
     24.04) JS_DOTNET=dotnet-sdk-8.0; JS_PHP_FPM=php8.3-fpm ;;
@@ -10,10 +9,10 @@ case $JS_UBUNTU in
     *) echo "Unsupported Ubuntu version: $JS_UBUNTU (supported: 24.04, 26.04)"; exit 1 ;;
 esac
 
-# Execute commands below to prepare for this script:
+# Execute commands below, as the user that will run JSON-SCADA, to prepare for this script:
 # sudo apt update
 # sudo apt -y install git
-# cd /home/jsonscada
+# cd ~
 # git clone --recurse-submodules https://github.com/riclolsen/json-scada --config core.autocrlf=input
 # cd json-scada/platform-ubuntu
 # sudo sh ./json-scada-install.sh
@@ -29,7 +28,9 @@ case $(uname -m) in
     aarch64|arm64)    ARCHITECTURE="arm64";;
 esac
 
-sudo -u $JS_USERNAME sh -c 'mkdir -p ../log'
+cd "$(dirname "$0")" || exit 1
+# sets JS_USERNAME, JS_HOME and JS_ROOT, or exits when JSON-SCADA cannot run here
+. ../platform-linux/install-lib.sh
 sudo chmod +x *.sh
 
 # Kernel lock for MongoDB: Ubuntu 24.04 only
@@ -104,7 +105,6 @@ fi
 
 # Re-running this script over an existing installation upgrades it: databases, conf/ and locally
 # changed configuration files are kept (see ../platform-linux/install-lib.sh).
-. ../platform-linux/install-lib.sh
 js_begin
 
 # Update and install base packages
@@ -211,7 +211,7 @@ JS_SUPCONF_RC=$?
 # supervisor programs (grafana_server.ini, telegraf.ini) are only for the Docker images.
 js_install_inis . /etc/supervisor/conf.d "grafana.ini grafana_server.ini telegraf.ini"
 # JSON-SCADA process manager: dir for driver services created from the AdminUI.
-# Owned by jsonscada so services can be managed without root; scanned by supervisord.
+# Owned by the service user so services can be managed without root; scanned by supervisord.
 sudo -u $JS_USERNAME mkdir -p "$JS_ROOT/conf/supervisor.d"
 if ! grep -q "$JS_ROOT/conf/supervisor.d" /etc/supervisor/supervisord.conf; then
   sudo sed -i "s#^files *= */etc/supervisor/conf.d/\*.ini#files = /etc/supervisor/conf.d/*.ini $JS_ROOT/conf/supervisor.d/*.ini#" /etc/supervisor/supervisord.conf
@@ -284,9 +284,8 @@ sudo systemctl restart grafana-server
 
 # Install a local Node-RED runtime for the NODE-RED driver.
 # The driver also works with a remote or containerized Node-RED.
-sudo -u $JS_USERNAME bash -c 'cd ~/json-scada && mkdir -p nodered-runtime && npm install --prefix nodered-runtime node-red@4 node-red-contrib-jsonscada'
-sudo -u $JS_USERNAME bash -c '[ -f ~/json-scada/conf/node-red-settings.js ] || cp ~/json-scada/conf-templates/node-red-settings.js ~/json-scada/conf/node-red-settings.js'
-sudo -u $JS_USERNAME bash -c 'mkdir -p ~/json-scada/conf/node-red'
+sudo -u $JS_USERNAME sh -c 'cd .. && mkdir -p nodered-runtime conf/node-red && npm install --prefix nodered-runtime node-red@4 node-red-contrib-jsonscada'
+sudo -u $JS_USERNAME sh -c 'cd .. && { [ -f conf/node-red-settings.js ] || cp conf-templates/node-red-settings.js conf/node-red-settings.js; }'
 # Then enable the nodered_driver (and optionally nodered_runtime) supervisor programs.
 
 # Build JSON-SCADA
@@ -300,7 +299,6 @@ sudo systemctl start supervisor
 sudo systemctl restart telegraf
 
 # Final status check
-cd /home/jsonscada
 sleep 10
 if [ "$JS_IS_UPGRADE" != 1 ]; then
     sudo supervisorctl reload

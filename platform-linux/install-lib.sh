@@ -2,17 +2,60 @@
 # json-scada-install*.sh). They make re-running an installer over an existing installation a clean
 # upgrade: databases and local configuration are kept, the processes that were running are restarted.
 #
-# POSIX sh (the installers run under dash on Ubuntu). Source it from the platform directory after
-# JS_USERNAME is set:
+# POSIX sh (the installers run under dash on Ubuntu). Source it from the platform directory:
 #   . ../platform-linux/install-lib.sh
 #   js_begin
+# Sourcing it sets the service user JS_USERNAME, its home JS_HOME and the installation root JS_ROOT
+# (see js_resolve_target), or exits when the installation cannot run there.
 #
 # Upgrade flow: git pull --recurse-submodules in the checkout, then run the same installer again.
 # Set JS_ASSUME_YES=1 to answer the confirmations automatically.
 
-JS_ROOT=$(cd .. && pwd)
-JS_HOME=$(getent passwd "$JS_USERNAME" | cut -d: -f6)
-JS_HOME=${JS_HOME:-/home/$JS_USERNAME}
+if command -v apt-get >/dev/null 2>&1; then
+    JS_DISTRO=debian
+    JS_SUP_DIR=/etc/supervisor/conf.d
+    JS_PG_BASE=/var/lib/postgresql
+else
+    JS_DISTRO=rhel
+    JS_SUP_DIR=/etc/supervisord.d
+    JS_PG_BASE=/var/lib/pgsql
+fi
+
+js_die() {
+    echo "[json-scada] ERROR: $*" >&2
+    exit 1
+}
+
+# Service user and installation root. An existing installation keeps its own, read from the installed
+# server_realtime_auth.ini. A new one runs in this checkout as its owner, or as JS_USERNAME when that
+# is set (sudo JS_USERNAME=name sh ./json-scada-install.sh).
+js_resolve_target() {
+    JS_ROOT=$(cd .. && pwd)
+    JS_INI=$JS_SUP_DIR/server_realtime_auth.ini
+    JS_INST_USER=$(sudo sed -n 's/^user=\([^[:space:];]*\).*/\1/p' "$JS_INI" 2>/dev/null | head -n 1)
+    JS_INST_ROOT=$(sudo sed -n 's#^directory=\([^;]*\)/src/server_realtime_auth/*[[:space:]]*\(;.*\)\{0,1\}$#\1#p' "$JS_INI" 2>/dev/null | head -n 1)
+    if [ -n "$JS_INST_ROOT" ]; then
+        [ "$(readlink -f "$JS_INST_ROOT")" = "$(readlink -f "$JS_ROOT")" ] ||
+            js_die "JSON-SCADA is already installed in $JS_INST_ROOT, this checkout is $JS_ROOT. Upgrade from that folder; moving an installation is not supported"
+        JS_ROOT=$JS_INST_ROOT
+    fi
+    if [ -n "$JS_INST_USER" ]; then
+        [ "${JS_USERNAME:-$JS_INST_USER}" = "$JS_INST_USER" ] ||
+            js_die "JSON-SCADA is already installed for user $JS_INST_USER; changing it to $JS_USERNAME is not supported"
+        JS_USERNAME=$JS_INST_USER
+    fi
+    JS_USERNAME=${JS_USERNAME:-$(stat -c %U "$JS_ROOT")}
+    # both go unquoted into supervisor, Nginx and sed
+    case "$JS_ROOT" in *[!A-Za-z0-9._/-]*) js_die "Unsupported characters in the installation path $JS_ROOT (use letters, digits and . _ - /)" ;; esac
+    case "$JS_USERNAME" in *[!A-Za-z0-9._@-]*) js_die "Unsupported characters in the user name $JS_USERNAME" ;; esac
+    JS_HOME=$(getent passwd "$JS_USERNAME" | cut -d: -f6)
+    [ -n "$JS_HOME" ] || js_die "User $JS_USERNAME does not exist"
+    [ "$(id -u "$JS_USERNAME")" != 0 ] ||
+        js_die "JSON-SCADA must not run as root. Clone the repository as a regular user, or set JS_USERNAME to the user that owns $JS_ROOT"
+    sudo -u "$JS_USERNAME" test -w "$JS_ROOT" || js_die "User $JS_USERNAME cannot write to $JS_ROOT"
+}
+js_resolve_target
+
 JS_STATE_DIR=/var/lib/json-scada
 JS_MANIFEST=$JS_STATE_DIR/config-manifest      # "<sha256> <path>" of each config file as installed
 JS_RUNNING_FILE=$JS_STATE_DIR/running-programs # supervisor programs running before the upgrade
@@ -24,16 +67,6 @@ JS_MONGO_HAD_DATA=0
 JS_PG_HAS_DATA=0
 JS_PG_KEEP_MAJOR=
 JS_WARN_FILE=$(mktemp)
-
-if command -v apt-get >/dev/null 2>&1; then
-    JS_DISTRO=debian
-    JS_SUP_DIR=/etc/supervisor/conf.d
-    JS_PG_BASE=/var/lib/postgresql
-else
-    JS_DISTRO=rhel
-    JS_SUP_DIR=/etc/supervisord.d
-    JS_PG_BASE=/var/lib/pgsql
-fi
 
 js_log() {
     echo "[json-scada] $*"
@@ -86,6 +119,21 @@ js_sha_na() {
     grep -v '^[[:space:]]*autostart[[:space:]]*=' | sha256sum | cut -d' ' -f1
 }
 
+# js_render : the shipped configuration files name the user jsonscada and /home/jsonscada/json-scada;
+# replace them by this installation's (stdin to stdout). Only paths and user= lines: jsonscada is also
+# a default password and part of upstream and package names.
+js_render() {
+    sed -e "s#/home/jsonscada/json-scada#$JS_ROOT#g" \
+        -e "s#^\(;\{0,1\}user=\)jsonscada\([[:space:]]\|\$\)#\1$JS_USERNAME\2#"
+}
+
+# js_render_file SRC : set JS_RND to a temporary rendered copy of SRC, with its mode
+js_render_file() {
+    JS_RND=$(mktemp)
+    js_render < "$1" > "$JS_RND"
+    chmod --reference="$1" "$JS_RND"
+}
+
 js_manifest_get() {
     [ -f "$JS_MANIFEST" ] && awk -v p="$1" '$2 == p { h = $1 } END { print h }' "$JS_MANIFEST"
 }
@@ -110,8 +158,8 @@ js_backup_file() {
 }
 
 # js_unmodified SRC DEST [na] : true when DEST was not changed locally, i.e. it matches the checksum
-# recorded at the last installation or any version of SRC in the git history (installations made before
-# the manifest existed). With "na", autostart lines are ignored.
+# recorded at the last installation or any rendered version of SRC in the git history (installations
+# made before the manifest existed). With "na", autostart lines are ignored.
 js_unmodified() {
     if [ "${3:-}" = na ]; then
         JS_CUR=$(sudo cat "$2" 2>/dev/null | js_sha_na)
@@ -135,9 +183,9 @@ js_unmodified() {
     for JS_R in $JS_RELS; do
         for JS_C in $(js_git log --format=%H -n 300 -- "$JS_R" 2>/dev/null); do
             if [ "${3:-}" = na ]; then
-                JS_V=$(js_git show "$JS_C:$JS_R" 2>/dev/null | js_sha_na)
+                JS_V=$(js_git show "$JS_C:$JS_R" 2>/dev/null | js_render | js_sha_na)
             else
-                JS_V=$(js_git show "$JS_C:$JS_R" 2>/dev/null | sha256sum | cut -d' ' -f1)
+                JS_V=$(js_git show "$JS_C:$JS_R" 2>/dev/null | js_render | sha256sum | cut -d' ' -f1)
             fi
             [ "$JS_V" = "$JS_CUR" ] && return 0
         done
@@ -145,22 +193,25 @@ js_unmodified() {
     return 1
 }
 
-# js_install_config SRC DEST : install a configuration file. On upgrades a locally changed DEST is kept
+# js_install_config SRC DEST : install a configuration file, rendered by js_render. On upgrades a locally changed DEST is kept
 # and the new version is written next to it as DEST.jsnew (reported at the end); returns 2 then.
 js_install_config() {
-    if [ "$JS_IS_UPGRADE" = 1 ] && [ -f "$2" ] && ! cmp -s "$1" "$2"; then
+    js_render_file "$1"
+    if [ "$JS_IS_UPGRADE" = 1 ] && [ -f "$2" ] && ! cmp -s "$JS_RND" "$2"; then
         js_backup_file "$2"
         if js_unmodified "$1" "$2"; then
-            sudo cp "$1" "$2"
+            sudo cp "$JS_RND" "$2"
             js_log "Updated $2"
         else
-            sudo cp "$1" "$2.jsnew"
+            sudo cp "$JS_RND" "$2.jsnew"
+            rm -f "$JS_RND"
             js_warn "$2 has local changes and was kept; merge the new version from $2.jsnew"
             return 2
         fi
     else
-        sudo cp "$1" "$2"
+        sudo cp "$JS_RND" "$2"
     fi
+    rm -f "$JS_RND"
     sudo rm -f "$2.jsnew"
     js_record "$2"
 }
@@ -174,7 +225,7 @@ js_forget() {
     rm -f "$JS_T"
 }
 
-# js_install_inis SRCDIR DESTDIR [SKIP] : install the supervisor program files. On upgrades a locally
+# js_install_inis SRCDIR DESTDIR [SKIP] : install the supervisor program files, rendered by js_render. On upgrades a locally
 # changed program file is replaced by the new version keeping its autostart setting (per [section]);
 # program files of earlier versions that this version no longer ships are removed when unchanged.
 # SKIP is a space separated list of .ini names in SRCDIR that are not for this supervisor (service
@@ -196,7 +247,8 @@ js_install_inis() {
                 continue
                 ;;
         esac
-        if [ "$JS_IS_UPGRADE" = 1 ] && [ -f "$JS_DEST" ] && ! cmp -s "$JS_SRC" "$JS_DEST"; then
+        js_render_file "$JS_SRC"
+        if [ "$JS_IS_UPGRADE" = 1 ] && [ -f "$JS_DEST" ] && ! cmp -s "$JS_RND" "$JS_DEST"; then
             js_backup_file "$JS_DEST"
             # the installed autostart setting is kept even in an otherwise unchanged file: a new default
             # must not stop a program that the existing installation starts at boot
@@ -217,7 +269,7 @@ js_install_inis() {
                 }
                 /^[ \t]*\[/ { sec = key($0) }
                 /^[ \t]*autostart[ \t]*=/ && (sec in a) { print "autostart=" a[sec]; next }
-                { print }' "$JS_SRC" > "$JS_NEW"
+                { print }' "$JS_RND" > "$JS_NEW"
             if ! js_unmodified "$JS_SRC" "$JS_DEST" na; then
                 js_warn "$JS_DEST had local changes besides autostart; replaced by the new version (autostart kept), previous file in $JS_BACKUP_DIR"
             fi
@@ -225,8 +277,9 @@ js_install_inis() {
             rm -f "$JS_OLD" "$JS_NEW"
             js_log "Updated $JS_DEST"
         else
-            sudo cp "$JS_SRC" "$JS_DEST"
+            sudo cp "$JS_RND" "$JS_DEST"
         fi
+        rm -f "$JS_RND"
         js_record "$JS_DEST"
     done
     [ -f "$JS_MANIFEST" ] || return 0

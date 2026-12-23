@@ -91,13 +91,24 @@ function managedDir() {
   return paths.managedSupervisorDir(cfg)
 }
 
-// UNIX account the driver programs run as (supervisord runs as root): the
-// installers' service user, as in the shipped platform-*/*.ini files.
+// Account this server runs as, which the installers make the service user of
+// every program. Never root: the drivers must not inherit it.
+function ownUser() {
+  try {
+    const info = os.userInfo()
+    if (info.uid > 0 && info.username) return info.username
+  } catch (e) {
+    // uid without a passwd entry
+  }
+  return 'jsonscada'
+}
+
+// UNIX account the driver programs run as (supervisord runs as root).
 function programUser() {
   const u =
     pm().supervisorProgramUser ||
     process.env.JS_SUPERVISOR_PROGRAM_USER ||
-    'jsonscada'
+    ownUser()
   return String(u).replace(/[\r\n]/g, '').trim()
 }
 

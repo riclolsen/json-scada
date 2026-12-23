@@ -1,8 +1,9 @@
 # to compile inkscape
 
 # INSTALL SCRIPT FOR JSON-SCADA ON UBUNTU AND COMPATIBLE PLATFORMS
-# username is supposed to be jsonscada
-JS_USERNAME=jsonscada
+# Builds in the home folder of the JSON-SCADA service user (JS_USERNAME, JS_HOME from install-lib.sh)
+cd "$(dirname "$0")" || exit 1
+. ../platform-linux/install-lib.sh
 
 sudo apt remove -y inkscape
 # Inkscape build dependencies
@@ -12,7 +13,7 @@ sudo apt -y install ninja-build libjpeg-dev libxslt-dev libgtkmm-3.0-dev libboos
     libsoup2.4-dev liblcms2-dev libgc-dev libdouble-conversion-dev potrace python3-scour lib2geom-dev
 sudo apt -y install libgspell-1-dev libgspell-1-2 libpotrace-dev libnss3-dev libgpgmepp-dev libcurlpp-dev
 
-cd /home/jsonscada
+cd "$JS_HOME" || exit 1
 
 # install poppler dependencies from apt
 sudo apt -y install libpoppler-dev libpoppler-glib-dev libpoppler-private-dev
@@ -25,7 +26,7 @@ sudo apt -y install libpoppler-dev libpoppler-glib-dev libpoppler-private-dev
 #  sudo -u $JS_USERNAME sh -c 'cmake .. -DENABLE_GPGME=OFF -DENABLE_QT6=OFF  -DCMAKE_INSTALL_PREFIX=/usr/local -DCMAKE_BUILD_TYPE=release'
 #  sudo make install
 
-cd /home/jsonscada
+cd "$JS_HOME" || exit 1
 sudo -u $JS_USERNAME sh -c 'git clone https://gitlab.com/ricardolo/inkscape-scadavis-editor.git'
 cd inkscape-scadavis-editor
 sudo -u $JS_USERNAME sh -c 'git checkout 1.4.x-scada'

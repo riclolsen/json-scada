@@ -19,6 +19,7 @@ esac
 
 cd ..
 mkdir -p bin bin_alt bin-wine
+export GOBIN=$PWD/bin
 cd src
 export DOTNET_CLI_TELEMETRY_OPTOUT=1
 
@@ -57,7 +58,6 @@ export DOTNET_CLI_TELEMETRY_OPTOUT=1
 #dotnet restore
 #dotnet publish --self-contained --runtime win-x64 -p:PublishReadyToRun=true -f net8.0-windows -c Release -o ../../bin-wine/ OPC-DA-Client.csproj
 
-export GOBIN=~/json-scada/bin
 go env -w GO111MODULE=auto
 
 cd calculations
@@ -166,8 +166,8 @@ else
 fi
 rm -rf "$MCPG_TMP"
 
-# release some disk space
-rm -rf ~/.cache
+# release some disk space (only the Go build cache: the service user may be somebody's own account)
+go clean -cache
 
 cd ../config_server_for_excel
 npm install

@@ -23,7 +23,7 @@ Automated installation and configuration scripts for deploying JSON-SCADA on RHE
 - **SELinux:** `json-scada-mongod.cil` is the policy module the installer loads for `mongod`; add rules there, not with `audit2allow` at install time
 - **Autostart:** programs that exit without configuration in the demo database (`iccp_client.ini`) ship with `autostart=false`
 - Installer scripts are committed executable, so the installer's `chmod +x` leaves the checkout unchanged
-- **Process manager:** Supervisor (`supervisord.conf`); `.ini` commands that call scripts in this folder use `/home/jsonscada/json-scada/platform-rhel/`
+- **Process manager:** Supervisor (`supervisord.conf`); `.ini` commands that call scripts in this folder use `/home/jsonscada/json-scada/platform-rhel/`, replaced at installation by the real user and folder (see `js_render` in [platform-linux/AGENTS.md](../platform-linux/AGENTS.md))
 - **CIM-EMS driver:** `cim_ems.ini` and the Svedala demo field simulator `cim_ems_demo_field.ini` (both `autostart=false`); the venv is created by `platform-linux/build.sh` (x86-64 only)
 - One `.ini` file per service (same structure as Ubuntu platform). Name each log `log/<program>.log` after its `[program:]`, the name the AdminUI process manager and MCP diagnostics use; only `cs_data_processor-go` shares `cs_data_processor.log`
 - IEC 61850: only `iec61850client.ini`/`iec61850server.ini`, which run the Go drivers `bin/iec61850_client`/`bin/iec61850_server` built by `platform-linux/build.sh`; no separate Go-variant programs

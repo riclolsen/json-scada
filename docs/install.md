@@ -82,9 +82,9 @@ For more info about configuration please read the protocols documentation.
 
 ## RHEL 9/10 and compatible systems (Rocky/Alma/Oracle Linux), scripted installation
 
-Execute commands below for scripted installation:
+Execute commands below for scripted installation. The user name and folder are examples, see [User and folder](#user-and-folder-linux):
 
-    # firstly create a user named "jsonscada" that can do "sudo". Login as "jsonscada".
+    # firstly create a user that can do "sudo", or use an existing one. Login as this user.
 
     sudo adduser jsonscada
     sudo usermod -aG wheel jsonscada
@@ -110,9 +110,9 @@ Execute commands below for scripted installation:
 
 ## Ubuntu 24.04/26.04, scripted installation
 
-Execute commands below for scripted installation:
+Execute commands below for scripted installation. The user name and folder are examples, see [User and folder](#user-and-folder-linux):
 
-    # firstly create a user named "jsonscada" that can do "sudo". Login as "jsonscada".
+    # firstly create a user that can do "sudo", or use an existing one. Login as this user.
 
     sudo adduser jsonscada
     sudo usermod -aG sudo jsonscada
@@ -136,11 +136,26 @@ Execute commands below for scripted installation:
     # to compile and install Inkscape+SAGE, run the following command: 
     sudo sh ./inkscape-plus-sage.sh
 
+## User and folder (Linux)
+
+The installer runs JSON-SCADA in the folder where the repository was cloned, as the user that owns it. Any regular user and any folder can be used, for example `/opt/json-scada`:
+
+    sudo git clone --recurse-submodules https://github.com/riclolsen/json-scada /opt/json-scada --config core.autocrlf=input
+    sudo chown -R scada: /opt/json-scada
+    cd /opt/json-scada/platform-rhel    # or platform-ubuntu
+    sudo sh ./json-scada-install.sh
+
+* The user cannot be root. The path can have only letters, digits and `. _ - /`.
+* `sudo JS_USERNAME=scada sh ./json-scada-install.sh` selects a user other than the owner; it must be able to write to the whole folder.
+* Upgrades keep the user and folder of the existing installation. The installer stops if they are different: moving an installation is not supported.
+* One installation per machine: the databases, the web server and the TCP ports are shared.
+* The default passwords do not depend on the user name.
+
 ## Upgrading a scripted Linux installation
 
 Update the checkout and run the same installer again; it detects the existing installation and upgrades it:
 
-    cd /home/jsonscada/json-scada
+    cd /home/jsonscada/json-scada    # the installation folder
     git pull --recurse-submodules
     cd platform-ubuntu    # or platform-rhel (also for installations made from the former per-version folders)
     sudo sh ./json-scada-install.sh
@@ -299,7 +314,7 @@ For a manual installation, do the same with the directory for your distribution
     sudo cp platform-rhel/*.ini /etc/supervisord.d/
     sudo rm /etc/supervisord.d/grafana.ini
 
-Adjust the `/home/jsonscada/json-scada` paths and the `user=` line in the `.ini` files
+The installers do it, but for a manual installation adjust the `/home/jsonscada/json-scada` paths and the `user=` line in the `.ini` files
 if you installed elsewhere. Programs that ship with `autostart=false` stay stopped until
 you start them.
 
