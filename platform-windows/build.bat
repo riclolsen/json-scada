@@ -133,6 +133,11 @@ go build -ldflags="-s -w" -o %BINPATH%\modbus-client.exe .\cmd\modbusclient
 go build -ldflags="-s -w" -o %BINPATH%\sunspec-client.exe .\cmd\sunspecclient
 go build -ldflags="-s -w" -o %BINPATH%\modbus-server.exe .\cmd\modbusserver
 
+rem BACnet/IP client driver (service bacnetclient).
+cd %SRCPATH%\bacnet-go
+go mod tidy
+go build -ldflags="-s -w" -o %BINPATH%\bacnet-client.exe .\cmd\bacnetclient
+
 rem IEC 61131-3 soft-PLC driver (service iec61131runtime).
 cd %SRCPATH%\iec61131-go
 go mod tidy

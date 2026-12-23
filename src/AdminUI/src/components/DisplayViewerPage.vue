@@ -23,15 +23,15 @@
         class="mr-2 bar-select"
         @update:model-value="onSelectScreen"
       ></v-select>
-      <v-btn icon size="small" variant="text" :title="$t('displayViewer.prev')" @click="navAdjacent(-1)">
+      <v-btn icon size="small" variant="text" :title="withKey($t('displayViewer.prev'), ',')" @click="navAdjacent(-1)">
         <v-icon>mdi-chevron-left</v-icon>
       </v-btn>
-      <v-btn icon size="small" variant="text" :title="$t('displayViewer.next')" @click="navAdjacent(1)">
+      <v-btn icon size="small" variant="text" :title="withKey($t('displayViewer.next'), '.')" @click="navAdjacent(1)">
         <v-icon>mdi-chevron-right</v-icon>
       </v-btn>
 
       <v-divider vertical class="mx-1"></v-divider>
-      <v-btn v-for="a in inlineViewActions" :key="a.op" icon size="small" variant="text" :title="$t(a.label)" @click="zp(a.op)">
+      <v-btn v-for="a in inlineViewActions" :key="a.op" icon size="small" variant="text" :title="withKey($t(a.label), a.key)" @click="zp(a.op)">
         <v-icon>{{ a.icon }}</v-icon>
       </v-btn>
       <v-menu v-if="menuViewActions.length || playInMenu" location="bottom">
@@ -41,7 +41,7 @@
           </v-btn>
         </template>
         <v-list density="compact">
-          <v-list-item v-for="a in menuViewActions" :key="a.op" :prepend-icon="a.icon" :title="$t(a.label)" @click="zp(a.op)"></v-list-item>
+          <v-list-item v-for="a in menuViewActions" :key="a.op" :prepend-icon="a.icon" :title="withKey($t(a.label), a.key)" @click="zp(a.op)"></v-list-item>
           <template v-if="playInMenu">
             <v-list-item
               :prepend-icon="slideshow ? 'mdi-pause' : 'mdi-play'"
@@ -88,7 +88,7 @@
         size="small"
         variant="text"
         color="error"
-        :title="$t('displayViewer.silence')"
+        :title="withKey($t('displayViewer.silence'), 'F9')"
         @click="silenceBeep"
       >
         <v-icon>mdi-bell-off</v-icon>
@@ -105,7 +105,8 @@
       v-show="clockShown"
       ref="clockEl"
       class="display-datetime"
-      :class="{ 'text-warning': tmActive, 'dt-no-alarmbox': !alarmBoxVisible }"
+      :class="{ 'text-warning': tmActive, 'dt-no-alarmbox': !alarmBoxVisible, 'dt-passive': barHidden }"
+      :title="withKey($t('displayViewer.toggleToolbar'), 'F10') + '\n' + withKey($t('displayViewer.snapshot'), 'Shift+Enter')"
     >
       <div class="dd-date">{{ tmActive ? tmDate : clockDate }}</div>
       <div class="dd-time">{{ tmActive ? tmTimeStr : clockTime }}</div>
@@ -155,7 +156,8 @@
         </span>
         <v-btn size="small" icon="mdi-refresh" variant="text" :title="$t('common.refresh')"
           :aria-label="$t('common.refresh')" @click="seek(tmInstant)" />
-        <v-btn class="tm-live" size="small" variant="flat" @click="exitTimeMachine">
+        <v-btn class="tm-live" size="small" variant="flat" :title="withKey($t('displayViewer.timeMachineExit'), 'Esc')"
+          @click="exitTimeMachine">
           {{ $t('displayViewer.timeMachineExit') }}
         </v-btn>
       </div>
@@ -188,7 +190,7 @@ import { useRouter } from 'vue-router'
 import { loadViewersConfig, getViewersConfig } from '../lib/viewersConfig'
 import { onAccessDenied, writeAck } from '../lib/opcClient'
 import { OpcAcknowledge, OpcStatusCodes } from '../lib/opcCodes'
-import { userHasRight } from '../lib/viewerHelpers'
+import { userHasRight, withKey } from '../lib/viewerHelpers'
 import { SageEngine } from '../lib/sage/sageEngine'
 import { ALARM_BOX_WIDTH_PX } from '../lib/sage/sageAlarmBox'
 import { loadScreenList, screenUrl } from '../lib/screenList'
@@ -233,15 +235,15 @@ const clockShown = computed(() => barHidden.value || compact.value < 5)
 const selectWidth = computed(() => (compact.value < 2 ? 280 : compact.value < 6 ? 180 : 120))
 const playInMenu = computed(() => compact.value >= 6)
 const zoomActions = [
-  { op: 'in', icon: 'mdi-magnify-plus', label: 'displayViewer.zoomIn' },
-  { op: 'out', icon: 'mdi-magnify-minus', label: 'displayViewer.zoomOut' },
+  { op: 'in', icon: 'mdi-magnify-plus', label: 'displayViewer.zoomIn', key: '+' },
+  { op: 'out', icon: 'mdi-magnify-minus', label: 'displayViewer.zoomOut', key: '-' },
 ]
 const panActions = [
-  { op: 'up', icon: 'mdi-arrow-up', label: 'displayViewer.panUp' },
-  { op: 'down', icon: 'mdi-arrow-down', label: 'displayViewer.panDown' },
-  { op: 'left', icon: 'mdi-arrow-left', label: 'displayViewer.panLeft' },
-  { op: 'right', icon: 'mdi-arrow-right', label: 'displayViewer.panRight' },
-  { op: 'center', icon: 'mdi-image-filter-center-focus', label: 'displayViewer.center' },
+  { op: 'up', icon: 'mdi-arrow-up', label: 'displayViewer.panUp', key: '↑' },
+  { op: 'down', icon: 'mdi-arrow-down', label: 'displayViewer.panDown', key: '↓' },
+  { op: 'left', icon: 'mdi-arrow-left', label: 'displayViewer.panLeft', key: '←' },
+  { op: 'right', icon: 'mdi-arrow-right', label: 'displayViewer.panRight', key: '→' },
+  { op: 'center', icon: 'mdi-image-filter-center-focus', label: 'displayViewer.center', key: 'Home' },
 ]
 const inlineViewActions = computed(() => [
   ...(compact.value < 4 ? zoomActions : []),
@@ -867,10 +869,16 @@ onUnmounted(() => {
   z-index: 7;
   text-align: right;
   line-height: 1.05;
-  pointer-events: none;
+  /* hover only: the hint lists the F10 and Shift+Enter shortcuts */
+  cursor: default;
+  user-select: none;
   font-family: tahoma, sans-serif;
   /* follow the theme like the rest of the toolbar text */
   color: rgb(var(--v-theme-on-surface));
+}
+/* over the display while the toolbar is hidden: let clicks reach the points */
+.display-datetime.dt-passive {
+  pointer-events: none;
 }
 .display-datetime .dd-date {
   font-size: 10px;

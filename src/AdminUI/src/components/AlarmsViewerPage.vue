@@ -14,7 +14,7 @@
           <v-icon>{{ beepOn ? 'mdi-volume-high' : 'mdi-volume-off' }}</v-icon>
         </v-btn>
         <v-btn v-if="alarmBeep" icon size="small" variant="text" color="error"
-          :title="$t('tabularViewer.silenceBeep')" @click="silenceBeep">
+          :title="withKey($t('tabularViewer.silenceBeep'), 'F9')" @click="silenceBeep">
           <v-icon>mdi-bell-off</v-icon>
         </v-btn>
       </template>
@@ -33,10 +33,10 @@
               @click="toggleColumn(column.key)" />
           </v-list>
         </v-menu>
-        <v-btn icon size="small" variant="text" :title="$t('tabularViewer.fontUp')" @click="fontInc(1)">
+        <v-btn icon size="small" variant="text" :title="withKey($t('tabularViewer.fontUp'), '+')" @click="fontInc(1)">
           <v-icon>mdi-format-font-size-increase</v-icon>
         </v-btn>
-        <v-btn icon size="small" variant="text" :title="$t('tabularViewer.fontDown')" @click="fontInc(-1)">
+        <v-btn icon size="small" variant="text" :title="withKey($t('tabularViewer.fontDown'), '-')" @click="fontInc(-1)">
           <v-icon>mdi-format-font-size-decrease</v-icon>
         </v-btn>
         <v-btn icon size="small" variant="text" :title="$t('tabularViewer.copy')" @click="copyGrid">
@@ -159,6 +159,7 @@ import {
   setUserSetting,
   copyRowsToClipboard,
   getUserGroup1List,
+  withKey,
 } from '../lib/viewerHelpers'
 
 const PointInfoDialog = defineAsyncComponent(() => import('./PointInfoDialog.vue'))

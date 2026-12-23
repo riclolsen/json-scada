@@ -191,3 +191,8 @@ export function copyRowsToClipboard(headers, rows) {
     return navigator.clipboard.writeText(text)
   return Promise.resolve()
 }
+
+// Hint text of a control with its keyboard shortcut: "Zoom in (+)"
+export function withKey(text, key) {
+  return key ? `${text} (${key})` : text
+}

@@ -18,6 +18,8 @@
 import type { McpServer } from '@modelcontextprotocol/server'
 import pg from 'pg'
 import { z } from 'zod'
+import type { ConnectionManager } from '../jsonscada/connection-manager.js'
+import { recordUserAction } from './user-actions.js'
 import { errorResult, jsonResult, textResult } from './util.js'
 
 const identifier = z.string().min(1).refine(
@@ -121,6 +123,7 @@ type Operation = 'create' | 'update' | 'delete'
 
 async function changeView(
   connectionString: string,
+  mgr: ConnectionManager,
   operation: Operation,
   { schema, name }: ViewInput,
   query?: string
@@ -164,16 +167,26 @@ async function changeView(
         if (rows[0].options.length) options = ` WITH (${rows[0].options.join(', ')})`
       }
 
+      else await client.query('BEGIN')
+
       const verb = operation === 'update' ? 'CREATE OR REPLACE VIEW' : 'CREATE VIEW'
       // A named statement uses the extended protocol, which accepts only one SQL statement.
       await client.query({
         name: 'mcp-postgres-view-definition',
         text: `${verb} ${target}${options} AS ${query}`,
       })
-      if (operation === 'update') await client.query('COMMIT')
+      // As the AdminUI deploy and the project import: Grafana reads every model
+      // view but the specification (<name>_model).
+      if (operation === 'create' && schema === 'models' && !name.endsWith('_model')) {
+        const role = await client.query("SELECT 1 FROM pg_catalog.pg_roles WHERE rolname = 'grafana'")
+        if (role.rows.length) await client.query(`GRANT SELECT ON ${target} TO grafana`)
+      }
+      await client.query('COMMIT')
     }
 
-    return jsonResult({ operation, schema, name })
+    // Audited after the change succeeded (userActions: createPostgresqlView, ...).
+    const warning = await recordUserAction(mgr, operation + 'PostgresqlView', { schema, name, ...(query ? { query } : {}) })
+    return jsonResult({ operation, schema, name, ...(warning ? { warning } : {}) })
   } catch (error) {
     // Connection errors can contain parts of the configured connection string.
     if (!connected) return textResult('Could not connect to the configured PostgreSQL database.', true)
@@ -184,7 +197,7 @@ async function changeView(
   }
 }
 
-export function registerPostgresViewTools(server: McpServer, connectionString: string) {
+export function registerPostgresViewTools(server: McpServer, connectionString: string, mgr: ConnectionManager) {
   server.registerTool('query_postgresql', {
     title: 'Query PostgreSQL (read-only)',
     description: 'Run one read-only query against the configured PostgreSQL database (JSON-SCADA historian: public.hist, public.realtime_data, views) inside a rolled-back READ ONLY transaction with a statement timeout. Use it to discover tags, inspect catalogs, preview view queries on bounded time windows, or check plans with explain. Always bound history by tag and time_tag.',
@@ -194,22 +207,22 @@ export function registerPostgresViewTools(server: McpServer, connectionString: s
 
   server.registerTool('create_postgresql_view', {
     title: 'Create PostgreSQL view',
-    description: 'Create a view in the configured PostgreSQL database. Fails if the name is already in use.',
+    description: 'Create a view in the configured PostgreSQL database. Fails if the name is already in use. In schema "models" the grafana role, when present, is granted SELECT (except on <name>_model specification views).',
     inputSchema: definitionInput,
     annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: true },
-  }, async (input) => changeView(connectionString, 'create', input, input.query))
+  }, async (input) => changeView(connectionString, mgr, 'create', input, input.query))
 
   server.registerTool('update_postgresql_view', {
     title: 'Update PostgreSQL view',
     description: 'Replace the defining query of an existing view. Keep existing column names, order and types. New columns may be appended.',
     inputSchema: definitionInput,
     annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: true },
-  }, async (input) => changeView(connectionString, 'update', input, input.query))
+  }, async (input) => changeView(connectionString, mgr, 'update', input, input.query))
 
   server.registerTool('delete_postgresql_view', {
     title: 'Delete PostgreSQL view',
     description: 'Drop a view from the configured PostgreSQL database. Fails if other objects depend on it.',
     inputSchema: viewInput,
     annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: true },
-  }, async (input) => changeView(connectionString, 'delete', input))
+  }, async (input) => changeView(connectionString, mgr, 'delete', input))
 }

@@ -1,6 +1,4 @@
-#!/bin/bash
-
-# to be completed and tested
+#!/bin/sh
 
 # installation root: JS_INSTALL_DIR, else the parent of this script's folder
 # (/app/json-scada in the Docker image, ~/json-scada on native installs)
@@ -24,12 +22,12 @@ for f in roles users processInstances protocolDriverInstances protocolConnection
   fi
 done
 
-mongosh --quiet --eval "db.realtimeData.deleteMany({})" "$mongoConnectionString"
-mongosh --quiet --eval "db.processInstances.deleteMany({})" "$mongoConnectionString"
-mongosh --quiet --eval "db.protocolConnections.deleteMany({})" "$mongoConnectionString"
-mongosh --quiet --eval "db.protocolDriverInstances.deleteMany({})" "$mongoConnectionString"
-mongosh --quiet --eval "db.users.deleteMany({})" "$mongoConnectionString"
-mongosh --quiet --eval "db.roles.deleteMany({})" "$mongoConnectionString"
+mongosh --quiet --eval "db.realtimeData.deleteMany({})" "$mongoConnectionString" || exit 1
+mongosh --quiet --eval "db.processInstances.deleteMany({})" "$mongoConnectionString" || exit 1
+mongosh --quiet --eval "db.protocolConnections.deleteMany({})" "$mongoConnectionString" || exit 1
+mongosh --quiet --eval "db.protocolDriverInstances.deleteMany({})" "$mongoConnectionString" || exit 1
+mongosh --quiet --eval "db.users.deleteMany({})" "$mongoConnectionString" || exit 1
+mongosh --quiet --eval "db.roles.deleteMany({})" "$mongoConnectionString" || exit 1
 
 rc=0
 # import COLLECTION FILE: a failure sets the exit code of the script
@@ -68,8 +66,10 @@ reimport realtimeData realtimeData.json tag
 # mongoimport --uri "$mongoConnectionString" --db $database --collection userActions --file userActions.json $FLAGS
 
 # displays and screen list (a project may have no screen_list.js)
-cp $TMPPATH/*.svg $SVGPATH/ || rc=1
+for f in "$TMPPATH"/*.svg; do
+  if [ -f "$f" ]; then cp --remove-destination "$f" "$SVGPATH/" || rc=1; fi
+done
 if [ -f $TMPPATH/screen_list.js ]; then
-  cp $TMPPATH/screen_list.js $SVGPATH/ || rc=1
+  cp --remove-destination "$TMPPATH/screen_list.js" "$SVGPATH/" || rc=1
 fi
 exit $rc

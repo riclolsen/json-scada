@@ -3,34 +3,34 @@
     <!-- Toolbar (hidden with ?controls=0, e.g. the Display Viewer hover preview) -->
     <ViewerToolbar v-if="showControls" :choices="ranges" :model-value="rangeMin" @update:model-value="setRange"
       :fallback-title="rangeTitle" :compact-below="800" :more-below="590">
-      <v-btn icon size="small" variant="text" :title="$t('trendViewer.panLeft')" @click="panX(-1)">
+      <v-btn icon size="small" variant="text" :title="withKey($t('trendViewer.panLeft'), '←')" @click="panX(-1)">
         <v-icon>mdi-arrow-left</v-icon>
       </v-btn>
-      <v-btn icon size="small" variant="text" :title="$t('trendViewer.panRight')" @click="panX(1)">
+      <v-btn icon size="small" variant="text" :title="withKey($t('trendViewer.panRight'), '→')" @click="panX(1)">
         <v-icon>mdi-arrow-right</v-icon>
       </v-btn>
-      <v-btn icon size="small" variant="text" :title="$t('trendViewer.zoomIn')" @click="zoomX(0.5)">
+      <v-btn icon size="small" variant="text" :title="withKey($t('trendViewer.zoomIn'), '+')" @click="zoomX(0.5)">
         <v-icon>mdi-magnify-plus</v-icon>
       </v-btn>
-      <v-btn icon size="small" variant="text" :title="$t('trendViewer.zoomOut')" @click="zoomX(2)">
+      <v-btn icon size="small" variant="text" :title="withKey($t('trendViewer.zoomOut'), '-')" @click="zoomX(2)">
         <v-icon>mdi-magnify-minus</v-icon>
       </v-btn>
       <template #tools>
-        <v-btn icon size="small" variant="text" :title="$t('trendViewer.yUp')" @click="panY(1)">
+        <v-btn icon size="small" variant="text" :title="withKey($t('trendViewer.yUp'), '↑')" @click="panY(1)">
           <v-icon>mdi-arrow-up</v-icon>
         </v-btn>
-        <v-btn icon size="small" variant="text" :title="$t('trendViewer.yDown')" @click="panY(-1)">
+        <v-btn icon size="small" variant="text" :title="withKey($t('trendViewer.yDown'), '↓')" @click="panY(-1)">
           <v-icon>mdi-arrow-down</v-icon>
         </v-btn>
-        <v-btn icon size="small" variant="text" :title="$t('trendViewer.yZoomIn')" @click="zoomY(0.5)">
+        <v-btn icon size="small" variant="text" :title="withKey($t('trendViewer.yZoomIn'), '*')" @click="zoomY(0.5)">
           <v-icon>mdi-arrow-collapse-vertical</v-icon>
         </v-btn>
-        <v-btn icon size="small" variant="text" :title="$t('trendViewer.yZoomOut')" @click="zoomY(2)">
+        <v-btn icon size="small" variant="text" :title="withKey($t('trendViewer.yZoomOut'), '/')" @click="zoomY(2)">
           <v-icon>mdi-arrow-expand-vertical</v-icon>
         </v-btn>
 
         <v-divider vertical class="mx-1"></v-divider>
-        <v-btn icon size="small" variant="text" :title="$t('trendViewer.markers')" @click="cycleMarkers">
+        <v-btn icon size="small" variant="text" :title="withKey($t('trendViewer.markers'), 'P')" @click="cycleMarkers">
           <v-icon>{{ markerIcon }}</v-icon>
         </v-btn>
         <v-btn
@@ -38,7 +38,7 @@
           size="small"
           variant="text"
           :color="follow ? 'primary' : undefined"
-          :title="$t('trendViewer.reset')"
+          :title="withKey($t('trendViewer.reset'), '0')"
           @click="resetView"
         >
           <v-icon>mdi-restore</v-icon>
@@ -185,7 +185,7 @@ import { useRouter } from 'vue-router'
 import { loadViewersConfig, getViewersConfig } from '../lib/viewersConfig'
 import { onAccessDenied, readPoints, readHistory, HiLimitFields, LoLimitFields } from '../lib/opcClient'
 import { Flags } from '../lib/opcCodes'
-import { decodeQuality } from '../lib/viewerHelpers'
+import { decodeQuality, withKey } from '../lib/viewerHelpers'
 
 // Trend Viewer: one point's history plus live values.
 // Query: point=<key or tag> (legacy NPONTO/TAG accepted), embed=1 (no side panel),

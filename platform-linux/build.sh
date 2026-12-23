@@ -18,9 +18,8 @@ case $(uname -m) in
 esac
 
 cd ..
-mkdir bin
-mkdir bin_alt
-mkdir bin-wine
+mkdir -p bin bin_alt bin-wine
+export GOBIN=$PWD/bin
 cd src
 export DOTNET_CLI_TELEMETRY_OPTOUT=1
 
@@ -59,7 +58,6 @@ export DOTNET_CLI_TELEMETRY_OPTOUT=1
 #dotnet restore
 #dotnet publish --self-contained --runtime win-x64 -p:PublishReadyToRun=true -f net8.0-windows -c Release -o ../../bin-wine/ OPC-DA-Client.csproj
 
-export GOBIN=~/json-scada/bin
 go env -w GO111MODULE=auto
 
 cd calculations
@@ -98,6 +96,11 @@ go build -ldflags="-s -w" -o ../../bin/modbus-client ./cmd/modbusclient
 go build -ldflags="-s -w" -o ../../bin/sunspec-client ./cmd/sunspecclient
 go build -ldflags="-s -w" -o ../../bin/modbus-server ./cmd/modbusserver
 
+# BACnet/IP client driver (service bacnetclient).
+cd ../bacnet-go
+go mod tidy
+go build -ldflags="-s -w" -o ../../bin/bacnet-client ./cmd/bacnetclient
+
 # IEC 61131-3 soft-PLC driver (service iec61131runtime).
 cd ../iec61131-go
 go mod tidy
@@ -127,7 +130,6 @@ if command -v mvn >/dev/null 2>&1; then
   cp target/plc4j-client.jar ../../bin/
   cp plc4j-client.sh ../../bin/
   chmod +x ../../bin/plc4j-client.sh
-  cd ../plc4x-client
 fi
 
 cd ../iccp/iccp-server
@@ -164,8 +166,8 @@ else
 fi
 rm -rf "$MCPG_TMP"
 
-# release some disk space
-rm -rf ~/.cache
+# release some disk space (only the Go build cache: the service user may be somebody's own account)
+go clean -cache
 
 cd ../config_server_for_excel
 npm install
@@ -195,8 +197,6 @@ npm install
 cd ../oshmi2json
 npm install
 cd ../oshmi_sync
-npm install
-cd ../shell-api
 npm install
 cd ../alarm_beep
 npm install

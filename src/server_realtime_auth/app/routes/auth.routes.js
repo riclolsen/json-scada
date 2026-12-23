@@ -6,6 +6,7 @@ const cimEmsController = require('../controllers/cimEms.controller')
 const alarmsController = require('../controllers/alarms.controller')
 const secEventsController = require('../controllers/secEvents.controller')
 const iec61131Controller = require('../controllers/iec61131.controller')
+const equipmentModelsController = require('../controllers/equipmentModels.controller')
 
 // SVGEdit posts two text fields. The file upload middleware would silently
 // truncate SVG text over 1 MiB. Bound the entire form before decoding it.
@@ -141,6 +142,9 @@ module.exports = function (app, accessPoint) {
     [authJwt.verifyToken],
     alarmsController.listAlarms
   )
+  // equipment models (PostgreSQL views compiled from a specification)
+  for (const [route, handler] of Object.entries(equipmentModelsController))
+    app.post(accessPoint + 'auth/equipmentModels/' + route, [authJwt.isAdmin], handler)
   // IEC61131 soft-PLC projects: a role granting iec61131Deploy has full rights
   // (read, edit, check, save, delete, deploy, roll back); isAdmin alone may all but
   // deploy and roll back

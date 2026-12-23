@@ -2,28 +2,14 @@
 # json-scada-install*.sh). They make re-running an installer over an existing installation a clean
 # upgrade: databases and local configuration are kept, the processes that were running are restarted.
 #
-# POSIX sh (the installers run under dash on Ubuntu). Source it from the platform directory after
-# JS_USERNAME is set:
+# POSIX sh (the installers run under dash on Ubuntu). Source it from the platform directory:
 #   . ../platform-linux/install-lib.sh
 #   js_begin
+# Sourcing it sets the service user JS_USERNAME, its home JS_HOME and the installation root JS_ROOT
+# (see js_resolve_target), or exits when the installation cannot run there.
 #
 # Upgrade flow: git pull --recurse-submodules in the checkout, then run the same installer again.
 # Set JS_ASSUME_YES=1 to answer the confirmations automatically.
-
-JS_ROOT=$(cd .. && pwd)
-JS_HOME=$(getent passwd "$JS_USERNAME" | cut -d: -f6)
-JS_HOME=${JS_HOME:-/home/$JS_USERNAME}
-JS_STATE_DIR=/var/lib/json-scada
-JS_MANIFEST=$JS_STATE_DIR/config-manifest      # "<sha256> <path>" of each config file as installed
-JS_RUNNING_FILE=$JS_STATE_DIR/running-programs # supervisor programs running before the upgrade
-JS_COMMIT_FILE=$JS_STATE_DIR/installed-commit  # git commit of the last completed installation
-JS_BACKUP_DIR=$JS_ROOT/backup/upgrade_$(date +%Y%m%d_%H%M%S)
-JS_LOG=$JS_ROOT/log/upgrade.log
-JS_IS_UPGRADE=0
-JS_MONGO_HAD_DATA=0
-JS_PG_HAS_DATA=0
-JS_PG_KEEP_MAJOR=
-JS_WARN_FILE=$(mktemp)
 
 if command -v apt-get >/dev/null 2>&1; then
     JS_DISTRO=debian
@@ -34,6 +20,54 @@ else
     JS_SUP_DIR=/etc/supervisord.d
     JS_PG_BASE=/var/lib/pgsql
 fi
+
+js_die() {
+    echo "[json-scada] ERROR: $*" >&2
+    exit 1
+}
+
+# Service user and installation root. An existing installation keeps its own, read from the installed
+# server_realtime_auth.ini. A new one runs in this checkout as its owner, or as JS_USERNAME when that
+# is set (sudo JS_USERNAME=name sh ./json-scada-install.sh).
+js_resolve_target() {
+    JS_ROOT=$(cd .. && pwd)
+    JS_INI=$JS_SUP_DIR/server_realtime_auth.ini
+    JS_INST_USER=$(sudo sed -n 's/^user=\([^[:space:];]*\).*/\1/p' "$JS_INI" 2>/dev/null | head -n 1)
+    JS_INST_ROOT=$(sudo sed -n 's#^directory=\([^;]*\)/src/server_realtime_auth/*[[:space:]]*\(;.*\)\{0,1\}$#\1#p' "$JS_INI" 2>/dev/null | head -n 1)
+    if [ -n "$JS_INST_ROOT" ]; then
+        [ "$(readlink -f "$JS_INST_ROOT")" = "$(readlink -f "$JS_ROOT")" ] ||
+            js_die "JSON-SCADA is already installed in $JS_INST_ROOT, this checkout is $JS_ROOT. Upgrade from that folder; moving an installation is not supported"
+        JS_ROOT=$JS_INST_ROOT
+    fi
+    if [ -n "$JS_INST_USER" ]; then
+        [ "${JS_USERNAME:-$JS_INST_USER}" = "$JS_INST_USER" ] ||
+            js_die "JSON-SCADA is already installed for user $JS_INST_USER; changing it to $JS_USERNAME is not supported"
+        JS_USERNAME=$JS_INST_USER
+    fi
+    JS_USERNAME=${JS_USERNAME:-$(stat -c %U "$JS_ROOT")}
+    # both go unquoted into supervisor, Nginx and sed
+    case "$JS_ROOT" in *[!A-Za-z0-9._/-]*) js_die "Unsupported characters in the installation path $JS_ROOT (use letters, digits and . _ - /)" ;; esac
+    case "$JS_USERNAME" in *[!A-Za-z0-9._@-]*) js_die "Unsupported characters in the user name $JS_USERNAME" ;; esac
+    JS_HOME=$(getent passwd "$JS_USERNAME" | cut -d: -f6)
+    [ -n "$JS_HOME" ] || js_die "User $JS_USERNAME does not exist"
+    [ "$(id -u "$JS_USERNAME")" != 0 ] ||
+        js_die "JSON-SCADA must not run as root. Clone the repository as a regular user, or set JS_USERNAME to the user that owns $JS_ROOT"
+    sudo -u "$JS_USERNAME" test -w "$JS_ROOT" || js_die "User $JS_USERNAME cannot write to $JS_ROOT"
+}
+js_resolve_target
+
+JS_STATE_DIR=/var/lib/json-scada
+JS_MANIFEST=$JS_STATE_DIR/config-manifest      # "<sha256> <path>" of each config file as installed; read with sudo
+JS_RUNNING_FILE=$JS_STATE_DIR/running-programs # supervisor programs running before the upgrade
+JS_COMMIT_FILE=$JS_STATE_DIR/installed-commit  # git commit of the last completed installation
+JS_TS_REPLACED=$JS_STATE_DIR/timescaledb-replaced # retention not set yet after js_ts_replace_apache
+JS_BACKUP_DIR=$JS_ROOT/backup/upgrade_$(date +%Y%m%d_%H%M%S)
+JS_LOG=$JS_ROOT/log/upgrade.log
+JS_IS_UPGRADE=0
+JS_MONGO_HAD_DATA=0
+JS_PG_HAS_DATA=0
+JS_PG_KEEP_MAJOR=
+JS_WARN_FILE=$(mktemp)
 
 js_log() {
     echo "[json-scada] $*"
@@ -86,8 +120,23 @@ js_sha_na() {
     grep -v '^[[:space:]]*autostart[[:space:]]*=' | sha256sum | cut -d' ' -f1
 }
 
+# js_render : the shipped configuration files name the user jsonscada and /home/jsonscada/json-scada;
+# replace them by this installation's (stdin to stdout). Only paths and user= lines: jsonscada is also
+# a default password and part of upstream and package names.
+js_render() {
+    sed -e "s#/home/jsonscada/json-scada#$JS_ROOT#g" \
+        -e "s#^\(;\{0,1\}user=\)jsonscada\([[:space:]]\|\$\)#\1$JS_USERNAME\2#"
+}
+
+# js_render_file SRC : set JS_RND to a temporary rendered copy of SRC, with its mode
+js_render_file() {
+    JS_RND=$(mktemp)
+    js_render < "$1" > "$JS_RND"
+    chmod --reference="$1" "$JS_RND"
+}
+
 js_manifest_get() {
-    [ -f "$JS_MANIFEST" ] && awk -v p="$1" '$2 == p { h = $1 } END { print h }' "$JS_MANIFEST"
+    [ -f "$JS_MANIFEST" ] && sudo awk -v p="$1" '$2 == p { h = $1 } END { print h }' "$JS_MANIFEST"
 }
 
 # js_record PATH : remember the checksum of PATH as installed by JSON-SCADA (for .ini files also the
@@ -96,7 +145,7 @@ js_record() {
     JS_H=$(js_sha "$1")
     [ -n "$JS_H" ] || return 0
     JS_T=$(mktemp)
-    if [ -f "$JS_MANIFEST" ]; then awk -v p="$1" '$2 != p && $2 != p "#na"' "$JS_MANIFEST" > "$JS_T"; fi
+    if [ -f "$JS_MANIFEST" ]; then sudo awk -v p="$1" '$2 != p && $2 != p "#na"' "$JS_MANIFEST" > "$JS_T"; fi
     echo "$JS_H $1" >> "$JS_T"
     case "$1" in *.ini) echo "$(sudo cat "$1" | js_sha_na) $1#na" >> "$JS_T" ;; esac
     sudo cp "$JS_T" "$JS_MANIFEST"
@@ -104,14 +153,14 @@ js_record() {
 }
 
 js_backup_file() {
-    [ "$JS_IS_UPGRADE" = 1 ] && [ -e "$1" ] || return 0
+    [ "$JS_IS_UPGRADE" = 1 ] && sudo test -e "$1" || return 0
     sudo mkdir -p "$JS_BACKUP_DIR/files$(dirname "$1")"
     sudo cp -a "$1" "$JS_BACKUP_DIR/files$1"
 }
 
 # js_unmodified SRC DEST [na] : true when DEST was not changed locally, i.e. it matches the checksum
-# recorded at the last installation or any version of SRC in the git history (installations made before
-# the manifest existed). With "na", autostart lines are ignored.
+# recorded at the last installation or any rendered version of SRC in the git history (installations
+# made before the manifest existed). With "na", autostart lines are ignored.
 js_unmodified() {
     if [ "${3:-}" = na ]; then
         JS_CUR=$(sudo cat "$2" 2>/dev/null | js_sha_na)
@@ -135,9 +184,9 @@ js_unmodified() {
     for JS_R in $JS_RELS; do
         for JS_C in $(js_git log --format=%H -n 300 -- "$JS_R" 2>/dev/null); do
             if [ "${3:-}" = na ]; then
-                JS_V=$(js_git show "$JS_C:$JS_R" 2>/dev/null | js_sha_na)
+                JS_V=$(js_git show "$JS_C:$JS_R" 2>/dev/null | js_render | js_sha_na)
             else
-                JS_V=$(js_git show "$JS_C:$JS_R" 2>/dev/null | sha256sum | cut -d' ' -f1)
+                JS_V=$(js_git show "$JS_C:$JS_R" 2>/dev/null | js_render | sha256sum | cut -d' ' -f1)
             fi
             [ "$JS_V" = "$JS_CUR" ] && return 0
         done
@@ -145,69 +194,97 @@ js_unmodified() {
     return 1
 }
 
-# js_install_config SRC DEST : install a configuration file. On upgrades a locally changed DEST is kept
+# js_install_config SRC DEST : install a configuration file, rendered by js_render. On upgrades a locally changed DEST is kept
 # and the new version is written next to it as DEST.jsnew (reported at the end); returns 2 then.
 js_install_config() {
-    if [ "$JS_IS_UPGRADE" = 1 ] && [ -f "$2" ] && ! cmp -s "$1" "$2"; then
+    js_render_file "$1"
+    if [ "$JS_IS_UPGRADE" = 1 ] && sudo test -f "$2" && ! sudo cmp -s "$JS_RND" "$2"; then
         js_backup_file "$2"
         if js_unmodified "$1" "$2"; then
-            sudo cp "$1" "$2"
+            sudo cp "$JS_RND" "$2"
             js_log "Updated $2"
         else
-            sudo cp "$1" "$2.jsnew"
+            sudo cp "$JS_RND" "$2.jsnew"
+            rm -f "$JS_RND"
             js_warn "$2 has local changes and was kept; merge the new version from $2.jsnew"
             return 2
         fi
     else
-        sudo cp "$1" "$2"
+        sudo cp "$JS_RND" "$2"
     fi
+    rm -f "$JS_RND"
     sudo rm -f "$2.jsnew"
     js_record "$2"
 }
 
-# js_install_inis SRCDIR DESTDIR : install the supervisor program files. On upgrades a locally changed
-# program file is replaced by the new version keeping its autostart setting (per [section]); program
-# files of earlier versions that this version no longer ships are removed when unchanged.
+# js_forget PATH : drop PATH from the manifest
+js_forget() {
+    [ -f "$JS_MANIFEST" ] || return 0
+    JS_T=$(mktemp)
+    sudo awk -v p="$1" '$2 != p && $2 != p "#na"' "$JS_MANIFEST" > "$JS_T"
+    sudo cp "$JS_T" "$JS_MANIFEST"
+    rm -f "$JS_T"
+}
+
+# js_install_inis SRCDIR DESTDIR [SKIP] : install the supervisor program files, rendered by js_render. On upgrades a locally
+# changed program file is replaced by the new version keeping its autostart setting (per [section]);
+# program files of earlier versions that this version no longer ships are removed when unchanged.
+# SKIP is a space separated list of .ini names in SRCDIR that are not for this supervisor (service
+# configs, programs run by systemd): they are not installed, and copies of them in DESTDIR are removed.
 js_install_inis() {
     for JS_SRC in "$1"/*.ini; do
         JS_DEST=$2/$(basename "$JS_SRC")
-        if [ "$JS_IS_UPGRADE" = 1 ] && [ -f "$JS_DEST" ] && ! cmp -s "$JS_SRC" "$JS_DEST"; then
+        case " ${3:-} " in
+            *" $(basename "$JS_SRC") "*)
+                [ -f "$JS_DEST" ] || continue
+                js_backup_file "$JS_DEST"
+                # these programs cannot be started again after the upgrade
+                for JS_P in $(sudo sed -n 's/^[[:space:]]*\[program:\([^]]*\)\].*/\1/p' "$JS_DEST"); do
+                    sudo sed -i "/^$JS_P\$/d" "$JS_RUNNING_FILE" 2>/dev/null
+                done
+                sudo rm -f "$JS_DEST"
+                js_forget "$JS_DEST"
+                js_log "Removed $JS_DEST (not a supervisor program on this system)"
+                continue
+                ;;
+        esac
+        js_render_file "$JS_SRC"
+        if [ "$JS_IS_UPGRADE" = 1 ] && sudo test -f "$JS_DEST" && ! sudo cmp -s "$JS_RND" "$JS_DEST"; then
             js_backup_file "$JS_DEST"
-            if js_unmodified "$JS_SRC" "$JS_DEST"; then
-                sudo cp "$JS_SRC" "$JS_DEST"
-            else
-                JS_OLD=$(mktemp)
-                JS_NEW=$(mktemp)
-                sudo cat "$JS_DEST" > "$JS_OLD"
-                awk -v old="$JS_OLD" '
-                    function key(s) { gsub(/[ \t]/, "", s); return s }
-                    BEGIN {
-                        sec = ""
-                        while ((getline l < old) > 0) {
-                            if (l ~ /^[ \t]*\[/) sec = key(l)
-                            else if (l ~ /^[ \t]*autostart[ \t]*=/) {
-                                v = l; sub(/^[ \t]*autostart[ \t]*=[ \t]*/, "", v); sub(/[ \t;].*$/, "", v); a[sec] = v
-                            }
+            # the installed autostart setting is kept even in an otherwise unchanged file: a new default
+            # must not stop a program that the existing installation starts at boot
+            JS_OLD=$(mktemp)
+            JS_NEW=$(mktemp)
+            sudo cat "$JS_DEST" > "$JS_OLD"
+            awk -v old="$JS_OLD" '
+                function key(s) { gsub(/[ \t]/, "", s); return s }
+                BEGIN {
+                    sec = ""
+                    while ((getline l < old) > 0) {
+                        if (l ~ /^[ \t]*\[/) sec = key(l)
+                        else if (l ~ /^[ \t]*autostart[ \t]*=/) {
+                            v = l; sub(/^[ \t]*autostart[ \t]*=[ \t]*/, "", v); sub(/[ \t;].*$/, "", v); a[sec] = v
                         }
-                        sec = ""
                     }
-                    /^[ \t]*\[/ { sec = key($0) }
-                    /^[ \t]*autostart[ \t]*=/ && (sec in a) { print "autostart=" a[sec]; next }
-                    { print }' "$JS_SRC" > "$JS_NEW"
-                if ! js_unmodified "$JS_SRC" "$JS_DEST" na; then
-                    js_warn "$JS_DEST had local changes besides autostart; replaced by the new version (autostart kept), previous file in $JS_BACKUP_DIR"
-                fi
-                sudo cp "$JS_NEW" "$JS_DEST"
-                rm -f "$JS_OLD" "$JS_NEW"
+                    sec = ""
+                }
+                /^[ \t]*\[/ { sec = key($0) }
+                /^[ \t]*autostart[ \t]*=/ && (sec in a) { print "autostart=" a[sec]; next }
+                { print }' "$JS_RND" > "$JS_NEW"
+            if ! js_unmodified "$JS_SRC" "$JS_DEST" na; then
+                js_warn "$JS_DEST had local changes besides autostart; replaced by the new version (autostart kept), previous file in $JS_BACKUP_DIR"
             fi
+            sudo cp "$JS_NEW" "$JS_DEST"
+            rm -f "$JS_OLD" "$JS_NEW"
             js_log "Updated $JS_DEST"
         else
-            sudo cp "$JS_SRC" "$JS_DEST"
+            sudo cp "$JS_RND" "$JS_DEST"
         fi
+        rm -f "$JS_RND"
         js_record "$JS_DEST"
     done
     [ -f "$JS_MANIFEST" ] || return 0
-    for JS_DEST in $(awk -v d="$2/" 'index($2, d) == 1 && $2 ~ /\.ini$/ { print $2 }' "$JS_MANIFEST"); do
+    for JS_DEST in $(sudo awk -v d="$2/" 'index($2, d) == 1 && $2 ~ /\.ini$/ { print $2 }' "$JS_MANIFEST"); do
         [ -f "$1/$(basename "$JS_DEST")" ] && continue
         if [ -f "$JS_DEST" ]; then
             js_backup_file "$JS_DEST"
@@ -219,10 +296,7 @@ js_install_inis() {
                 continue
             fi
         fi
-        JS_T=$(mktemp)
-        awk -v p="$JS_DEST" '$2 != p && $2 != p "#na"' "$JS_MANIFEST" > "$JS_T"
-        sudo cp "$JS_T" "$JS_MANIFEST"
-        rm -f "$JS_T"
+        js_forget "$JS_DEST"
     done
 }
 
@@ -372,6 +446,96 @@ js_pg_upgrade() {
             js_warn "ALTER EXTENSION $JS_E UPDATE failed: $JS_OUT"
         fi
     done
+}
+
+# js_ts_replace_apache MAJOR (RHEL) : replace the PGDG TimescaleDB package (Apache licensed) by
+# Timescale's full build. False when it was kept: the database cannot open with an older TimescaleDB.
+js_ts_replace_apache() {
+    JS_VOLD=$(rpm -q --qf '%{version}' "timescaledb_$1")
+    JS_VNEW=$(sudo dnf -q repoquery --latest-limit 1 --qf '%{version}\n' "timescaledb-2-postgresql-$1" 2>/dev/null | grep . | tail -n 1)
+    if [ -z "$JS_VNEW" ] || [ "$(printf '%s\n%s\n' "$JS_VOLD" "$JS_VNEW" | sort -V | tail -n 1)" != "$JS_VNEW" ]; then
+        js_warn "TimescaleDB stays on the Apache licensed build $JS_VOLD: the full build is ${JS_VNEW:-not available}. Run this installer again when it is at least $JS_VOLD"
+        return 1
+    fi
+    if ! sudo dnf -y swap "timescaledb_$1" "timescaledb-2-postgresql-$1"; then
+        js_warn "Could not replace timescaledb_$1 by timescaledb-2-postgresql-$1"
+        return 1
+    fi
+    # until js_pg_retention completes, also over an interrupted upgrade
+    sudo touch "$JS_TS_REPLACED"
+    js_log "Replaced the Apache licensed TimescaleDB $JS_VOLD by the full build $JS_VNEW"
+}
+
+# js_ts_restore_files MAJOR : Timescale's packages copy their files into the PostgreSQL folders in the
+# postinstall scriptlet, where rpm does not track them. Replacing the Apache licensed build deletes them,
+# as that package owns the same paths, and PostgreSQL then does not start. Reinstalling copies them again.
+js_ts_restore_files() {
+    JS_TSLIB=/usr/pgsql-$1/lib
+    JS_TSEXT=/usr/pgsql-$1/share/extension
+    JS_VNEW=$(rpm -q --qf '%{version}' "timescaledb-2-postgresql-$1") || return 1
+    if [ -f "$JS_TSLIB/timescaledb.so" ] && [ -f "$JS_TSLIB/timescaledb-$JS_VNEW.so" ] &&
+        [ -f "$JS_TSEXT/timescaledb.control" ] && [ -f "$JS_TSEXT/timescaledb--$JS_VNEW.sql" ]; then
+        return 0
+    fi
+    sudo dnf -y reinstall "timescaledb-2-loader-postgresql-$1" "timescaledb-2-postgresql-$1"
+    if [ ! -f "$JS_TSLIB/timescaledb.so" ] || [ ! -f "$JS_TSLIB/timescaledb-$JS_VNEW.so" ]; then
+        js_warn "TimescaleDB files are missing in $JS_TSLIB: PostgreSQL will not start. Run: sudo dnf reinstall timescaledb-2-loader-postgresql-$1 timescaledb-2-postgresql-$1"
+        return 1
+    fi
+}
+
+# js_pg_retention : 45 days retention of hist where create_tables.sql could not set the TimescaleDB
+# policy, which the Apache licensed build does not have. That build gets a daily systemd timer; the
+# policy replaces it once the full build is installed. Existing history older than 45 days is never
+# deleted by an upgrade: the command to enable the retention is reported instead.
+js_pg_retention() {
+    JS_LIC=$(js_psql -d json_scada -tAc 'SHOW timescaledb.license' 2>/dev/null)
+    JS_TMR=json-scada-hist-retention
+    JS_TMR_FOUND=0
+    [ ! -f "/etc/systemd/system/$JS_TMR.timer" ] || JS_TMR_FOUND=1
+    JS_KEEP45=0
+    if [ "$JS_TMR_FOUND" = 1 ]; then
+        ! systemctl -q is-enabled "$JS_TMR.timer" || JS_KEEP45=1
+    elif [ "$(js_psql -d json_scada -tAc "SELECT EXISTS (SELECT 1 FROM hist WHERE time_tag < now() - INTERVAL '45 days')" 2>/dev/null)" = f ]; then
+        JS_KEEP45=1
+    fi
+    JS_SQL="SELECT add_retention_policy('hist', INTERVAL '45 days', if_not_exists => true)"
+    case "$JS_LIC" in
+        timescale)
+            [ -f "$JS_TS_REPLACED" ] || return 0
+            js_psql -d json_scada -c 'CREATE EXTENSION IF NOT EXISTS timescaledb_toolkit' >/dev/null || js_warn 'Could not create the timescaledb_toolkit extension'
+            if [ "$JS_KEEP45" != 1 ]; then
+                js_warn "The history is never deleted. It has data older than 45 days or its retention was disabled; to delete data after 45 days run: sudo -u postgres psql -d json_scada -c \"$JS_SQL\""
+            elif js_psql -d json_scada -c "$JS_SQL" >/dev/null; then
+                js_log 'History retention policy set (45 days)'
+            else
+                js_warn 'Could not set the history retention policy'
+                return 0
+            fi
+            if [ "$JS_TMR_FOUND" = 1 ]; then
+                sudo systemctl disable --now "$JS_TMR.timer"
+                for JS_F in timer service; do
+                    sudo rm -f "/etc/systemd/system/$JS_TMR.$JS_F"
+                    js_forget "/etc/systemd/system/$JS_TMR.$JS_F"
+                done
+                sudo systemctl daemon-reload
+            fi
+            sudo rm -f "$JS_TS_REPLACED"
+            ;;
+        apache)
+            for JS_F in service timer; do
+                js_install_config "$JS_ROOT/platform-linux/$JS_TMR.$JS_F" "/etc/systemd/system/$JS_TMR.$JS_F"
+            done
+            sudo systemctl daemon-reload
+            [ "$JS_TMR_FOUND" = 0 ] || return 0
+            if [ "$JS_KEEP45" = 1 ]; then
+                sudo systemctl enable --now "$JS_TMR.timer" && js_log 'History retention timer enabled (45 days)'
+            else
+                js_warn "The history has data older than 45 days, which is kept and never deleted; to delete data after 45 days run: sudo systemctl enable --now $JS_TMR.timer"
+            fi
+            ;;
+        *) js_warn 'Could not check the TimescaleDB license; history retention not verified' ;;
+    esac
 }
 
 # ---------------------------------------------------------------------------------------------------

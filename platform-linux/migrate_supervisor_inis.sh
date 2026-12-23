@@ -7,16 +7,17 @@
 # What it does:
 #   - moves protocol-driver *.ini files from the system supervisor include dir
 #     (/etc/supervisord.d on RHEL, /etc/supervisor/conf.d on Ubuntu) into
-#     ~/json-scada/conf/supervisor.d, owned by the jsonscada user;
+#     <install root>/conf/supervisor.d, owned by the service user;
 #   - leaves core service files (mongodb, postgres, nginx, auth server, ...) in place;
 #   - reloads supervisor so nothing restarts unexpectedly.
 #
-# Usage: sudo ./migrate_supervisor_inis.sh [jsonscada_user] [json_scada_dir]
+# Usage: sudo ./migrate_supervisor_inis.sh [service_user] [json_scada_dir]
+# Defaults: the installation this script is in, and the user that owns it.
 
 set -e
 
-JS_USER="${1:-jsonscada}"
-JS_DIR="${2:-/home/$JS_USER/json-scada}"
+JS_DIR="${2:-$(cd "$(dirname "$0")/.." && pwd)}"
+JS_USER="${1:-$(stat -c %U "$JS_DIR")}"
 MANAGED_DIR="$JS_DIR/conf/supervisor.d"
 
 # Detect the system include directory.
@@ -38,14 +39,14 @@ DRIVER_KEYS="iec104client iec104server iec101client iec101server dnp3client dnp3
 iec61850client iec61850server iccpclient iccpserver iccp_client iccp_server \
 mqttsparkplugclient mqtt-sparkplug opcuaclient opcuaserver opcua_client opcua_server \
 opcdaclient plctags plc4xclient plc4jclient telegraf-listener telegraf_listener \
-i104m onvif modbusclient modbusserver sunspecclient iec61131runtime nodered_driver n8nclient"
+i104m onvif modbusclient modbusserver sunspecclient bacnetclient iec61131runtime nodered_driver n8nclient"
 
 echo "Migrating legacy supervisor driver files:"
 echo "  from: $SYS_DIR"
 echo "  to:   $MANAGED_DIR (owned by $JS_USER)"
 
 mkdir -p "$MANAGED_DIR"
-chown "$JS_USER":"$JS_USER" "$MANAGED_DIR"
+chown "$JS_USER": "$MANAGED_DIR"
 
 moved=0
 for key in $DRIVER_KEYS; do
@@ -57,7 +58,7 @@ for key in $DRIVER_KEYS; do
         continue
       fi
       mv "$f" "$dest"
-      chown "$JS_USER":"$JS_USER" "$dest"
+      chown "$JS_USER": "$dest"
       echo "  moved: $(basename "$f")"
       moved=$((moved + 1))
     fi

@@ -443,6 +443,26 @@ To each user can be attributed a set of roles. Each right in each user role are 
 - The session cookies are _SameSite=Lax_ (and _Secure_ when the request came over https, also behind a proxy sending _X-Forwarded-Proto_, as the HTTPS nginx templates do: `proxy_set_header X-Forwarded-Proto $scheme;`). Creating, updating and deleting tags, connections and driver instances accept only POST.
 - Request bodies are limited to 2 MB, except for the project import, CIM-EMS model upload/requests and display save routes (100 MB, token checked before the body is read).
 
+#### Project backup and restore
+
+Use **Admin → System → Project and data** or the MCP project tools. Store the ZIP securely. It contains account hashes, protocol configuration and application code. Import only trusted projects. PLC programs may start when a driver reloads its connection. Plan the restore during a maintenance window and back up the destination first.
+
+The Linux and Windows scripts handle the flat ZIP with tags, process and driver instances, connections, users, roles, SVGs and optional `screen_list.js`. AdminUI adds `project/manifest.json` with format `json-scada-project/2`, creation time and SHA-256 checksums. The server checks these before replacing the six core collections. Checksums detect corruption but cannot establish authorship. Older ZIPs without a project section still restore just the core. Limits are 100 MiB compressed, 1 GiB unpacked and 10,000 entries.
+
+| Component | Restore behavior |
+| --- | --- |
+| SoftPLC | Replace MongoDB working copies, deployments and version history. File projects go to `iec61131/<projectName>` beside the destination configuration file. File connections use this relative path. Retained runtime values stay local. |
+| CIM-EMS | Replace models, bindings and contingency lists. Copy their CGMES source files and chunks with the original GridFS identifiers. Study runs, requests and result files stay local. |
+| System settings | Apply included global, LDAP and MCP settings. Verify credentials after restoring. LDAP bind and MCP admin passwords stay on the destination for matching accounts. A missing stored bind password disables that LDAP configuration until configured again. |
+| Custom developments | Copy source and built files under `src/custom-developments`. Dependencies, hidden files, keys and deployment scripts are excluded. Restart the realtime server to register new routes. No build scripts run during import. |
+| Display assets | Overlay SVGs, scripts, styles, data, fonts, images and other supported static assets in `svg`, including subdirectories. Unrelated files remain. |
+| Equipment models | Recompile deployed JSON-SCADA specifications into model, asset, realtime, history and aggregate views. The PostgreSQL user needs schema creation rights or an existing writable schema and ownership of views it replaces. Incompatible views fail the transactional preflight. |
+| Grafana | Restore folders, dashboards with variables, missing datasource definitions and alert rules by UID. Existing datasource credentials stay local. Supply secrets for new datasources. The default endpoint uses Grafana’s local auth proxy on port 3000. For a remote instance set `JS_MCPJSDB_GRAFANA_URL` and `JS_MCPJSDB_GRAFANA_TOKEN` on the realtime server. |
+
+Clear **Equipment model views** or **Grafana** to omit an unavailable service. In the API use the `equipment` and `grafana` booleans in the export request's `project` object or send the matching multipart fields as `false` on import. Both default to enabled. For older PostgreSQL installations, provision the default schema using the final two statements in [create_tables.sql](../../sql/create_tables.sql) as a database administrator. Custom schemas need their own grants. Build the MCP package before restoring models.
+
+Import spans multiple services. If a later step fails, earlier changes may already be applied. Correct the reported problem and repeat the import or restore the previous backup. Historian samples and event logs are excluded.
+
 #### LDAP Authentication Configuration
 
 Open **Admin → System → LDAP / AD** with a local administrator account.

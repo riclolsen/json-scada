@@ -1,0 +1,9 @@
+[Unit]
+Description=JSON-SCADA: daily deletion of old historian data
+
+[Timer]
+OnCalendar=daily
+Persistent=true
+
+[Install]
+WantedBy=timers.target

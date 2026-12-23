@@ -39,6 +39,7 @@ const routes = [
   { path: '/admin', component: () => import('../components/AdminPage.vue') },
   { path: '/cim-ems', component: () => import('../components/CimEmsPage.vue') },
   { path: '/plc-programs', component: () => import('../components/PlcProgramsPage.vue') },
+  { path: '/equipment-models', component: () => import('../components/EquipmentModelsPage.vue') },
   { path: '/grafana', component: () => import('../components/GrafanaPage.vue') },
   { path: '/metabase', component: () => import('../components/MetabasePage.vue') },
   { path: '/apollo', component: () => import('../components/ApolloPage.vue') },

@@ -1,8 +1,7 @@
 #!/bin/bash
 
 # INSTALL SCRIPT FOR JSON-SCADA ON UBUNTU 24.04 AND 26.04 (x86-64 AND ARM64)
-# username is supposed to be jsonscada
-JS_USERNAME=jsonscada
+# Runs JSON-SCADA in this checkout as the user that owns it, whatever its name and folder.
 JS_UBUNTU=$(. /etc/os-release && echo "$VERSION_ID")
 case $JS_UBUNTU in
     24.04) JS_DOTNET=dotnet-sdk-8.0; JS_PHP_FPM=php8.3-fpm ;;
@@ -10,10 +9,10 @@ case $JS_UBUNTU in
     *) echo "Unsupported Ubuntu version: $JS_UBUNTU (supported: 24.04, 26.04)"; exit 1 ;;
 esac
 
-# Execute commands below to prepare for this script:
+# Execute commands below, as the user that will run JSON-SCADA, to prepare for this script:
 # sudo apt update
 # sudo apt -y install git
-# cd /home/jsonscada
+# cd ~
 # git clone --recurse-submodules https://github.com/riclolsen/json-scada --config core.autocrlf=input
 # cd json-scada/platform-ubuntu
 # sudo sh ./json-scada-install.sh
@@ -29,7 +28,9 @@ case $(uname -m) in
     aarch64|arm64)    ARCHITECTURE="arm64";;
 esac
 
-sudo -u $JS_USERNAME sh -c 'mkdir -p ../log'
+cd "$(dirname "$0")" || exit 1
+# sets JS_USERNAME, JS_HOME and JS_ROOT, or exits when JSON-SCADA cannot run here
+. ../platform-linux/install-lib.sh
 sudo chmod +x *.sh
 
 # Kernel lock for MongoDB: Ubuntu 24.04 only
@@ -104,7 +105,6 @@ fi
 
 # Re-running this script over an existing installation upgrades it: databases, conf/ and locally
 # changed configuration files are kept (see ../platform-linux/install-lib.sh).
-. ../platform-linux/install-lib.sh
 js_begin
 
 # Update and install base packages
@@ -164,14 +164,22 @@ echo "deb https://packagecloud.io/timescale/timescaledb/ubuntu/ noble main" | su
 wget --quiet -O - https://packagecloud.io/timescale/timescaledb/gpgkey | sudo gpg --dearmor -o /etc/apt/trusted.gpg.d/timescaledb.gpg --yes
 sudo apt update
 sudo apt -y install timescaledb-2-postgresql-18 postgresql-client-18
-[ "$JS_PG_HAS_DATA" = 1 ] || sudo timescaledb-tune -yes
 sudo systemctl enable postgresql
 sudo systemctl restart postgresql
 
 [ -n "$JS_PG_KEEP_MAJOR" ] || js_install_config pg_hba.conf /etc/postgresql/18/main/pg_hba.conf
 [ -n "$JS_PG_KEEP_MAJOR" ] || sudo chown postgres:postgres /etc/postgresql/18/main/pg_hba.conf
-[ -n "$JS_PG_KEEP_MAJOR" ] || js_install_config postgresql.conf /etc/postgresql/18/main/postgresql.conf
-[ -n "$JS_PG_KEEP_MAJOR" ] || sudo chown postgres:postgres /etc/postgresql/18/main/postgresql.conf
+if [ -z "$JS_PG_KEEP_MAJOR" ]; then
+    JS_F=/etc/postgresql/18/main/postgresql.conf
+    js_install_config postgresql.conf $JS_F
+    JS_PGCONF_RC=$?
+    sudo chown postgres:postgres $JS_F
+    # tune only the shipped file, never one with local changes; record it so that upgrades know it as ours
+    if [ "$JS_PGCONF_RC" = 0 ] && command -v timescaledb-tune >/dev/null 2>&1; then
+        sudo timescaledb-tune -yes --pg-config=/usr/lib/postgresql/18/bin/pg_config --conf-path=$JS_F
+        js_record $JS_F
+    fi
+fi
 sudo systemctl restart postgresql
 
 ## Install Inkscape and SCADA extension
@@ -207,9 +215,11 @@ sudo systemctl enable telegraf
 sudo apt -y install supervisor
 js_install_config supervisord.conf /etc/supervisor/supervisord.conf
 JS_SUPCONF_RC=$?
-js_install_inis . /etc/supervisor/conf.d
+# grafana.ini is Grafana's own config. Grafana and Telegraf run as systemd services here: their
+# supervisor programs (grafana_server.ini, telegraf.ini) are only for the Docker images.
+js_install_inis . /etc/supervisor/conf.d "grafana.ini grafana_server.ini telegraf.ini"
 # JSON-SCADA process manager: dir for driver services created from the AdminUI.
-# Owned by jsonscada so services can be managed without root; scanned by supervisord.
+# Owned by the service user so services can be managed without root; scanned by supervisord.
 sudo -u $JS_USERNAME mkdir -p "$JS_ROOT/conf/supervisor.d"
 if ! grep -q "$JS_ROOT/conf/supervisor.d" /etc/supervisor/supervisord.conf; then
   sudo sed -i "s#^files *= */etc/supervisor/conf.d/\*.ini#files = /etc/supervisor/conf.d/*.ini $JS_ROOT/conf/supervisor.d/*.ini#" /etc/supervisor/supervisord.conf
@@ -282,9 +292,8 @@ sudo systemctl restart grafana-server
 
 # Install a local Node-RED runtime for the NODE-RED driver.
 # The driver also works with a remote or containerized Node-RED.
-sudo -u $JS_USERNAME bash -c 'cd ~/json-scada && mkdir -p nodered-runtime && npm install --prefix nodered-runtime node-red@4 node-red-contrib-jsonscada'
-sudo -u $JS_USERNAME bash -c '[ -f ~/json-scada/conf/node-red-settings.js ] || cp ~/json-scada/conf-templates/node-red-settings.js ~/json-scada/conf/node-red-settings.js'
-sudo -u $JS_USERNAME bash -c 'mkdir -p ~/json-scada/conf/node-red'
+sudo -u $JS_USERNAME sh -c 'cd .. && mkdir -p nodered-runtime conf/node-red && npm install --prefix nodered-runtime node-red@4 node-red-contrib-jsonscada'
+sudo -u $JS_USERNAME sh -c 'cd .. && { [ -f conf/node-red-settings.js ] || cp conf-templates/node-red-settings.js conf/node-red-settings.js; }'
 # Then enable the nodered_driver (and optionally nodered_runtime) supervisor programs.
 
 # Build JSON-SCADA
@@ -298,7 +307,6 @@ sudo systemctl start supervisor
 sudo systemctl restart telegraf
 
 # Final status check
-cd /home/jsonscada
 sleep 10
 if [ "$JS_IS_UPGRADE" != 1 ]; then
     sudo supervisorctl reload

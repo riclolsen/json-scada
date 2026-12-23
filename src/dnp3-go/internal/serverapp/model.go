@@ -40,7 +40,7 @@ import (
 // Driver identity.
 const (
 	ProtocolDriverName = "DNP3_SERVER"
-	DriverVersion      = "0.2.2"
+	DriverVersion      = "0.11.0"
 	DriverMessage      = "{json:scada} DNP3 Outstation Server Driver (Go)"
 )
 

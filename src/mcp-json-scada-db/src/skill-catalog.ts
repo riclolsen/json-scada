@@ -29,6 +29,13 @@ import { readSvgSkillFile } from './tools/skills.js'
 // local skills or working files in the same directories.
 const SHIPPED_FILES = [
   'graphql-api-apps/SKILL.md',
+  'high-performance-hmi/SKILL.md',
+  'high-performance-hmi/assets/hp-l2-template.svg',
+  'high-performance-hmi/references/alarms.md',
+  'high-performance-hmi/references/color-and-text.md',
+  'high-performance-hmi/references/display-hierarchy.md',
+  'high-performance-hmi/references/review-checklist.md',
+  'high-performance-hmi/references/widgets.md',
   'iec61131-programming/SKILL.md',
   'json-scada-data-modelling/SKILL.md',
   'json-scada-data-modelling/assets/minute.sql',

@@ -1,8 +1,7 @@
 #!/bin/bash
 
 # INSTALL SCRIPT FOR JSON-SCADA ON RHEL 9/10 AND COMPATIBLE PLATFORMS (ROCKY, ALMA; x86-64 AND ARM64)
-# username is supposed to be jsonscada
-JS_USERNAME=jsonscada
+# Runs JSON-SCADA in this checkout as the user that owns it, whatever its name and folder.
 JS_EL=$(rpm -E %rhel)
 case $JS_EL in
     9|10) ;;
@@ -14,9 +13,9 @@ case $(uname -m) in
     *) echo "Unsupported CPU architecture: $(uname -m)"; exit 1 ;;
 esac
 
-# Execute commands below to prepare for this script:
+# Execute commands below, as the user that will run JSON-SCADA, to prepare for this script:
 # sudo dnf -y install git
-# cd /home/jsonscada
+# cd ~
 # git clone --recurse-submodules https://github.com/riclolsen/json-scada --config core.autocrlf=input
 # cd json-scada/platform-rhel
 # sudo sh ./json-scada-install.sh
@@ -26,10 +25,10 @@ esac
 # Default credentials: admin / jsonscada
 # Metabase credentials: json@scada.com / jsonscada123
 
-sudo -u $JS_USERNAME sh -c 'mkdir -p ../log'
+cd "$(dirname "$0")" || exit 1
 sudo chmod +x *.sh
 
-# Re-running this script over an existing installation upgrades it: databases, conf/ and locally
+# Sets JS_USERNAME, JS_HOME and JS_ROOT. Re-running this script over an existing installation upgrades it: databases, conf/ and locally
 # changed configuration files are kept (see ../platform-linux/install-lib.sh).
 . ../platform-linux/install-lib.sh
 js_begin
@@ -46,7 +45,8 @@ sudo dnf -y remove golang nodejs java-17-openjdk-headless java-1.8.0-openjdk-hea
 sudo dnf -y install maven java-21-openjdk-devel || js_build_prerequisites_failed
 # AppStream modules exist on RHEL 9 only
 [ "$JS_EL" != 9 ] || sudo dnf -qy module disable postgresql nodejs
-sudo subscription-manager repos --enable codeready-builder-for-rhel-$JS_EL-$(arch)-rpms
+# subscription-manager exists on RHEL only, not on Rocky/Alma
+! command -v subscription-manager >/dev/null 2>&1 || sudo subscription-manager repos --enable codeready-builder-for-rhel-$JS_EL-$(arch)-rpms
 sudo dnf -y install https://dl.fedoraproject.org/pub/epel/epel-release-latest-$JS_EL.noarch.rpm
 sudo dnf -y install epel-release 
 sudo dnf config-manager --set-enabled crb
@@ -161,21 +161,33 @@ if [ "$JS_ARCH" = arm64 ]; then
     sudo dnf -y --enablerepo=pgdg18 update
     curl -s https://packagecloud.io/install/repositories/timescale/timescaledb/script.rpm.sh | sudo bash
 fi
-if [ "$JS_EL" = 9 ] && [ "$JS_ARCH" = amd64 ]; then
-    sudo dnf -y install timescaledb-2-postgresql-18 postgresql18 postgresql18-contrib
+sudo dnf -y install postgresql18 postgresql18-contrib
+if [ "$JS_ARCH" = amd64 ]; then
+    # earlier installers used the Apache licensed build on RHEL 10
+    if ! rpm -q timescaledb_18 >/dev/null 2>&1 || js_ts_replace_apache 18; then
+        sudo dnf -y install timescaledb-2-postgresql-18 timescaledb-toolkit-postgresql-18
+        js_ts_restore_files 18
+    fi
 else
-    sudo dnf -y install timescaledb_18 postgresql18 postgresql18-contrib
+    # Timescale has no ARM64 packages: PGDG build, Apache licensed (no retention policies, see js_pg_retention)
+    sudo dnf -y install timescaledb_18
 fi
-# TimescaleDB Toolkit packages exist for RHEL 9 only
-[ "$JS_EL" != 9 ] || sudo dnf -y install timescaledb-toolkit-postgresql-18
 [ -n "$JS_PG_KEEP_MAJOR" ] || sudo test -f /var/lib/pgsql/18/data/PG_VERSION || sudo /usr/pgsql-18/bin/postgresql-18-setup initdb
 # config postgresql local connections with trust method
 [ -n "$JS_PG_KEEP_MAJOR" ] || js_install_config pg_hba.conf /var/lib/pgsql/18/data/pg_hba.conf
 [ -n "$JS_PG_KEEP_MAJOR" ] || sudo chown postgres:postgres /var/lib/pgsql/18/data/pg_hba.conf
-[ -n "$JS_PG_KEEP_MAJOR" ] || js_install_config postgresql.conf /var/lib/pgsql/18/data/postgresql.conf
-[ -n "$JS_PG_KEEP_MAJOR" ] || sudo chown postgres:postgres /var/lib/pgsql/18/data/postgresql.conf
+if [ -z "$JS_PG_KEEP_MAJOR" ]; then
+    JS_F=/var/lib/pgsql/18/data/postgresql.conf
+    js_install_config postgresql.conf $JS_F
+    JS_PGCONF_RC=$?
+    sudo chown postgres:postgres $JS_F
+    # tune only the shipped file, never one with local changes; record it so that upgrades know it as ours
+    if [ "$JS_PGCONF_RC" = 0 ] && command -v timescaledb-tune >/dev/null 2>&1; then
+        sudo timescaledb-tune -yes --pg-config=/usr/pgsql-18/bin/pg_config
+        js_record $JS_F
+    fi
+fi
 sudo systemctl enable postgresql-${JS_PG_KEEP_MAJOR:-18}
-[ "$JS_PG_HAS_DATA" = 1 ] || [ "$JS_ARCH" != amd64 ] || sudo timescaledb-tune -yes --pg-config=/usr/pgsql-18/bin/pg_config
 
 for JS_F in json_scada_*.conf; do js_install_config $JS_F /etc/nginx/conf.d/$JS_F; done
 js_install_config nginx.conf /etc/nginx/nginx.conf
@@ -194,11 +206,12 @@ for JS_F in telegraf-*.conf; do js_install_config $JS_F /etc/telegraf/telegraf.d
 sudo systemctl enable telegraf
 
 sudo dnf -y install supervisor
-js_install_inis . /etc/supervisord.d
+# grafana.ini is Grafana's own config, not a supervisor program
+js_install_inis . /etc/supervisord.d grafana.ini
 js_install_config supervisord.conf /etc/supervisord.conf
 JS_SUPCONF_RC=$?
 # JSON-SCADA process manager: dir for driver services created from the AdminUI.
-# Owned by jsonscada so services can be managed without root; scanned by supervisord.
+# Owned by the service user so services can be managed without root; scanned by supervisord.
 sudo -u $JS_USERNAME mkdir -p "$JS_ROOT/conf/supervisor.d"
 # installers before 0.72 could point the include at /root
 [ "$JS_ROOT" = /root/json-scada ] || sudo sed -i "s#/root/json-scada/conf/supervisor.d#$JS_ROOT/conf/supervisor.d#" /etc/supervisord.conf
@@ -230,8 +243,9 @@ else
     psql -U postgres -w -h localhost -f ../sql/create_tables.sql template1
     psql -U postgres -w -h localhost -f ../sql/metabaseappdb.sql metabaseappdb
     psql -U postgres -w -h localhost -f ../sql/grafanaappdb.sql grafanaappdb
-    [ "$JS_EL" != 9 ] || [ "$JS_ARCH" != amd64 ] || psql -U postgres -w -h localhost -d json_scada -c "CREATE EXTENSION timescaledb_toolkit;"
+    [ "$JS_ARCH" != amd64 ] || psql -U postgres -w -h localhost -d json_scada -c "CREATE EXTENSION timescaledb_toolkit;"
 fi
+js_pg_retention
 
 if js_mongo_has_data; then
     js_mongo_upgrade
@@ -257,14 +271,13 @@ fi
 
 sudo systemctl restart grafana-server
 
-sudo ausearch -c 'mongod' --raw | audit2allow -M my-mongod
-sudo semodule -X 300 -i my-mongod.pp
+# SELinux: let mongod read its network tunables in /proc/sys/net (RHEL 10 has no mongod_t, mongod is unconfined)
+[ "$JS_EL" != 9 ] || sudo semodule -X 300 -i json-scada-mongod.cil
 
 # Install a local Node-RED runtime for the NODE-RED driver.
 # The driver also works with a remote or containerized Node-RED.
-sudo -u $JS_USERNAME bash -c 'cd ~/json-scada && mkdir -p nodered-runtime && npm install --prefix nodered-runtime node-red@4 node-red-contrib-jsonscada'
-sudo -u $JS_USERNAME bash -c '[ -f ~/json-scada/conf/node-red-settings.js ] || cp ~/json-scada/conf-templates/node-red-settings.js ~/json-scada/conf/node-red-settings.js'
-sudo -u $JS_USERNAME bash -c 'mkdir -p ~/json-scada/conf/node-red'
+sudo -u $JS_USERNAME sh -c 'cd .. && mkdir -p nodered-runtime conf/node-red && npm install --prefix nodered-runtime node-red@4 node-red-contrib-jsonscada'
+sudo -u $JS_USERNAME sh -c 'cd .. && { [ -f conf/node-red-settings.js ] || cp conf-templates/node-red-settings.js conf/node-red-settings.js; }'
 # Then enable the nodered_driver (and optionally nodered_runtime) supervisor programs.
 
 cd ../platform-linux 
@@ -275,7 +288,6 @@ sudo systemctl restart nginx
 sudo systemctl start supervisord
 sudo systemctl restart telegraf
 
-cd /home/jsonscada
 sleep 10
 [ "$JS_IS_UPGRADE" = 1 ] || sudo supervisorctl status
 js_finish

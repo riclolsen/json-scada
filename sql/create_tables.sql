@@ -61,7 +61,8 @@ SELECT create_hypertable('hist', 'time_tag', chunk_time_interval=>86400000000);
 -- data retention policy (older data will be deleted)
 
 -- SELECT add_drop_chunks_policy('hist', INTERVAL '45 days'); -- this is for timescaledb < 2.0
-SELECT add_retention_policy('hist', INTERVAL '45 days');
+-- the Apache licensed build has no policies: there the Linux installer sets up a daily timer (js_pg_retention)
+SELECT add_retention_policy('hist', INTERVAL '45 days') WHERE current_setting('timescaledb.license') = 'timescale';
 
 -- DROP TABLE realtime_data;
 CREATE TABLE IF NOT EXISTS realtime_data (
@@ -114,3 +115,7 @@ GRANT SELECT ON grafana_realtime TO grafana;
 CREATE USER json_scada WITH PASSWORD 'json_scada';
 GRANT CONNECT ON DATABASE json_scada TO json_scada;
 GRANT all ON realtime_data, hist, grafana_hist TO json_scada;
+
+-- The project importer compiles equipment views here without database-wide CREATE.
+CREATE SCHEMA IF NOT EXISTS models AUTHORIZATION json_scada;
+GRANT USAGE ON SCHEMA models TO grafana;

@@ -226,6 +226,16 @@
     },
     {
       "source": "node1",
+      "stream": "bacnetclient",
+      "config": {
+        "path": "/json-scada/log/bacnetclient.out.log",
+        "watcherOptions": {
+          "usePolling": true
+        }
+      }
+    },
+    {
+      "source": "node1",
       "stream": "iec61131runtime",
       "config": {
         "path": "/json-scada/log/iec61131runtime.out.log",
@@ -239,16 +249,6 @@
       "stream": "modbusserver",
       "config": {
         "path": "/json-scada/log/modbusserver.out.log",
-        "watcherOptions": {
-          "usePolling": true
-        }
-      }
-    },
-    {
-      "source": "node1",
-      "stream": "plc4xclient",
-      "config": {
-        "path": "/json-scada/log/plc4xclient.log",
         "watcherOptions": {
           "usePolling": true
         }
@@ -299,6 +299,106 @@
       "stream": "onvif",
       "config": {
         "path": "/json-scada/log/onvif.out.log",
+        "watcherOptions": {
+          "usePolling": true
+        }
+      }
+    },
+    {
+      "source": "node1",
+      "stream": "mongofw",
+      "config": {
+        "path": "/json-scada/log/mongofw.out.log",
+        "watcherOptions": {
+          "usePolling": true
+        }
+      }
+    },
+    {
+      "source": "node1",
+      "stream": "mongowr",
+      "config": {
+        "path": "/json-scada/log/mongowr.out.log",
+        "watcherOptions": {
+          "usePolling": true
+        }
+      }
+    },
+    {
+      "source": "node1",
+      "stream": "process_pg_hist",
+      "config": {
+        "path": "/json-scada/log/process_pg_hist.out.log",
+        "watcherOptions": {
+          "usePolling": true
+        }
+      }
+    },
+    {
+      "source": "node1",
+      "stream": "process_pg_rtdata",
+      "config": {
+        "path": "/json-scada/log/process_pg_rtdata.out.log",
+        "watcherOptions": {
+          "usePolling": true
+        }
+      }
+    },
+    {
+      "source": "node1",
+      "stream": "mcp_server",
+      "config": {
+        "path": "/json-scada/log/mcp_server.out.log",
+        "watcherOptions": {
+          "usePolling": true
+        }
+      }
+    },
+    {
+      "source": "node1",
+      "stream": "nodered_driver",
+      "config": {
+        "path": "/json-scada/log/nodered_driver.out.log",
+        "watcherOptions": {
+          "usePolling": true
+        }
+      }
+    },
+    {
+      "source": "node1",
+      "stream": "alarm_beep",
+      "config": {
+        "path": "/json-scada/log/alarm_beep.out.log",
+        "watcherOptions": {
+          "usePolling": true
+        }
+      }
+    },
+    {
+      "source": "node1",
+      "stream": "config_server_excel",
+      "config": {
+        "path": "/json-scada/log/config_server_excel.out.log",
+        "watcherOptions": {
+          "usePolling": true
+        }
+      }
+    },
+    {
+      "source": "node1",
+      "stream": "cim_ems_demo_field",
+      "config": {
+        "path": "/json-scada/log/cim_ems_demo_field.out.log",
+        "watcherOptions": {
+          "usePolling": true
+        }
+      }
+    },
+    {
+      "source": "node1",
+      "stream": "demo_simul",
+      "config": {
+        "path": "/json-scada/log/demo_simul.out.log",
         "watcherOptions": {
           "usePolling": true
         }

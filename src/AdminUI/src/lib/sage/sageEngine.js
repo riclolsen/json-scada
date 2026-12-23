@@ -34,6 +34,7 @@ const SECURITY_CARD_PATH =
 
 const RETNOK = '?#?'
 const SVGNS = 'http://www.w3.org/2000/svg'
+const INHIBITED_SHOW_MS = 3000 // gray alarms-inhibited badges: shown after load / access
 const INKNS = 'http://www.inkscape.org/namespaces/inkscape'
 
 // SMIL animation helpers exposed to screen scripts (legacy $W.Animate/RemoveAnimate)
@@ -89,6 +90,11 @@ export class SageEngine {
     this.liveBindings = []
     this.plotBindings = []
     this.annotEls = [] // elements anchoring a pinned-annotation badge
+    // Gray alarms-inhibited badges show only briefly: for the whole screen after
+    // it loads, and for one point after it is accessed (INHIBITED_SHOW_MS).
+    this.inhibitedUntil = 0
+    this.inhibitedUntilByKey = new Map()
+    this.inhibitedTimers = new Set()
     this._plotsFilled = false
     this.preview = new PreviewOverlay(cfg)
     this.pinnedPanel = new PinnedAnnotationsPanel(cfg)
@@ -1107,6 +1113,10 @@ export class SageEngine {
   pointClick(ev, key, el) {
     ev.stopPropagation()
     if (key === undefined || this.editorPreview) return
+    if (this.getFlags(key) & 0x400) {
+      this.revealInhibited(key)
+      this.updateAnnotations()
+    }
     const shortcut = ev.ctrlKey || ev.shiftKey
     if (shortcut) {
       ev.preventDefault()
@@ -1284,15 +1294,34 @@ export class SageEngine {
     return badge
   }
 
+  // Show the gray alarms-inhibited badges for INHIBITED_SHOW_MS: of every point
+  // (key undefined, screen load) or of one accessed point, then hide them again.
+  revealInhibited(key) {
+    const until = Date.now() + INHIBITED_SHOW_MS
+    if (key === undefined) this.inhibitedUntil = until
+    else this.inhibitedUntilByKey.set(key, until)
+    const timer = setTimeout(() => {
+      this.inhibitedTimers.delete(timer)
+      if (key !== undefined && this.inhibitedUntilByKey.get(key) <= Date.now()) this.inhibitedUntilByKey.delete(key)
+      if (!this.disposed) this.updateAnnotations()
+    }, INHIBITED_SHOW_MS + 50)
+    this.inhibitedTimers.add(timer)
+  }
+
+  inhibitedShown(key, now) {
+    return now < this.inhibitedUntil || now < (this.inhibitedUntilByKey.get(key) || 0)
+  }
+
   // Per-refresh: show a pinned badge on every point that has an annotation
-  // (yellow, tooltip = annotation text) or has alarms inhibited (gray); hide it
-  // otherwise. Port of websage.js visibEtiq.
+  // (yellow, tooltip = annotation text) or, briefly (revealInhibited), has alarms
+  // inhibited (gray); hide it otherwise. Port of websage.js visibEtiq.
   updateAnnotations() {
+    const now = Date.now()
     for (const el of this.annotEls) {
       const st = this.getState(el._annotTag)
       if (!st) continue
       const note = st.annotation || ''
-      const inhibited = (st.flags & 0x400) !== 0
+      const inhibited = (st.flags & 0x400) !== 0 && this.inhibitedShown(this.resolveKey(el._annotTag), now)
       if (note === '' && !inhibited) {
         if (el._annotBadge) {
           el._annotBadge.style.display = 'none'
@@ -1503,6 +1532,7 @@ export class SageEngine {
       // beep status
       this.onAlarmBeep(beep.length && beep[0].valueRaw ? 1 : 0)
       this.applyBindings()
+      if (full) this.revealInhibited() // screen (re)loaded: show the gray badges briefly
       this.updateAnnotations()
       this.refreshAlarmBox() // fire-and-forget; current alarms for the #set_filter group1
       this.pass++
@@ -1755,6 +1785,7 @@ export class SageEngine {
         if (points.length) {
           this.ingest(points, true)
           this.applyBindings()
+          if (points[0].alarmDisabled) this.revealInhibited(key)
           this.updateAnnotations()
           if (points[0].annotation || points[0].alarmDisabled) return // change landed
         }
@@ -2139,6 +2170,10 @@ export class SageEngine {
     clearTimeout(this.refreshTimer)
     clearInterval(this.blinkTimer)
     clearInterval(this.pinnedTimer)
+    for (const timer of this.inhibitedTimers) clearTimeout(timer)
+    this.inhibitedTimers.clear()
+    this.inhibitedUntil = 0
+    this.inhibitedUntilByKey.clear()
     this.refreshTimer = null
     this.blinkTimer = null
     this.blinkList.clear()

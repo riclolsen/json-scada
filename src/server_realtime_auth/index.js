@@ -344,6 +344,10 @@ function maskConnectionString(cs) {
     OPCAPI_AP + 'auth/cimEms/request', // binding sets
     OPCAPI_AP + 'auth/iec61131/saveProject', // soft-PLC project sources (4 MB, checked by the controller)
     OPCAPI_AP + 'auth/iec61131/checkProject',
+    // equipment models: up to 5000 instances with their bindings
+    ...['validateModel', 'previewModel', 'findInstances', 'planModel', 'deployModel'].map(
+      (r) => OPCAPI_AP + 'auth/equipmentModels/' + r
+    ),
   ]
   const BigBodyLimit = '100mb'
   const SmallBodyLimit = '2mb'

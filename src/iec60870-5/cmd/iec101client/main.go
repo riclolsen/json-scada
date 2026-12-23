@@ -52,7 +52,7 @@ import (
 
 const (
 	protocolDriverName = "IEC60870-5-101"
-	driverVersion      = "0.5.0"
+	driverVersion      = "0.7.0"
 )
 
 // redundancy arbitrates the active node; command execution gates on it.

@@ -28,6 +28,7 @@ net stop JSON_SCADA_telegraf_runtime
 net stop JSON_SCADA_telegraf_listener
 net stop JSON_SCADA_modbusclient
 net stop JSON_SCADA_sunspecclient
+net stop JSON_SCADA_bacnetclient
 net stop JSON_SCADA_iec61131runtime
 net stop JSON_SCADA_modbusserver
 net stop JSON_SCADA_nodered_driver

@@ -15,9 +15,7 @@
  * along with this program. If not, see <http://www.gnu.org/licenses/>.
  */
 
-// Project backup/restore through the AdminUI API (exportProject /
-// importProject, which run the platform export_project / import_project
-// scripts: configuration collections, displays and settings in one zip).
+// Project backup/restore through the AdminUI API (exportProject / importProject).
 
 import fs from 'node:fs/promises'
 import path from 'node:path'
@@ -28,6 +26,11 @@ import { errorResult, jsonResult, textResult } from './util.js'
 
 const ZIP_NAME = /^[a-zA-Z0-9][a-zA-Z0-9._-]{0,250}\.zip$/
 
+const projectServices = {
+  equipment: z.boolean().optional().default(true).describe('Include equipment models (requires PostgreSQL)'),
+  grafana: z.boolean().optional().default(true).describe('Include dashboards, folders, data sources and rules (requires Grafana)'),
+}
+
 export function registerProjectTools(server: McpServer, api: AdminApiClient) {
   server.registerTool(
     'export_project',
@@ -36,18 +39,19 @@ export function registerProjectTools(server: McpServer, api: AdminApiClient) {
       description:
         'Back up the JSON-SCADA project (configuration collections such as connections, tags, drivers, users ' +
         'and roles, plus displays and settings, as the AdminUI Project export does) to a zip file saved on the ' +
-        'MCP server host in outDir. Do this before larger configuration changes. CIM-EMS data (models, bindings, ' +
-        'runs, artifacts), soft-PLC projects, history and SOE are not in the export.',
+        'MCP server host in outDir. Includes SoftPLC, CIM-EMS models, bindings, source packages and contingency lists, ' +
+        'custom apps and display assets. Excludes study results, historian samples and SOE. Protect the ZIP as sensitive.',
       inputSchema: z.object({
+        ...projectServices,
         fileName: z.string().regex(ZIP_NAME).optional().describe('Plain zip name (default project_<timestamp>.zip)'),
         outDir: z.string().min(1).describe('Folder on the MCP server host to save the zip into'),
       }),
       annotations: { readOnlyHint: false, destructiveHint: false },
     },
-    async ({ fileName, outDir }) => {
+    async ({ fileName, outDir, equipment, grafana }) => {
       try {
         const name = fileName || `project_${new Date().toISOString().replace(/[-:]/g, '').replace(/\..*/, '')}.zip`
-        const data = await api.postDownload('exportProject', { project: { fileName: name } })
+        const data = await api.postDownload('exportProject', { project: { fileName: name, equipment, grafana } })
         if (data.length < 4 || data.readUInt32LE(0) !== 0x04034b50)
           return textResult(`Export did not return a zip file (${data.length} bytes): ${data.toString('utf8', 0, 300)}`, true)
         await fs.mkdir(outDir, { recursive: true })
@@ -67,16 +71,18 @@ export function registerProjectTools(server: McpServer, api: AdminApiClient) {
       description:
         'Restore a project zip (from export_project or the AdminUI) on the JSON-SCADA server: the platform ' +
         'import script deletes realtimeData (tags), protocolConnections, protocolDriverInstances, ' +
-        'processInstances, users and roles and loads them from the zip, and copies its displays into svg. This ' +
+        'processInstances, users and roles and loads them from the zip. Extended archives also restore SoftPLC, CIM-EMS, ' +
+        'settings, apps, display assets and selected services. Only import trusted archives. This ' +
         'overwrites the current configuration for every user (the MCP admin account must exist in the ' +
         'imported users to keep using the admin tools): export a backup first. Needs confirm=true.',
       inputSchema: z.object({
+        ...projectServices,
         filePath: z.string().min(1).describe('Project zip on the MCP server host'),
         confirm: z.boolean().optional().default(false),
       }),
       annotations: { readOnlyHint: false, destructiveHint: true },
     },
-    async ({ filePath, confirm }) => {
+    async ({ filePath, confirm, equipment, grafana }) => {
       try {
         const name = path.basename(filePath)
         if (!ZIP_NAME.test(name)) return textResult('The file name must be a plain .zip name (letters, digits, . _ -).', true)
@@ -86,6 +92,8 @@ export function registerProjectTools(server: McpServer, api: AdminApiClient) {
           return jsonResult({ imported: false, file: filePath, sizeKB: Math.round(data.length / 1024), note: 'Pass confirm=true to replace the current project configuration.' })
         const form = new FormData()
         form.append('projectFileName', name)
+        form.append('equipment', String(equipment))
+        form.append('grafana', String(grafana))
         form.append('projectFileData', new Blob([data], { type: 'application/zip' }), name)
         await api.postForm('importProject', form)
         return jsonResult({
@@ -111,8 +119,7 @@ export function registerProjectTools(server: McpServer, api: AdminApiClient) {
         'displays shipped in the svg folder (kaw2, kik3, knh2, kor1*, svedala*; user displays stay). Driver ' +
         'instances, process instances, users, roles and system settings are kept; history and SOE records are ' +
         'not deleted. Each part can be skipped with false. Without confirm=true only reports what would be ' +
-        'removed. Not reversible: export_project first, but the export does not hold CIM-EMS data: keep the CGMES ' +
-        'packages and binding sets elsewhere, or pass cimModels=false.',
+        'removed. Export first. Project archives omit CIM study runs, requests and result artifacts.',
       inputSchema: z.object({
         connections: z.boolean().optional().default(true).describe('Delete all protocol connections'),
         tags: z.boolean().optional().default(true).describe('Delete all non-system tags (false: only the tags of the pruned connections)'),
@@ -130,8 +137,7 @@ export function registerProjectTools(server: McpServer, api: AdminApiClient) {
           if (r.dryRun) r.note = 'Dry run: nothing was removed. Pass confirm=true to prune (export_project first).'
           if (cimModels)
             r.cimEmsBackup =
-              'export_project does not back up CIM-EMS models, bindings, runs or artifacts: once pruned they can ' +
-              'only be restored by importing the CGMES packages and saving the bindings again. Pass cimModels=false to keep them.'
+              'Project backups omit study runs, requests and result artifacts. Pass cimModels=false to keep them.'
         }
         return jsonResult(r)
       } catch (e) {

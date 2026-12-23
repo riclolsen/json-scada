@@ -16,13 +16,26 @@
  */
 
 import type { McpServer } from '@modelcontextprotocol/server'
+import type { ConnectionManager } from '../jsonscada/connection-manager.js'
 import type { GrafanaMcpProxy } from '../jsonscada/grafana-mcp.js'
+import { auditProperties, recordUserAction } from './user-actions.js'
+
+// A tool changes Grafana unless it is annotated read-only; an unannotated tool
+// with a read-style name (get_dashboard_by_uid, list_datasources, ...) is a read.
+const READ_NAME = /^(get|list|search|query|find|fetch|generate)_/
+export function isWriteTool(remoteName: string, readOnlyHint: boolean | undefined): boolean {
+  if (readOnlyHint !== undefined) return !readOnlyHint
+  return !READ_NAME.test(remoteName.replace(/^grafana_/, ''))
+}
 
 // Registers the tools of Grafana's MCP server, as listed when this server
 // instance is built, under the grafana_ prefix. Calls are forwarded as they
 // are; the result (content, structuredContent, isError) comes back unchanged.
-export function registerGrafanaTools(server: McpServer, proxy: GrafanaMcpProxy) {
+// A successful call of a tool not marked read-only is recorded in userActions
+// as grafana:<remote tool name>, with a warning appended if that fails.
+export function registerGrafanaTools(server: McpServer, proxy: GrafanaMcpProxy, mgr: ConnectionManager) {
   for (const tool of proxy.tools) {
+    const audited = isWriteTool(tool.remoteName, tool.annotations?.readOnlyHint)
     server.registerTool(
       tool.name,
       {
@@ -31,7 +44,13 @@ export function registerGrafanaTools(server: McpServer, proxy: GrafanaMcpProxy) 
         inputSchema: tool.inputSchema,
         annotations: tool.annotations,
       },
-      async (args) => proxy.call(tool.remoteName, args as Record<string, unknown>)
+      async (args) => {
+        const params = args as Record<string, unknown>
+        const result = await proxy.call(tool.remoteName, params)
+        if (!audited || result.isError) return result
+        const warning = await recordUserAction(mgr, 'grafana:' + tool.remoteName, auditProperties(params))
+        return warning ? { ...result, content: [...(result.content || []), { type: 'text' as const, text: warning }] } : result
+      }
     )
   }
 }

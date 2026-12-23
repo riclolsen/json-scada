@@ -126,6 +126,11 @@ RUN cd src/modbus-go && \
     go build -ldflags="-s -w" -o /app/json-scada/bin/sunspec-client ./cmd/sunspecclient && \
     go build -ldflags="-s -w" -o /app/json-scada/bin/modbus-server ./cmd/modbusserver
 
+# Build the BACnet/IP client in Go (service bacnetclient)
+RUN cd src/bacnet-go && \
+    go mod tidy && \
+    go build -ldflags="-s -w" -o /app/json-scada/bin/bacnet-client ./cmd/bacnetclient
+
 # Build the IEC 61131-3 soft-PLC driver in Go (service iec61131runtime)
 RUN cd src/iec61131-go && \
     go mod tidy && \
@@ -395,7 +400,8 @@ COPY --from=builder /app/json-scada/src/ /app/json-scada/src/
 COPY --from=builder /app/json-scada/bin/ /app/json-scada/bin/
 COPY --from=builder /app/json-scada/nodered-runtime/ /app/json-scada/nodered-runtime/
 COPY --from=builder /app/json-scada/svg/ /app/json-scada/svg/
-RUN chmod o+w /app/json-scada/svg
+RUN chmod o+w /app/json-scada/svg \
+    && chown -R jsonscada /app/json-scada/src/custom-developments
 COPY ./.agents/skills/ /app/json-scada/.agents/skills/
 # maintenance scripts run by server_realtime_auth (project export/import, restarts)
 COPY --chmod=755 ./platform-linux/export_project.sh ./platform-linux/import_project.sh ./platform-linux/restart_processes.sh ./platform-linux/restart_protocols.sh /app/json-scada/platform-linux/
@@ -444,6 +450,7 @@ COPY ./platform-ubuntu/dnp3_server.ini /etc/supervisor/conf.d/dnp3_server.ini
 COPY ./platform-ubuntu/mcp_server.ini /etc/supervisor/conf.d/mcp_server.ini
 COPY ./platform-ubuntu/modbusclient.ini /etc/supervisor/conf.d/modbusclient.ini
 COPY ./platform-ubuntu/sunspecclient.ini /etc/supervisor/conf.d/sunspecclient.ini
+COPY ./platform-ubuntu/bacnetclient.ini /etc/supervisor/conf.d/bacnetclient.ini
 COPY ./platform-ubuntu/modbusserver.ini /etc/supervisor/conf.d/modbusserver.ini
 COPY ./platform-ubuntu/mongofw.ini /etc/supervisor/conf.d/mongofw.ini
 COPY ./platform-ubuntu/mongowr.ini /etc/supervisor/conf.d/mongowr.ini

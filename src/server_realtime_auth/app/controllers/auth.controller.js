@@ -37,6 +37,9 @@ const UserRights = require('../services/user-rights')
 const ProcessManager = require('../services/process-manager')
 const RestartScheduler = require('../services/restart-scheduler')
 const SystemSettings = require('../services/system-settings')
+const Prune = require('../services/configuration-prune')
+const ProjectArchive = require('../services/project-archive')
+const { getPgPool } = require('../../pg-pool')
 const User = db.user
 const Role = db.role
 const Tag = db.tag
@@ -538,6 +541,7 @@ exports.updateProtocolConnection = async (req, res) => {
       'ICCP_SERVER',
       'MODBUS',
       'SUNSPEC',
+      'BACNET',
       'MODBUS_SERVER',
     ].includes(req?.body?.protocolDriver)
   ) {
@@ -565,6 +569,7 @@ exports.updateProtocolConnection = async (req, res) => {
       'IEC60870-5-101',
       'MODBUS',
       'SUNSPEC',
+      'BACNET',
       'IEC61131',
     ].includes(req?.body?.protocolDriver)
   ) {
@@ -872,6 +877,7 @@ exports.updateProtocolConnection = async (req, res) => {
       'ONVIF',
       'MODBUS',
       'SUNSPEC',
+      'BACNET',
     ].includes(req?.body?.protocolDriver)
   ) {
     if (!('giInterval' in req.body)) {
@@ -1195,6 +1201,25 @@ exports.updateProtocolConnection = async (req, res) => {
     }
   }
 
+  // Drivers with their own timeoutMs default. The new-connection model carries
+  // the schema's shared one (10000): a connection that becomes one of these has
+  // not chosen it, so it is dropped and the driver's default set below
+  if (
+    ['MODBUS', 'SUNSPEC', 'BACNET'].includes(req?.body?.protocolDriver) &&
+    Number(req.body.timeoutMs) === 10000
+  ) {
+    const id = scalarId(req.body._id)
+    const stored =
+      id === null
+        ? null
+        : await ProtocolConnection.findById(id, { protocolDriver: 1 })
+            .lean()
+            .catch(() => null)
+    if (stored && stored.protocolDriver !== req.body.protocolDriver) {
+      delete req.body.timeoutMs
+    }
+  }
+
   // MODBUS and SUNSPEC (clients) - transport and timing
   if (['MODBUS', 'SUNSPEC'].includes(req?.body?.protocolDriver)) {
     if (!('connectionMode' in req.body)) {
@@ -1279,6 +1304,54 @@ exports.updateProtocolConnection = async (req, res) => {
     }
     if (!('autoCreateUnimplemented' in req.body)) {
       req.body.autoCreateUnimplemented = false
+    }
+  }
+
+  // BACNET specific (the driver's defaults and ranges)
+  if (['BACNET'].includes(req?.body?.protocolDriver)) {
+    const text = (k) => {
+      req.body[k] = String(req.body[k] ?? '').trim()
+    }
+    const number = (k, def, min, max) => {
+      const v = req.body[k]
+      const n =
+        v === undefined || v === null || v === '' ? NaN : Math.floor(Number(v))
+      req.body[k] = Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : def
+    }
+    const list = (k) => {
+      const v = req.body[k]
+      const a = Array.isArray(v) ? v : v === undefined || v === null ? [] : [v]
+      return [...new Set(a.map((e) => String(e).trim()).filter((e) => e !== ''))]
+    }
+    // empty: every interface, port 47808 for broadcast discovery
+    text('ipAddressLocalBind')
+    text('networkInterface')
+    text('bbmdAddress')
+    // empty: discovery by broadcast (or through the BBMD)
+    req.body.ipAddresses = list('ipAddresses')
+    // empty: every device found
+    req.body.deviceInstances = list('deviceInstances')
+      .map(Number)
+      .filter((v) => Number.isInteger(v) && v >= 0 && v < 4194303)
+    // empty: the driver's default object types
+    req.body.objectTypes = list('objectTypes')
+    number('bbmdTtl', 60.0, 10, 65535)
+    number('timeoutMs', 3000.0, 100, 60000)
+    number('maxRetries', 2.0, 0, 10)
+    number('pollingInterval', 5000.0, 100, 86400000)
+    number('giInterval', 300.0, 5, 86400)
+    number('covLifetime', 300.0, 10, 86400)
+    number('commandPriority', 8.0, 0, 16)
+    // 0: do not look for writes by other hosts
+    number('priorityCheckInterval', 60.0, 0, 86400)
+    if (!('useCov' in req.body)) {
+      req.body.useCov = true
+    }
+    if (!('covConfirmed' in req.body)) {
+      req.body.covConfirmed = false
+    }
+    if (!('autoCreateCommandTags' in req.body)) {
+      req.body.autoCreateCommandTags = true
     }
   }
 
@@ -2691,6 +2764,36 @@ function spawnPlatformScript(action, args = []) {
   return child
 }
 
+function projectContext() {
+  return { db: db.mongoose.connection.db, root: JS_ROOT_DIR, getPool: getPgPool }
+}
+
+function runProjectScript(action, args) {
+  return new Promise((resolve, reject) => {
+    const cmd = spawnPlatformScript(action, args)
+    cmd.once('error', reject)
+    cmd.once('close', code => code === 0 ? resolve() :
+      reject(new Error(action + ' failed (exit code ' + code + '), see the server log!')))
+  })
+}
+
+function clearProjectFiles(zipPath) {
+  try {
+    for (const name of fs.readdirSync(PROJECT_TMP_DIR)) {
+      if (ProjectArchive.coreEntry(name)) fs.rmSync(path.join(PROJECT_TMP_DIR, name), { force: true })
+    }
+  } catch (err) {
+    Log.log(err)
+  }
+  if (zipPath) fs.rmSync(zipPath, { force: true })
+}
+
+function checkProjectSize(entries) {
+  if (entries.length > MAX_PROJECT_ENTRIES) throw new Error('Project file has too many entries!')
+  const unpacked = entries.reduce((n, e) => n + (Number(e.header?.size) || 0), 0)
+  if (unpacked > MAX_PROJECT_UNPACKED_BYTES) throw new Error('Project file too large when unpacked!')
+}
+
 // export project file: dump collections and some files to a zip file
 exports.exportProject = async (req, res) => {
   Log.log('Save project')
@@ -2715,36 +2818,22 @@ exports.exportProject = async (req, res) => {
     // The file name is passed as a separate argv entry and never reaches a
     // shell, so it cannot extend the command line.
     const release = takeProjectLock('exportProject')
-    let cmd
+    const filePath = path.join(PROJECT_TMP_DIR, project.fileName)
     try {
-      cmd = spawnPlatformScript('exportProject', [project.fileName])
-    } catch (e) {
-      release()
-      throw e
-    }
-    cmd.on('close', (code) => {
-      Log.log(`child process exited with code ${code}`)
-      // basename is a further guard even though the name is already validated.
-      const filePath = path.join(
-        PROJECT_TMP_DIR,
-        path.basename(project.fileName)
-      )
-      if (!fs.existsSync(filePath) || code != 0) {
-        release()
-        Log.log('Project file not found! ' + filePath)
-        res.status(200).send({ error: 'Project file not found!' })
-        return
-      }
+      await runProjectScript('exportProject', [project.fileName])
+      const zip = new AdmZip(filePath)
+      const problem = projectAdminProblem(zip)
+      if (problem) throw new Error(problem)
+      await ProjectArchive.extendArchive(zip, { ...projectContext(), options: project })
+      checkProjectSize(zip.getEntries())
+      const buffer = zip.toBuffer()
+      if (buffer.length > 100 * 1024 * 1024)
+        throw new Error('Project exceeds the 100 MB upload limit')
       registerUserAction(req, 'exportProject')
-      // the exported file holds the whole configuration: do not leave it behind
-      res.download(filePath, (err) => {
-        if (err) Log.log('Project download error: ' + err.message)
-        fs.unlink(filePath, (e) => {
-          if (e) Log.log('Could not remove ' + filePath + ': ' + e.message)
-          release()
-        })
-      })
-    })
+      res.attachment(project.fileName).send(buffer)
+    } finally {
+      try { clearProjectFiles(filePath) } finally { release() }
+    }
   } catch (err) {
     Log.log(err)
     res.status(200).send({ error: err.message || String(err) })
@@ -2755,8 +2844,7 @@ exports.exportProject = async (req, res) => {
 exports.importProject = async (req, res) => {
   Log.log('Import project')
   let zipPath = null // removed on any failure before the import starts
-  let started = false
-  let release = () => {}
+  let release
   try {
     if (!req.files || !req.files.projectFileData)
       throw new Error('No project file uploaded!')
@@ -2808,18 +2896,16 @@ exports.importProject = async (req, res) => {
     // Linux, and adm-zip writes entry names verbatim).
     const resolvedBase = path.resolve(projectPath)
     const entries = zip.getEntries()
-    // zip bomb guard: limits on the unpacked size and number of entries
-    if (entries.length > MAX_PROJECT_ENTRIES)
-      throw new Error('Project file has too many entries!')
-    const unpacked = entries.reduce((n, e) => n + (Number(e.header?.size) || 0), 0)
-    if (unpacked > MAX_PROJECT_UNPACKED_BYTES)
-      throw new Error('Project file too large when unpacked!')
+    checkProjectSize(entries)
+    const seen = new Set()
     for (const entry of entries) {
       const entryName = entry.entryName
       // directory entries legitimately end with '/', everything else must be a
       // plain relative path of non-empty, non-traversing segments
       const parts = entryName.replace(/\/+$/, '').split('/')
       if (
+        seen.has(entryName.toLowerCase()) ||
+        entryName.includes(':') ||
         entryName.includes('\\') ||
         entryName.startsWith('/') ||
         /^[a-zA-Z]:/.test(entryName) ||
@@ -2829,6 +2915,7 @@ exports.importProject = async (req, res) => {
       ) {
         throw new Error('Invalid ZIP entry name: ' + entryName)
       }
+      seen.add(entryName.toLowerCase())
       const resolvedTarget = path.resolve(projectPath, entryName)
       if (
         resolvedTarget !== resolvedBase &&
@@ -2845,67 +2932,37 @@ exports.importProject = async (req, res) => {
     const adminProblem = projectAdminProblem(zip)
     if (adminProblem) throw new Error(adminProblem)
 
-    zip.extractAllTo(projectPath, true)
-    Log.log('Files extracted to: ' + projectPath)
-
-    // the extracted files hold the whole configuration (users, connection
-    // passwords): remove them, and the zip, once the import is over
-    const cleanup = () => {
-      const files = [
-        zipPath,
-        ...entries
-          .filter((e) => !e.isDirectory)
-          .map((e) => path.resolve(projectPath, e.entryName)),
-      ]
-      for (const p of files)
-        try {
-          fs.unlinkSync(p)
-        } catch (e) {
-          if (e.code !== 'ENOENT') Log.log('Could not remove ' + p + ': ' + e.message)
-        }
-      release() // the directory is free again
-    }
-
-    // Fixed script, no shell, no arguments taken from the request.
-    let cmd
-    try {
-      cmd = spawnPlatformScript('importProject')
-    } catch (e) {
-      cleanup()
-      throw e
-    }
-    started = true
-    let spawnError = null
-    cmd.on('error', (e) => (spawnError = e))
-    cmd.on('close', (code) => {
-      Log.log(`child process exited with code ${code}`)
-      cleanup()
-      // users and roles were replaced behind the back of the rights cache
-      UserRights.invalidate()
-      registerUserAction(req, 'importProject', {
-        body: { projectFileName: safeName, exitCode: code },
-      })
-      if (spawnError || code !== 0) {
-        res.status(200).send({
-          error:
-            'Project import failed (' +
-            (spawnError ? spawnError.message : 'exit code ' + code) +
-            '), see the server log!',
-        })
-        return
-      }
-      res.status(200).send({ error: false })
+    const restore = await ProjectArchive.prepareArchive(zip, {
+      ...projectContext(),
+      equipment: req.body.equipment !== 'false',
+      grafana: req.body.grafana !== 'false',
     })
+    // Only the flat legacy payload goes through the platform scripts.
+    clearProjectFiles()
+    for (const entry of entries) {
+      if (!entry.isDirectory && ProjectArchive.coreEntry(entry.entryName))
+        fs.writeFileSync(path.join(projectPath, entry.entryName), entry.getData(), { flag: 'wx', mode: 0o600 })
+    }
+    let success = false
+    try {
+      await runProjectScript('importProject')
+      await restore()
+      success = true
+    } finally {
+      UserRights.invalidate()
+      SystemSettings.invalidate()
+      registerUserAction(req, 'importProject', {
+        body: { projectFileName: safeName, exitCode: success ? 0 : 1 },
+      })
+    }
+    res.status(200).send({ error: false })
   } catch (err) {
     Log.log(err)
-    if (!started) {
-      if (zipPath)
-        try {
-          fs.unlinkSync(zipPath)
-        } catch (e) {}
-      release()
-    }
     res.status(200).send({ error: err.message || String(err) })
+  } finally {
+    if (release) {
+      try { clearProjectFiles(zipPath) } finally { release() }
+    }
   }
 }
 
@@ -2963,7 +3020,7 @@ const PRUNE_TAG_FILTER = {
   tag: { $not: /^_System\./ },
 }
 
-// Removes the demo/example configuration so a system can start clean: every
+// Removes selected configuration and optional stored data. Defaults include every
 // protocol connection, every non-system tag, all CIM-EMS models/bindings/runs/
 // requests/artifacts and the shipped example displays. Driver instances, process
 // instances, users, roles and system settings stay. Dry run unless confirm: true.
@@ -3014,11 +3071,21 @@ exports.pruneConfiguration = async (req, res) => {
         )
     }
 
+    // New categories require explicit opt-in, including for older clients.
+    try {
+      Object.assign(out, await Prune.pruneData(mdb, getPgPool, b, execute))
+    } finally {
+      // Queue after clearing userActions so this audit entry survives, even on failure.
+      if (execute) registerUserAction(req, 'pruneConfiguration')
+    }
+    if (b.equipmentViews === true)
+      out.equipmentViews = await Prune.equipmentViews(getPgPool(), execute)
+    if (!execute && b.plcPrograms === true)
+      out.plcPrograms = await Prune.plcPrograms(mdb, false, !!out.connections, out.warnings)
     if (!execute) {
       res.status(200).send(out)
       return
     }
-    registerUserAction(req, 'pruneConfiguration')
 
     if (out.tags)
       out.tags.deleted = (await Tag.deleteMany(PRUNE_TAG_FILTER)).deletedCount
@@ -3056,6 +3123,8 @@ exports.pruneConfiguration = async (req, res) => {
         })
       }
     }
+    if (b.plcPrograms === true)
+      out.plcPrograms = await Prune.plcPrograms(mdb, true, !!out.connections, out.warnings)
     if (out.cimModels) {
       out.cimModels.deleted = {}
       for (const c of CIM_COLLECTIONS)

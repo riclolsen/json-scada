@@ -82,9 +82,9 @@ For more info about configuration please read the protocols documentation.
 
 ## RHEL 9/10 and compatible systems (Rocky/Alma/Oracle Linux), scripted installation
 
-Execute commands below for scripted installation:
+Execute commands below for scripted installation. The user name and folder are examples, see [User and folder](#user-and-folder-linux):
 
-    # firstly create a user named "jsonscada" that can do "sudo". Login as "jsonscada".
+    # firstly create a user that can do "sudo", or use an existing one. Login as this user.
 
     sudo adduser jsonscada
     sudo usermod -aG wheel jsonscada
@@ -110,9 +110,9 @@ Execute commands below for scripted installation:
 
 ## Ubuntu 24.04/26.04, scripted installation
 
-Execute commands below for scripted installation:
+Execute commands below for scripted installation. The user name and folder are examples, see [User and folder](#user-and-folder-linux):
 
-    # firstly create a user named "jsonscada" that can do "sudo". Login as "jsonscada".
+    # firstly create a user that can do "sudo", or use an existing one. Login as this user.
 
     sudo adduser jsonscada
     sudo usermod -aG sudo jsonscada
@@ -136,14 +136,31 @@ Execute commands below for scripted installation:
     # to compile and install Inkscape+SAGE, run the following command: 
     sudo sh ./inkscape-plus-sage.sh
 
+## User and folder (Linux)
+
+The installer runs JSON-SCADA in the folder where the repository was cloned, as the user that owns it. Any regular user and any folder can be used, for example `/opt/json-scada`:
+
+    sudo git clone --recurse-submodules https://github.com/riclolsen/json-scada /opt/json-scada --config core.autocrlf=input
+    sudo chown -R scada: /opt/json-scada
+    cd /opt/json-scada/platform-rhel    # or platform-ubuntu
+    sudo sh ./json-scada-install.sh
+
+* The user cannot be root. The path can have only letters, digits and `. _ - /`.
+* `sudo JS_USERNAME=scada sh ./json-scada-install.sh` selects a user other than the owner; it must be able to write to the whole folder.
+* Upgrades keep the user and folder of the existing installation. The installer stops if they are different: moving an installation is not supported.
+* One installation per machine: the databases, the web server and the TCP ports are shared.
+* The default passwords do not depend on the user name.
+
 ## Upgrading a scripted Linux installation
 
 Update the checkout and run the same installer again; it detects the existing installation and upgrades it:
 
-    cd /home/jsonscada/json-scada
+    cd /home/jsonscada/json-scada    # the installation folder
     git pull --recurse-submodules
     cd platform-ubuntu    # or platform-rhel (also for installations made from the former per-version folders)
     sudo sh ./json-scada-install.sh
+
+Installations made with earlier installers have local file mode changes on the platform scripts. If `git pull` refuses because of them, pull with `git -c core.fileMode=false pull --recurse-submodules`.
 
 If `git pull` refuses because `conf/json-scada.json` was changed locally, copy the file aside, run `git checkout conf/json-scada.json`, pull and copy it back.
 
@@ -152,6 +169,7 @@ If `git pull` refuses because `conf/json-scada.json` was changed locally, copy t
 * System configuration files installed by the script (Nginx, MongoDB, PostgreSQL, Grafana, Telegraf, Supervisor) are updated only if they were not changed locally. A changed file is kept and the new version is written next to it as `<file>.jsnew`. Supervisor program files take the new version but keep their `autostart` setting.
 * `conf/`, the Supervisor program files and every replaced system file are first backed up to `backup/upgrade_<date>_<time>/` in the checkout.
 * New MongoDB collections, indexes and validators are added, its feature compatibility version is raised (single-node replica set) and the TimescaleDB extensions are updated.
+* History is deleted after 45 days, by a TimescaleDB policy or, on RHEL ARM64, by the `json-scada-hist-retention.timer` systemd timer. Installations on RHEL 10 or ARM64 made by earlier versions had no retention: the upgrade adds it only when no data is older than 45 days, otherwise nothing is deleted and the command to enable it is printed.
 * If the PostgreSQL data is in an older major version cluster than the one the script installs, that cluster keeps serving JSON-SCADA unchanged; the script prints the commands to migrate it.
 * Details and warnings are logged to `log/upgrade.log`. Set `JS_ASSUME_YES=1` to run without the confirmation prompt (`sudo JS_ASSUME_YES=1 sh ./json-scada-install.sh`). Checking out an older version and running the installer (downgrade) is not supported.
 
@@ -289,12 +307,15 @@ For a manual installation, do the same with the directory for your distribution
     sudo apt install -y supervisor          # or: sudo dnf install -y supervisor
     sudo cp platform-ubuntu/supervisord.conf /etc/supervisor/supervisord.conf
     sudo cp platform-ubuntu/*.ini /etc/supervisor/conf.d/
+    # grafana.ini is Grafana's own config; remove the other two if systemd runs Grafana and Telegraf
+    sudo rm /etc/supervisor/conf.d/grafana.ini /etc/supervisor/conf.d/grafana_server.ini /etc/supervisor/conf.d/telegraf.ini
 
     # or, on RHEL-compatible systems:
     sudo cp platform-rhel/supervisord.conf /etc/supervisord.conf
     sudo cp platform-rhel/*.ini /etc/supervisord.d/
+    sudo rm /etc/supervisord.d/grafana.ini
 
-Adjust the `/home/jsonscada/json-scada` paths and the `user=` line in the `.ini` files
+The installers do it, but for a manual installation adjust the `/home/jsonscada/json-scada` paths and the `user=` line in the `.ini` files
 if you installed elsewhere. Programs that ship with `autostart=false` stay stopped until
 you start them.
 

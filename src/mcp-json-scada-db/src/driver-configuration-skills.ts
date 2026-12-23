@@ -119,6 +119,13 @@ const SETUP: Record<ProtocolDriverName, DriverSetup> = {
       'Use a model/point reference with the unit ID as the common address. Check the discovered model occurrence and scale factors against a known reading.',
     ],
   },
+  BACNET: {
+    focus: 'BACnet/IP device discovery, object mapping, change-of-value subscriptions and prioritized writes',
+    checks: [
+      'Leave ipAddresses empty to discover devices by broadcast on the local subnet, set bbmdAddress to discover through a BBMD of another subnet, or list the device addresses (network:mac@router for a device behind a BACnet router). Limit the devices with deviceInstances. Two connections cannot bind the same UDP port.',
+      'Use the device instance as the source common address and <object type>:<instance>[/<property>][@priority], such as analog-value:3, as the object address. Agree on commandPriority with the building automation system, and define a null command to release what was written.',
+    ],
+  },
   IEC61131: {
     focus: 'an IEC 61131-3 soft-PLC resource: its project, input tags and published variables',
     checks: [

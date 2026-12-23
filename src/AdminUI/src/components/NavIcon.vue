@@ -107,6 +107,9 @@
     plc:
       '<rect x="3" y="4" width="18" height="16" rx="1.75"/><path d="M3 8.5h18"/>' +
       '<path d="M7 12.5h3M7 16h3M14 12.5v3.5M17 12.5v3.5M14 14.2h3"/>',
+    // equipment models: transformer windings with terminals
+    equipment:
+      '<circle cx="12" cy="8.8" r="4.3"/><circle cx="12" cy="15.2" r="4.3"/><path d="M12 4.5V2M12 22v-2.5"/>',
     // utility icons
     eye: '<path d="M2 12Q12 -3 22 12Q12 27 2 12Z"/><circle cx="12" cy="12" r="3"/>',
     eyeOff: '<path d="M3 3l18 18M9 5q7-2 13 7l-3 4M5 8l-3 4q6 9 14 6"/>',

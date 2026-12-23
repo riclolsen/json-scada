@@ -15,24 +15,24 @@
         {{ $t('tabularViewer.ackAll') }} (F8)
       </v-btn>
       <v-btn v-if="alarmBeep && isAlarmsViewer" icon size="small" variant="text" color="error"
-        :title="$t('tabularViewer.silenceBeep')" @click="silenceBeep">
+        :title="withKey($t('tabularViewer.silenceBeep'), 'F9')" @click="silenceBeep">
         <v-icon>mdi-bell-off</v-icon>
       </v-btn>
       <template #tools>
         <template v-if="!isAlarmsViewer">
-          <v-checkbox v-model="showOnlyCommandable" :label="$t('tabularViewer.showCommandable')" density="compact"
+          <v-checkbox v-model="showOnlyCommandable" :label="$t('tabularViewer.showCommandable')" :title="withKey($t('tabularViewer.showCommandable'), '1')" density="compact"
             hide-details class="mr-2"></v-checkbox>
-          <v-checkbox v-model="showOnlyAbnormal" :label="$t('tabularViewer.showAbnormal')" density="compact" hide-details
+          <v-checkbox v-model="showOnlyAbnormal" :label="$t('tabularViewer.showAbnormal')" :title="withKey($t('tabularViewer.showAbnormal'), '2')" density="compact" hide-details
             class="mr-2"></v-checkbox>
         </template>
         <v-btn icon size="small" variant="text" :title="$t('tabularViewer.toggleKeyCols')"
           @click="showKeyCols = !showKeyCols">
           <v-icon>mdi-key</v-icon>
         </v-btn>
-        <v-btn icon size="small" variant="text" :title="$t('tabularViewer.fontUp')" @click="fontInc(1)">
+        <v-btn icon size="small" variant="text" :title="withKey($t('tabularViewer.fontUp'), '+')" @click="fontInc(1)">
           <v-icon>mdi-format-font-size-increase</v-icon>
         </v-btn>
-        <v-btn icon size="small" variant="text" :title="$t('tabularViewer.fontDown')" @click="fontInc(-1)">
+        <v-btn icon size="small" variant="text" :title="withKey($t('tabularViewer.fontDown'), '-')" @click="fontInc(-1)">
           <v-icon>mdi-format-font-size-decrease</v-icon>
         </v-btn>
         <v-btn icon size="small" variant="text" :title="$t('tabularViewer.copy')" @click="copyGrid">
@@ -150,6 +150,7 @@ import {
   getUserGroup1List,
   formatDateTime,
   formatAlarmTime,
+  withKey,
 } from '../lib/viewerHelpers'
 
 const PointInfoDialog = defineAsyncComponent(() => import('./PointInfoDialog.vue'))

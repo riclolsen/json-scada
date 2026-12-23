@@ -1,8 +1,9 @@
 # to compile inkscape
 
 # INKSCAPE+SAGE BUILD SCRIPT FOR JSON-SCADA ON RHEL 9/10 AND COMPATIBLE PLATFORMS
-# username is supposed to be jsonscada
-JS_USERNAME=jsonscada
+# Builds in the home folder of the JSON-SCADA service user (JS_USERNAME, JS_HOME from install-lib.sh)
+cd "$(dirname "$0")" || exit 1
+. ../platform-linux/install-lib.sh
 JS_EL=$(rpm -E %rhel)
 
 # to compile inkscape
@@ -18,7 +19,7 @@ else
 fi
 sudo dnf -y install https://dl.rockylinux.org/pub/rocky/9/devel/$(arch)/os/Packages/l/ladspa-1.13-28.el9.$(arch).rpm
 
-cd /home/jsonscada
+cd "$JS_HOME" || exit 1
 sudo -u $JS_USERNAME sh -c 'git clone https://gitlab.com/ricardolo/inkscape-scadavis-editor.git'
 cd inkscape-scadavis-editor
 git checkout 1.4.x-scada

@@ -121,5 +121,16 @@ src/log-io/ui/build/
 old/
 platform-windows/services/
 
+# Left in the checkout by the Linux installers
+/backup/
+/metabase/
+/nodered-runtime/
+/platform-*/go*.tar.gz
+/platform-*/nodesource_setup.sh
+/platform-rhel/my-mongod.*
+/platform-ubuntu/mongodb-compass_*.deb
+/log/*.err
+/src/cim-ems/build/
+
 # Working plans (local only; see AGENTS.md)
 *_PLAN.md
