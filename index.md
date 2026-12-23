@@ -206,7 +206,7 @@ Field drivers ingest telemetry and execute commands via **MongoDB**, which holds
 - [User Guide](https://json-scada.github.io/json-scada-user-guide/)
 - [Generic Installation Guide](docs/install.md) · [Configuration (`json-scada.json`)](conf/README.md)
 - [Docker Image](docs/docker_image.md) · [Three-Node Redundant Docker Swarm](docs/docker_image.md#three-node-redundant-docker-swarm) · [Docker Compose Demo](demo-docker/README.md)
-- [Ubuntu 24.04/26.04 Installer](docs/install.md#ubuntu-24042604-scripted-installation) · [RHEL/Rocky/Alma 9/10 Installer](docs/install.md#rhel-910-and-compatible-systems-rockyalmaoracle-linux-scripted-installation) · [Windows Installer](https://github.com/riclolsen/json-scada/releases/latest) · [Windows Build](docs/build_windows.md)
+- [Ubuntu 24.04/26.04 Installer](docs/install.md#ubuntu-24042604-scripted-installation) · [RHEL/Rocky/Alma 9/10 Installer](docs/install.md#rhel-910-and-compatible-systems-rockyalma-scripted-installation) · [Windows Installer](https://github.com/riclolsen/json-scada/releases/latest) · [Windows Build](docs/build_windows.md)
 
 ### Core Services, Security & Visualization
 - [Schema Documentation](docs/schema.md) · [Security Events (`secEvents`)](docs/schema.md#secevents-collection)
