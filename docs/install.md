@@ -169,6 +169,7 @@ If `git pull` refuses because `conf/json-scada.json` was changed locally, copy t
 * System configuration files installed by the script (Nginx, MongoDB, PostgreSQL, Grafana, Telegraf, Supervisor) are updated only if they were not changed locally. A changed file is kept and the new version is written next to it as `<file>.jsnew`. Supervisor program files take the new version but keep their `autostart` setting.
 * `conf/`, the Supervisor program files and every replaced system file are first backed up to `backup/upgrade_<date>_<time>/` in the checkout.
 * New MongoDB collections, indexes and validators are added, its feature compatibility version is raised (single-node replica set) and the TimescaleDB extensions are updated.
+* History is deleted after 45 days, by a TimescaleDB policy or, on RHEL ARM64, by the `json-scada-hist-retention.timer` systemd timer. Installations on RHEL 10 or ARM64 made by earlier versions had no retention: the upgrade adds it only when no data is older than 45 days, otherwise nothing is deleted and the command to enable it is printed.
 * If the PostgreSQL data is in an older major version cluster than the one the script installs, that cluster keeps serving JSON-SCADA unchanged; the script prints the commands to migrate it.
 * Details and warnings are logged to `log/upgrade.log`. Set `JS_ASSUME_YES=1` to run without the confirmation prompt (`sudo JS_ASSUME_YES=1 sh ./json-scada-install.sh`). Checking out an older version and running the installer (downgrade) is not supported.
 

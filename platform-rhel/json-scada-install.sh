@@ -161,21 +161,33 @@ if [ "$JS_ARCH" = arm64 ]; then
     sudo dnf -y --enablerepo=pgdg18 update
     curl -s https://packagecloud.io/install/repositories/timescale/timescaledb/script.rpm.sh | sudo bash
 fi
-if [ "$JS_EL" = 9 ] && [ "$JS_ARCH" = amd64 ]; then
-    sudo dnf -y install timescaledb-2-postgresql-18 postgresql18 postgresql18-contrib
+sudo dnf -y install postgresql18 postgresql18-contrib
+if [ "$JS_ARCH" = amd64 ]; then
+    # earlier installers used the Apache licensed build on RHEL 10
+    if ! rpm -q timescaledb_18 >/dev/null 2>&1 || js_ts_replace_apache 18; then
+        sudo dnf -y install timescaledb-2-postgresql-18 timescaledb-toolkit-postgresql-18
+        js_ts_restore_files 18
+    fi
 else
-    sudo dnf -y install timescaledb_18 postgresql18 postgresql18-contrib
+    # Timescale has no ARM64 packages: PGDG build, Apache licensed (no retention policies, see js_pg_retention)
+    sudo dnf -y install timescaledb_18
 fi
-# TimescaleDB Toolkit packages exist for RHEL 9 only
-[ "$JS_EL" != 9 ] || sudo dnf -y install timescaledb-toolkit-postgresql-18
 [ -n "$JS_PG_KEEP_MAJOR" ] || sudo test -f /var/lib/pgsql/18/data/PG_VERSION || sudo /usr/pgsql-18/bin/postgresql-18-setup initdb
 # config postgresql local connections with trust method
 [ -n "$JS_PG_KEEP_MAJOR" ] || js_install_config pg_hba.conf /var/lib/pgsql/18/data/pg_hba.conf
 [ -n "$JS_PG_KEEP_MAJOR" ] || sudo chown postgres:postgres /var/lib/pgsql/18/data/pg_hba.conf
-[ -n "$JS_PG_KEEP_MAJOR" ] || js_install_config postgresql.conf /var/lib/pgsql/18/data/postgresql.conf
-[ -n "$JS_PG_KEEP_MAJOR" ] || sudo chown postgres:postgres /var/lib/pgsql/18/data/postgresql.conf
+if [ -z "$JS_PG_KEEP_MAJOR" ]; then
+    JS_F=/var/lib/pgsql/18/data/postgresql.conf
+    js_install_config postgresql.conf $JS_F
+    JS_PGCONF_RC=$?
+    sudo chown postgres:postgres $JS_F
+    # tune only the shipped file, never one with local changes; record it so that upgrades know it as ours
+    if [ "$JS_PGCONF_RC" = 0 ] && command -v timescaledb-tune >/dev/null 2>&1; then
+        sudo timescaledb-tune -yes --pg-config=/usr/pgsql-18/bin/pg_config
+        js_record $JS_F
+    fi
+fi
 sudo systemctl enable postgresql-${JS_PG_KEEP_MAJOR:-18}
-[ "$JS_PG_HAS_DATA" = 1 ] || [ "$JS_ARCH" != amd64 ] || sudo timescaledb-tune -yes --pg-config=/usr/pgsql-18/bin/pg_config
 
 for JS_F in json_scada_*.conf; do js_install_config $JS_F /etc/nginx/conf.d/$JS_F; done
 js_install_config nginx.conf /etc/nginx/nginx.conf
@@ -231,8 +243,9 @@ else
     psql -U postgres -w -h localhost -f ../sql/create_tables.sql template1
     psql -U postgres -w -h localhost -f ../sql/metabaseappdb.sql metabaseappdb
     psql -U postgres -w -h localhost -f ../sql/grafanaappdb.sql grafanaappdb
-    [ "$JS_EL" != 9 ] || [ "$JS_ARCH" != amd64 ] || psql -U postgres -w -h localhost -d json_scada -c "CREATE EXTENSION timescaledb_toolkit;"
+    [ "$JS_ARCH" != amd64 ] || psql -U postgres -w -h localhost -d json_scada -c "CREATE EXTENSION timescaledb_toolkit;"
 fi
+js_pg_retention
 
 if js_mongo_has_data; then
     js_mongo_upgrade
@@ -258,8 +271,8 @@ fi
 
 sudo systemctl restart grafana-server
 
-# SELinux: let mongod read its network tunables in /proc/sys/net
-sudo semodule -X 300 -i json-scada-mongod.cil
+# SELinux: let mongod read its network tunables in /proc/sys/net (RHEL 10 has no mongod_t, mongod is unconfined)
+[ "$JS_EL" != 9 ] || sudo semodule -X 300 -i json-scada-mongod.cil
 
 # Install a local Node-RED runtime for the NODE-RED driver.
 # The driver also works with a remote or containerized Node-RED.

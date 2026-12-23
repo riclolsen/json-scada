@@ -1,0 +1,10 @@
+# Installed by js_pg_retention (install-lib.sh) where TimescaleDB is the Apache licensed build, which has
+# no retention policies. Change the interval here to keep more or less history.
+[Unit]
+Description=JSON-SCADA: delete historian data older than 45 days
+
+[Service]
+Type=oneshot
+User=postgres
+WorkingDirectory=/
+ExecStart=/usr/bin/psql -X -w -v ON_ERROR_STOP=1 -d json_scada -c "SELECT drop_chunks('hist', INTERVAL '45 days')"

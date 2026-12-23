@@ -57,9 +57,10 @@ js_resolve_target() {
 js_resolve_target
 
 JS_STATE_DIR=/var/lib/json-scada
-JS_MANIFEST=$JS_STATE_DIR/config-manifest      # "<sha256> <path>" of each config file as installed
+JS_MANIFEST=$JS_STATE_DIR/config-manifest      # "<sha256> <path>" of each config file as installed; read with sudo
 JS_RUNNING_FILE=$JS_STATE_DIR/running-programs # supervisor programs running before the upgrade
 JS_COMMIT_FILE=$JS_STATE_DIR/installed-commit  # git commit of the last completed installation
+JS_TS_REPLACED=$JS_STATE_DIR/timescaledb-replaced # retention not set yet after js_ts_replace_apache
 JS_BACKUP_DIR=$JS_ROOT/backup/upgrade_$(date +%Y%m%d_%H%M%S)
 JS_LOG=$JS_ROOT/log/upgrade.log
 JS_IS_UPGRADE=0
@@ -135,7 +136,7 @@ js_render_file() {
 }
 
 js_manifest_get() {
-    [ -f "$JS_MANIFEST" ] && awk -v p="$1" '$2 == p { h = $1 } END { print h }' "$JS_MANIFEST"
+    [ -f "$JS_MANIFEST" ] && sudo awk -v p="$1" '$2 == p { h = $1 } END { print h }' "$JS_MANIFEST"
 }
 
 # js_record PATH : remember the checksum of PATH as installed by JSON-SCADA (for .ini files also the
@@ -144,7 +145,7 @@ js_record() {
     JS_H=$(js_sha "$1")
     [ -n "$JS_H" ] || return 0
     JS_T=$(mktemp)
-    if [ -f "$JS_MANIFEST" ]; then awk -v p="$1" '$2 != p && $2 != p "#na"' "$JS_MANIFEST" > "$JS_T"; fi
+    if [ -f "$JS_MANIFEST" ]; then sudo awk -v p="$1" '$2 != p && $2 != p "#na"' "$JS_MANIFEST" > "$JS_T"; fi
     echo "$JS_H $1" >> "$JS_T"
     case "$1" in *.ini) echo "$(sudo cat "$1" | js_sha_na) $1#na" >> "$JS_T" ;; esac
     sudo cp "$JS_T" "$JS_MANIFEST"
@@ -152,7 +153,7 @@ js_record() {
 }
 
 js_backup_file() {
-    [ "$JS_IS_UPGRADE" = 1 ] && [ -e "$1" ] || return 0
+    [ "$JS_IS_UPGRADE" = 1 ] && sudo test -e "$1" || return 0
     sudo mkdir -p "$JS_BACKUP_DIR/files$(dirname "$1")"
     sudo cp -a "$1" "$JS_BACKUP_DIR/files$1"
 }
@@ -197,7 +198,7 @@ js_unmodified() {
 # and the new version is written next to it as DEST.jsnew (reported at the end); returns 2 then.
 js_install_config() {
     js_render_file "$1"
-    if [ "$JS_IS_UPGRADE" = 1 ] && [ -f "$2" ] && ! cmp -s "$JS_RND" "$2"; then
+    if [ "$JS_IS_UPGRADE" = 1 ] && sudo test -f "$2" && ! sudo cmp -s "$JS_RND" "$2"; then
         js_backup_file "$2"
         if js_unmodified "$1" "$2"; then
             sudo cp "$JS_RND" "$2"
@@ -220,7 +221,7 @@ js_install_config() {
 js_forget() {
     [ -f "$JS_MANIFEST" ] || return 0
     JS_T=$(mktemp)
-    awk -v p="$1" '$2 != p && $2 != p "#na"' "$JS_MANIFEST" > "$JS_T"
+    sudo awk -v p="$1" '$2 != p && $2 != p "#na"' "$JS_MANIFEST" > "$JS_T"
     sudo cp "$JS_T" "$JS_MANIFEST"
     rm -f "$JS_T"
 }
@@ -248,7 +249,7 @@ js_install_inis() {
                 ;;
         esac
         js_render_file "$JS_SRC"
-        if [ "$JS_IS_UPGRADE" = 1 ] && [ -f "$JS_DEST" ] && ! cmp -s "$JS_RND" "$JS_DEST"; then
+        if [ "$JS_IS_UPGRADE" = 1 ] && sudo test -f "$JS_DEST" && ! sudo cmp -s "$JS_RND" "$JS_DEST"; then
             js_backup_file "$JS_DEST"
             # the installed autostart setting is kept even in an otherwise unchanged file: a new default
             # must not stop a program that the existing installation starts at boot
@@ -283,7 +284,7 @@ js_install_inis() {
         js_record "$JS_DEST"
     done
     [ -f "$JS_MANIFEST" ] || return 0
-    for JS_DEST in $(awk -v d="$2/" 'index($2, d) == 1 && $2 ~ /\.ini$/ { print $2 }' "$JS_MANIFEST"); do
+    for JS_DEST in $(sudo awk -v d="$2/" 'index($2, d) == 1 && $2 ~ /\.ini$/ { print $2 }' "$JS_MANIFEST"); do
         [ -f "$1/$(basename "$JS_DEST")" ] && continue
         if [ -f "$JS_DEST" ]; then
             js_backup_file "$JS_DEST"
@@ -445,6 +446,96 @@ js_pg_upgrade() {
             js_warn "ALTER EXTENSION $JS_E UPDATE failed: $JS_OUT"
         fi
     done
+}
+
+# js_ts_replace_apache MAJOR (RHEL) : replace the PGDG TimescaleDB package (Apache licensed) by
+# Timescale's full build. False when it was kept: the database cannot open with an older TimescaleDB.
+js_ts_replace_apache() {
+    JS_VOLD=$(rpm -q --qf '%{version}' "timescaledb_$1")
+    JS_VNEW=$(sudo dnf -q repoquery --latest-limit 1 --qf '%{version}\n' "timescaledb-2-postgresql-$1" 2>/dev/null | grep . | tail -n 1)
+    if [ -z "$JS_VNEW" ] || [ "$(printf '%s\n%s\n' "$JS_VOLD" "$JS_VNEW" | sort -V | tail -n 1)" != "$JS_VNEW" ]; then
+        js_warn "TimescaleDB stays on the Apache licensed build $JS_VOLD: the full build is ${JS_VNEW:-not available}. Run this installer again when it is at least $JS_VOLD"
+        return 1
+    fi
+    if ! sudo dnf -y swap "timescaledb_$1" "timescaledb-2-postgresql-$1"; then
+        js_warn "Could not replace timescaledb_$1 by timescaledb-2-postgresql-$1"
+        return 1
+    fi
+    # until js_pg_retention completes, also over an interrupted upgrade
+    sudo touch "$JS_TS_REPLACED"
+    js_log "Replaced the Apache licensed TimescaleDB $JS_VOLD by the full build $JS_VNEW"
+}
+
+# js_ts_restore_files MAJOR : Timescale's packages copy their files into the PostgreSQL folders in the
+# postinstall scriptlet, where rpm does not track them. Replacing the Apache licensed build deletes them,
+# as that package owns the same paths, and PostgreSQL then does not start. Reinstalling copies them again.
+js_ts_restore_files() {
+    JS_TSLIB=/usr/pgsql-$1/lib
+    JS_TSEXT=/usr/pgsql-$1/share/extension
+    JS_VNEW=$(rpm -q --qf '%{version}' "timescaledb-2-postgresql-$1") || return 1
+    if [ -f "$JS_TSLIB/timescaledb.so" ] && [ -f "$JS_TSLIB/timescaledb-$JS_VNEW.so" ] &&
+        [ -f "$JS_TSEXT/timescaledb.control" ] && [ -f "$JS_TSEXT/timescaledb--$JS_VNEW.sql" ]; then
+        return 0
+    fi
+    sudo dnf -y reinstall "timescaledb-2-loader-postgresql-$1" "timescaledb-2-postgresql-$1"
+    if [ ! -f "$JS_TSLIB/timescaledb.so" ] || [ ! -f "$JS_TSLIB/timescaledb-$JS_VNEW.so" ]; then
+        js_warn "TimescaleDB files are missing in $JS_TSLIB: PostgreSQL will not start. Run: sudo dnf reinstall timescaledb-2-loader-postgresql-$1 timescaledb-2-postgresql-$1"
+        return 1
+    fi
+}
+
+# js_pg_retention : 45 days retention of hist where create_tables.sql could not set the TimescaleDB
+# policy, which the Apache licensed build does not have. That build gets a daily systemd timer; the
+# policy replaces it once the full build is installed. Existing history older than 45 days is never
+# deleted by an upgrade: the command to enable the retention is reported instead.
+js_pg_retention() {
+    JS_LIC=$(js_psql -d json_scada -tAc 'SHOW timescaledb.license' 2>/dev/null)
+    JS_TMR=json-scada-hist-retention
+    JS_TMR_FOUND=0
+    [ ! -f "/etc/systemd/system/$JS_TMR.timer" ] || JS_TMR_FOUND=1
+    JS_KEEP45=0
+    if [ "$JS_TMR_FOUND" = 1 ]; then
+        ! systemctl -q is-enabled "$JS_TMR.timer" || JS_KEEP45=1
+    elif [ "$(js_psql -d json_scada -tAc "SELECT EXISTS (SELECT 1 FROM hist WHERE time_tag < now() - INTERVAL '45 days')" 2>/dev/null)" = f ]; then
+        JS_KEEP45=1
+    fi
+    JS_SQL="SELECT add_retention_policy('hist', INTERVAL '45 days', if_not_exists => true)"
+    case "$JS_LIC" in
+        timescale)
+            [ -f "$JS_TS_REPLACED" ] || return 0
+            js_psql -d json_scada -c 'CREATE EXTENSION IF NOT EXISTS timescaledb_toolkit' >/dev/null || js_warn 'Could not create the timescaledb_toolkit extension'
+            if [ "$JS_KEEP45" != 1 ]; then
+                js_warn "The history is never deleted. It has data older than 45 days or its retention was disabled; to delete data after 45 days run: sudo -u postgres psql -d json_scada -c \"$JS_SQL\""
+            elif js_psql -d json_scada -c "$JS_SQL" >/dev/null; then
+                js_log 'History retention policy set (45 days)'
+            else
+                js_warn 'Could not set the history retention policy'
+                return 0
+            fi
+            if [ "$JS_TMR_FOUND" = 1 ]; then
+                sudo systemctl disable --now "$JS_TMR.timer"
+                for JS_F in timer service; do
+                    sudo rm -f "/etc/systemd/system/$JS_TMR.$JS_F"
+                    js_forget "/etc/systemd/system/$JS_TMR.$JS_F"
+                done
+                sudo systemctl daemon-reload
+            fi
+            sudo rm -f "$JS_TS_REPLACED"
+            ;;
+        apache)
+            for JS_F in service timer; do
+                js_install_config "$JS_ROOT/platform-linux/$JS_TMR.$JS_F" "/etc/systemd/system/$JS_TMR.$JS_F"
+            done
+            sudo systemctl daemon-reload
+            [ "$JS_TMR_FOUND" = 0 ] || return 0
+            if [ "$JS_KEEP45" = 1 ]; then
+                sudo systemctl enable --now "$JS_TMR.timer" && js_log 'History retention timer enabled (45 days)'
+            else
+                js_warn "The history has data older than 45 days, which is kept and never deleted; to delete data after 45 days run: sudo systemctl enable --now $JS_TMR.timer"
+            fi
+            ;;
+        *) js_warn 'Could not check the TimescaleDB license; history retention not verified' ;;
+    esac
 }
 
 # ---------------------------------------------------------------------------------------------------

@@ -61,7 +61,8 @@ SELECT create_hypertable('hist', 'time_tag', chunk_time_interval=>86400000000);
 -- data retention policy (older data will be deleted)
 
 -- SELECT add_drop_chunks_policy('hist', INTERVAL '45 days'); -- this is for timescaledb < 2.0
-SELECT add_retention_policy('hist', INTERVAL '45 days');
+-- the Apache licensed build has no policies: there the Linux installer sets up a daily timer (js_pg_retention)
+SELECT add_retention_policy('hist', INTERVAL '45 days') WHERE current_setting('timescaledb.license') = 'timescale';
 
 -- DROP TABLE realtime_data;
 CREATE TABLE IF NOT EXISTS realtime_data (

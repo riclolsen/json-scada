@@ -12,9 +12,10 @@ Automated installation and configuration scripts for deploying JSON-SCADA on RHE
 ## Local Contracts
 
 - **Installer:** one `json-scada-install.sh`. `JS_EL` = `rpm -E %rhel` (9 or 10, anything else exits) and `JS_ARCH` (`amd64`/`arm64`, from `uname -m`) gate the differences:
-  - RHEL 9: Python `python3.12` + `python3-tkinter`, Docker CE (x86-64), RPM Fusion ffmpeg, TimescaleDB Toolkit package and `timescaledb_toolkit` extension (extension on x86-64 only)
-  - RHEL 10: Python `python3`, Podman only, no ffmpeg, no TimescaleDB Toolkit, no `dnf module disable` (RHEL 10 has no AppStream modules)
-  - TimescaleDB: `timescaledb-2-postgresql-18` on RHEL 9 x86-64, `timescaledb_18` otherwise; ARM64 adds the pgdg `.rpmnew` fix and the TimescaleDB packagecloud repo and skips `timescaledb-tune`
+  - RHEL 9: Python `python3.12` + `python3-tkinter`, Docker CE (x86-64), RPM Fusion ffmpeg, `mongod` SELinux module
+  - RHEL 10: Python `python3`, Podman only, no ffmpeg, no `mongod_t` SELinux type (`mongod` is unconfined), no `dnf module disable` (RHEL 10 has no AppStream modules)
+  - TimescaleDB: Timescale's full build `timescaledb-2-postgresql-18` with Toolkit and `timescaledb-tune` on x86-64, the Apache licensed PGDG `timescaledb_18` on ARM64 (Timescale has no ARM64 packages; no retention policies there). `js_ts_replace_apache` replaces the PGDG build on x86-64 upgrades, `js_ts_restore_files` must follow it (the replacement deletes the files that Timescale's scriptlets copied, unseen by `rpm -V`), and `js_pg_retention` sets the `hist` retention. ARM64 adds the pgdg `.rpmnew` fix and the TimescaleDB packagecloud repo
+  - `postgresql.conf` is tuned only when `js_install_config` installed the shipped file, then recorded with `js_record`
   - CIM-EMS demo seed (`demo_cim_*.json`) on x86-64 only
 - `inkscape-plus-sage.sh` branches on `JS_EL` for its build dependencies
 - **Build prerequisites:** install development groups separately from Maven and the Java 21 JDK; if either installation fails, restore previously running programs on upgrades and stop. The build and PLC4J service use Java 21 explicitly
