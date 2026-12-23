@@ -323,7 +323,20 @@ func (d *device) read(ctx context.Context, specs []service.ReadAccessSpecificati
 	}
 	d.c.stat(func(s *Stats) { s.Reads++ })
 	if !d.noRPM {
-		res, err := d.cl.ReadPropertyMultipleBatched(ctx, d.getTarget(), wanted, client.RPMBatchOptions{MaxBatches: 4096})
+		rpm := func() ([]service.ReadAccessResult, error) {
+			return d.cl.ReadPropertyMultipleBatched(ctx, d.getTarget(), wanted, client.RPMBatchOptions{MaxBatches: 4096})
+		}
+		res, err := rpm()
+		// Some devices drop a request they cannot serve. One lost answer is not
+		// enough to tell: the device may have been away for a moment. So it is
+		// asked once more, while it answers a plain read.
+		if err != nil && ctx.Err() == nil && linkError(err) {
+			d.c.countError(err)
+			if !d.alive(ctx) {
+				return nil, err
+			}
+			res, err = rpm()
+		}
 		if err == nil {
 			d.lastAnswer = time.Now()
 			for _, r := range res {
@@ -342,7 +355,6 @@ func (d *device) read(ctx context.Context, specs []service.ReadAccessSpecificati
 		case errors.As(err, &rej):
 			d.noRPM = true
 		case linkError(err):
-			// some devices drop a request they cannot serve
 			if !d.alive(ctx) {
 				return nil, err
 			}

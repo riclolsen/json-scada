@@ -159,8 +159,11 @@ A tag whose object or property the device does not have stays invalid and is rep
 - Numbers are published as they are. A `real` keeps its shortest decimal form (21.3, not
   21.299999237). `NaN` is invalid.
 - Binary objects publish 0 or 1.
-- Multi-state objects publish the state number, and its `state-text` in `valueString`.
-- Bit strings publish the number and the bits (`0100`) in `valueString`.
+- Multi-state objects publish the state number, and its `state-text` in
+  `sourceDataUpdate.valueStringAtSource`.
+- Bit strings publish the number, and the bits (`0100`) in `sourceDataUpdate.valueStringAtSource`.
+  Both are numeric (`analog`) tags, whose `valueString` the data processor makes from the value and
+  the unit (`"2 "`), so it does not show the state text or the bits.
 - Dates and times are strings, `2026-12-21` and `14:30:00.00`, with `*` for an unspecified part.
 - Constructed properties (lists, schedules) are published as JSON text in `valueString`.
 - The status flags of the object set the quality: `fault` gives `invalidAtSource`, `overridden`
@@ -180,9 +183,10 @@ starts, and then every `giInterval` seconds, the driver reads all its tags. Betw
   does not support COV is only polled;
 - everything else is read every `pollingInterval` milliseconds, only while it has tags.
 
-Reads use ReadPropertyMultiple, or ReadProperty with a device that does not support it. A device
-quiet for 10 seconds is checked with a small read. After it stops answering its tags are marked
-invalid, and the session is tried again after 1 second, doubling to 30.
+Reads use ReadPropertyMultiple, or ReadProperty with a device that does not support it: one that
+rejects it, or leaves it unanswered twice while answering a plain read. A device quiet for 10
+seconds is checked with a small read. After it stops answering its tags are marked invalid, and the
+session is tried again after 1 second, doubling to 30.
 
 ## Automatic tag creation
 

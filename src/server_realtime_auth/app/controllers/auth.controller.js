@@ -1201,6 +1201,25 @@ exports.updateProtocolConnection = async (req, res) => {
     }
   }
 
+  // Drivers with their own timeoutMs default. The new-connection model carries
+  // the schema's shared one (10000): a connection that becomes one of these has
+  // not chosen it, so it is dropped and the driver's default set below
+  if (
+    ['MODBUS', 'SUNSPEC', 'BACNET'].includes(req?.body?.protocolDriver) &&
+    Number(req.body.timeoutMs) === 10000
+  ) {
+    const id = scalarId(req.body._id)
+    const stored =
+      id === null
+        ? null
+        : await ProtocolConnection.findById(id, { protocolDriver: 1 })
+            .lean()
+            .catch(() => null)
+    if (stored && stored.protocolDriver !== req.body.protocolDriver) {
+      delete req.body.timeoutMs
+    }
+  }
+
   // MODBUS and SUNSPEC (clients) - transport and timing
   if (['MODBUS', 'SUNSPEC'].includes(req?.body?.protocolDriver)) {
     if (!('connectionMode' in req.body)) {

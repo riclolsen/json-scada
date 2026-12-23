@@ -13,6 +13,7 @@ import (
 	"fmt"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -367,6 +368,49 @@ func TestDeviceWithoutRPMAndCOV(t *testing.T) {
 	if st, _ := c.StatsDoc(); st["covSubscriptions"] != int64(0) || st["covNotifications"] != int64(0) {
 		t.Errorf("stats: %v", st)
 	}
+}
+
+// stall answers ReadPropertyMultiple too late for the driver while drop says so,
+// which the driver sees as a request without an answer.
+func stall(drop func() bool) server.Option {
+	return server.WithAuthorizer(func(_ context.Context, r server.Request) error {
+		if r.Service == apdu.ServiceReadPropertyMultiple && drop() {
+			time.Sleep(600 * time.Millisecond) // the driver waits 2 x 200 ms
+		}
+		return nil
+	})
+}
+
+// One unanswered ReadPropertyMultiple, as when the device is away for a moment,
+// must not turn it into a device read one property at a time.
+func TestOneLostRPMKeepsRPM(t *testing.T) {
+	t.Parallel()
+	var drop atomic.Bool
+	var served atomic.Int32
+	dev := startDevice(t, 8, "127.0.0.1:0", stall(func() bool {
+		if drop.CompareAndSwap(true, false) {
+			return true
+		}
+		served.Add(1)
+		return false
+	}))
+	db := newFakeDB()
+	startDriver(t, db, bson.M{"ipAddresses": bson.A{dev.addr}, "useCov": false})
+	eventually(t, "the first values", func() bool { return db.value("BMS;8;analog-input:1")["valueAtSource"] != nil })
+	drop.Store(true)
+	eventually(t, "the lost request", func() bool { return !drop.Load() })
+	before := served.Load()
+	eventually(t, "more ReadPropertyMultiple requests", func() bool { return served.Load() >= before+5 })
+}
+
+// A device that drops every ReadPropertyMultiple is still read, one property at
+// a time.
+func TestDeviceDroppingRPM(t *testing.T) {
+	t.Parallel()
+	dev := startDevice(t, 9, "127.0.0.1:0", stall(func() bool { return true }))
+	db := newFakeDB()
+	startDriver(t, db, bson.M{"ipAddresses": bson.A{dev.addr}, "useCov": false})
+	eventually(t, "the values", func() bool { return db.value("BMS;9;multi-state-value:1")["valueStringAtSource"] == "Auto" })
 }
 
 func TestManualTagsStatusAndMissing(t *testing.T) {
