@@ -334,7 +334,8 @@ export async function planDeployment(client: pg.Client, model: DataModel, { atom
   const restored = state.grantSql(new Set([...deleted].filter((n) => compiledNames.has(n))))
   if (restored.length && !atomic) notes.push('recreated views lose their grants: run the restoring GRANT statements in adminSql after the steps')
   adminSql.push(...restored)
-  adminSql.push(
+  // An existing models schema needs none: create_postgresql_view grants grafana.
+  if (schema !== 'models' || !schemaExists) adminSql.push(
     `GRANT USAGE ON SCHEMA ${ident(schema)} TO grafana;`,
     `GRANT SELECT ON ${compiled.views.filter((v) => v.role !== 'model').map((v) => `${ident(schema)}.${ident(v.name)}`).join(', ')} TO grafana;`)
 

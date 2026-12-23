@@ -147,7 +147,7 @@ Displays:
 The tools connect to the local PostgreSQL server by default. Set `JS_MCPJSDB_POSTGRES_URL` and restart the MCP server to change the connection. The configured login needs `CREATE` on the target schema, access to the source relations, and ownership of views it must edit or delete. Restrict access to the MCP endpoint to clients trusted to read that database and manage these views. PostgreSQL privileges control access independently of the AdminUI sign-in.
 
 - `query_postgresql` takes `query` and optional `maxRows` (default 100, at most 1000), `timeoutSeconds` (default 10, at most 60) and `explain`. It runs one query (SELECT, WITH ... SELECT, VALUES or TABLE) through a cursor in a read-only transaction that is always rolled back, and reports whether more rows exist. With `explain: true` it returns the estimated plan without running the query. Functions the role may call still run, so PostgreSQL privileges bound what a query can reach.
-- `create_postgresql_view` takes `schema`, `name` and `query`. It creates an ordinary view and fails if the name is already in use.
+- `create_postgresql_view` takes `schema`, `name` and `query`. It creates an ordinary view and fails if the name is already in use. In the `models` schema it also grants `SELECT` to the `grafana` role, when that role exists, except on `<name>_model` specification views.
 - `update_postgresql_view` takes the same arguments and replaces the query of an existing view, preserving its grants and options. Existing columns must keep their names, order and types. You can append new columns.
 - `delete_postgresql_view` takes `schema` and `name`. PostgreSQL refuses the deletion if other objects depend on the view.
 

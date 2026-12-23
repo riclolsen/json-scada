@@ -15,7 +15,7 @@ Manipulate views only with `create_postgresql_view`, `update_postgresql_view` an
 - `create_postgresql_view` creates a new view and fails if the name is in use. Pass `schema`, `name` and only the defining query, without `CREATE VIEW ... AS` or a trailing semicolon. Create one view per call, dependencies first.
 - `update_postgresql_view` replaces the query of an existing view, keeping its grants and options. Existing column names, order and types must stay the same; new columns may only be appended. To change or remove a column, delete the view and its dependents and recreate them.
 - `delete_postgresql_view` drops one view and fails while other objects depend on it. Delete dependents first; there is no cascade.
-- The view tools cannot create schemas or grant privileges. Use an existing schema or hand the `CREATE SCHEMA` and `GRANT` statements to the database administrator.
+- The view tools cannot create schemas. `create_postgresql_view` grants the `grafana` role SELECT on views in `models` (except `<name>_model`) and no other privileges. Use an existing schema or hand the `CREATE SCHEMA` and remaining `GRANT` statements to the database administrator.
 - `search_points` and `get_point` read point metadata from MongoDB. Use them when `realtime_data` is not populated, then confirm SQL history coverage with `query_postgresql`.
 - Over MCP the bundled examples are skill resources: read `assets/transformer-model.json`, the `assets/library/` templates, `assets/transformer.sql` and `assets/minute.sql` from this skill's manifest. Pass each hand-written `CREATE VIEW` body to `create_postgresql_view` as its own call.
 
