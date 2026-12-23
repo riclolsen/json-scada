@@ -24,8 +24,8 @@ RequestExecutionLevel admin
 
 ;--------------------------------
 
-!define VERSION "v.0.77"
-!define VERSION_ "0.77.0.0"
+!define VERSION "v.0.78"
+!define VERSION_ "0.78.0.0"
 
 ; PostgreSQL major version bundled in postgresql-runtime (PGBIN_1), read from pg_ctl.exe at compile time.
 ; Upgrades over data of another major keep the old runtime (see upgrade.ps1).
