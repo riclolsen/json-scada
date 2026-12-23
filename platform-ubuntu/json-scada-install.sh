@@ -164,14 +164,22 @@ echo "deb https://packagecloud.io/timescale/timescaledb/ubuntu/ noble main" | su
 wget --quiet -O - https://packagecloud.io/timescale/timescaledb/gpgkey | sudo gpg --dearmor -o /etc/apt/trusted.gpg.d/timescaledb.gpg --yes
 sudo apt update
 sudo apt -y install timescaledb-2-postgresql-18 postgresql-client-18
-[ "$JS_PG_HAS_DATA" = 1 ] || sudo timescaledb-tune -yes
 sudo systemctl enable postgresql
 sudo systemctl restart postgresql
 
 [ -n "$JS_PG_KEEP_MAJOR" ] || js_install_config pg_hba.conf /etc/postgresql/18/main/pg_hba.conf
 [ -n "$JS_PG_KEEP_MAJOR" ] || sudo chown postgres:postgres /etc/postgresql/18/main/pg_hba.conf
-[ -n "$JS_PG_KEEP_MAJOR" ] || js_install_config postgresql.conf /etc/postgresql/18/main/postgresql.conf
-[ -n "$JS_PG_KEEP_MAJOR" ] || sudo chown postgres:postgres /etc/postgresql/18/main/postgresql.conf
+if [ -z "$JS_PG_KEEP_MAJOR" ]; then
+    JS_F=/etc/postgresql/18/main/postgresql.conf
+    js_install_config postgresql.conf $JS_F
+    JS_PGCONF_RC=$?
+    sudo chown postgres:postgres $JS_F
+    # tune only the shipped file, never one with local changes; record it so that upgrades know it as ours
+    if [ "$JS_PGCONF_RC" = 0 ] && command -v timescaledb-tune >/dev/null 2>&1; then
+        sudo timescaledb-tune -yes --pg-config=/usr/lib/postgresql/18/bin/pg_config --conf-path=$JS_F
+        js_record $JS_F
+    fi
+fi
 sudo systemctl restart postgresql
 
 ## Install Inkscape and SCADA extension

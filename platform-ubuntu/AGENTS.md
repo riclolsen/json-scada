@@ -21,7 +21,7 @@ Automated installation and configuration scripts for deploying JSON-SCADA on Ubu
 - **Process manager:** Supervisor (`supervisord.conf`) — manages all JSON-SCADA processes; `.ini` commands that call scripts in this folder use `/home/jsonscada/json-scada/platform-ubuntu/`, replaced at installation by the real user and folder (see `js_render` in [platform-linux/AGENTS.md](../platform-linux/AGENTS.md))
 - **INI files:** One `.ini` file per service (e.g., `iec104server.ini`, `mqtt-sparkplug.ini`, `calculations.ini`, etc.). Name each log `log/<program>.log` after its `[program:]`, the name the AdminUI process manager and MCP diagnostics use; only `cs_data_processor-go` shares `cs_data_processor.log`
 - **Nginx configs:** `nginx.conf`, `json_scada_http.conf`, `json_scada_https.conf`, `json_scada_http_open.conf`, `fastcgi.conf`
-- **Database configs:** `mongod.conf`, `postgresql.conf`, `pg_hba.conf`
+- **Database configs:** `mongod.conf`, `postgresql.conf` (tuned only when `js_install_config` installed the shipped file, then recorded with `js_record`), `pg_hba.conf`
 - **Grafana config:** `grafana.ini`, `grafana_server.ini`
 - **Grafana and Telegraf ownership:** the installer runs both as systemd services and passes `grafana.ini grafana_server.ini telegraf.ini` as the `js_install_inis` skip list. `grafana_server.ini` and `telegraf.ini` are Supervisor programs for the Docker images only (no systemd there)
 - **Local access:** the Nginx `allow` list must hold both `127.0.0.1` and `::1`, or `http://localhost` returns 403
