@@ -165,41 +165,64 @@ js_install_config() {
     js_record "$2"
 }
 
-# js_install_inis SRCDIR DESTDIR : install the supervisor program files. On upgrades a locally changed
-# program file is replaced by the new version keeping its autostart setting (per [section]); program
-# files of earlier versions that this version no longer ships are removed when unchanged.
+# js_forget PATH : drop PATH from the manifest
+js_forget() {
+    [ -f "$JS_MANIFEST" ] || return 0
+    JS_T=$(mktemp)
+    awk -v p="$1" '$2 != p && $2 != p "#na"' "$JS_MANIFEST" > "$JS_T"
+    sudo cp "$JS_T" "$JS_MANIFEST"
+    rm -f "$JS_T"
+}
+
+# js_install_inis SRCDIR DESTDIR [SKIP] : install the supervisor program files. On upgrades a locally
+# changed program file is replaced by the new version keeping its autostart setting (per [section]);
+# program files of earlier versions that this version no longer ships are removed when unchanged.
+# SKIP is a space separated list of .ini names in SRCDIR that are not for this supervisor (service
+# configs, programs run by systemd): they are not installed, and copies of them in DESTDIR are removed.
 js_install_inis() {
     for JS_SRC in "$1"/*.ini; do
         JS_DEST=$2/$(basename "$JS_SRC")
+        case " ${3:-} " in
+            *" $(basename "$JS_SRC") "*)
+                [ -f "$JS_DEST" ] || continue
+                js_backup_file "$JS_DEST"
+                # these programs cannot be started again after the upgrade
+                for JS_P in $(sudo sed -n 's/^[[:space:]]*\[program:\([^]]*\)\].*/\1/p' "$JS_DEST"); do
+                    sudo sed -i "/^$JS_P\$/d" "$JS_RUNNING_FILE" 2>/dev/null
+                done
+                sudo rm -f "$JS_DEST"
+                js_forget "$JS_DEST"
+                js_log "Removed $JS_DEST (not a supervisor program on this system)"
+                continue
+                ;;
+        esac
         if [ "$JS_IS_UPGRADE" = 1 ] && [ -f "$JS_DEST" ] && ! cmp -s "$JS_SRC" "$JS_DEST"; then
             js_backup_file "$JS_DEST"
-            if js_unmodified "$JS_SRC" "$JS_DEST"; then
-                sudo cp "$JS_SRC" "$JS_DEST"
-            else
-                JS_OLD=$(mktemp)
-                JS_NEW=$(mktemp)
-                sudo cat "$JS_DEST" > "$JS_OLD"
-                awk -v old="$JS_OLD" '
-                    function key(s) { gsub(/[ \t]/, "", s); return s }
-                    BEGIN {
-                        sec = ""
-                        while ((getline l < old) > 0) {
-                            if (l ~ /^[ \t]*\[/) sec = key(l)
-                            else if (l ~ /^[ \t]*autostart[ \t]*=/) {
-                                v = l; sub(/^[ \t]*autostart[ \t]*=[ \t]*/, "", v); sub(/[ \t;].*$/, "", v); a[sec] = v
-                            }
+            # the installed autostart setting is kept even in an otherwise unchanged file: a new default
+            # must not stop a program that the existing installation starts at boot
+            JS_OLD=$(mktemp)
+            JS_NEW=$(mktemp)
+            sudo cat "$JS_DEST" > "$JS_OLD"
+            awk -v old="$JS_OLD" '
+                function key(s) { gsub(/[ \t]/, "", s); return s }
+                BEGIN {
+                    sec = ""
+                    while ((getline l < old) > 0) {
+                        if (l ~ /^[ \t]*\[/) sec = key(l)
+                        else if (l ~ /^[ \t]*autostart[ \t]*=/) {
+                            v = l; sub(/^[ \t]*autostart[ \t]*=[ \t]*/, "", v); sub(/[ \t;].*$/, "", v); a[sec] = v
                         }
-                        sec = ""
                     }
-                    /^[ \t]*\[/ { sec = key($0) }
-                    /^[ \t]*autostart[ \t]*=/ && (sec in a) { print "autostart=" a[sec]; next }
-                    { print }' "$JS_SRC" > "$JS_NEW"
-                if ! js_unmodified "$JS_SRC" "$JS_DEST" na; then
-                    js_warn "$JS_DEST had local changes besides autostart; replaced by the new version (autostart kept), previous file in $JS_BACKUP_DIR"
-                fi
-                sudo cp "$JS_NEW" "$JS_DEST"
-                rm -f "$JS_OLD" "$JS_NEW"
+                    sec = ""
+                }
+                /^[ \t]*\[/ { sec = key($0) }
+                /^[ \t]*autostart[ \t]*=/ && (sec in a) { print "autostart=" a[sec]; next }
+                { print }' "$JS_SRC" > "$JS_NEW"
+            if ! js_unmodified "$JS_SRC" "$JS_DEST" na; then
+                js_warn "$JS_DEST had local changes besides autostart; replaced by the new version (autostart kept), previous file in $JS_BACKUP_DIR"
             fi
+            sudo cp "$JS_NEW" "$JS_DEST"
+            rm -f "$JS_OLD" "$JS_NEW"
             js_log "Updated $JS_DEST"
         else
             sudo cp "$JS_SRC" "$JS_DEST"
@@ -219,10 +242,7 @@ js_install_inis() {
                 continue
             fi
         fi
-        JS_T=$(mktemp)
-        awk -v p="$JS_DEST" '$2 != p && $2 != p "#na"' "$JS_MANIFEST" > "$JS_T"
-        sudo cp "$JS_T" "$JS_MANIFEST"
-        rm -f "$JS_T"
+        js_forget "$JS_DEST"
     done
 }
 

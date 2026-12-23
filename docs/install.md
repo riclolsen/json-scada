@@ -145,6 +145,8 @@ Update the checkout and run the same installer again; it detects the existing in
     cd platform-ubuntu    # or platform-rhel (also for installations made from the former per-version folders)
     sudo sh ./json-scada-install.sh
 
+Installations made with earlier installers have local file mode changes on the platform scripts. If `git pull` refuses because of them, pull with `git -c core.fileMode=false pull --recurse-submodules`.
+
 If `git pull` refuses because `conf/json-scada.json` was changed locally, copy the file aside, run `git checkout conf/json-scada.json`, pull and copy it back.
 
 * MongoDB and PostgreSQL data, `conf/`, SVG displays and the AdminUI driver services in `conf/supervisor.d` are kept. The demo database is not imported again.
@@ -289,10 +291,13 @@ For a manual installation, do the same with the directory for your distribution
     sudo apt install -y supervisor          # or: sudo dnf install -y supervisor
     sudo cp platform-ubuntu/supervisord.conf /etc/supervisor/supervisord.conf
     sudo cp platform-ubuntu/*.ini /etc/supervisor/conf.d/
+    # grafana.ini is Grafana's own config; remove the other two if systemd runs Grafana and Telegraf
+    sudo rm /etc/supervisor/conf.d/grafana.ini /etc/supervisor/conf.d/grafana_server.ini /etc/supervisor/conf.d/telegraf.ini
 
     # or, on RHEL-compatible systems:
     sudo cp platform-rhel/supervisord.conf /etc/supervisord.conf
     sudo cp platform-rhel/*.ini /etc/supervisord.d/
+    sudo rm /etc/supervisord.d/grafana.ini
 
 Adjust the `/home/jsonscada/json-scada` paths and the `user=` line in the `.ini` files
 if you installed elsewhere. Programs that ship with `autostart=false` stay stopped until

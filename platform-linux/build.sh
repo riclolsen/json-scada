@@ -18,9 +18,7 @@ case $(uname -m) in
 esac
 
 cd ..
-mkdir bin
-mkdir bin_alt
-mkdir bin-wine
+mkdir -p bin bin_alt bin-wine
 cd src
 export DOTNET_CLI_TELEMETRY_OPTOUT=1
 
@@ -132,7 +130,6 @@ if command -v mvn >/dev/null 2>&1; then
   cp target/plc4j-client.jar ../../bin/
   cp plc4j-client.sh ../../bin/
   chmod +x ../../bin/plc4j-client.sh
-  cd ../plc4x-client
 fi
 
 cd ../iccp/iccp-server
@@ -200,8 +197,6 @@ npm install
 cd ../oshmi2json
 npm install
 cd ../oshmi_sync
-npm install
-cd ../shell-api
 npm install
 cd ../alarm_beep
 npm install

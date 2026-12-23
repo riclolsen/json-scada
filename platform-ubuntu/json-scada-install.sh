@@ -207,7 +207,9 @@ sudo systemctl enable telegraf
 sudo apt -y install supervisor
 js_install_config supervisord.conf /etc/supervisor/supervisord.conf
 JS_SUPCONF_RC=$?
-js_install_inis . /etc/supervisor/conf.d
+# grafana.ini is Grafana's own config. Grafana and Telegraf run as systemd services here: their
+# supervisor programs (grafana_server.ini, telegraf.ini) are only for the Docker images.
+js_install_inis . /etc/supervisor/conf.d "grafana.ini grafana_server.ini telegraf.ini"
 # JSON-SCADA process manager: dir for driver services created from the AdminUI.
 # Owned by jsonscada so services can be managed without root; scanned by supervisord.
 sudo -u $JS_USERNAME mkdir -p "$JS_ROOT/conf/supervisor.d"

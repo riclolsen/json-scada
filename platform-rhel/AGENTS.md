@@ -19,13 +19,18 @@ Automated installation and configuration scripts for deploying JSON-SCADA on RHE
 - `inkscape-plus-sage.sh` branches on `JS_EL` for its build dependencies
 - **Build prerequisites:** install development groups separately from Maven and the Java 21 JDK; if either installation fails, restore previously running programs on upgrades and stop. The build and PLC4J service use Java 21 explicitly
 - **Upgrades:** re-running the installer over an existing installation upgrades it through `../platform-linux/install-lib.sh` (see [platform-linux/AGENTS.md](../platform-linux/AGENTS.md)): config files via `js_install_config`/`js_install_inis`, database init and demo import only without existing data, programs restored at the end. Installations made from `platform-rhel9/` or `platform-rhel10/` upgrade by running this installer; `js_unmodified` also checks the git history of those former paths
+- **Java:** Maven pulls in Java 17, which plain `java` may resolve to. Programs that need Java 21 (`metabase.ini`, the PLC4J build and service) name it explicitly
+- **SELinux:** `json-scada-mongod.cil` is the policy module the installer loads for `mongod`; add rules there, not with `audit2allow` at install time
+- **Autostart:** programs that exit without configuration in the demo database (`iccp_client.ini`) ship with `autostart=false`
+- Installer scripts are committed executable, so the installer's `chmod +x` leaves the checkout unchanged
 - **Process manager:** Supervisor (`supervisord.conf`); `.ini` commands that call scripts in this folder use `/home/jsonscada/json-scada/platform-rhel/`
 - **CIM-EMS driver:** `cim_ems.ini` and the Svedala demo field simulator `cim_ems_demo_field.ini` (both `autostart=false`); the venv is created by `platform-linux/build.sh` (x86-64 only)
 - One `.ini` file per service (same structure as Ubuntu platform). Name each log `log/<program>.log` after its `[program:]`, the name the AdminUI process manager and MCP diagnostics use; only `cs_data_processor-go` shares `cs_data_processor.log`
 - IEC 61850: only `iec61850client.ini`/`iec61850server.ini`, which run the Go drivers `bin/iec61850_client`/`bin/iec61850_server` built by `platform-linux/build.sh`; no separate Go-variant programs
 - **No `telegraf.ini`** — RHEL uses separate `telegraf-input-*.conf` files
 - **No `grafana_server.ini`, `json_scada_http_open.conf`** — fewer config variants than Ubuntu
-- Nginx configs: `nginx.conf`, `json_scada_http.conf`, `json_scada_https.conf`, `fastcgi.conf`
+- `grafana.ini` is Grafana's own config: the installer skips it in `js_install_inis`; Grafana and Telegraf run as systemd services
+- Nginx configs: `nginx.conf`, `json_scada_http.conf`, `json_scada_https.conf`, `fastcgi.conf`; the `allow` list must hold both `127.0.0.1` and `::1`, or `http://localhost` returns 403
 - Database configs: `mongod.conf`, `postgresql.conf` (needs `glibc-langpack-en` for `en_US.UTF-8`), `pg_hba.conf`
 
 ## Work Guidance

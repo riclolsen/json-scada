@@ -23,7 +23,11 @@ Automated installation and configuration scripts for deploying JSON-SCADA on Ubu
 - **Nginx configs:** `nginx.conf`, `json_scada_http.conf`, `json_scada_https.conf`, `json_scada_http_open.conf`, `fastcgi.conf`
 - **Database configs:** `mongod.conf`, `postgresql.conf`, `pg_hba.conf`
 - **Grafana config:** `grafana.ini`, `grafana_server.ini`
+- **Grafana and Telegraf ownership:** the installer runs both as systemd services and passes `grafana.ini grafana_server.ini telegraf.ini` as the `js_install_inis` skip list. `grafana_server.ini` and `telegraf.ini` are Supervisor programs for the Docker images only (no systemd there)
+- **Local access:** the Nginx `allow` list must hold both `127.0.0.1` and `::1`, or `http://localhost` returns 403
 - **Metabase config:** `metabase.ini`
+- **Autostart:** programs that exit without configuration in the demo database (`iccp_client.ini`) ship with `autostart=false`; the Docker images copy the same files
+- Installer scripts are committed executable, so the installer's `chmod +x` leaves the checkout unchanged
 - **MCP server config:** `mcp_server.ini`; its comments show the optional `JS_MCPJSDB_ADMIN_*` settings and the `JS_MCPJSDB_GRAFANA_TOKEN` / `JS_MCPJSDB_GRAFANA_MCP` overrides of the proxied Grafana MCP server (on by default)
 - **CIM-EMS driver:** `cim_ems.ini` (`autostart=false`) runs `src/cim-ems/.venv/bin/python -m cim_ems`; the venv comes from `platform-linux/build.sh` and needs `python3-venv`. x86_64 only (no pypowsybl ARM64 wheel). `cim_ems_demo_field.ini` (`autostart=false`) runs the Svedala demo field simulator `-m cim_ems.demo_field`; the installer imports the Svedala demo seed (`demo_cim_*.json`). The root `Dockerfile` copies both programs
 - **SVG editor tool:** `inkscape-plus-sage.sh`

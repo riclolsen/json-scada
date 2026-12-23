@@ -46,7 +46,8 @@ sudo dnf -y remove golang nodejs java-17-openjdk-headless java-1.8.0-openjdk-hea
 sudo dnf -y install maven java-21-openjdk-devel || js_build_prerequisites_failed
 # AppStream modules exist on RHEL 9 only
 [ "$JS_EL" != 9 ] || sudo dnf -qy module disable postgresql nodejs
-sudo subscription-manager repos --enable codeready-builder-for-rhel-$JS_EL-$(arch)-rpms
+# subscription-manager exists on RHEL only, not on Rocky/Alma
+! command -v subscription-manager >/dev/null 2>&1 || sudo subscription-manager repos --enable codeready-builder-for-rhel-$JS_EL-$(arch)-rpms
 sudo dnf -y install https://dl.fedoraproject.org/pub/epel/epel-release-latest-$JS_EL.noarch.rpm
 sudo dnf -y install epel-release 
 sudo dnf config-manager --set-enabled crb
@@ -194,7 +195,8 @@ for JS_F in telegraf-*.conf; do js_install_config $JS_F /etc/telegraf/telegraf.d
 sudo systemctl enable telegraf
 
 sudo dnf -y install supervisor
-js_install_inis . /etc/supervisord.d
+# grafana.ini is Grafana's own config, not a supervisor program
+js_install_inis . /etc/supervisord.d grafana.ini
 js_install_config supervisord.conf /etc/supervisord.conf
 JS_SUPCONF_RC=$?
 # JSON-SCADA process manager: dir for driver services created from the AdminUI.
@@ -257,8 +259,8 @@ fi
 
 sudo systemctl restart grafana-server
 
-sudo ausearch -c 'mongod' --raw | audit2allow -M my-mongod
-sudo semodule -X 300 -i my-mongod.pp
+# SELinux: let mongod read its network tunables in /proc/sys/net
+sudo semodule -X 300 -i json-scada-mongod.cil
 
 # Install a local Node-RED runtime for the NODE-RED driver.
 # The driver also works with a remote or containerized Node-RED.

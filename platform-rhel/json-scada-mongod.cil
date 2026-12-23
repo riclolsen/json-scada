@@ -1,0 +1,4 @@
+; SELinux rules JSON-SCADA needs beyond the distribution policy for MongoDB:
+; mongod reads network tunables such as /proc/sys/net/core/somaxconn
+(allow mongod_t sysctl_net_t (dir (search)))
+(allow mongod_t sysctl_net_t (file (getattr open read)))
