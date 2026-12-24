@@ -39,6 +39,32 @@ func TestTestControlIsRefused(t *testing.T) {
 	}
 }
 
+// A control of a point the operator blocked is neither selected nor queued.
+func TestBlockedControlIsRefused(t *testing.T) {
+	conn := testConn()
+	built := BuildModel([]*Point{pt(4, "CMD1", "digital", "command", "T")}, conn)
+	why := "blocked"
+	g := &Gateway{conn: conn, built: built, blocked: func(any) string { return why }}
+	drainCommands()
+	mp := built.ByTag["CMD1"]
+	for _, sel := range []bool{true, false} {
+		cause := g.handleControl(mp, &server.ControlCtx{Ref: mp.ObjRef, Value: mms.NewBool(true), Select: sel})
+		if cause != model.AddCauseBlockedByCommand {
+			t.Errorf("select %v answered %v, want blocked-by-command", sel, cause)
+		}
+	}
+	if _, ok := dequeueCommand(); ok {
+		t.Error("a blocked control was queued")
+	}
+	why = ""
+	if cause := g.handleControl(mp, &server.ControlCtx{Ref: mp.ObjRef, Value: mms.NewBool(true)}); cause != model.AddCauseNone {
+		t.Errorf("control of a point not blocked answered %v", cause)
+	}
+	if _, ok := dequeueCommand(); !ok {
+		t.Error("control of a point not blocked was not queued")
+	}
+}
+
 func TestVisibleString(t *testing.T) {
 	cases := []struct {
 		in   string

@@ -49,6 +49,16 @@ const selectTimeout = 30 * time.Second
 func (c *Conn) selectPoint(link asdu.Connect, key float64, typ asdu.TypeID, val float64) {
 	c.selMu.Lock()
 	c.selLink, c.selKey, c.selType, c.selVal, c.selAt = link, key, typ, val, time.Now()
+	c.selSrc = false
+	c.selMu.Unlock()
+}
+
+// selectPointAtSource records a select that the source RTU confirmed: its
+// execute goes to the RTU without a new select.
+func (c *Conn) selectPointAtSource(link asdu.Connect, key float64, typ asdu.TypeID, val float64) {
+	c.selMu.Lock()
+	c.selLink, c.selKey, c.selType, c.selVal, c.selAt = link, key, typ, val, time.Now()
+	c.selSrc = true
 	c.selMu.Unlock()
 }
 
@@ -68,14 +78,22 @@ func (c *Conn) clearSelect(link asdu.Connect) bool {
 // takeSelect reports whether link selected the point key, with the same
 // command type and value, within selectTimeout, and consumes that selection.
 func (c *Conn) takeSelect(link asdu.Connect, key float64, typ asdu.TypeID, val float64) bool {
+	ok, _ := c.takeSelectAt(link, key, typ, val)
+	return ok
+}
+
+// takeSelectAt is takeSelect that also reports whether the source RTU
+// confirmed the select.
+func (c *Conn) takeSelectAt(link asdu.Connect, key float64, typ asdu.TypeID, val float64) (ok, atSource bool) {
 	c.selMu.Lock()
 	defer c.selMu.Unlock()
-	ok := c.selLink == link && c.selKey == key && key != 0 && c.selType == typ && c.selVal == val &&
+	ok = c.selLink == link && c.selKey == key && key != 0 && c.selType == typ && c.selVal == val &&
 		time.Since(c.selAt) < selectTimeout
+	atSource = ok && c.selSrc
 	if c.selLink == link {
 		c.selLink, c.selKey = nil, 0
 	}
-	return ok
+	return ok, atSource
 }
 
 // cmdRequest carries the fields extracted from a received command ASDU.
@@ -252,18 +270,22 @@ func (e *Engine) HandleResetProcess(srv *Conn, replyTo asdu.Connect, pack *asdu.
 	e.forwardCommand(srv, replyTo, pack, req)
 }
 
-// HandleCounterInterrogation processes C_CI_NA_1 (101) — forwarded like a
-// command when a matching destination exists (C# parity).
+// HandleCounterInterrogation processes C_CI_NA_1 (101): answered with the
+// counters mapped to the connection, otherwise forwarded like a command when
+// a matching destination exists (C# parity).
 func (e *Engine) HandleCounterInterrogation(srv *Conn, replyTo asdu.Connect, pack *asdu.ASDU, qcc asdu.QualifierCountCall) {
 	req := cmdRequest{dur: int(qcc.Request) | int(qcc.Freeze)<<6}
 	jslog.Log(jslog.LevelBasic, "%s -   Counter interrogation command", srv.Cfg.Name)
+	if e.counterInterrogation(srv, replyTo, pack, qcc) {
+		return
+	}
 	e.forwardCommand(srv, replyTo, pack, req)
 }
 
-// HandleClockSync processes C_CS_NA_1 (103): confirm positive and log.
+// HandleClockSync processes C_CS_NA_1 (103) as the connection clockSyncMode
+// says, see clocksync.go.
 func (e *Engine) HandleClockSync(srv *Conn, replyTo asdu.Connect, pack *asdu.ASDU, t time.Time) {
-	e.positiveCon(replyTo, pack)
-	jslog.Log(jslog.LevelBasic, "%s -   Received clock sync command with time %s", srv.Cfg.Name, t.String())
+	e.clockSync(srv, replyTo, pack, t)
 	srv.clearSelect(replyTo)
 }
 
@@ -415,6 +437,17 @@ func (e *Engine) forwardCommand(srv *Conn, replyTo asdu.Connect, pack *asdu.ASDU
 	}
 	jslog.Log(jslog.LevelBasic, "%s  Command found.", conName)
 
+	if operates {
+		if why := e.commandBlockedReason(point); why != "" {
+			// blocked by the operator on the HMI: neither selected nor queued
+			e.negativeCon(replyTo, pack)
+			jslog.Log(jslog.LevelBasic, "%s  Command rejected, %s", conName, why)
+			srv.clearSelect(replyTo)
+			srv.Sec.Refused(replyTo, pack, req.objAddr, point.Tag, why)
+			return
+		}
+	}
+
 	dstkconv1 := dst.KConv1
 	if dstkconv1 == 0 {
 		dstkconv1 = 1
@@ -468,23 +501,38 @@ func (e *Engine) forwardCommand(srv *Conn, replyTo asdu.Connect, pack *asdu.ASDU
 		}
 	}
 
-	if req.isSelect {
+	// a select goes to the source RTU when the source point is select-
+	// before-operate, its driver is IEC 101/104 and the connection does not ask
+	// for a local confirmation; the RTU's answer is the master's ACT_CON
+	drv := e.sourceDriver(srcconn)
+	passSelect := req.isSelect && srcsbo && selectPassDrivers[drv] && !srv.Cfg.LocalSelectConfirmVal()
+	if req.isSelect && !passSelect {
 		srv.selectPoint(replyTo, srcpointkey, pack.Type, req.val) // flag selected point
 		e.positiveCon(replyTo, pack)
 		jslog.Log(jslog.LevelBasic, "%s  Select!", conName)
 		return // do not forward a select
 	}
 
-	if dstsbo && !srv.takeSelect(replyTo, srcpointkey, pack.Type, req.val) {
-		// execute without a valid select of this point, type and value by
-		// this master
-		e.negativeCon(replyTo, pack)
-		jslog.Log(jslog.LevelBasic, "%s  Tried execute without select first!", conName)
-		srv.Sec.ExecuteWithoutSelect(replyTo, pack, req.objAddr, srctag)
-		return
+	selAtSource := false
+	if !req.isSelect {
+		if dstsbo {
+			ok, atSrc := srv.takeSelectAt(replyTo, srcpointkey, pack.Type, req.val)
+			if !ok {
+				// execute without a valid select of this point, type and value by
+				// this master
+				e.negativeCon(replyTo, pack)
+				jslog.Log(jslog.LevelBasic, "%s  Tried execute without select first!", conName)
+				srv.Sec.ExecuteWithoutSelect(replyTo, pack, req.objAddr, srctag)
+				return
+			}
+			selAtSource = atSrc
+		}
+		srv.clearSelect(replyTo)
+		jslog.Log(jslog.LevelBasic, "%s  Execute (forward to queue)!", conName)
+	} else {
+		srv.clearSelect(replyTo) // a new select replaces the previous one
+		jslog.Log(jslog.LevelBasic, "%s  Select (forward to the source)!", conName)
 	}
-	srv.clearSelect(replyTo)
-	jslog.Log(jslog.LevelBasic, "%s  Execute (forward to queue)!", conName)
 
 	val := req.val
 	// destination conversion (received value -> engineering value)
@@ -556,7 +604,8 @@ func (e *Engine) forwardCommand(srv *Conn, replyTo asdu.Connect, pack *asdu.ASDU
 		{Key: "protocolSourceObjectAddress", Value: float64(srcobjaddr)},
 		{Key: "protocolSourceASDU", Value: float64(srcasdu)},
 		{Key: "protocolSourceCommandDuration", Value: float64(srcdur)},
-		{Key: "protocolSourceCommandUseSBO", Value: srcsbo},
+		// the execute of a select the RTU confirmed goes without a new select
+		{Key: "protocolSourceCommandUseSBO", Value: srcsbo && !selAtSource},
 		{Key: "pointKey", Value: srcpointkey},
 		{Key: "tag", Value: srctag},
 		{Key: "value", Value: srcval},
@@ -565,14 +614,33 @@ func (e *Engine) forwardCommand(srv *Conn, replyTo asdu.Connect, pack *asdu.ASDU
 		{Key: "originatorIpAddress", Value: orgip},
 		{Key: "timeTag", Value: time.Now()},
 	}
+	if passSelect {
+		// the client sends the select only (a client of 0.78 or older does not
+		// know this field and would operate: update client and server together)
+		cmdDoc = append(cmdDoc, bson.E{Key: "protocolSourceCommandSelectOnly", Value: true})
+	}
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	if _, err := e.DB().Collection(jsmongo.CommandsQueueCollectionName).InsertOne(ctx, cmdDoc); err != nil {
+	ins, err := e.DB().Collection(jsmongo.CommandsQueueCollectionName).InsertOne(ctx, cmdDoc)
+	if err != nil {
 		jslog.Log(jslog.LevelBasic, "%s", "  Exception Mongo: "+err.Error())
 		e.negativeCon(replyTo, pack) // not forwarded
 		srv.Sec.Refused(replyTo, pack, req.objAddr, srctag, "the command could not be queued: database error")
 		return
 	}
-	e.positiveCon(replyTo, pack)
 	srv.Sec.Forwarded(replyTo, pack, req.objAddr, srctag, srcpointkey, val, received)
+	// the master gets the answer of the source (see confirm.go), when the source
+	// driver records one; otherwise the command is confirmed when queued. The
+	// clients record none for a counter interrogation or a reset process.
+	if passSelect {
+		key, typ, v := srcpointkey, pack.Type, req.val
+		go e.relayConfirmation(srv, replyTo, pack.Clone(), ins.InsertedID, srctag, req.objAddr,
+			func() { srv.selectPointAtSource(replyTo, key, typ, v) })
+		return
+	}
+	if operates && confirmingDrivers[drv] {
+		go e.relayConfirmation(srv, replyTo, pack.Clone(), ins.InsertedID, srctag, req.objAddr, nil)
+		return
+	}
+	e.positiveCon(replyTo, pack)
 }

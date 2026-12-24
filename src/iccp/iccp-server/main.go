@@ -32,6 +32,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/riclolsen/json-scada/src/go-common/jscommands"
 	"github.com/riclolsen/json-scada/src/go-common/jslog"
 	"github.com/riclolsen/json-scada/src/go-common/jssecevents"
 
@@ -254,6 +255,9 @@ func main() {
 
 			model := buildModel(allTags, connections, datasetChunkSize)
 			populateRtDataCache(allTags, model.tagByKey)
+			commandBlocking = func(pointKey float64) string {
+				return jscommands.BlockedReasonOfPoint(context.Background(), collectionRtData, pointKey)
+			}
 
 			// Security events go to the secEvents collection; each listening
 			// connection has its own state (library policy, identities,
@@ -716,6 +720,12 @@ func commandTarget(conn protocolConnection, service, domain, item string) (strin
 	return tag, ok
 }
 
+// commandBlocking tells why a command must be refused because the operator
+// blocked its point, or the supervised point it acts on, or "". It reads the
+// database, as the supervised point may be outside the topics served here. Set
+// before the listeners start; nil (tests) blocks nothing.
+var commandBlocking func(pointKey float64) string
+
 // checkCommandTarget is commandTarget with the refusal: the security event
 // kind and the reason (and the tag, when the object maps to one).
 func checkCommandTarget(conn protocolConnection, service, domain, item string) (tag string, kind secevent.Kind, reason string, ok bool) {
@@ -742,6 +752,11 @@ func checkCommandTarget(conn protocolConnection, service, domain, item string) (
 	}
 	if rtDoc.CommandBlocked {
 		return refuse(secevent.KindCmdRejected, "command blocked")
+	}
+	if commandBlocking != nil {
+		if why := commandBlocking(rtDoc.ID); why != "" {
+			return refuse(secevent.KindCmdRejected, why)
+		}
 	}
 	return tag, "", "", true
 }

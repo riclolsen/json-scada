@@ -211,6 +211,21 @@ func TestWriteHandler(t *testing.T) {
 	if m := next(); m["tag"] != "BIT" || m["value"] != 1.0 {
 		t.Fatalf("mask write %v", m)
 	}
+	// One point blocked by the operator refuses the whole write.
+	wh.blocked = func(key any) string {
+		if key == 11.0 {
+			return "blocked"
+		}
+		return ""
+	}
+	if err := wh.MultiRegisterWrite(1, 0, []uint16{0x4020, 0, 7}, "r"); err == nil {
+		t.Fatal("write to a blocked command accepted")
+	}
+	select {
+	case d := <-sink:
+		t.Fatalf("command relayed from a refused write: %v", d)
+	case <-time.After(100 * time.Millisecond):
+	}
 }
 
 // A session closed before its identification completes does not come back

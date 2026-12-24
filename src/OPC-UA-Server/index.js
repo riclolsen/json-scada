@@ -286,10 +286,18 @@ process.on('unhandledRejection', (reason) =>
               }
               out.asdu = cmdRes.protocolSourceASDU
 
-              if (cmdRes?.commandBlocked !== false) {
+              // the operator's blocking, as on the HMI (server_realtime_auth):
+              // commandBlocked or a blocking annotation
+              const annotated = (doc) =>
+                typeof doc?.annotation === 'string' &&
+                doc.annotation.trim() !== ''
+
+              if (cmdRes?.commandBlocked !== false || annotated(cmdRes)) {
                 Log.log('Command blocked! Tag: ' + tag)
                 out.kind = 'cmd.rejected'
-                out.detail = 'command blocked (commandBlocked)'
+                out.detail = annotated(cmdRes)
+                  ? 'command blocked (annotation)'
+                  : 'command blocked (commandBlocked)'
                 return StatusCodes.BadNotWritable
               }
 
@@ -307,10 +315,12 @@ process.on('unhandledRejection', (reason) =>
                   return StatusCodes.BadInternalError
                 }
                 if (supRes && '_id' in supRes) {
-                  if (supRes?.commandBlocked !== false) {
+                  if (supRes?.commandBlocked !== false || annotated(supRes)) {
                     Log.log('Command blocked (sup)! Tag: ' + tag)
                     out.kind = 'cmd.rejected'
-                    out.detail = 'command blocked (commandBlocked of the supervised point)'
+                    out.detail = annotated(supRes)
+                      ? 'command blocked (annotation of the supervised point)'
+                      : 'command blocked (commandBlocked of the supervised point)'
                     return StatusCodes.BadNotWritable
                   }
                 }

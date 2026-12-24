@@ -37,7 +37,7 @@ import (
 const (
 	CopyrightMessage   = "{json:scada} IEC61850 Client Driver (Go) - Copyright 2020-2026 Ricardo Olsen"
 	ProtocolDriverName = "IEC61850"
-	DriverVersion      = "0.12.0"
+	DriverVersion      = "0.12.1"
 	LibraryVersion     = "v0.12.0"
 )
 
@@ -316,10 +316,14 @@ type IECValue struct {
 	SourceTimestamp    time.Time
 	HasSourceTimestamp bool
 	Quality            bool
-	ConnNumber         int
-	ConnName           string
-	CommonAddress      string
-	DisplayName        string
+	// The quality bit string as received (nil when
+	// the value has none) and the double point position (nil for other values)
+	SrcQuality    *model.Quality
+	DPState       *int
+	ConnNumber    int
+	ConnName      string
+	CommonAddress string
+	DisplayName   string
 }
 
 // entryKey builds the map key used for configured entries: the object

@@ -1670,13 +1670,14 @@ export class SageEngine {
         if (key === undefined) continue
         const st = this.valueByKey.get(key)
         if (!st) continue
-        const stale = date.getTime() - s.serverTime > 3600 * 1000
-        const badQ = (s.quality & 0x80000000) !== 0
-        const qflag = stale || badQ ? 0x80 : 0
+        // the historian keeps changes: an old sample is still the value at that
+        // time, its own quality tells whether it was valid
+        const qflag = (s.quality & 0x80000000) !== 0 ? 0x80 : 0
         if (s.type === OpcValueTypes.Boolean) {
           st.value = s.value ? 0 : 1 // OSHMI: on(true)=0, off(false)=1
           st.flags = (s.value ? 0x02 : 0x01) | qflag
-          st.valueStr = st.value === 0 ? st.stateTextTrue || '' : st.stateTextFalse || ''
+          st.valueStr =
+            s.valueString || (st.value === 0 ? st.stateTextTrue || '' : st.stateTextFalse || '')
         } else {
           const num = typeof s.value === 'number' ? s.value : parseFloat(s.value)
           st.value = isNaN(num) ? 0 : num

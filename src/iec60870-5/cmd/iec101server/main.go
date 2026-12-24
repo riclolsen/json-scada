@@ -45,7 +45,7 @@ import (
 
 const (
 	protocolDriverName = "IEC60870-5-101_SERVER"
-	driverVersion      = "0.7.1"
+	driverVersion      = "0.8.0"
 )
 
 // srv101 holds the runtime state of one served IEC 101 connection.

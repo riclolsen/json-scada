@@ -138,6 +138,26 @@ Inkscape+SAGE:
 
 -------------------------------------------------------------------
 
+Notes for version 0.79:
+
+* Protocol gateways: the IEC 60870-5-101/104, DNP3 and IEC 61850 servers now send the quality as the source gave it (invalid, not topical, substituted, blocked) and the intermediate and faulty states of double points. The data processors keep it in realtimeData.
+* The IEC 60870-5-101/104 servers now confirm a command with the answer of the device when the source driver is IEC 60870-5, DNP3 or IEC 61850, pass the select to IEC 60870-5-101/104 devices and send the command termination. The new option localSelectConfirm keeps the select local. Update the IEC 60870-5 clients and servers together.
+* All protocol servers (IEC 60870-5-101/104, DNP3, IEC 61850, Modbus, ICCP and OPC-UA) now refuse a command blocked by the operator or by an annotation, as the HMI already did.
+* The IEC 60870-5-104 server with a single active master no longer loses the events that were not confirmed when the connection dropped: they are sent to the next session.
+* The servers no longer lose fast changes of a point, and no longer send again a point whose value and quality did not change.
+* The IEC 60870-5-101/104 servers now send integrated totals and answer the counter interrogation. A batch of changes longer than one message is split instead of lost.
+* The IEC 60870-5-101/104 servers can set the computer clock from the master (clockSyncMode: ignore, reject or set). The default is still to confirm it and leave the clock alone.
+* The IEC 60870-5-101/103 clients have a configurable number of link retries (linkMaxRetries), and the 101 client handles a busy device and interrogates again when the link returns.
+* Fixed Time Machine and history: points that did not change for more than 12 hours are now found, points are no longer shown as failed only because they did not change in the last hour, and digital points show their state text. The IEC 60870-5 clients record a link loss in the MongoDB history.
+* Fixed the AdminUI resetting the baud rate of IEC 60870-5-101 connections to 9600.
+* An IEC 61850 command to an object that cannot be accessed is now cancelled with a reason.
+* IEC 60870-5 drivers updated to v0.8.0 (go-iecp5 v0.8.0).
+* DNP3 drivers updated to v0.11.1.
+* IEC 61850 drivers updated to v0.12.1.
+* Modbus server updated to v0.4.1, ICCP server to v0.1.4 and OPC-UA server to v0.6.1.
+
+-------------------------------------------------------------------
+
 Notes for version 0.78:
 
 * New BACnet/IP client driver (BACNET protocol): discovery by broadcast, BBMD or address, automatic tag creation, COV subscriptions with polling fallback, prioritized commands with release, redundancy and statistics. It reports security events such as BBMD registration failures, unsolicited replies and priority array writes made by others.

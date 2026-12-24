@@ -104,6 +104,14 @@ func (g *Gateway) handleControl(mp *MappedPoint, ctx *server.ControlCtx) model.A
 		sec.controlRefused(ctx.Conn, mp, model.AddCauseBlockedByMode, true, ctx.CtlNum, "test command refused")
 		return model.AddCauseBlockedByMode
 	}
+	if g.blocked != nil {
+		// Blocked by the operator on the HMI: neither selected nor operated.
+		if why := g.blocked(mp.PointKey); why != "" {
+			jslog.Log(jslog.LevelBasic, "Control refused for %s: %s (from %s).", mp.Tag, why, ctx.Peer)
+			sec.controlRefused(ctx.Conn, mp, model.AddCauseBlockedByCommand, ctx.Test, ctx.CtlNum, why)
+			return model.AddCauseBlockedByCommand
+		}
+	}
 	if ctx.Select {
 		// The selection is accepted; only an operate produces a command.
 		return model.AddCauseNone

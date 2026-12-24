@@ -220,8 +220,10 @@ func handleCommand(ctx context.Context, collCmds *mongo.Collection, conns []*Iec
 
 	ok, abort := dispatchCommand(ctx, conn, entry, value, useSBO)
 	if abort {
-		// The C# driver leaves the queue document untouched when it cannot
-		// reach the object at all.
+		// Nothing was sent to the IED. The C# driver leaves the queue document
+		// untouched here; whoever waits for the answer (the operator, or a
+		// master through an IEC 101/104 server) is told instead.
+		cancelCommand(ctx, collCmds, id, "object not accessible in the IED")
 		return
 	}
 
@@ -254,7 +256,7 @@ func ackCommand(ctx context.Context, collCmds *mongo.Collection, id any, ok bool
 }
 
 // dispatchCommand sends one command to the IED. It returns whether the
-// command succeeded, and whether the queue document should be left alone.
+// command succeeded, and whether it was given up before anything was sent.
 func dispatchCommand(ctx context.Context, conn *Iec61850Connection, entry *Iec61850Entry, value float64, useSBO bool) (ok bool, abort bool) {
 	reqCtx, cancel := context.WithTimeout(ctx, conn.requestTimeout())
 	defer cancel()

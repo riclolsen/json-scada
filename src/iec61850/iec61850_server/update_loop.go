@@ -48,6 +48,7 @@ type PointUpdate struct {
 	Overflow    bool
 	Transient   bool
 	Test        bool
+	Src         *SourceQuality // as sent by the source, nil: from the flags above
 
 	SourceTime    time.Time
 	HasSourceTime bool
@@ -107,6 +108,7 @@ func updateFromPoint(mp *MappedPoint, p *Point) PointUpdate {
 		Substituted:   p.Substituted,
 		Overflow:      p.Overflow,
 		Transient:     p.Transient,
+		Src:           p.Src,
 		SourceTime:    p.TimeTagAtSource,
 		HasSourceTime: p.HasTimeTagAtSource,
 		SourceTimeOk:  p.TimeTagAtSourceOk,
@@ -171,9 +173,51 @@ func applyUpdate(tx *server.Tx, upd PointUpdate) {
 	}
 }
 
+// mapSourceQuality maps the quality the source sent (IEC 61850-80-1): IV gives
+// invalid, NT questionable + oldData, OV questionable + overflow, SB source
+// substituted, BL operatorBlocked. A point marked invalid for no reason the
+// source gave (link lost, stale) is questionable + oldData (invalid + oldData
+// when it was invalid already). A double point in intermediate or faulty state
+// is invalid: the model carries it as a bool.
+func mapSourceQuality(upd PointUpdate) model.Quality {
+	s := upd.Src
+	dpBad := s.DoublePoint == 0 || s.DoublePoint == 3
+	old := s.NotTopical || (upd.Invalid && !(s.Invalid || s.NotTopical || upd.Overflow || upd.Transient || dpBad))
+	q := model.QualityGood
+	switch {
+	case s.Invalid || dpBad:
+		q = q.WithValidity(model.ValidityInvalid)
+	case old || upd.Overflow:
+		q = q.WithValidity(model.ValidityQuestionable)
+		if upd.Overflow {
+			q |= model.QualityOverflow
+		}
+	default:
+		q = q.WithValidity(model.ValidityGood)
+	}
+	// oldData also next to invalid: a lost link must reach the client for a
+	// point that was already invalid (a double point in faulty state)
+	if old {
+		q |= model.QualityOldData
+	}
+	if s.Substituted || upd.Substituted {
+		q |= model.QualitySubstituted
+	}
+	if s.Blocked {
+		q |= model.QualityOperatorBlocked
+	}
+	if upd.Test {
+		q |= model.QualityTest
+	}
+	return q
+}
+
 // mapQuality maps the json-scada quality flags onto an IEC 61850-7-3
 // Quality, exactly as the C# driver does.
 func mapQuality(upd PointUpdate) model.Quality {
+	if upd.Src != nil {
+		return mapSourceQuality(upd)
+	}
 	q := model.QualityGood
 	switch {
 	case upd.Invalid:

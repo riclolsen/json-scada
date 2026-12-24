@@ -26,6 +26,11 @@ const Redundancy = require('./redundancy')
 const CommStatus = require('./commstatus')
 const Limits = require('./limits')
 const AlarmList = require('./alarmlist')
+const {
+  sourceQuality,
+  sourceQualityChanged,
+  sourceQualityFields,
+} = require('./sourcequality')
 const Retention = require('./retention')
 const { SoeWriter } = require('./soewriter')
 const {
@@ -994,10 +999,20 @@ const pipeline = [
                 let alarmed = fullDocument.alarmed
 
                 // avoid undefined, null or NaN values
-                if (value === null || value === undefined || isNaN(value)) {
+                const valueUsable = !(
+                  value === null ||
+                  value === undefined ||
+                  isNaN(value)
+                )
+                if (!valueUsable) {
                   value = 0.0
                   invalid = true
                 }
+                const srcQuality = sourceQuality(
+                  fullDocument,
+                  sourceDataUpdate,
+                  valueUsable
+                )
 
                 // Qualifier to be shown in valueString
                 let txtQualif = ''
@@ -1214,7 +1229,9 @@ const pipeline = [
                     sourceDataUpdate?.timeTagAtSource &&
                       (fullDocument?.timeTagAtSource?.getTime() !== sourceDataUpdate.timeTagAtSource.getTime()) ||
                     fullDocument.timeTag === null ||
-                    invalid !== fullDocument.invalid) &&
+                    invalid !== fullDocument.invalid ||
+                    (!isEventOff &&
+                      sourceQualityChanged(fullDocument, srcQuality))) &&
                   !sourceDataUpdate?.isHistorical
                 ) {
                   let dt = new Date()
@@ -1374,6 +1391,11 @@ const pipeline = [
                       fullDocument?.alarmDisabled === true
                         ? false
                         : alarmed,
+                    ...sourceQualityFields(
+                      fullDocument,
+                      srcQuality,
+                      (v) => new Double(v)
+                    ),
                   }
                   if (alarmTime !== null) update.timeTagAlarm = alarmTime
 
@@ -1408,6 +1430,7 @@ const pipeline = [
                       }
                       delete rtUpdate.timeTagAtSource
                       delete rtUpdate.timeTagAtSourceOk
+                      delete rtUpdate.doublePointState
                     }
                     queueRtUpdate(rtUpdate, sduTimeMs)
                     // the next queued value of the point may read its
@@ -1500,6 +1523,10 @@ const pipeline = [
                             : fullDocument.type === 'json'
                             ? valueJson
                             : value,
+                        // the state text of that moment, with its qualifiers
+                        ...(fullDocument.type === 'digital'
+                          ? { valueString: valueString }
+                          : {}),
                         invalid: invalid,
                         ...(update.timeTagAtSource !== null
                           ? { timeTagAtSource: update.timeTagAtSource }

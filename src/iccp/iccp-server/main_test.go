@@ -311,6 +311,13 @@ func TestCommandTarget(t *testing.T) {
 		t.Error("command allowed outside the connection topics")
 	}
 
+	// blocked by the operator: annotation, or the supervised point.
+	commandBlocking = func(float64) string { return "blocked" }
+	if _, ok := commandTarget(conn, "Operate", "SUB_A", "CMD_OK"); ok {
+		t.Error("command blocked by an annotation allowed")
+	}
+	commandBlocking = nil
+
 	// commandBlocked set at runtime (change stream) is honoured.
 	blocked := tags[0]
 	blocked.CommandBlocked = true

@@ -380,10 +380,12 @@ func (p *Processor) handleChange(ev changeEvent) {
 	unit := fd.str("unit")
 
 	// avoid undefined, null or NaN values
-	if !valueOk || math.IsNaN(value) {
+	valueUsable := valueOk && !math.IsNaN(value)
+	if !valueUsable {
 		value = 0.0
 		invalid = true
 	}
+	srcQuality := sourceQualityOf(fd, sdu, valueUsable)
 
 	// qualifier shown appended to valueString
 	var qb strings.Builder
@@ -619,7 +621,8 @@ func (p *Processor) handleChange(ev changeEvent) {
 		(docType == "json" && valueJSON != fd.str("valueJson")) ||
 		sourceTimeTagAtSourceChanged(fd, sdu) ||
 		fd.isNull("timeTag") ||
-		invalidChanged(invalid, fd)
+		invalidChanged(invalid, fd) ||
+		(!isEventOff && srcQuality.changed(fd))
 
 	isHistorical := sdu.truthy("isHistorical")
 
@@ -774,6 +777,7 @@ func (p *Processor) handleChange(ev changeEvent) {
 			bson.E{Key: "alarmRange", Value: alarmRange},
 			bson.E{Key: "alarmed", Value: alarmedOut},
 		)
+		set = append(set, srcQuality.fields(fd)...)
 		if hasAlarmTime {
 			set = append(set, bson.E{Key: "timeTagAlarm", Value: alarmTime})
 		}
@@ -797,7 +801,7 @@ func (p *Processor) handleChange(ev changeEvent) {
 						e.Value = fdValue
 					case "valueString":
 						e.Value = tripText
-					case "timeTagAtSource", "timeTagAtSourceOk":
+					case "timeTagAtSource", "timeTagAtSourceOk", "doublePointState":
 						continue
 					}
 					kept = append(kept, e)
@@ -879,6 +883,10 @@ func (p *Processor) handleChange(ev changeEvent) {
 				obj = append(obj, bson.E{Key: "value", Value: valueJSON})
 			default:
 				obj = append(obj, bson.E{Key: "value", Value: jsBSONNumber(value)})
+			}
+			if docType == "digital" {
+				// the state text of that moment, with its qualifiers
+				obj = append(obj, bson.E{Key: "valueString", Value: valueString})
 			}
 			obj = append(obj, bson.E{Key: "invalid", Value: invalid})
 			if updTimeTagAtSource != nil {

@@ -48,6 +48,8 @@ const (
 	KindCmdObjectUnknown    = "cmd.object_unknown"    // a command to an object that does not exist
 	KindCmdUnnecessary      = "cmd.unnecessary"       // a command to the state the point already is in
 	KindCmdStaleTime        = "cmd.stale_time"        // a queued command older than its expiry, not sent
+	KindClockSet            = "ctrl.clock_set"        // a master set the computer clock
+	KindClockRefused        = "ctrl.clock_refused"    // a master clock synchronisation was refused
 )
 
 // Info classifies a kind.
@@ -63,6 +65,8 @@ var catalogue = map[string]Info{
 	KindCmdObjectUnknown:    {"control", "warning", "T0855"},
 	KindCmdUnnecessary:      {"control", "notice", "T0855"},
 	KindCmdStaleTime:        {"control", "warning", "T0831"},
+	KindClockSet:            {"control", "notice", ""},
+	KindClockRefused:        {"control", "warning", ""},
 }
 
 // Describe returns the classification of a kind, the library's included.

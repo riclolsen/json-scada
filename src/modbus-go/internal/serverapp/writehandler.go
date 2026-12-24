@@ -45,6 +45,9 @@ type WriteHandler struct {
 	sink CommandSink
 	pm   *PointMap
 	sec  *serverSec // nil: no security events
+	// blocked tells why a write to a command point must be refused because
+	// the operator blocked it, or ""; nil blocks nothing.
+	blocked func(pointKey any) string
 }
 
 // refusal is a write refused for a reason of its own (commands disabled, a
@@ -229,6 +232,12 @@ func (w *WriteHandler) check(p *Point, remote string) error {
 		jslog.Log(jslog.LevelBasic, "%s: write from %s to %s refused: point is supervised, not a command "+
 			"(set allowWritesToSupervised to permit direct writes)", w.cfg.Name, remote, p.Tag)
 		return refusal{modbus.ErrIllegalFunction, p.Tag, "write to a supervised point, not a command"}
+	}
+	if p.IsCommand && w.blocked != nil {
+		if why := w.blocked(p.PointKey); why != "" {
+			jslog.Log(jslog.LevelBasic, "%s: write from %s to %s refused: %s", w.cfg.Name, remote, p.Tag, why)
+			return refusal{modbus.ErrIllegalFunction, p.Tag, why}
+		}
 	}
 	return nil
 }

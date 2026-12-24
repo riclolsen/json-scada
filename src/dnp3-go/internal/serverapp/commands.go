@@ -32,6 +32,7 @@ import (
 	"dnp3-go/internal/dnp3sec"
 	"dnp3-go/internal/dnp3util"
 
+	"github.com/riclolsen/json-scada/src/go-common/jscommands"
 	"github.com/riclolsen/json-scada/src/go-common/jslog"
 	"github.com/riclolsen/json-scada/src/go-common/jsmongo"
 
@@ -285,6 +286,11 @@ func (h *commandHandler) lookup(digital bool, index uint16, what string) (bson.M
 		jslog.Log(jslog.LevelBasic, "%s - Tag disabled in the database for %s index: %d",
 			h.conn.Name, what, index)
 		return doc, refusal{dnp3.CommandBlocked, dnp3sec.KindCmdRejected, "the command tag is disabled"}
+	}
+	// blocked by the operator on the HMI: neither selected nor operated
+	if why := jscommands.BlockedReason(ctx, db.Collection(jsmongo.RealtimeDataCollectionName), doc); why != "" {
+		jslog.Log(jslog.LevelBasic, "%s - %s index: %d refused: %s", h.conn.Name, what, index, why)
+		return doc, refusal{dnp3.CommandBlocked, dnp3sec.KindCmdRejected, why}
 	}
 	return doc, accepted
 }

@@ -38,6 +38,7 @@ const ProcessManager = require('../services/process-manager')
 const RestartScheduler = require('../services/restart-scheduler')
 const SystemSettings = require('../services/system-settings')
 const Prune = require('../services/configuration-prune')
+const { iecConnectionSettings } = require('../services/iec-connection-settings')
 const ProjectArchive = require('../services/project-archive')
 const { getPgPool } = require('../../pg-pool')
 const User = db.user
@@ -1115,7 +1116,7 @@ exports.updateProtocolConnection = async (req, res) => {
     if (!('portName' in req.body)) {
       req.body.portName = ''
     }
-    if (!('baudRate ' in req.body)) {
+    if (!('baudRate' in req.body)) {
       req.body.baudRate = 9600.0
     } else {
       req.body.baudRate = Math.floor(req.body.baudRate)
@@ -1124,7 +1125,7 @@ exports.updateProtocolConnection = async (req, res) => {
       req.body.parity = 'Even'
     }
     if (!('stopBits' in req.body)) {
-      req.body.stopBits = ''
+      req.body.stopBits = 'One'
     }
     if (!('handshake' in req.body)) {
       req.body.handshake = 'None'
@@ -1144,6 +1145,8 @@ exports.updateProtocolConnection = async (req, res) => {
       req.body.sizeOfLinkAddress = Math.floor(req.body.sizeOfLinkAddress)
     }
   }
+
+  iecConnectionSettings(req.body)
 
   // MODBUS, MODBUS_SERVER - shared data representation and link parameters
   if (['MODBUS', 'MODBUS_SERVER'].includes(req?.body?.protocolDriver)) {

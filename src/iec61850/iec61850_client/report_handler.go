@@ -58,6 +58,8 @@ func buildIECValue(conn *Iec61850Connection, entry *Iec61850Entry, value *mms.Va
 		isBinary  bool
 		failed    bool
 		transient bool
+		srcQ      *model.Quality // as received, nil: none
+		dpState   = -1           // double point position, -1: not one
 		timestamp uint64
 	)
 
@@ -84,6 +86,9 @@ func buildIECValue(conn *Iec61850Connection, entry *Iec61850Entry, value *mms.Va
 			v, isBinary = mmsGetNumericVal(value)
 		}
 		failed = structQualityFailed(value, childs)
+		if q, ok := structQuality(value, childs); ok {
+			srcQ = &q
+		}
 		timestamp = mmsGetTimestamp(value)
 
 		if logging {
@@ -111,6 +116,7 @@ func buildIECValue(conn *Iec61850Connection, entry *Iec61850Entry, value *mms.Va
 		// intermediate state and 11 is a faulty one. Both belong in the
 		// quality of the tag.
 		if pos := doublePointAttribute(value, childs); pos != nil {
+			dpState = doublePointState(pos)
 			if mmsTestDoubleStateFailed(pos) {
 				failed = true
 			}
@@ -125,6 +131,7 @@ func buildIECValue(conn *Iec61850Connection, entry *Iec61850Entry, value *mms.Va
 		}
 		failed = mmsTestDoubleStateFailed(value)
 		transient = mmsTestDoubleStateTransient(value)
+		dpState = doublePointState(value)
 	}
 
 	valueString := formatDouble(v)
@@ -152,10 +159,14 @@ func buildIECValue(conn *Iec61850Connection, entry *Iec61850Entry, value *mms.Va
 		Address:         entry.Path,
 		Asdu:            asdu,
 		Quality:         !failed,
+		SrcQuality:      srcQ,
 		SelfPublish:     selfPublish,
 		ConnName:        conn.Name,
 		ConnNumber:      conn.ProtocolConnectionNumber,
 		DisplayName:     entry.Path,
+	}
+	if dpState >= 0 {
+		iv.DPState = &dpState
 	}
 	_ = fromReport
 	return iv, timestamp

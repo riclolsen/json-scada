@@ -29,6 +29,7 @@ import (
 
 	"github.com/riclolsen/json-scada/src/go-common/jslog"
 	"github.com/riclolsen/json-scada/src/go-common/jsmongo"
+	"github.com/riclolsen/json-scada/src/go-common/jsrtdata"
 
 	dnp3 "github.com/dscsystems/go-dnp3"
 	"github.com/dscsystems/go-dnp3/outstation"
@@ -70,6 +71,42 @@ func tagQuality(doc bson.M) dnp3util.TagQuality {
 	}
 }
 
+// sourceFlags gives the flags a master gets: the quality the source sent, kept
+// in the point by the data processor (invalidAtSource, notTopicalAtSource,
+// substitutedAtSource, blockedAtSource, doublePointState), plus what JSON-SCADA
+// itself knows. IEC to DNP3: IV clears ONLINE, NT sets COMM_LOST, SB from the
+// source sets REMOTE_FORCED and a substitution here LOCAL_FORCED, OV sets the
+// over-range bit. DNP3 has no blocked flag. A point marked invalid for no
+// reason the source gave (link lost, stale) gets COMM_LOST. A point without
+// these fields, and a value substituted by the operator, get the flags of the
+// tag itself: ok is false for them.
+func sourceFlags(doc bson.M, countsTransient bool, overflowBit dnp3.Flags) (f dnp3.Flags, dpState int, ok bool) {
+	dpState = jsrtdata.DoublePointStateOf(doc)
+	if _, has := doc["invalidAtSource"]; !has || jsmongo.GetBool(doc, "substituted", false) {
+		return tagQuality(doc).Flags(countsTransient, overflowBit), dpState, false
+	}
+	iv := jsmongo.GetBool(doc, "invalidAtSource", false)
+	nt := jsmongo.GetBool(doc, "notTopicalAtSource", false)
+	ov := jsmongo.GetBool(doc, "overflow", false)
+	explained := iv || nt || ov || jsmongo.GetBool(doc, "transient", false) || dpState == 0 || dpState == 3
+	if jsmongo.GetBool(doc, "invalid", false) && !explained {
+		nt = true
+	}
+	if !iv {
+		f |= dnp3.Online
+	}
+	if nt {
+		f |= dnp3.CommLost
+	}
+	if jsmongo.GetBool(doc, "substitutedAtSource", false) {
+		f |= dnp3.RemoteForced
+	}
+	if ov && overflowBit != 0 {
+		f |= overflowBit
+	}
+	return f, dpState, true
+}
+
 // scaled applies the destination's conversion factors.
 func scaled(v float64, dest Destination) float64 {
 	if dest.KConv1 != 1.0 || dest.KConv2 != 0.0 {
@@ -89,6 +126,11 @@ func ApplyValue(db *outstation.Database, doc bson.M, dest Destination, conn *Con
 	}
 	ts := timestampFor(doc, dest, conn.HoursShift)
 	q := tagQuality(doc)
+	flags := func(countsTransient bool, overflowBit dnp3.Flags) dnp3.Flags {
+		f, _, _ := sourceFlags(doc, countsTransient, overflowBit)
+		return f
+	}
+	_, dpState, fromSource := sourceFlags(doc, false, 0)
 	index := uint16(dest.ObjectAddress)
 	fam := familyOf(dest.CommonAddress)
 
@@ -102,8 +144,12 @@ func ApplyValue(db *outstation.Database, doc bson.M, dest Destination, conn *Con
 	switch fam {
 	case famBinary:
 		v := boolValue(doc, dest)
+		f := flags(true, 0)
+		if fromSource && (dpState == 0 || dpState == 3) {
+			f &^= dnp3.Online // a single bit cannot carry intermediate or faulty
+		}
 		db.UpdateBinary(index, dnp3.Binary{
-			Value: v, Flags: q.Flags(true, 0), Time: ts,
+			Value: v, Flags: f, Time: ts,
 		})
 		logIt(v)
 
@@ -118,10 +164,18 @@ func ApplyValue(db *outstation.Database, doc bson.M, dest Destination, conn *Con
 		case v:
 			state = dnp3.DoubleBitDeterminedOn
 		}
+		if fromSource && dpState >= 0 {
+			// the state as the source sent it (DNP3 numbers it as IEC)
+			st := dpState
+			if dest.KConv1 == -1.0 && (st == 1 || st == 2) {
+				st = 3 - st
+			}
+			state = dnp3.DoubleBit(st)
+		}
 		// parity: a double-bit point expresses movement in its value, so the
 		// transient flag does not make it comm-lost.
 		db.UpdateDoubleBit(index, dnp3.DoubleBitBinary{
-			Value: state, Flags: q.Flags(false, 0), Time: ts,
+			Value: state, Flags: flags(false, 0), Time: ts,
 		})
 		logIt(v)
 
@@ -129,7 +183,7 @@ func ApplyValue(db *outstation.Database, doc bson.M, dest Destination, conn *Con
 		v := scaled(jsmongo.GetDouble(doc, "value", 0), dest)
 		c, clamped := counterValue(v)
 		db.UpdateCounter(index, dnp3.Counter{
-			Value: c, Flags: counterFlags(q, clamped), Time: ts,
+			Value: c, Flags: counterFlags(flags(true, dnp3.Rollover), clamped), Time: ts,
 		})
 		logIt(v)
 
@@ -141,21 +195,21 @@ func ApplyValue(db *outstation.Database, doc bson.M, dest Destination, conn *Con
 		v := scaled(jsmongo.GetDouble(doc, "value", 0), dest)
 		c, clamped := counterValue(v)
 		db.UpdateFrozenCounter(index, dnp3.FrozenCounter{
-			Value: c, Flags: counterFlags(q, clamped), Time: ts,
+			Value: c, Flags: counterFlags(flags(true, dnp3.Rollover), clamped), Time: ts,
 		})
 		logIt(v)
 
 	case famBinaryOutputStatus:
 		v := boolValue(doc, dest)
 		db.UpdateBinaryOutputStatus(index, dnp3.BinaryOutputStatus{
-			Value: v, Flags: q.Flags(true, 0), Time: ts,
+			Value: v, Flags: flags(true, 0), Time: ts,
 		})
 		logIt(v)
 
 	case famAnalogOutputStatus:
 		v := scaled(jsmongo.GetDouble(doc, "value", 0), dest)
 		db.UpdateAnalogOutputStatus(index, dnp3.AnalogOutputStatus{
-			Value: v, Flags: q.Flags(true, dnp3.OverRange), Time: ts,
+			Value: v, Flags: flags(true, dnp3.OverRange), Time: ts,
 		})
 		logIt(v)
 
@@ -168,7 +222,7 @@ func ApplyValue(db *outstation.Database, doc bson.M, dest Destination, conn *Con
 	default: // famAnalog
 		v := scaled(jsmongo.GetDouble(doc, "value", 0), dest)
 		db.UpdateAnalog(index, dnp3.Analog{
-			Value: v, Flags: q.Flags(true, dnp3.OverRange), Time: ts,
+			Value: v, Flags: flags(true, dnp3.OverRange), Time: ts,
 		})
 		logIt(v)
 	}
@@ -193,8 +247,7 @@ func counterValue(v float64) (uint32, bool) {
 
 // counterFlags adds DISCONTINUITY to a clamped counter: its value can no longer
 // be compared with the previous one, which is what the flag says.
-func counterFlags(q dnp3util.TagQuality, clamped bool) dnp3.Flags {
-	f := q.Flags(true, dnp3.Rollover)
+func counterFlags(f dnp3.Flags, clamped bool) dnp3.Flags {
 	if clamped {
 		f |= dnp3.Discontinuity
 	}

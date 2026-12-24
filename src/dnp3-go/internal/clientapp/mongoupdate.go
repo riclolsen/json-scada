@@ -29,6 +29,8 @@ import (
 	"strconv"
 	"time"
 
+	"dnp3-go/internal/dnp3util"
+
 	"github.com/riclolsen/json-scada/src/go-common/jslog"
 	"github.com/riclolsen/json-scada/src/go-common/jsmongo"
 	"github.com/riclolsen/json-scada/src/go-common/jsrtdata"
@@ -187,6 +189,18 @@ func (e *Engine) writeBatch(ctx context.Context, rtd *mongo.Collection, batch []
 			"protocolSourceCommonAddress":    iv.BaseGroup,
 			"protocolSourceObjectAddress":    iv.Address,
 		}
+		extra := bson.M{
+			"carryAtSource":     iv.Quality.Carry(),
+			"transientAtSource": iv.Quality.Transient,
+			"originator":        ProtocolDriverName + "|" + strconv.Itoa(iv.ConnNumber),
+		}
+		// the double-bit state as received (DNP3 and IEC number
+		// the four states alike: 0 intermediate, 1 off, 2 on, 3 indeterminate)
+		if iv.BaseGroup == dnp3util.GroupDoubleBinaryInput {
+			if st, err := strconv.Atoi(iv.ValueString); err == nil && st >= 0 && st <= 3 {
+				extra["doublePointAtSource"] = st
+			}
+		}
 		update := jsrtdata.SourceDataUpdate{
 			ValueAtSource:               iv.Value,
 			ValueStringAtSource:         iv.ValueString,
@@ -200,11 +214,7 @@ func (e *Engine) writeBatch(ctx context.Context, rtd *mongo.Collection, batch []
 			OverflowAtSource:            iv.Quality.Overflow(),
 			BlockedAtSource:             iv.Quality.Blocked(),
 			SubstitutedAtSource:         iv.Quality.Substituted(),
-			Extra: bson.M{
-				"carryAtSource":     iv.Quality.Carry(),
-				"transientAtSource": iv.Quality.Transient,
-				"originator":        ProtocolDriverName + "|" + strconv.Itoa(iv.ConnNumber),
-			},
+			Extra:                       extra,
 		}.SetDoc()
 
 		writes = append(writes, mongo.NewUpdateOneModel().SetFilter(filter).SetUpdate(update))

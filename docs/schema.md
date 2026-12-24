@@ -285,7 +285,7 @@ Do not rename existing tags to fit the conventions. Tag names are referenced by 
 * _**_substituted_**_ [Boolean] - When true, indicates that the value is substituted locally by the operator. **Mandatory parameter**.
 * _**_alarmDisabled_**_ [Boolean] - When true, indicates that alarms are disabled for the point. **Mandatory parameter**.
 * _**_annotation_**_ [String] - Blocking annotation text (reason command for blocking). **Mandatory parameter**.
-* _**_commandBlocked_**_ [Boolean] - When true, the command is disabled by the operator. **Mandatory parameter**. _server_realtime_auth_ (`/Invoke/` and GraphQL) refuses a command while the command point, or the supervised point it acts on (_supervisedOfCommand_), has _commandBlocked_ true or a non-empty blocking _annotation_; only points with _origin_ `command` accept commands.
+* _**_commandBlocked_**_ [Boolean] - When true, the command is disabled by the operator. **Mandatory parameter**. _server_realtime_auth_ (`/Invoke/` and GraphQL) and the protocol server drivers (for the commands of their masters and clients) refuse a command while the command point, or the supervised point it acts on (_supervisedOfCommand_), has _commandBlocked_ true or a non-empty blocking _annotation_; only points with _origin_ `command` accept commands.
 * _**_notes_**_ [String] - Documental notes text about the point. **Mandatory parameter**.
 * _**_commissioningRemarks_**_ [String] - Remarks about the point commissioning. **Mandatory parameter**.
 
@@ -308,6 +308,8 @@ Do not rename existing tags to fit the conventions. Tag names are referenced by 
 * _**_timeTagAlertState_**_ [Date] - Time of last Grafana alert state update. **Optional parameter**.
 * _**_timeTagAtSource_**_ [Date] - Timestamp from the source. **Mandatory parameter**.
 * _**_timeTagAtSourceOk_**_ [Boolean] - When true, the source timestamp is considered ok. **Mandatory parameter**.
+* _**_invalidAtSource_**_, _**_notTopicalAtSource_**_, _**_substitutedAtSource_**_, _**_blockedAtSource_**_ [Boolean] - Quality bits as the source sent them with the current value, copied by the data processor from _sourceDataUpdate_. The IEC 60870-5-101/104, DNP3 and IEC 61850 server drivers forward them; _invalid_ also covers what JSON-SCADA itself knows (link lost, no update in time). **Optional parameter**.
+* _**_doublePointState_**_ [Double] - State of a double point: 0=intermediate (00), 1=off (01), 2=on (10), 3=faulty (11), in the sense of _value_ (_kconv1_ -1 swaps 1 and 2). Null when the point is no longer updated as a double point, absent when it never was. **Optional parameter**.
 * _**_updatesCnt_**_ [Double] - Count of updates. **Mandatory parameter**.
 * _**_sourceDataUpdate_**_ [Object] - Information updated by protocol driver or calculation process.
 
@@ -400,6 +402,8 @@ Example document
 * _**_delivered_**_ [Boolean] - When true means the protocol driver consumed and dispatched the command.
 * _**_ack_**_ [Boolean] - The value means the protocol driver received true=positive or false=negative confirmation for the dispatched command. This property is to be inserted by the consuming protocol driver.
 * _**_ackTimeTag_**_ [Date] - Timestamp of the ack insertion.
+* _**_actTerm_**_ [Boolean], _**_actTermTimeTag_**_ [Date] - Termination of the command by the device: true=positive or false=negative. Written by the IEC 60870-5 client drivers when the device sends one.
+* _**_protocolSourceCommandSelectOnly_**_ [Boolean] - When true the driver sends only the select, and its confirmation is the ack. Written by the IEC 60870-5-101/104 server drivers for the select of a master, read by the IEC 60870-5-101/104 client drivers.
 * _**_cancelReason_**_ [String] - Text description of cancel reason (when the command is cancelled).
 * _**_resultDescription_**_ [String] - Text description of the command result (when provided by the protocol).
 
@@ -648,10 +652,11 @@ MongoDB time series collection written by _cs_data_processor_ (and the Go _cs_da
 * _**_tag_**_ [String] - Tag name (time series _metaField_).
 * _**_timeTag_**_ [Date] - Time the value was processed by the server (time series _timeField_).
 * _**_value_**_ [Double | String | Object] - Value: Double for analog/digital, the string for _type=string_, the JSON value for _type=json_.
+* _**_valueString_**_ [String] - State text of a digital point, which tells an intermediate or faulty double point from on and off. Omitted for other types.
 * _**_invalid_**_ [Boolean] - Value invalid flag.
 * _**_timeTagAtSource_**_ [Date] - Field timestamp. Omitted when not available.
 * _**_timeTagAtSourceOk_**_ [Boolean] - Field timestamp quality. Omitted when not available.
-* _**_cot_**_ [Any] - Cause of transmission at source, as sent by the driver. Omitted when not available.
+* _**_cot_**_ [Any] - Cause of transmission at source, as sent by the driver. Omitted when not available. `"linkLost"` in the records the IEC 60870-5 client drivers write themselves when a link is lost: one per point still valid, with its last value and _invalid_ true.
 
 ### MongoDB _hist_ versus PostgreSQL _hist_
 

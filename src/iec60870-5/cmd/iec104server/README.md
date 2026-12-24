@@ -93,6 +93,11 @@ A instance for this driver can have many server ports defined that must be descr
 - _**serverModeMultiActive**_ [Boolean] - When true there is kept a separate data buffer for each client. **Mandatory parameter**.
 - _**maxClientConnections**_ [Double] - Maximum number of clients allowed to connect at the same time. **Mandatory parameter**.
 - _**maxQueueSize**_ [Double] - Maximum number of spontaneous information objects buffered for sending (the oldest are dropped when full; 5000 when unset). **Mandatory parameter**.
+- _**localSelectConfirm**_ [Boolean] - When false, the select of a command whose source is an IEC 60870-5-101/104 connection with select-before-operate goes to the source device, and the master gets the answer of the device. When true the server confirms it itself. Default: false. **Optional parameter**.
+- _**clockSyncMode**_ [String] - What a clock synchronisation from the master does. "ignore" confirms it and leaves the clock alone. "reject" refuses it. "set" sets the clock of this computer: the driver needs the right to do so, and only one connection of the system can have it. Default: "ignore". **Optional parameter**.
+- _**clockSyncMaxStep**_ [Double] - With "set", largest clock step accepted, in seconds; a larger one is refused. Default: 30. **Optional parameter**.
+- _**clockSyncDeadband**_ [Double] - With "set", clock difference left as it is, in milliseconds. Default: 20. **Optional parameter**.
+- _**clockSyncMinInterval**_ [Double] - With "set", least time between two clock steps, in seconds. Default: 10. **Optional parameter**.
 
 Parameters needed only for TLS encrypted connections (when there are redundant servers, the same set of certificates is applied to connections to both servers).
 

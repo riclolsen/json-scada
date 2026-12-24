@@ -1687,6 +1687,50 @@
               </template>
             </v-list-item>
 
+            <template v-if="isIecServer">
+              <v-list-item>
+                <v-switch
+                  :model-value="editedConnection.localSelectConfirm === true"
+                  @update:model-value="
+                    editedConnection.localSelectConfirm = $event
+                  "
+                  inset
+                  color="primary"
+                  :label="$t('admin.protocolConnections.localSelectConfirm')"
+                  :hint="$t('admin.protocolConnections.localSelectConfirmHint')"
+                  persistent-hint
+                ></v-switch>
+              </v-list-item>
+              <v-list-item>
+                <v-select
+                  :items="['ignore', 'reject', 'set']"
+                  :model-value="editedConnection.clockSyncMode || 'ignore'"
+                  @update:model-value="editedConnection.clockSyncMode = $event"
+                  :label="$t('admin.protocolConnections.clockSyncMode')"
+                  :hint="$t('admin.protocolConnections.clockSyncModeHint')"
+                  persistent-hint
+                ></v-select>
+              </v-list-item>
+              <v-list-item v-if="editedConnection.clockSyncMode === 'set'">
+                <v-row>
+                  <v-col v-for="field in clockSyncFields" :key="field.name">
+                    <v-text-field
+                      type="number"
+                      min="0"
+                      :model-value="
+                        editedConnection[field.name] ?? field.default
+                      "
+                      @update:model-value="
+                        editedConnection[field.name] = $event
+                      "
+                      :label="$t('admin.protocolConnections.' + field.name)"
+                      hide-details="auto"
+                    ></v-text-field>
+                  </v-col>
+                </v-row>
+              </v-list-item>
+            </template>
+
             <v-list-item
               v-if="
                 ['DNP3', 'IEC61850'].includes(editedConnection.protocolDriver)
@@ -4768,6 +4812,24 @@
           <v-list flat density="compact" shaped>
             <v-list-item
               v-if="
+                ['IEC60870-5-101', 'IEC60870-5-103'].includes(
+                  editedConnection.protocolDriver
+                )
+              "
+            >
+              <v-text-field
+                type="number"
+                min="0"
+                max="255"
+                :model-value="editedConnection.linkMaxRetries ?? 6"
+                @update:model-value="editedConnection.linkMaxRetries = $event"
+                :label="$t('admin.protocolConnections.linkMaxRetries')"
+                :hint="$t('admin.protocolConnections.linkMaxRetriesHint')"
+                persistent-hint
+              ></v-text-field>
+            </v-list-item>
+            <v-list-item
+              v-if="
                 [
                   'IEC60870-5-101',
                   'IEC60870-5-103',
@@ -5300,6 +5362,17 @@
   const itemsSizeOfCOT = ref([1, 2])
   const itemsSizeOfCA = ref([1, 2])
   const itemsSizeOfIOA = ref([1, 2, 3])
+  // clock synchronisation from the master, with the driver's defaults
+  const clockSyncFields = [
+    { name: 'clockSyncMaxStep', default: 30 },
+    { name: 'clockSyncDeadband', default: 20 },
+    { name: 'clockSyncMinInterval', default: 10 },
+  ]
+  const isIecServer = computed(() =>
+    ['IEC60870-5-101_SERVER', 'IEC60870-5-104_SERVER'].includes(
+      editedConnection.value?.protocolDriver
+    )
+  )
   const dialogAddIP = ref(false)
   const dialogAddCertPath = ref(false)
   const dialogAddURL = ref(false)

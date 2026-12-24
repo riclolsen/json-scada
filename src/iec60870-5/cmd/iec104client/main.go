@@ -55,7 +55,7 @@ import (
 
 const (
 	protocolDriverName = "IEC60870-5-104"
-	driverVersion      = "0.7.1"
+	driverVersion      = "0.8.0"
 )
 
 // redundancy arbitrates the active node; command execution gates on it.
@@ -251,8 +251,12 @@ func supervise(c *conn104, e *cliapp.Engine) {
 
 		cli := c.client()
 		if cli == nil || !cli.IsConnected() {
-			if cli != nil && c.connected.Load() {
-				c.connected.Store(false)
+			// the link loss can be seen here before the library calls the
+			// connection lost handler; the points are invalidated whoever sees it first
+			if cli != nil && c.connected.Swap(false) {
+				c.engConn.ConnectionLost()
+				jslog.Log(jslog.LevelBasic, "%s", c.cfg.Name+" - Connection lost")
+				go e.InvalidateConnPoints(int(c.cfg.ProtocolConnectionNumber))
 			}
 			// let an attempt in progress finish: it may take up to t0
 			// (TCP connect plus TLS handshake) before the library gives up

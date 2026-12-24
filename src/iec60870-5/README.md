@@ -142,7 +142,7 @@ Every driver reports unexpected or suspicious conditions to the `secEvents`
 collection (see `docs/schema.md`, listed by the Security Events viewer of the
 Admin UI), from two sources:
 
-- `source: "library"`: go-iecp5's `secevent` channel (v0.7.1). The library
+- `source: "library"`: go-iecp5's `secevent` channel (v0.8.0). The library
   checks every frame and ASDU: unexpected connections, TLS handshakes and
   certificates, sequence numbers (I-frame N(S)/N(R) duplicates, gaps and
   regressions, the 101/103 FCB repeat), malformed APCI/ASDU/FT1.2 frames and
@@ -291,22 +291,55 @@ Deliberately different from the C# drivers:
 - The servers send a monitored value the same way whether it goes out as
   spontaneous data, in an interrogation or in a read reply: the destination
   `protocolDestinationKConv1`/`KConv2` apply (kconv1 -1 inverts digitals), and
-  the point's `invalid`, `substituted` and `overflow` flags become the quality.
+  the point's quality goes with it (see below).
   The C# drivers applied the conversion only in interrogations. Interrogations
   send the untagged type, spontaneous data the CP56 variant when the point has
   a source time.
 - Server command handling: the point is found by connection, common address,
   object address and type on the same `protocolDestinations` entry; the
-  activation confirmation is sent only after every check passed and the
-  command was queued (a rejected command gets one negative confirmation). A
+  activation confirmation is sent only after every check passed, the command
+  was queued and, for most drivers, the device answered (see below; a rejected
+  command gets one negative confirmation). A
   select is held per connection for the master link that sent it, with its
   command type and value, expires after 30 s and is consumed by the execute;
   an execute of another type or value is refused (the C# drivers used one
   process-wide slot and did not compare the value).
+- A server confirms a forwarded command with the answer of the source when its
+  client driver records one (IEC 101/103/104, DNP3 and IEC 61850): positive
+  when the device accepted it, negative when the device refused it, the client
+  did not send it or no answer came in 12 s, then the termination when the
+  device sends one. A command to another driver, a counter interrogation and a
+  reset process are confirmed when queued. The select of an IEC 101/104 command
+  goes to the device too, unless `localSelectConfirm` is true. A client older
+  than 0.79 does not know a select alone and would operate, so update the
+  clients and the servers together.
+- A command blocked by the operator (`commandBlocked` or an `annotation` on the
+  command or on its supervised point) is refused at the select and at the
+  execute.
+- The quality is sent as the source gave it (IV, NT, SB, BL, and the 00/11
+  states of a double point); a point invalid for another reason (link lost, no
+  update in time) is sent as not topical, and a value substituted by the
+  operator as substituted.
+- `clockSyncMode` on a server tells what a clock synchronisation from the
+  master does: `ignore` (default), `reject` or `set`. `JS_CLOCKSYNC_DRYRUN=1`
+  leaves the clock alone in tests.
+- A 104 server with `serverModeMultiActive: false` sends again, to the next
+  session, the spontaneous data the lost one had not confirmed (at most
+  `maxQueueSize` messages). With several active masters nothing is kept.
+- `linkMaxRetries` on a 101 or 103 client is how many times an unanswered link
+  frame is repeated before the link is declared down (default 6).
 - `commandsEnabled: false` on a server refuses every process command and
   parameter with a negative confirmation (not only the automatic mapping of
   command destinations), and so does one with the test bit set (nothing is
-  queued). Counter interrogation and reset process are forwarded as before.
+  queued). Counter interrogation (unless answered,
+  see below) and reset process are forwarded as before.
+- The servers send integrated totals (destination ASDU 15 or 37) spontaneously
+  and answer a counter interrogation (read, general or group 1 to 4 of
+  `protocolDestinationGroup`) with them, cause 37 to 41. They stay out of
+  station and group interrogations. A freeze or reset is forwarded
+  when a tag is mapped to it and refused otherwise.
+- A spontaneous batch longer than one ASDU is split; it was refused whole (from
+  23 single points with time).
 - A station or group interrogation answers the points of its common address
   only, so one server connection can concentrate several RTUs, each
   interrogated on its own CA; the global address (65535, or 255 with 1-octet

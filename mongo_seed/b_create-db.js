@@ -428,6 +428,38 @@ var protocolConnectionsValidator = {
         minimum: 0,
         description: "Protocol parameter.",
       },
+      linkMaxRetries: {
+        bsonType: ["double", "long", "int", "null"],
+        minimum: 0,
+        maximum: 255,
+        description:
+          "IEC 101/103 client: repeats of an unanswered link frame before the link is down.",
+      },
+      clockSyncMode: {
+        bsonType: ["string", "null"],
+        description:
+          "IEC 101/104 servers: clock synchronisation from the master: ignore, reject or set.",
+      },
+      clockSyncMaxStep: {
+        bsonType: ["double", "long", "int", "null"],
+        minimum: 0,
+        description: "Largest clock step accepted from the master, in seconds.",
+      },
+      clockSyncDeadband: {
+        bsonType: ["double", "long", "int", "null"],
+        minimum: 0,
+        description: "Clock difference left as it is, in milliseconds.",
+      },
+      clockSyncMinInterval: {
+        bsonType: ["double", "long", "int", "null"],
+        minimum: 0,
+        description: "Least time between two clock steps, in seconds.",
+      },
+      localSelectConfirm: {
+        bsonType: ["bool", "null"],
+        description:
+          "IEC 101/104 servers: confirm selects without asking the source device.",
+      },
       useSingleCharACK: {
         bsonType: ["bool", "null"],
         enum: [true, false],

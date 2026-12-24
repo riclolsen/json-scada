@@ -273,15 +273,15 @@ func (e *Engine) changeStreamLoop(ctx context.Context) {
 
 		for stream.Next(ctx) {
 			resumeToken = stream.ResumeToken()
-			var change struct {
-				FullDocument bson.M `bson:"fullDocument"`
-			}
+			// the point as this change wrote it, not as it is when the
+			// event is read (two fast changes kept apart)
+			var change jsmongo.ChangeEvent
 			if err := stream.Decode(&change); err != nil {
 				jslog.Log(jslog.LevelDetailed, "Mongo change stream - cannot decode change: %v", err)
 				continue
 			}
-			if change.FullDocument != nil {
-				e.distribute(change.FullDocument)
+			if doc := change.Doc(); doc != nil {
+				e.distribute(doc)
 			}
 		}
 		if err := stream.Err(); err != nil && ctx.Err() == nil {

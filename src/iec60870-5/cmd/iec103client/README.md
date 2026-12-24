@@ -133,6 +133,7 @@ connection instead of a local serial port:
 - _**timeSyncInterval**_ [Double] - Time synchronization period in seconds. Use zero to disable. **Optional parameter**.
 - _**timeoutForACK**_ [Double] - Link-layer response timeout T1 in milliseconds (converted to whole seconds). **Optional parameter**.
 - _**timeoutRepeat**_ [Double] - Link-layer repeat timeout T2 in milliseconds (converted to whole seconds, must be < T1). **Optional parameter**.
+- _**linkMaxRetries**_ [Double] - Repeats of an unanswered link frame before the link is declared down (0 to 255). **Optional parameter (default 6)**.
 - _**maxQueueSize**_ [Double] - Maximum size of the outbound command queue. **Optional parameter (default 100)**.
 - _**t0**_ [Double] - TCP connect timeout in seconds (TCP transport only). **Optional parameter (default 30)**.
 - _**stats**_ [Object] - Protocol statistics updated by the driver (nodeName, timeTag, linkLayerState, isConnected, peerIdentity). **Optional parameter**.

@@ -78,7 +78,10 @@ type ConnCfg struct {
 	AutoCreateTags                bool          `bson:"autoCreateTags"`
 	Topics                        []string      `bson:"topics"`
 	PeerIdentification            *bool         `bson:"peerIdentification"` // default true when missing
-	Stats                         bson.M        `bson:"stats"`              // the stored statistics (stats.peerIdentity)
+	// LocalSelectConfirm (servers): a select from the master is confirmed
+	// by the server itself instead of by the source RTU. Default false.
+	LocalSelectConfirm *bool  `bson:"localSelectConfirm"`
+	Stats              bson.M `bson:"stats"` // the stored statistics (stats.peerIdentity)
 	// IEC 101 (serial) specific
 	PortName          string  `bson:"portName"`
 	BaudRate          float64 `bson:"baudRate"`
@@ -91,6 +94,19 @@ type ConnCfg struct {
 	TimeoutCharacter  float64 `bson:"timeoutCharacter"`
 	UseSingleCharACK  bool    `bson:"useSingleCharACK"`
 	SizeOfLinkAddress float64 `bson:"sizeOfLinkAddress"`
+	// Repeats of an unanswered link frame before the link is declared
+	// down (not maxRetries: every stored connection has that Modbus field
+	// with its default, whatever its driver). Missing: 6, i.e. 7
+	// unanswered frames, the usual setting; 0: no repeat.
+	MaxRetries *float64 `bson:"linkMaxRetries"`
+	// Clock synchronisation from the master (server connections):
+	// mode ignore (missing: confirm, clock untouched), reject
+	// (negative confirmation) or set (step the computer clock); max step in
+	// s, deadband in ms, min interval in s (missing: 30 s, 20 ms, 10 s).
+	ClockSyncMode        string   `bson:"clockSyncMode"`
+	ClockSyncMaxStep     *float64 `bson:"clockSyncMaxStep"`
+	ClockSyncDeadband    *float64 `bson:"clockSyncDeadband"`
+	ClockSyncMinInterval *float64 `bson:"clockSyncMinInterval"`
 }
 
 // CommandsEnabledVal returns commandsEnabled with the C# default (true).
@@ -99,6 +115,11 @@ func (c *ConnCfg) CommandsEnabledVal() bool {
 		return true
 	}
 	return *c.CommandsEnabled
+}
+
+// LocalSelectConfirmVal returns localSelectConfirm (default false).
+func (c *ConnCfg) LocalSelectConfirmVal() bool {
+	return c.LocalSelectConfirm != nil && *c.LocalSelectConfirm
 }
 
 // PeerIdentificationVal returns peerIdentification (default true): identify
@@ -147,18 +168,25 @@ type ProtocolDestination struct {
 // The protocol source address fields are U32: they accept a string or any
 // numeric BSON type.
 type RtDataPoint struct {
-	ID                             float64               `bson:"_id"`
-	Tag                            string                `bson:"tag"`
-	Value                          float64               `bson:"value"`
-	ValueString                    string                `bson:"valueString"`
-	Invalid                        bool                  `bson:"invalid"`
-	Transient                      bool                  `bson:"transient"`
-	Substituted                    bool                  `bson:"substituted"`
-	Overflow                       bool                  `bson:"overflow"`
-	Origin                         string                `bson:"origin"`
-	Type                           string                `bson:"type"`
-	TimeTagAtSource                *time.Time            `bson:"timeTagAtSource"`
-	TimeTagAtSourceOk              *bool                 `bson:"timeTagAtSourceOk"`
+	ID                float64    `bson:"_id"`
+	Tag               string     `bson:"tag"`
+	Value             float64    `bson:"value"`
+	ValueString       string     `bson:"valueString"`
+	Invalid           bool       `bson:"invalid"`
+	Transient         bool       `bson:"transient"`
+	Substituted       bool       `bson:"substituted"`
+	Overflow          bool       `bson:"overflow"`
+	Origin            string     `bson:"origin"`
+	Type              string     `bson:"type"`
+	TimeTagAtSource   *time.Time `bson:"timeTagAtSource"`
+	TimeTagAtSourceOk *bool      `bson:"timeTagAtSourceOk"`
+	// Written by the data processor: the quality bits as the
+	// source sent them, and a double point's state as sent (0 intermediate, 1 off, 2 on, 3 faulty).
+	InvalidAtSource                *bool                 `bson:"invalidAtSource"`
+	NotTopicalAtSource             bool                  `bson:"notTopicalAtSource"`
+	SubstitutedAtSource            bool                  `bson:"substitutedAtSource"`
+	BlockedAtSource                bool                  `bson:"blockedAtSource"`
+	DoublePointState               *float64              `bson:"doublePointState"`
 	KConv1                         float64               `bson:"kconv1"`
 	KConv2                         float64               `bson:"kconv2"`
 	ProtocolSourceConnectionNumber float64               `bson:"protocolSourceConnectionNumber"`

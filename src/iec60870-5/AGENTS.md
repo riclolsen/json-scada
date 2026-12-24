@@ -17,7 +17,7 @@ standalone configuration reference of each binary.
 ## Local Contracts
 
 - **Language:** Go 1.26.4 (`go.mod`), module `iec60870-5`; part of `src/go.work`. `src/go-common` is a `replace` target (`jsconfig`, `jslog`, `jsmongo`, `jssecevents`, ...), so the module builds only inside the repository
-- **Library:** `github.com/riclolsen/go-iecp5` v0.7.1 — **pin the version** and diff its API before a bump; `go.bug.st/serial` for the 101/103 serial links; `software.sslmate.com/src/go-pkcs12` for `.pfx` files
+- **Library:** `github.com/riclolsen/go-iecp5` v0.8.0 — **pin the version** and diff its API before a bump; `go.bug.st/serial` for the 101/103 serial links; `software.sslmate.com/src/go-pkcs12` for `.pfx` files
 - **Binaries:** `iec104client`, `iec104server`, `iec101client`, `iec101server`, `iec103client` (`.exe` on Windows), built by `build.bat` and the platform build scripts into `bin/`; keep the names, the services and the process manager use them
 - **Command line:** `<instance> <logLevel> <configFile>`, parsed strictly by `internal/jscfg`
 - **Packages** (`cmd/*` are thin: configuration, engine, endpoint):

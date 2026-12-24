@@ -24,11 +24,31 @@ import (
 	"github.com/riclolsen/go-iecp5/asdu"
 )
 
+// maxObjects is how many separately addressed objects of a type fit in one
+// ASDU (0 when unknown).
+func maxObjects(c asdu.Connect, typeID asdu.TypeID) int {
+	size, err := asdu.GetInfoObjSize(typeID)
+	p := c.Params()
+	if err != nil || p == nil {
+		return 0
+	}
+	return (asdu.ASDUSizeMax - p.IdentifierSize()) / (size + p.InfoObjAddrSize)
+}
+
 // SendInfoBatch sends a batch of monitor-direction information objects of the
-// same TypeID and common address in one ASDU (multi-object, SQ=0).
+// same TypeID and common address (multi-object, SQ=0). A batch longer than
+// one ASDU goes in several: go-iecp5 refuses a too long one whole, and with
+// a time tag fewer than 30 objects fit (22 single points, 16 floats).
 func SendInfoBatch(c asdu.Connect, coa asdu.CauseOfTransmission, ca asdu.CommonAddr, typeID asdu.TypeID, objs []*InfoObject) error {
 	if len(objs) == 0 {
 		return nil
+	}
+	if n := maxObjects(c, typeID); n > 0 && len(objs) > n {
+		for ; len(objs) > n; objs = objs[n:] {
+			if err := SendInfoBatch(c, coa, ca, typeID, objs[:n]); err != nil {
+				return err
+			}
+		}
 	}
 	switch typeID {
 	case asdu.M_SP_NA_1:
@@ -121,6 +141,18 @@ func SendInfoBatch(c asdu.Connect, coa asdu.CauseOfTransmission, ca asdu.CommonA
 			infos = append(infos, o.Info.(asdu.MeasuredValueFloatInfo))
 		}
 		return asdu.MeasuredValueFloatCP56Time2a(c, coa, ca, infos...)
+	case asdu.M_IT_NA_1:
+		infos := make([]asdu.BinaryCounterReadingInfo, 0, len(objs))
+		for _, o := range objs {
+			infos = append(infos, o.Info.(asdu.BinaryCounterReadingInfo))
+		}
+		return asdu.IntegratedTotals(c, false, coa, ca, infos...)
+	case asdu.M_IT_TB_1:
+		infos := make([]asdu.BinaryCounterReadingInfo, 0, len(objs))
+		for _, o := range objs {
+			infos = append(infos, o.Info.(asdu.BinaryCounterReadingInfo))
+		}
+		return asdu.IntegratedTotalsCP56Time2a(c, coa, ca, infos...)
 	}
 	return fmt.Errorf("SendInfoBatch: unsupported TypeID %d", typeID)
 }

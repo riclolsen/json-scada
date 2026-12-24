@@ -161,6 +161,7 @@ const UserRights = require('./app/services/user-rights')
 const { clientAddress } = require('./app/services/client-address')
 const { propertyProblem, finiteNumber } = require('./app/services/point-properties')
 const { findSortedLimited } = require('./app/services/sorted-limit')
+const { lastSamplesAt } = require('./app/services/history-snapshot')
 const {
   findCommandPoint,
   commandRefusal,
@@ -2854,17 +2855,16 @@ function maskConnectionString(cs) {
           let queryParams = [startTs, endTs, allowedTags, rowLimit]
 
           if (startTs.getTime() === endTs.getTime()) {
+            // last sample of each tag up to the instant, whatever its age
             query =
-              'SELECT tag as tag, ' +
-              'last(value, time_tag) as value, ' +
-              'last(flags, time_tag) as flags, ' +
-              'last(time_tag, time_tag) as time_tag, ' +
-              'last(time_tag_at_source, time_tag) as time_tag_at_source ' +
-              'from hist ' +
-              'where ' +
-              'time_tag<=$1 and ' +
-              "time_tag> ($1::timestamptz - INTERVAL '0.5 day') and " +
-              'tag = ANY($2) group by tag'
+              'SELECT h.tag, h.value, h.flags, h.time_tag, h.time_tag_at_source ' +
+              'FROM unnest($2::text[]) AS t(tag) ' +
+              'CROSS JOIN LATERAL (' +
+              'SELECT tag, value, flags, time_tag, time_tag_at_source ' +
+              'FROM hist ' +
+              'WHERE hist.tag = t.tag AND time_tag<=$1 ' +
+              'ORDER BY time_tag DESC LIMIT 1' +
+              ') AS h'
             queryParams = [startTs, allowedTags]
           }
 
@@ -2883,25 +2883,10 @@ function maskConnectionString(cs) {
               const pointInTime = startTs.getTime() === endTs.getTime()
               let lists
               if (pointInTime) {
-                // last sample of each tag within half a day before the instant
-                // (as the PostgreSQL query), in one aggregation for all tags
-                const last = await histColl
-                  .aggregate([
-                    {
-                      $match: {
-                        tag: { $in: allowedTags },
-                        timeTag: {
-                          $lte: startTs,
-                          $gt: new Date(startTs.getTime() - 12 * 3600 * 1000),
-                        },
-                      },
-                    },
-                    { $sort: { timeTag: -1 } },
-                    { $group: { _id: '$tag', doc: { $first: '$$ROOT' } } },
-                  ])
-                  .toArray()
-                const byTag = new Map(last.map((r) => [r._id, [r.doc]]))
-                lists = allowedTags.map((tag) => byTag.get(tag) || [])
+                const byTag = await lastSamplesAt(histColl, allowedTags, startTs)
+                lists = allowedTags.map((tag) =>
+                  byTag.has(tag) ? [byTag.get(tag)] : []
+                )
               } else
                 lists = await Promise.all(
                   allowedTags.map((tag) =>
@@ -2963,6 +2948,12 @@ function maskConnectionString(cs) {
                         Quality: doc.invalid
                           ? opc.StatusCode.Bad
                           : opc.StatusCode.Good,
+                        // state text of a digital point: tells an intermediate
+                        // or faulty double point from on and off
+                        ...(isDigital &&
+                          typeof doc.valueString === 'string' && {
+                            ValueString: doc.valueString,
+                          }),
                       },
                       SourceTimestamp: returnSourceTimestamp
                         ? doc.timeTagAtSource ?? null

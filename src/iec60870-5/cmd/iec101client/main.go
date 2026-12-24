@@ -52,7 +52,7 @@ import (
 
 const (
 	protocolDriverName = "IEC60870-5-101"
-	driverVersion      = "0.7.1"
+	driverVersion      = "0.8.0"
 )
 
 // redundancy arbitrates the active node; command execution gates on it.
@@ -201,6 +201,11 @@ func supervise(c *conn101, e *cliapp.Engine) {
 	c.cntGI = giInterval - 5
 	c.cntTestCommand = testInterval - 2
 	c.cntTimeSync = tsInterval
+	// The link layer reconnects by itself, so a link that comes back is
+	// seen here as a link that turns active again: interrogate it at once
+	// (as the 104 client does), or its points stay invalid until the next
+	// periodic GI, up to giInterval later.
+	linkWasActive := false
 
 	for {
 		time.Sleep(1 * time.Second)
@@ -227,7 +232,15 @@ func supervise(c *conn101, e *cliapp.Engine) {
 		}
 
 		if !cli.IsLinkActive() {
+			linkWasActive = false
 			continue
+		}
+		if !linkWasActive {
+			linkWasActive = true
+			if giInterval > 0 && c.cntGI < giInterval-2 {
+				c.cntGI = giInterval - 2
+			}
+			c.cntTimeSync = tsInterval
 		}
 
 		if giInterval > 0 {
