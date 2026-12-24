@@ -48,7 +48,7 @@ const sqlFilesPath = '../../sql/'
 const fs = require('fs')
 const { MongoClient, Double, MongoBulkWriteError } = require('mongodb')
 const Queue = require('queue-fifo')
-const { RtPending, addToSetDocs } = require('./rtcoalesce')
+const { RtPending, addToSetDocs, SEPARATE } = require('./rtcoalesce')
 const {
   PointOverlay,
   runSourceQueuePoller,
@@ -928,6 +928,11 @@ const pipeline = [
                   // if not a Source Data Update (protocol update), return
                   return
 
+                // the stored document can be behind this processor's own
+                // update of the point, still pending or in flight: compare
+                // with what is being written
+                overlay.apply(fullDocument)
+
                 const sourceDataUpdate =
                   change.updateDescription.updatedFields.sourceDataUpdate
                 // restore when removed by the pipeline to keep the event small
@@ -1432,10 +1437,18 @@ const pipeline = [
                       delete rtUpdate.timeTagAtSourceOk
                       delete rtUpdate.doublePointState
                     }
+                    // the next value of the point may read its document
+                    // before this update is written
+                    overlay.record(rtUpdate._id, dt, rtUpdate)
+                    if (
+                      fullDocument.type === 'digital' &&
+                      (value !== fullDocument.value ||
+                        valueString !== fullDocument.valueString ||
+                        invalid !== fullDocument.invalid ||
+                        sourceQualityChanged(fullDocument, srcQuality))
+                    )
+                      rtUpdate = { ...rtUpdate, [SEPARATE]: true }
                     queueRtUpdate(rtUpdate, sduTimeMs)
-                    // the next queued value of the point may read its
-                    // document before this update is written
-                    if (queued) overlay.record(rtUpdate._id, dt, rtUpdate)
 
                     Log.log(
                       'UPD ' +

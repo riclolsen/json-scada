@@ -1,6 +1,6 @@
 {
   "name": "n8n-client",
-  "version": "0.1.0",
+  "version": "0.1.2",
   "description": "N8N Integration Driver for JSON-SCADA (webhook push out, HTTP listener in)",
   "main": "index.js",
   "scripts": {

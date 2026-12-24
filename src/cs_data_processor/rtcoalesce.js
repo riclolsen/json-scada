@@ -21,16 +21,26 @@
  * realtimeData holds the latest state of each point, so an update still
  * waiting to be written absorbs the next update of the same point: newer
  * fields replace older ones (fields only the older one set are kept) and
- * $addToSet documents accumulate. One pending update per point: memory is
- * bounded by the number of points, not by the update rate. SOE, alarms and
- * the historian still get every value.
+ * $addToSet documents accumulate. Memory is bounded by the number of points,
+ * not by the update rate. SOE, alarms and the historian still get every
+ * value.
+ *
+ * A state change of a digital point (SEPARATE) is not merged: the protocol
+ * servers must see each state, so it waits behind the pending update of the
+ * point, up to MAX_STATES of them. A batch takes at most one update per
+ * point.
  *
  * An update is a plain object: _id, the fields to $set, an optional
- * $addToSet document, and symbol keys (latency timestamps, never sent).
+ * $addToSet document, and symbol keys (never sent).
  */
 
 // $addToSet documents of updates coalesced into this one
 const MORE_ADDS = Symbol('moreAdds')
+// marks a state change of a digital point: not merged into the pending update
+const SEPARATE = Symbol('separate')
+// bound of the pending updates of one point (a chattering input under
+// overload); further states are merged into the last one
+const MAX_STATES = 32
 
 // pending key of a point _id (numbers, strings and ObjectIds)
 function idKey(id) {
@@ -69,10 +79,13 @@ function addToSetDocs(upd) {
 
 class RtPending {
   constructor(newestKeys = []) {
-    this.m = new Map() // insertion order = arrival of the first pending update
+    // pending updates of each point, oldest first; insertion order = arrival
+    // of the first pending update
+    this.m = new Map()
     this.newestKeys = newestKeys
   }
 
+  // points with a pending update
   get size() {
     return this.m.size
   }
@@ -80,37 +93,51 @@ class RtPending {
   // adds an update; true when it was merged into a pending one
   put(upd) {
     const k = idKey(upd._id)
-    const cur = this.m.get(k)
-    if (cur) {
-      mergeRt(cur, upd, this.newestKeys)
+    const chain = this.m.get(k)
+    if (chain) {
+      if (upd[SEPARATE] && chain.length < MAX_STATES) {
+        chain.push(upd)
+        return false
+      }
+      mergeRt(chain[chain.length - 1], upd, this.newestKeys)
       return true
     }
-    this.m.set(k, upd)
+    this.m.set(k, [upd])
     return false
   }
 
-  // removes and returns every pending update, oldest first
+  // removes and returns the oldest update of every point, oldest first
   takeAll() {
-    const batch = [...this.m.values()]
-    this.m.clear()
+    const batch = []
+    for (const [k, chain] of this.m) {
+      batch.push(chain.shift())
+      if (chain.length === 0) this.m.delete(k)
+    }
     return batch
   }
 
-  // returns a batch whose write failed, under any newer pending update
+  // returns a batch whose write failed, ahead of the newer pending updates
   putBack(batch) {
     const newer = this.m
     this.m = new Map()
     for (const upd of batch) {
       const k = idKey(upd._id)
-      const n = newer.get(k)
-      if (n) {
-        mergeRt(upd, n, this.newestKeys)
-        newer.delete(k)
-      }
-      this.m.set(k, upd)
+      const chain = newer.get(k) || []
+      newer.delete(k)
+      if (chain.length && !chain[0][SEPARATE])
+        mergeRt(upd, chain.shift(), this.newestKeys)
+      this.m.set(k, [upd, ...chain])
     }
-    for (const [k, upd] of newer) this.m.set(k, upd)
+    for (const [k, chain] of newer) this.m.set(k, chain)
   }
 }
 
-module.exports = { RtPending, mergeRt, addToSetDocs, idKey, MORE_ADDS }
+module.exports = {
+  RtPending,
+  mergeRt,
+  addToSetDocs,
+  idKey,
+  MORE_ADDS,
+  SEPARATE,
+  MAX_STATES,
+}

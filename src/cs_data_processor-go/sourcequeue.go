@@ -58,7 +58,13 @@ type overlayEntry struct {
 	// (time tags of two updates can fall in the same millisecond)
 	cnt    float64
 	hasCnt bool
+	at     time.Time // when recorded, see overlayMaxAge
 }
+
+// overlayMaxAge is how long a recorded $set may be ahead of the stored
+// document. Writes land in far less; past it the document is taken as it is
+// (e.g. replaced or restored by another program, with a lower updatesCnt).
+const overlayMaxAge = time.Minute
 
 // pointOverlay holds the overlay entries by point key.
 type pointOverlay struct{ m sync.Map }
@@ -91,8 +97,11 @@ func (o *pointOverlay) record(id bson.RawValue, timeTag time.Time, set bson.D) {
 			}
 		}
 		set = merged
+	} else {
+		// a copy: the writer merges later updates into the caller's slice
+		set = append(bson.D(nil), set...)
 	}
-	e := &overlayEntry{timeTagMs: timeTag.UnixMilli(), set: set}
+	e := &overlayEntry{timeTagMs: timeTag.UnixMilli(), set: set, at: time.Now()}
 	for _, el := range set {
 		if el.Key == "updatesCnt" {
 			if f, ok := el.Value.(float64); ok && !math.IsNaN(f) {
@@ -112,6 +121,9 @@ func (o *pointOverlay) apply(doc bson.Raw) bson.Raw {
 		return doc
 	}
 	e := v.(*overlayEntry)
+	if time.Since(e.at) > overlayMaxAge {
+		return doc
+	}
 	if cnt, ok := fd.num("updatesCnt"); ok && e.hasCnt && !math.IsNaN(cnt) {
 		if cnt >= e.cnt {
 			return doc // our write (or a newer one) is already there

@@ -125,8 +125,17 @@ export class Publisher {
     const cs = this.collection.watch(pipeline, { fullDocument: 'updateLookup' })
     this.changeStream = cs
     cs.on('change', (change: Document) => {
-      const doc = (change as { fullDocument?: Document }).fullDocument
+      const { fullDocument: doc, updateDescription } = change as {
+        fullDocument?: Document
+        updateDescription?: { updatedFields?: Document }
+      }
       if (!doc) return
+      // the point as this change wrote it, not as it is when the event is read
+      // (two fast changes are kept apart); dotted paths are in the lookup
+      for (const [k, v] of Object.entries(
+        updateDescription?.updatedFields ?? {}
+      ))
+        if (!k.includes('.')) doc[k] = v
       if (doc.origin === 'command') return // don't echo command tags
       this.pending.push(toPublishTag(doc, 3))
       if (this.pending.length >= AppDefs.PUBLISH_FLUSH_MAX) this.flush()

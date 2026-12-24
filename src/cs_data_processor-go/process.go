@@ -63,6 +63,9 @@ type rtUpdate struct {
 	enqueuedAt hrTime
 	sourceTime time.Time
 	hasSource  bool
+	// separate marks a state change of a digital point: it is written after
+	// the pending update of the point, not merged into it
+	separate bool
 }
 
 // histEntry is one historical sample, for both PostgreSQL and MongoDB.
@@ -310,6 +313,10 @@ func (p *Processor) handleChange(ev changeEvent) {
 	if hasSourceTimeTag {
 		M.Stage(StageSourceToRecv).Observe(ev.recvAt.Sub(sourceTimeTag).Microseconds())
 	}
+
+	// the stored document can be behind this processor's own update of the
+	// point, still pending or in flight: compare with what is being written
+	fd = rawDoc{raw: p.overlay.apply(fd.raw)}
 
 	isSOE := false
 	alarmRange := 0.0
@@ -808,15 +815,17 @@ func (p *Processor) handleChange(ev changeEvent) {
 				}
 				set = kept
 			}
+			// recorded before the writer owns (and may merge into) set
+			p.overlay.record(fd.idValue(), dt, set)
 			p.emitRt(&rtUpdate{
 				id:         fd.idValue(),
 				set:        set,
 				sourceTime: sourceTimeTag,
 				hasSource:  hasSourceTimeTag,
+				separate: docType == "digital" && (valueChanged ||
+					valueString != fd.str("valueString") ||
+					invalidChanged(invalid, fd) || srcQuality.changed(fd)),
 			})
-			if ev.queued {
-				p.overlay.record(fd.idValue(), dt, set)
-			}
 			if logLevel() >= LogLevelDetailed {
 				Log(LogLevelDetailed, "UPD %s %s %s DELAY %dms", fd.idString(), tag,
 					jsNumberToString(value), msSince(sourceTimeTag, hasSourceTimeTag))

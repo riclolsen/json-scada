@@ -34,6 +34,7 @@ import (
 
 	"github.com/riclolsen/json-scada/src/go-common/jscommands"
 	"github.com/riclolsen/json-scada/src/go-common/jslog"
+	"github.com/riclolsen/json-scada/src/go-common/jsmongo"
 	"github.com/riclolsen/json-scada/src/go-common/jssecevents"
 
 	"github.com/riclolsen/tase2/secevent"
@@ -886,6 +887,7 @@ func watchRealtimeDataChanges(
 	// Flush coalesced updates at most once per second. Without this, every
 	// change-stream notification would trigger an immediate DSTS report — a
 	// burst of hundreds of updates would flood the clients with reports.
+	// State changes of digital points do not wait (see queuePointChange).
 	go func() {
 		ticker := time.NewTicker(pendingFlushInterval)
 		defer ticker.Stop()
@@ -929,13 +931,22 @@ func watchRealtimeDataChanges(
 		LogMsg(LogLevelNormal, "ChangeStream - Watching realtimeData changes...")
 
 		for cs.Next(context.TODO()) {
-			var event changeEvent
+			// the point as this change wrote it, not as it is when the event
+			// is read (two fast changes kept apart)
+			var event jsmongo.ChangeEvent
 			if err := cs.Decode(&event); err != nil {
 				LogMsg(LogLevelMin, "ChangeStream - Decode error: %v", err)
 				continue
 			}
-
-			tag := event.FullDocument
+			doc := event.DocRaw()
+			if doc == nil {
+				continue // deleted before the lookup
+			}
+			var tag rtData
+			if err := bson.Unmarshal(doc, &tag); err != nil {
+				LogMsg(LogLevelMin, "ChangeStream - Decode error: %v", err)
+				continue
+			}
 
 			// Skip internal system data and tags from our own connections
 			if tag.ID == 0 || own[int(tag.ProtocolSourceConnectionNumber)] {
@@ -952,15 +963,12 @@ func watchRealtimeDataChanges(
 				continue
 			}
 
-			// Update indication point via the buffering layer: coalesce into
-			// the pending map so the ticker flushes at most once per second.
+			// Update the indication point via the buffering layer.
 			ip, ok := model.ipByTag[tag.Tag]
 			if !ok {
 				continue
 			}
-			pendingChangesMu.Lock()
-			pendingChanges[ip] = convertToICCPValue(tag, ip.ICCPType)
-			pendingChangesMu.Unlock()
+			queuePointChange(model.dataModel, ip, tag)
 
 			if currentLogLevel() >= LogLevelDebug {
 				LogMsg(LogLevelDebug, "ChangeStream - Buffered %s = %v (invalid=%v)", tag.Tag, tag.Value, tag.Invalid)
@@ -976,21 +984,41 @@ func watchRealtimeDataChanges(
 	}
 }
 
-// flushPendingChanges atomically drains the pending-changes buffer and applies
-// every queued update to the data model, which notifies the attached servers.
-// The drain-and-replace pattern keeps the mutex held only briefly.
+// queuePointChange buffers one change of an indication point for the next
+// flush. A digital point whose value or quality changes is applied at once
+// instead: kept in the buffer, a state shorter than the flush interval would
+// be overwritten and never reported.
+func queuePointChange(dm *tase2.DataModel, ip *tase2.IndicationPoint, tag rtData) {
+	value := convertToICCPValue(tag, ip.ICCPType)
+	pendingChangesMu.Lock()
+	defer pendingChangesMu.Unlock()
+	if tag.Type == "digital" {
+		state := pointState{tag.Value, tag.Invalid, tag.Transient, tag.Frozen, tag.Substituted, tag.Origin}
+		if last, ok := stateSent[ip]; !ok || last != state {
+			stateSent[ip] = state
+			delete(pendingChanges, ip) // older than this one
+			dm.UpdateOnlineValue(ip, value, nil)
+			return
+		}
+	}
+	pendingChanges[ip] = value
+}
+
+// flushPendingChanges drains the pending-changes buffer and applies every
+// queued update to the data model, which notifies the attached servers. The
+// mutex is held while applying, so a buffered value cannot overwrite a newer
+// state applied by queuePointChange.
 func flushPendingChanges(dm *tase2.DataModel) {
 	pendingChangesMu.Lock()
+	defer pendingChangesMu.Unlock()
 	old := pendingChanges
 	pendingChanges = make(map[*tase2.IndicationPoint]*tase2.DataValue, len(old))
-	pendingChangesMu.Unlock()
 
 	if len(old) > 0 && currentLogLevel() >= LogLevelDetailed {
 		LogMsg(LogLevelDetailed, "ChangeStream - Flushing %d pending updates to %d server(s)",
 			len(old), dm.AttachedServerCount())
 	}
-	// Applied outside the lock: the model and server locks and MMS I/O
-	// must not block the change-stream consumer.
+	// UpdateOnlineValue only queues the reports: no MMS I/O under the lock.
 	for ip, value := range old {
 		dm.UpdateOnlineValue(ip, value, nil)
 	}
@@ -1141,12 +1169,21 @@ func sanitizePointName(name string) string {
 	return result
 }
 
+// pointState is what makes two values of a digital point different states.
+type pointState struct {
+	value                                   float64
+	invalid, transient, frozen, substituted bool
+	origin                                  string
+}
+
 // Change-stream buffering: the latest value of each indication point is kept
 // in pendingChanges and flushed every pendingFlushInterval by the ticker
-// goroutine started in watchRealtimeDataChanges.
+// goroutine started in watchRealtimeDataChanges. stateSent is the last state
+// of each digital point applied without waiting.
 var (
 	pendingChangesMu sync.Mutex
 	pendingChanges   = make(map[*tase2.IndicationPoint]*tase2.DataValue)
+	stateSent        = make(map[*tase2.IndicationPoint]pointState)
 )
 
 const pendingFlushInterval = 1 * time.Second

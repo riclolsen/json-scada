@@ -184,15 +184,18 @@ Same arguments as the Node.js version. The config file defaults to
 
 ### Latest-value coalescing
 
-By default each `realtimeData` writer keeps at most
-one pending update per point instead of a bounded FIFO queue. An update for a
+By default each `realtimeData` writer keeps its pending
+updates by point instead of in a bounded FIFO queue. An update for a
 point that is still waiting to be written is merged into the pending one:
 newer `$set` fields replace older ones, fields only the older one set are
 kept, and `$addToSet` values accumulate. Nothing is dropped on backpressure,
 and memory is bounded by the number of points rather than by the update rate.
-Under overload `realtimeData` skips intermediate states but always ends with
-the latest one; SOE, alarms and the historian still receive every value. A
-batch that fails on a connection error is merged back and retried. The
+Under overload `realtimeData` skips intermediate analog values but always ends
+with the latest one; SOE, alarms and the historian still receive every value. A
+change of value or quality of a digital point is not merged: each state is
+written, in order, so the protocol servers see it (up to 32 pending states per
+point; past that they are merged too). A
+batch that fails on a connection error is put back and retried. The
 `rtCoalesced` counter counts merged updates. The Node.js processor does the
 same (`../cs_data_processor/rtcoalesce.js`, same variable). With
 `JS_CSDATAPROC_RT_COALESCE=false` the Go writer uses a bounded FIFO queue

@@ -34,7 +34,7 @@ namespace ServerPlugin
         // Driver identity
         // -----------------------------------------------------------------------
         public static readonly string ProtocolDriverName    = "OPC-DA_SERVER";
-        public static readonly string DriverVersion         = "0.1.1";
+        public static readonly string DriverVersion         = "0.1.2";
         public static int    ProtocolDriverInstanceNumber   = 1;
         public static int    LogLevelCurrent                = 0;   // 0=none 1=normal 2=detail 3=debug
 

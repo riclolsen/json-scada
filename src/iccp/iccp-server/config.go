@@ -168,12 +168,6 @@ type insertChange struct {
 	OperationType string            `bson:"operationType"`
 }
 
-// changeEvent wraps a MongoDB change stream event for realtimeData.
-type changeEvent struct {
-	FullDocument  rtData `bson:"fullDocument"`
-	OperationType string `bson:"operationType"`
-}
-
 // readConfigFile loads the JSON-SCADA configuration file.
 func readConfigFile() (cfg configData, instanceNumber int, instLogLevel int) {
 	var err error

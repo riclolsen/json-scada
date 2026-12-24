@@ -1180,6 +1180,12 @@ process.on('unhandledRejection', (reason) =>
               changeStream.on('change', (change) => {
                 try {
                   if (!change.fullDocument) return // deleted before the lookup
+                  // the point as this change wrote it, not as it is when the
+                  // event is read (two fast changes are kept apart)
+                  for (const [k, v] of Object.entries(
+                    change.updateDescription?.updatedFields ?? {}
+                  ))
+                    if (!k.includes('.')) change.fullDocument[k] = v
                   const v = convertValueVariant(change.fullDocument)
                   if (!v.dataType) return
                   for (let i = 0; i < servers.length; i++) {

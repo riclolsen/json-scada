@@ -33,7 +33,12 @@ The ICCP server:
   aborted when the node becomes inactive), unless
   `keepProtocolRunningWhileInactive` is `true`.
 - **Keeps** the data model current from the `realtimeData` change stream
-  whether or not a client is connected.
+  whether or not a client is connected. Updates are applied once per second,
+  keeping the latest value of each point, except a change of value or quality
+  of a digital point, which is applied at once so that no state is skipped.
+  A transfer set without `AllChangesReported` may still report only the latest
+  of states that change while a report is being built or within its
+  `BufferTime`.
 
 ## Configuration
 

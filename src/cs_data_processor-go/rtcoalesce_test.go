@@ -128,6 +128,49 @@ func TestEmitRtCoalesces(t *testing.T) {
 	}
 }
 
+// State changes of a point are written one by one, in order; updates that
+// keep the state merge into the last one.
+func TestRtPendingKeepsStates(t *testing.T) {
+	pd := newRtPending()
+	state := func(v float64) *rtUpdate {
+		u := rtU(1, bson.D{{Key: "value", Value: v}}, nil)
+		u.separate = true
+		return u
+	}
+	pd.put(state(0))
+	pd.put(state(1))
+	pd.put(rtU(1, bson.D{{Key: "updatesCnt", Value: 3.0}}, nil)) // same state
+	pd.put(state(0))
+	pd.put(rtU(2, bson.D{{Key: "value", Value: 9.0}}, nil))
+
+	first := pd.take(0)
+	if len(first) != 2 || setVal(first[0], "value") != 0.0 {
+		t.Fatalf("first batch: one update per point, got %d", len(first))
+	}
+	// the write failed: the batch goes back ahead of the newer states
+	pd.putBack(first)
+	var got []any
+	for b := pd.take(0); len(b) > 0; b = pd.take(0) {
+		for _, u := range b {
+			if u.id.Double() == 1 {
+				got = append(got, setVal(u, "value"))
+				if setVal(u, "value") == 1.0 && setVal(u, "updatesCnt") != 3.0 {
+					t.Error("an update keeping the state must merge into it")
+				}
+			}
+		}
+	}
+	if len(got) != 3 || got[0] != 0.0 || got[1] != 1.0 || got[2] != 0.0 {
+		t.Errorf("states written = %v, want [0 1 0]", got)
+	}
+	for i := 0; i < 2*rtMaxStates; i++ {
+		pd.put(state(float64(i)))
+	}
+	if n := len(pd.m[idKey(doubleRawValue(1))]); n != rtMaxStates {
+		t.Errorf("pending states = %d, want the bound %d", n, rtMaxStates)
+	}
+}
+
 // Points are keyed by type and value: ObjectIds by their value, and a
 // number does not collide with the same digits as a string.
 func TestRtPendingPointKeys(t *testing.T) {
