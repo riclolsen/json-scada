@@ -142,7 +142,7 @@ Every driver reports unexpected or suspicious conditions to the `secEvents`
 collection (see `docs/schema.md`, listed by the Security Events viewer of the
 Admin UI), from two sources:
 
-- `source: "library"`: go-iecp5's `secevent` channel (v0.7.0). The library
+- `source: "library"`: go-iecp5's `secevent` channel (v0.7.1). The library
   checks every frame and ASDU: unexpected connections, TLS handshakes and
   certificates, sequence numbers (I-frame N(S)/N(R) duplicates, gaps and
   regressions, the 101/103 FCB repeat), malformed APCI/ASDU/FT1.2 frames and
