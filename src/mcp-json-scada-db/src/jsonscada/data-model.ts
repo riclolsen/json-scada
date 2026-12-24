@@ -23,6 +23,7 @@
 export const MODEL_FORMAT = 'json-scada-data-model/1'
 
 export type PropertyType = 'number' | 'text' | 'boolean'
+export type UnsCategory = 'telemetry' | 'state' | 'kpis'
 
 export interface ModelProperty {
   name: string
@@ -49,12 +50,22 @@ export interface ModelAttribute {
   // A discrete state stored on change (position, running, mode): aggregates
   // carry in the value from before each bucket and count state changes.
   state?: boolean
+  // Unified Namespace (src/uns-publisher): message that carries the attribute
+  // (default "state" for states, else "telemetry"), smallest change published
+  // in the attribute's unit, and false to leave the attribute out.
+  category?: UnsCategory
+  deadband?: number
+  publish?: boolean
 }
 
 export interface ModelInstance {
   assetId: string
   parent?: string
   description?: string
+  // Unified Namespace: ISA-95 path below the enterprise ("site/area/line") and
+  // last topic segment (default the normalized assetId).
+  unsPath?: string
+  unsName?: string
   properties?: Record<string, number | string | boolean | null>
   bindings: Record<string, string>
 }
@@ -69,6 +80,8 @@ export interface DataModel {
   historyAnchor?: string
   // Bucket sizes of the aggregate views, e.g. ["15min", "1h", "1d"].
   aggregates?: string[]
+  // Publish the instances to the Unified Namespace (src/uns-publisher).
+  uns?: { enabled?: boolean }
   properties?: ModelProperty[]
   attributes: ModelAttribute[]
   instances: ModelInstance[]
@@ -117,6 +130,41 @@ export const MAX_EXPRESSION_SQL = 100_000
 export const MAX_VIEW_SQL = 2_000_000
 const own = (o: object, key: string) => Object.hasOwn(o, key)
 const DEFAULT_MAX_AGE = 300
+
+// ---------- Unified Namespace topics ----------
+// Topic rules shared with src/uns-publisher/lib/topics.js: change both together.
+
+const UNS_CATEGORIES = ['telemetry', 'state', 'kpis']
+const UNS_SEGMENT = /^[a-z0-9][a-z0-9_-]{0,63}$/
+const UNS_RESERVED = new Set([
+  'telemetry', 'state', 'kpis', 'alarms', 'events', 'meta', 'status', 'info', 'command', 'setpoint',
+])
+const UNS_MAX_LEVELS = 8
+// Members of a message besides the attributes.
+const UNS_RESERVED_ATTRIBUTES = new Set(['timestamp', 'historical'])
+
+// Default last topic segment of an asset.
+export const unsNameOf = (inst: Pick<ModelInstance, 'assetId' | 'unsName'>): string =>
+  inst.unsName ?? inst.assetId.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+    .replace(/[^a-z0-9_-]+/g, '_').replace(/^[_-]+/, '').slice(0, 64)
+
+function unsSegmentProblem(segment: string): string {
+  if (!UNS_SEGMENT.test(segment)) return `segment "${segment}" must have lowercase letters, digits, "_" or "-", start with a letter or digit and have at most 64 characters`
+  return UNS_RESERVED.has(segment) ? `segment "${segment}" is a reserved topic name` : ''
+}
+
+export function unsPathProblem(path: string): string {
+  const segments = path.split('/')
+  if (segments.length > UNS_MAX_LEVELS) return `must have at most ${UNS_MAX_LEVELS} levels`
+  return segments.map(unsSegmentProblem).find((p) => p) ?? ''
+}
+
+// Topic of an asset below the enterprise, or null when it has no usable path.
+export function unsTopic(inst: ModelInstance): string | null {
+  if (typeof inst.unsPath !== 'string' || unsPathProblem(inst.unsPath)) return null
+  const name = unsNameOf(inst)
+  return unsSegmentProblem(name) ? null : `${inst.unsPath}/${name}`
+}
 
 // ---------- SQL literals and identifiers ----------
 
@@ -324,6 +372,11 @@ export function validateModel(input: unknown, options: ValidateOptions = {}): { 
   const ageOk = (v: unknown) => v === undefined || (Number.isInteger(v) && (v as number) >= 1 && (v as number) <= 31 * 86400)
   if (!ageOk(m.maxAgeSeconds)) err('maxAgeSeconds', 'must be a whole number of seconds from 1 to 2678400 (31 days)')
 
+  if (m.uns !== undefined && (!isObject(m.uns) || (m.uns.enabled !== undefined && typeof m.uns.enabled !== 'boolean'))) {
+    err('uns', 'must be an object with an optional boolean "enabled"')
+  }
+  const unsEnabled = isObject(m.uns) && m.uns.enabled === true
+
   const columns = new Set<string>()
   const claim = (path: string, column: string) => {
     if (RESERVED.has(column)) err(path, `"${column}" is a reserved column name`)
@@ -364,6 +417,12 @@ export function validateModel(input: unknown, options: ValidateOptions = {}): { 
     if (a.required !== undefined && typeof a.required !== 'boolean') err(`${path}.required`, 'must be a boolean')
     if (a.state !== undefined && typeof a.state !== 'boolean') err(`${path}.state`, 'must be a boolean')
     if (a.unit !== undefined && typeof a.unit !== 'string') err(`${path}.unit`, 'must be a string')
+    if (a.category !== undefined && !UNS_CATEGORIES.includes(a.category)) err(`${path}.category`, `must be one of ${UNS_CATEGORIES.join(', ')}`)
+    if (a.deadband !== undefined && !(typeof a.deadband === 'number' && Number.isFinite(a.deadband) && a.deadband >= 0)) err(`${path}.deadband`, 'must be a number not below 0')
+    if (a.publish !== undefined && typeof a.publish !== 'boolean') err(`${path}.publish`, 'must be a boolean')
+    if (unsEnabled && a.publish !== false && UNS_RESERVED_ATTRIBUTES.has(a.name)) {
+      err(`${path}.name`, `"${a.name}" is reserved in Unified Namespace messages: rename it or set "publish" to false`)
+    }
     if (a.hints !== undefined) {
       const list = (v: unknown) => v === undefined || (Array.isArray(v) && v.every((x) => typeof x === 'string' && x.length > 0))
       if (!isObject(a.hints) || !list(a.hints.keywords) || !list(a.hints.units)) {
@@ -419,6 +478,7 @@ export function validateModel(input: unknown, options: ValidateOptions = {}): { 
   if (instances.length > MAX_INSTANCES) err('instances', `at most ${MAX_INSTANCES} instances per model`)
   const ids = new Set<string>()
   const tagUse = new Map<string, string>()
+  const topics = new Map<string, string>()
   instances.forEach((inst, i) => {
     const path = `instances[${i}]`
     if (!isObject(inst)) return err(path, 'must be an object')
@@ -429,6 +489,19 @@ export function validateModel(input: unknown, options: ValidateOptions = {}): { 
     if (inst.parent !== undefined && !str(inst.parent)) err(`${path}.parent`, 'must be a non-empty string')
     if (inst.description !== undefined && (typeof inst.description !== 'string' || inst.description.includes('\0'))) {
       err(`${path}.description`, 'must be a string')
+    }
+    if (inst.unsPath !== undefined) {
+      const problem = typeof inst.unsPath === 'string' ? unsPathProblem(inst.unsPath) : 'must be a string'
+      if (problem) err(`${path}.unsPath`, problem)
+    } else if (unsEnabled) warn(`${path}.unsPath`, 'missing: the asset is not published to the Unified Namespace')
+    if (inst.unsName !== undefined && typeof inst.unsName !== 'string') err(`${path}.unsName`, 'must be a string')
+    else if (inst.unsName !== undefined || inst.unsPath !== undefined) {
+      const problem = unsSegmentProblem(unsNameOf(inst))
+      if (problem) err(`${path}.unsName`, problem)
+      const topic = unsTopic(inst)
+      const other = topic && topics.get(topic)
+      if (other) err(`${path}.unsPath`, `topic "${topic}" is already used by asset "${other}"`)
+      else if (topic) topics.set(topic, inst.assetId)
     }
     const values = inst.properties ?? {}
     if (!isObject(values)) err(`${path}.properties`, 'must be an object')

@@ -183,6 +183,7 @@ RUN cd src/cs_data_processor && npm install \
     && cd ../alarm_beep && npm install \
     && cd ../node-red-driver && npm install && npm run build && npm prune --omit=dev \
     && cd ../n8n-client && npm install \
+    && cd ../uns-publisher && npm install \
     && cd ../carbone-reports && npm install \
     && cd ../backup-mongo && npm install \
     && cd ../mongofw && npm install \
@@ -422,6 +423,8 @@ COPY --chmod=755 ./platform-linux/export_project.sh ./platform-linux/import_proj
 # project export/import work folder, written by those scripts as the service user
 RUN install -d -o jsonscada -m 700 /app/json-scada/tmp
 RUN mkdir -p /app/json-scada/log
+# offline storage of the UNS publisher, which runs as the service user
+RUN install -d -o jsonscada -m 700 /app/json-scada/log/uns-spool
 
 # ==============================================================================
 # DATABASE INITIALIZATION AND CONFIGURATION
@@ -470,6 +473,7 @@ COPY ./platform-ubuntu/mongofw.ini /etc/supervisor/conf.d/mongofw.ini
 COPY ./platform-ubuntu/mongowr.ini /etc/supervisor/conf.d/mongowr.ini
 COPY ./platform-ubuntu/mqtt-sparkplug.ini /etc/supervisor/conf.d/mqtt-sparkplug.ini
 COPY ./platform-ubuntu/n8nclient.ini /etc/supervisor/conf.d/n8nclient.ini
+COPY ./platform-ubuntu/unspublisher.ini /etc/supervisor/conf.d/unspublisher.ini
 COPY ./platform-ubuntu/nodered_driver.ini /etc/supervisor/conf.d/nodered_driver.ini
 COPY ./platform-ubuntu/nodered_runtime.ini /etc/supervisor/conf.d/nodered_runtime.ini
 COPY ./platform-ubuntu/opcua_client.ini /etc/supervisor/conf.d/opcua_client.ini

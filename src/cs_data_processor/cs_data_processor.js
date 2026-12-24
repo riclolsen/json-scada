@@ -29,6 +29,11 @@ const AlarmList = require('./alarmlist')
 const Retention = require('./retention')
 const { SoeWriter } = require('./soewriter')
 const {
+  invalidatePoints,
+  queueInvalidPoints,
+  invalidationSql,
+} = require('./invalidation')
+const {
   M: Metrics,
   Stage,
   Counter,
@@ -208,6 +213,7 @@ const pipeline = [
   let collection = null
   let histCollection = null
   let sqlHistQueue = new Queue() // queue of historical values to insert on postgreSQL
+  const invalidations = [] // invalidated tags to mark on postgreSQL, after the values of sqlRtDataQueue
   let sqlRtDataQueue = new Queue() // queue of realtime values to insert on postgreSQL
   let mongoRtDataQueue = new Queue() // queue of realtime values to insert on MongoDB (RT_COALESCE=false)
   // pending realtimeData updates, one per point (RT_COALESCE, the default)
@@ -511,9 +517,13 @@ const pipeline = [
     `
       if (cntR) Log.log('PGSQL RT updates ' + cntR)
 
-      if (doInsertData) {
+      // invalidations go after the values, in the same file
+      let sqlRt = doInsertData ? sqlTransaction : ''
+      for (const entry of invalidations.splice(0))
+        sqlRt = sqlRt + '\n' + invalidationSql(entry)
+      if (sqlRt !== '') {
         histFlushDidWork = true
-        writeSqlFile('pg_rtdata_', sqlTransaction)
+        writeSqlFile('pg_rtdata_', sqlRt)
       }
     } catch (e) {
       Metrics.inc(Counter.Errors)
@@ -526,6 +536,7 @@ const pipeline = [
   processSqlAndMongoHistUpdates()
 
   let invalidDetectIntervalHandle = null
+  let invalidPointsQueued = false // since this node became active
   let latencyIntervalHandle = null
   let resumeToken = null
   let prevResumeToken = null
@@ -686,35 +697,50 @@ const pipeline = [
           // periodically, mark invalid data when supervised points not updated within specified period (invalidDetectTimeout) for the point
           // check also stopped protocol driver instances
           clearInterval(invalidDetectIntervalHandle)
+          // only on the active node, the one that feeds postgreSQL
           invalidDetectIntervalHandle = setInterval(async function () {
+            if (!Redundancy.ProcessStateIsActive()) {
+              invalidPointsQueued = false
+              return
+            }
             if (clientMongo !== null && MongoStatus.HintMongoIsConnected) {
-              collection
-                .updateMany(
-                  {
-                    $expr: {
-                      $and: [
-                        { $eq: ['$origin', 'supervised'] },
-                        { $ne: ['$substituted', true] },
-                        { $eq: ['$invalid', false] },
-                        {
-                          $lt: [
-                            '$sourceDataUpdate.timeTag',
-                            {
-                              $subtract: [
-                                new Date(),
-                                { $multiply: [1000, '$invalidDetectTimeout'] },
-                              ],
-                            },
-                          ],
-                        },
-                      ],
-                    },
-                  },
-                  { $set: { invalid: true } }
+              const invalidateError = (err) => {
+                Metrics.inc(Counter.Errors)
+                Log.log('Error on Mongodb query! ' + (err?.message || err))
+              }
+              if (!invalidPointsQueued) {
+                invalidPointsQueued = true
+                await queueInvalidPoints(collection, invalidations).catch(
+                  (err) => {
+                    invalidPointsQueued = false
+                    invalidateError(err)
+                  }
                 )
-                .catch(function (err) {
-                  Log.log('Error on Mongodb query!', err)
-                })
+              }
+              await invalidatePoints(
+                collection,
+                {
+                  $expr: {
+                    $and: [
+                      { $eq: ['$origin', 'supervised'] },
+                      { $ne: ['$substituted', true] },
+                      { $eq: ['$invalid', false] },
+                      {
+                        $lt: [
+                          '$sourceDataUpdate.timeTag',
+                          {
+                            $subtract: [
+                              new Date(),
+                              { $multiply: [1000, '$invalidDetectTimeout'] },
+                            ],
+                          },
+                        ],
+                      },
+                    ],
+                  },
+                },
+                invalidations
+              ).catch(invalidateError)
 
               // look for client drivers instance not updating keep alive, if found invalidate all related data points of all its connections
               const results = await db
@@ -786,25 +812,16 @@ const pipeline = [
                         'Data invalidated for connection: ' +
                           connection?.protocolConnectionNumber
                       )
-                      await db
-                        .collection(jsConfig.RealtimeDataCollectionName)
-                        .updateMany(
-                          {
-                            origin: 'supervised',
-                            protocolSourceConnectionNumber:
-                              connection?.protocolConnectionNumber,
-                            invalid: false,
-                          },
-                          {
-                            $set: {
-                              invalid: true,
-                            },
-                          }
-                        )
-                        .catch(function (err) {
-                          Metrics.inc(Counter.Errors)
-                          Log.log('Error on Mongodb query!', err)
-                        })
+                      await invalidatePoints(
+                        db.collection(jsConfig.RealtimeDataCollectionName),
+                        {
+                          origin: 'supervised',
+                          protocolSourceConnectionNumber:
+                            connection?.protocolConnectionNumber,
+                          invalid: false,
+                        },
+                        invalidations
+                      ).catch(invalidateError)
                     }
                 }
             }

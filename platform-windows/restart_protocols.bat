@@ -33,6 +33,7 @@ net stop JSON_SCADA_iec61131runtime
 net stop JSON_SCADA_modbusserver
 net stop JSON_SCADA_nodered_driver
 net stop JSON_SCADA_n8nclient
+net stop JSON_SCADA_unspublisher
 net stop JSON_SCADA_iec104server
 net stop JSON_SCADA_iec101server
 net stop JSON_SCADA_opcuaserver
@@ -55,6 +56,7 @@ net start JSON_SCADA_telegraf_listener
 net start JSON_SCADA_telegraf_runtime
 rem net start JSON_SCADA_nodered_driver
 rem net start JSON_SCADA_n8nclient
+rem net start JSON_SCADA_unspublisher
 REM net start JSON_SCADA_iec104server
 REM net start JSON_SCADA_iec101server
 rem net start JSON_SCADA_iccpclient

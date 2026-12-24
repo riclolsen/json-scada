@@ -197,23 +197,27 @@ func (p *Processor) histAndSQLWriter(ctx context.Context, withHist, withRtSQL bo
 		histCh = p.histCh
 	}
 	var sqlRtCh chan string // nil: never selected
+	var invalidCh chan invalidation
 	if withRtSQL {
 		sqlRtCh = p.sqlRtCh
+		invalidCh = p.invalidCh
 	}
 
 	hist := make([]histEntry, 0, 256)
 	rtSQL := make([]string, 0, 256)
+	var invalid []invalidation
 
 	flush := func() {
-		if len(hist) == 0 && len(rtSQL) == 0 {
+		if len(hist) == 0 && len(rtSQL) == 0 && len(invalid) == 0 {
 			return
 		}
 		start := hrNow()
 		p.writeHistBatch(ctx, hist)
-		p.writeRtSQLBatch(rtSQL)
+		p.writeRtSQLBatch(rtSQL, invalid)
 		M.Stage(StageHistWrite).ObserveHrSince(start)
 		hist = hist[:0]
 		rtSQL = rtSQL[:0]
+		invalid = nil
 	}
 
 	for {
@@ -231,6 +235,8 @@ func (p *Processor) histAndSQLWriter(ctx context.Context, withHist, withRtSQL bo
 			if len(rtSQL) >= p.cfg.HistWriteMaxBatch {
 				flush()
 			}
+		case i := <-invalidCh:
+			invalid = append(invalid, i)
 		case <-ticker.C:
 			flush()
 		}
@@ -275,12 +281,29 @@ func (p *Processor) writeHistBatch(ctx context.Context, entries []histEntry) {
 	p.writeSQLFile("pg_hist_", sqlText)
 }
 
-func (p *Processor) writeRtSQLBatch(rows []string) {
-	if len(rows) == 0 {
-		return
+func (p *Processor) writeRtSQLBatch(rows []string, invalid []invalidation) {
+	if len(rows) > 0 {
+		Log(LogLevelNormal, "PGSQL RT updates %d", len(rows))
 	}
-	Log(LogLevelNormal, "PGSQL RT updates %d", len(rows))
+	if sqlText := rtSQLText(rows, invalid); sqlText != "" {
+		p.writeSQLFile("pg_rtdata_", sqlText)
+	}
+}
 
+// rtSQLText is the content of a realtime SQL file: the values first, then the
+// invalidations.
+func rtSQLText(rows []string, invalid []invalidation) string {
+	sqlText := ""
+	if len(rows) > 0 {
+		sqlText = rtValuesSQL(rows)
+	}
+	for _, i := range invalid {
+		sqlText += "\n" + i.sql()
+	}
+	return sqlText
+}
+
+func rtValuesSQL(rows []string) string {
 	var b strings.Builder
 	b.Grow(len(rows) * 512)
 	b.WriteString("WITH ordered_values AS (  SELECT DISTINCT ON (tag) tag, time_tag, json_data FROM (VALUES ")
@@ -301,7 +324,7 @@ func (p *Processor) writeRtSQLBatch(rows []string) {
         SET time_tag = EXCLUDED.time_tag,
             json_data = EXCLUDED.json_data;
     `
-	p.writeSQLFile("pg_rtdata_", sqlText)
+	return sqlText
 }
 
 var sqlFileSeq atomic.Int64

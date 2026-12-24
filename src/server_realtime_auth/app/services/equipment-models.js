@@ -81,8 +81,11 @@ async function validate(pool, spec) {
   const m = await modules()
   const { model, errors, warnings } = m.validateModel(spec)
   if (!model) return { valid: false, errors, warnings, tagIssues: [] }
-  const { issues } = await modelTransaction(pool, 'read', (c) => m.checkTags(c, model))
-  return { valid: true, errors, warnings, tagIssues: issues }
+  const tagIssues = await modelTransaction(pool, 'read', async (c) => [
+    ...(await m.checkUnsTopics(c, model)),
+    ...(await m.checkTags(c, model)).issues,
+  ])
+  return { valid: true, errors, warnings, tagIssues }
 }
 
 // The model of a request that needs a valid one.

@@ -1429,6 +1429,20 @@ exports.updateProtocolConnection = async (req, res) => {
     }
   }
 
+  // Unified Namespace publisher (src/uns-publisher): it sends no commands, and
+  // verifies the certificate of the broker unless that is turned off
+  if (['MQTT-UNS'].includes(req?.body?.protocolDriver)) {
+    const defaults = {
+      endpointURLs: [], topics: [], publishTopicRoot: '', options: '', clientId: '', username: '', password: '',
+      useSecurity: false, chainValidation: true, allowTLSv10: false, allowTLSv11: false, allowTLSv12: true,
+      allowTLSv13: true, cipherList: '', rootCertFilePath: '', localCertFilePath: '', privateKeyFilePath: '',
+      pfxFilePath: '', passphrase: '',
+    }
+    for (const [k, v] of Object.entries(defaults)) if (!(k in req.body)) req.body[k] = v
+    req.body.commandsEnabled = false
+    req.body.autoCreateTags = false
+  }
+
   // CIM-EMS specific: defaults equal what the driver assumes for a missing field
   if (['CIM-EMS'].includes(req?.body?.protocolDriver)) {
     const num = (k, d, min = 0) => {

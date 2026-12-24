@@ -1,0 +1,17 @@
+{
+  "name": "uns-publisher",
+  "version": "0.1.0",
+  "description": "MQTT Unified Namespace publisher of the JSON-SCADA equipment models",
+  "main": "index.js",
+  "scripts": {
+    "start": "node index.js",
+    "test": "node --test \"test/*.test.js\""
+  },
+  "author": "Ricardo L. Olsen",
+  "license": "GPL-3.0",
+  "dependencies": {
+    "mongodb": "^7.10.0",
+    "mqtt": "^5.17.0",
+    "pg": "^8.23.1"
+  }
+}

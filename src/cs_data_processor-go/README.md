@@ -69,7 +69,7 @@ What that buys, measured (see *Measuring and comparing latency* below):
 Everything the Node.js version does is reproduced: the change stream pipeline
 and its `DIVIDE_EXP` sharding, redundancy arbitration, the frozen-analog and
 invalid-point timers, the stopped-driver detection that invalidates whole
-connections, the two reserved system points, the beep and digital-update
+connections (in MongoDB and in the PostgreSQL `realtime_data` table), the two reserved system points, the beep and digital-update
 counters, alarm limits with hysteresis, the alarm list, data retention, SOE
 generation, historian dead band, and both PostgreSQL SQL file formats.
 
@@ -307,6 +307,7 @@ with the offered rate; the win is latency, not throughput.
 | `hrtime*.go` | High resolution monotonic clock |
 | `redundancy.go` | Active/standby arbitration, publishes stats |
 | `maintenance.go` | Frozen analogs, invalid points, stopped driver detection |
+| `invalidation.go` | Marks points invalid in MongoDB and PostgreSQL |
 | `specialtags.go` | The two reserved system points |
 | `commstatus.go` | Communication status tags for driver instances and connections |
 | `rawdoc.go` | Typed accessors over raw BSON with JavaScript semantics |

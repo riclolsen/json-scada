@@ -265,6 +265,9 @@ call %NPM% run build
 cd %SRCPATH%\n8n-client
 call %NPM% install
 
+cd %SRCPATH%\uns-publisher
+call %NPM% install
+
 cd %SRCPATH%\carbone-reports
 call %NPM% install
 

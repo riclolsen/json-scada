@@ -86,6 +86,7 @@ All major utility, industrial, and IIoT protocols run as modular, redundancy-awa
 | **OPC** | OPC UA | [Client](src/OPC-UA-Client-Go/README.md) · [Server](src/OPC-UA-Server/README.md) | Go client, Node.js server + HDA + PubSub |
 | **OPC** | OPC DA | [Client](src/OPC-DA-Client/README.md) · [Server](src/OPC-DA-Server/README.md) | .NET (Windows) |
 | **IIoT** | MQTT / Sparkplug B | [Client](src/mqtt-sparkplug/README.md) | Pub/Sub over TCP/TLS, compressed payloads |
+| **IIoT** | MQTT Unified Namespace | [Publisher](src/uns-publisher/README.md) | Equipment models as ISA-95 topics and JSON, store-and-forward, TLS |
 | **IIoT, Video** | Telegraf / ONVIF | [Telegraf](src/telegraf-listener/README.md) · [ONVIF Camera](src/camera-onvif/README.md) | SNMP/APIs/DBs. PTZ & RTSP video |
 | **Power & Utility** | CIM/CGMES-EMS | [CIM-EMS](src/cim-ems/README.md) | CIM/CGMES-EMS studies |
 
@@ -112,8 +113,9 @@ Turn raw tag history into models that engineers and BI tools understand. Adminis
 - **Describe equipment once.** JSON data models and reusable equipment templates map tags to named attributes such as voltage, state or flow.
 - **Review before deploying.** The MCP server validates and compiles a model, previews the SQL and sample rows, and records deployments for audit.
 - **Manage views safely.** The AdminUI deploys each model in one transaction. Over MCP, views are created, replaced and dropped only through the `create_postgresql_view`, `update_postgresql_view` and `delete_postgresql_view` tools.
+- **Publish to a Unified Namespace.** Assets can also go to an MQTT broker in near real time, with ISA-95 topics, units, quality and source times.
 
-[Data modelling skill](.agents/skills/json-scada-data-modelling/SKILL.md) · [MCP server tools](src/mcp-json-scada-db/README.md)
+[Data modelling skill](.agents/skills/json-scada-data-modelling/SKILL.md) · [MCP server tools](src/mcp-json-scada-db/README.md) · [Unified Namespace publisher](src/uns-publisher/README.md)
 
 </details>
 

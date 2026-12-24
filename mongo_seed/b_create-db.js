@@ -21,6 +21,7 @@ var protocolDriverNames = [
   "IEC61131",
   "MODBUS_SERVER",
   "MQTT-SPARKPLUG-B",
+  "MQTT-UNS",
   "IEC61850-GOOSE",
   "IEC61850",
   "IEC61850_SERVER",

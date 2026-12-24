@@ -49,6 +49,7 @@ const DRIVER_SERVICE: Record<string, string> = {
   'TELEGRAF-LISTENER': 'telegraf_listener',
   'NODE-RED': 'nodered_driver',
   N8N: 'n8nclient',
+  'MQTT-UNS': 'unspublisher',
   I104M: 'i104m',
   ONVIF: 'onvif',
   'CIM-EMS': 'cim_ems',

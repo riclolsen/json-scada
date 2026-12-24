@@ -18,6 +18,25 @@
           <v-col cols="12">
             <v-text-field v-model="form.description" :label="$t('equipment.description')"></v-text-field>
           </v-col>
+          <template v-if="model.uns?.enabled">
+            <v-col cols="12" sm="8">
+              <v-text-field
+                v-model.trim="form.unsPath"
+                :label="$t('equipment.uns.path')"
+                :hint="$t('equipment.uns.pathHint')"
+                persistent-hint
+                placeholder="site/area/line"
+              ></v-text-field>
+            </v-col>
+            <v-col cols="12" sm="4">
+              <v-text-field
+                v-model.trim="form.unsName"
+                :label="$t('equipment.uns.name')"
+                :hint="$t('equipment.uns.nameHint')"
+                persistent-hint
+              ></v-text-field>
+            </v-col>
+          </template>
         </v-row>
 
         <template v-if="model.properties.length">
@@ -89,7 +108,8 @@
   watch(open, (v) => {
     if (!v) return
     const i = clone(props.model.instances[props.index] || props.source || {})
-    form.value = { assetId: '', parent: '', description: '', ...i, properties: i.properties || {}, bindings: i.bindings || {} }
+    if (props.index < 0) delete i.unsName // a copy needs its own topic
+    form.value = { assetId: '', parent: '', description: '', unsPath: '', unsName: '', ...i, properties: i.properties || {}, bindings: i.bindings || {} }
   }, { immediate: true })
 
   function apply() {

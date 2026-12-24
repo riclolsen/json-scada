@@ -62,7 +62,7 @@ func main() {
 	proc.StartWorkers(ctx)
 	proc.StartWriters(ctx)
 	StartRedundancy(ctx, cfg, 5*time.Second, proc)
-	StartMaintenance(ctx, cfg)
+	StartMaintenance(ctx, proc)
 	StartCommStatus(ctx, cfg)
 	StartRetention(ctx, cfg)
 

@@ -82,6 +82,7 @@ type Processor struct {
 	rtPend    []*rtPending     // instead of rtChs with RT_COALESCE
 	histCh    chan histEntry
 	sqlRtCh   chan string
+	invalidCh chan invalidation // points to mark invalid in PostgreSQL
 	soeCh     chan bson.D
 	alarmCh   chan alarmOp
 	alarmDone <-chan struct{} // unblocks producers on shutdown
@@ -110,16 +111,17 @@ func NewProcessor(cfg Config) *Processor {
 		}
 	}
 	return &Processor{
-		cfg:      cfg,
-		changeCh: make(chan changeEvent, cfg.ChangeQueueSize),
-		rtCh:     rtChs[0],
-		rtChs:    rtChs,
-		rtPend:   rtPend,
-		histCh:   make(chan histEntry, cfg.WriteQueueSize),
-		sqlRtCh:  make(chan string, cfg.WriteQueueSize),
-		soeCh:    make(chan bson.D, cfg.WriteQueueSize),
-		alarmCh:  make(chan alarmOp, cfg.WriteQueueSize),
-		seed:     maphash.MakeSeed(),
+		cfg:       cfg,
+		changeCh:  make(chan changeEvent, cfg.ChangeQueueSize),
+		rtCh:      rtChs[0],
+		rtChs:     rtChs,
+		rtPend:    rtPend,
+		histCh:    make(chan histEntry, cfg.WriteQueueSize),
+		sqlRtCh:   make(chan string, cfg.WriteQueueSize),
+		invalidCh: make(chan invalidation, 64),
+		soeCh:     make(chan bson.D, cfg.WriteQueueSize),
+		alarmCh:   make(chan alarmOp, cfg.WriteQueueSize),
+		seed:      maphash.MakeSeed(),
 	}
 }
 

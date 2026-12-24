@@ -35,6 +35,7 @@ import {
 } from '../jsonscada/data-model.js'
 import {
   checkTags,
+  checkUnsTopics,
   describe,
   findCandidates,
   hasTimescaleDb,
@@ -58,7 +59,9 @@ const MODEL_HELP =
   + ' or { "name", "unit", "expression" } for derived values (+ - * / ^, parentheses, abs sqrt ln exp power sign floor ceil least greatest,'
   + ' over bound attributes, numeric properties and earlier derived attributes)],'
   + ' "instances": [{ "assetId", "parent", "description", "properties": {...}, "bindings": { "<attribute>": "<tag>" } }] }.'
-  + ' Lowercase identifiers. The json-scada-data-modelling skill explains the semantics.'
+  + ' Lowercase identifiers. Optional Unified Namespace publishing over MQTT (driver MQTT-UNS): model "uns": { "enabled": true },'
+  + ' instance "unsPath" ("site/area/line") and "unsName", attribute "category" (telemetry|state|kpis), "deadband" and "publish".'
+  + ' The json-scada-data-modelling skill explains the semantics.'
 
 const modelArg = z.record(z.string(), z.unknown()).describe(MODEL_HELP)
 
@@ -75,7 +78,8 @@ export function registerDataModelTools(server: McpServer, connectionString: stri
     title: 'Validate data model',
     description: 'Check a JSON-SCADA data model (equipment type with tag-bound and derived attributes and its instances). '
       + 'Reports structural errors and warnings; with checkDatabase (default) also checks every bound tag in PostgreSQL: '
-      + 'presence in realtime_data, point type, unit against the attribute unit and history in the last 7 days.',
+      + 'presence in realtime_data, point type, unit against the attribute unit and history in the last 7 days, '
+      + 'and Unified Namespace topics used by other deployed models.',
     inputSchema: z.object({
       model: modelArg,
       checkDatabase: z.boolean().default(true).describe('Also check the bound tags in PostgreSQL'),
@@ -91,7 +95,11 @@ export function registerDataModelTools(server: McpServer, connectionString: stri
       warnings,
     }
     if (!checkDatabase) return jsonResult(summary)
-    const db = await withReadOnly(connectionString, 30, 'Tag check failed', (client) => checkTags(client, m))
+    const db = await withReadOnly(connectionString, 30, 'Tag check failed', async (client) => {
+      const topics = await checkUnsTopics(client, m)
+      const { issues, points } = await checkTags(client, m)
+      return { issues: [...topics, ...issues], points }
+    })
     if ('content' in db) return jsonResult({ ...summary, databaseCheck: { error: db.content[0].text } })
     return jsonResult({ ...summary, tagIssues: db.issues, points: db.points })
   })

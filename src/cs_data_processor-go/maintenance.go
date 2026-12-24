@@ -57,11 +57,21 @@ var supervisedDrivers = bson.A{
 }
 
 // StartMaintenance launches the housekeeping goroutines.
-func StartMaintenance(ctx context.Context, cfg Config) {
+func StartMaintenance(ctx context.Context, p *Processor) {
 	go loopEvery(ctx, frozenDetectCycle, markFrozenAnalogs)
+	// only on the active node, the one that feeds PostgreSQL
+	invalidPointsQueued := false // since this node became active
 	go loopEvery(ctx, invalidDetectCycle, func(ctx context.Context) {
-		markInvalidPoints(ctx)
-		invalidateStoppedDrivers(ctx, cfg)
+		if !ProcessStateIsActive() {
+			invalidPointsQueued = false
+			return
+		}
+		queue := func(i invalidation) { p.emitInvalidation(ctx, i) }
+		if !invalidPointsQueued {
+			invalidPointsQueued = queueKnownInvalid(ctx, queue)
+		}
+		markInvalidPoints(ctx, queue)
+		invalidateStoppedDrivers(ctx, queue)
 	})
 }
 
@@ -122,9 +132,25 @@ func markFrozenAnalogs(ctx context.Context) {
 	}
 }
 
+// queueKnownInvalid tells whether the points already invalid were queued.
+func queueKnownInvalid(ctx context.Context, queue func(invalidation)) bool {
+	rt, _, _, _, _, ok := Mongo.Handles()
+	if !ok {
+		return false
+	}
+	opCtx, cancel := context.WithTimeout(ctx, 30*time.Second)
+	defer cancel()
+	if err := queueInvalidPoints(opCtx, mongoPoints{rt}, queue); err != nil {
+		M.Inc(CntErrors, 1)
+		Log(LogLevelMin, "Error on Mongodb query! %v", err)
+		return false
+	}
+	return true
+}
+
 // markInvalidPoints invalidates supervised points not updated within their
 // invalidDetectTimeout.
-func markInvalidPoints(ctx context.Context) {
+func markInvalidPoints(ctx context.Context, queue func(invalidation)) {
 	rt, _, _, _, _, ok := Mongo.Handles()
 	if !ok {
 		return
@@ -145,8 +171,7 @@ func markInvalidPoints(ctx context.Context) {
 		}}},
 	}}}}}
 
-	if _, err := rt.UpdateMany(opCtx, filter,
-		bson.D{{Key: "$set", Value: bson.D{{Key: "invalid", Value: true}}}}); err != nil {
+	if err := invalidatePoints(opCtx, mongoPoints{rt}, filter, queue); err != nil {
 		M.Inc(CntErrors, 1)
 		Log(LogLevelMin, "Error on Mongodb query! %v", err)
 	}
@@ -154,7 +179,7 @@ func markInvalidPoints(ctx context.Context) {
 
 // invalidateStoppedDrivers looks for client driver instances that stopped
 // updating their keep-alive and invalidates every point of their connections.
-func invalidateStoppedDrivers(ctx context.Context, cfg Config) {
+func invalidateStoppedDrivers(ctx context.Context, queue func(invalidation)) {
 	rt, _, _, _, db, ok := Mongo.Handles()
 	if !ok || db == nil {
 		return
@@ -216,11 +241,11 @@ func invalidateStoppedDrivers(ctx context.Context, cfg Config) {
 			connNum := conn.lookup("protocolConnectionNumber")
 			connNumF, _ := rawValueNum(connNum)
 			Log(LogLevelMin, "Data invalidated for connection: %s", jsNumberToString(connNumF))
-			if _, err := rt.UpdateMany(opCtx, bson.D{
+			if err := invalidatePoints(opCtx, mongoPoints{rt}, bson.D{
 				{Key: "origin", Value: "supervised"},
 				{Key: "protocolSourceConnectionNumber", Value: rawOrNil(connNum)},
 				{Key: "invalid", Value: false},
-			}, bson.D{{Key: "$set", Value: bson.D{{Key: "invalid", Value: true}}}}); err != nil {
+			}, queue); err != nil {
 				M.Inc(CntErrors, 1)
 				Log(LogLevelMin, "Error on Mongodb query! %v", err)
 			}
