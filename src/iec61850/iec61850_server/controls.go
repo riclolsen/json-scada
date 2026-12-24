@@ -247,6 +247,20 @@ func formatFloat(f float64) string {
 	return strconv.FormatFloat(f, 'G', -1, 64)
 }
 
+// insertCommand inserts a command document. It gets its _id before the first
+// try and keeps it: a try whose insertion was committed but not answered
+// must not queue the command a second time, which would operate twice.
+func insertCommand(ctx context.Context, coll *mongo.Collection, doc bson.M) error {
+	if _, ok := doc["_id"]; !ok {
+		doc["_id"] = bson.NewObjectID()
+	}
+	_, err := coll.InsertOne(ctx, doc)
+	if mongo.IsDuplicateKeyError(err) {
+		return nil // inserted by an earlier try
+	}
+	return err
+}
+
 // commandInserterLoop persists queued commands into commandsQueue.
 func commandInserterLoop(ctx context.Context, cfg jsconfig.Config) {
 	var coll *mongo.Collection
@@ -270,7 +284,7 @@ func commandInserterLoop(ctx context.Context, cfg jsconfig.Config) {
 		}
 
 		insCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
-		_, err := coll.InsertOne(insCtx, doc)
+		err := insertCommand(insCtx, coll, doc)
 		cancel()
 		if err != nil {
 			jslog.Log(jslog.LevelNoLog, "commandsQueue insert error: %v", err)

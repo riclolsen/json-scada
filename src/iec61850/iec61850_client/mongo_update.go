@@ -223,7 +223,7 @@ func updateModel(iv IECValue) mongo.WriteModel {
 		AsduAtSource:                iv.Asdu,
 		CauseOfTransmissionAtSource: strconv.Itoa(iv.Cot),
 		TimeTagAtSource:             srcTime,
-		TimeTagAtSourceOk:           iv.HasSourceTimestamp,
+		TimeTagAtSourceOk:           iv.HasSourceTimestamp && !iv.SourceTimeUnreliable,
 		TimeTag:                     bson.NewDateTimeFromTime(iv.ServerTimestamp),
 		NotTopicalAtSource:          notTopical,
 		InvalidAtSource:             invalidAtSource,

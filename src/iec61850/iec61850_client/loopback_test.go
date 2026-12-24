@@ -716,7 +716,7 @@ func TestLoopbackControl(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
 
-	ok, abort := controlCommand(ctx, conn, entry, 1, false)
+	ok, abort := controlCommand(ctx, conn, conn.Client(), entry, 1, false)
 	if abort {
 		t.Fatal("control aborted")
 	}
@@ -764,7 +764,7 @@ func TestLoopbackWriteCommand(t *testing.T) {
 	defer cancel()
 
 	const setRef = "SPIED/PTOC1.StrVal.setMag.f"
-	ok, abort := writeValueCommand(ctx, conn, &Iec61850Entry{Path: setRef, FC: model.SP}, 3.5)
+	ok, abort := writeValueCommand(ctx, conn, conn.Client(), &Iec61850Entry{Path: setRef, FC: model.SP}, 3.5)
 	if abort || !ok {
 		t.Fatalf("setting write: ok=%v abort=%v, want applied", ok, abort)
 	}
@@ -773,7 +773,7 @@ func TestLoopbackWriteCommand(t *testing.T) {
 	}
 
 	const measRef = "SPIED/PTOC1.A.mag.f"
-	ok, abort = writeValueCommand(ctx, conn, &Iec61850Entry{Path: measRef, FC: model.MX}, 7)
+	ok, abort = writeValueCommand(ctx, conn, conn.Client(), &Iec61850Entry{Path: measRef, FC: model.MX}, 7)
 	if ok || abort {
 		t.Errorf("measurement write: ok=%v abort=%v, want refused without aborting", ok, abort)
 	}

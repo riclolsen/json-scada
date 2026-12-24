@@ -315,7 +315,10 @@ type IECValue struct {
 	ServerTimestamp    time.Time
 	SourceTimestamp    time.Time
 	HasSourceTimestamp bool
-	Quality            bool
+	// SourceTimeUnreliable: the IED flagged its clock failed or not
+	// synchronised on the source timestamp.
+	SourceTimeUnreliable bool
+	Quality              bool
 	// The quality bit string as received (nil when
 	// the value has none) and the double point position (nil for other values)
 	SrcQuality    *model.Quality

@@ -194,6 +194,7 @@ func emitOne(conn *Iec61850Connection, entry *Iec61850Entry, value *mms.Value,
 	// from a structured value.
 	if fromReport && reason&model.ReasonDataChange != 0 && value != nil && value.Type() == mms.TypeStructure && timestamp != 0 {
 		iv.HasSourceTimestamp = true
+		iv.SourceTimeUnreliable = !mmsTimestampOk(value)
 		iv.SourceTimestamp = time.UnixMilli(int64(timestamp)).UTC()
 	}
 	enqueueValue(iv)
@@ -233,6 +234,9 @@ func reportHandler(conn *Iec61850Connection, st *rcbState, rep *client.Report) {
 				// The next segment of a report accepted in this session:
 				// every segment carries the same EntryID.
 				st.segLast = rep.SubSeqNum
+				if !rep.MoreFollows {
+					defer conn.SetLastReportID(st.ref, st.segEntryID)
+				}
 			case seen && bytes.Equal(last, rep.EntryID):
 				if logging {
 					log.WriteString("Repeated report!\n")
@@ -241,8 +245,13 @@ func reportHandler(conn *Iec61850Connection, st *rcbState, rep *client.Report) {
 				return
 			default:
 				id := append([]byte(nil), rep.EntryID...)
-				conn.SetLastReportID(st.ref, id)
 				st.segEntryID, st.segLast = id, rep.SubSeqNum
+				// The entry is where a reconnection resumes: it is saved only
+				// once the whole report was taken, or a link lost between
+				// segments would skip the rest.
+				if !rep.MoreFollows {
+					defer conn.SetLastReportID(st.ref, id)
+				}
 			}
 		}
 	}

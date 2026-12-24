@@ -81,7 +81,12 @@ MongoDB semantics, no native library dependency.
 - Report coverage is per association: `runConnection` clears it (`ResetEntryReports`) and
   `enableRCB` marks the members of each block it enables, so a point whose block is lost is polled.
 - Every segment of a buffered report carries the same EntryID: the repeat check compares
-  `SubSeqNum` within the report being received (`rcbState.segEntryID`/`segLast`).
+  `SubSeqNum` within the report being received (`rcbState.segEntryID`/`segLast`). The EntryID is
+  saved only with the last segment (`MoreFollows` false): saving it earlier makes a reconnection
+  skip the segments not yet received.
+- `UtcTime` clock failure or not synchronised keeps the source time and clears `timeTagAtSourceOk`.
+- A command is executed with the client checked at its start (`conn.Client()` is cleared at any
+  disconnection), and only while the node has stayed active since receiving it (`stillOwner`).
 - `TrgOps` must include GI: the driver requests a GI right after enabling a block, and a
   conformant server ignores GI when its trigger is off. It also includes quality change (D15).
 - `configureRCB` leaves `BufTm` at 0, so the IED keeps its own buffer time: the library writes

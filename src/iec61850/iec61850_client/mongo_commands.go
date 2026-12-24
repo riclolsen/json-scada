@@ -28,6 +28,7 @@ import (
 	"errors"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/riclolsen/json-scada/src/go-common/jscommands"
@@ -105,7 +106,7 @@ func watchCommands(ctx context.Context, db *mongo.Database, collCmds *mongo.Coll
 			continue // not for a connection of this driver instance
 		}
 		select {
-		case w <- commandJob{collCmds, ev.FullDocument}:
+		case w <- commandJob{collCmds, ev.FullDocument, deactivations.Load()}:
 		default:
 			jslog.Log(jslog.LevelNoLog, "MongoDB CMD CS - connection %d command queue full", connNumber)
 			cancelCommand(ctx, collCmds, ev.FullDocument["_id"], "command queue full")
@@ -122,6 +123,19 @@ func watchCommands(ctx context.Context, db *mongo.Database, collCmds *mongo.Coll
 type commandJob struct {
 	coll *mongo.Collection
 	doc  bson.M
+	// epoch is the count of deactivations when the command was received
+	epoch uint64
+}
+
+// deactivations counts the times this node stopped being the active one.
+var deactivations atomic.Uint64
+
+// stillOwner reports whether a command received at epoch is still this node's
+// to execute. A node that went standby since then, even if active again,
+// drops it without touching the queue document: the node that was active
+// received it too and answers for it.
+func stillOwner(epoch uint64) bool {
+	return redundancy.Active() && deactivations.Load() == epoch
 }
 
 // commandQueueDepth bounds the commands waiting for one connection.
@@ -148,7 +162,7 @@ func startCommandWorkers(ctx context.Context, conns []*Iec61850Connection) map[i
 				case <-ctx.Done():
 					return
 				case job := <-ch:
-					handleCommand(ctx, job.coll, conns, job.doc)
+					handleCommand(ctx, job.coll, conns, job.doc, job.epoch)
 				}
 			}
 		}()
@@ -157,8 +171,12 @@ func startCommandWorkers(ctx context.Context, conns []*Iec61850Connection) map[i
 }
 
 // handleCommand validates one queued command and dispatches it.
-func handleCommand(ctx context.Context, collCmds *mongo.Collection, conns []*Iec61850Connection, doc bson.M) {
+func handleCommand(ctx context.Context, collCmds *mongo.Collection, conns []*Iec61850Connection, doc bson.M, epoch uint64) {
 	if doc == nil {
+		return
+	}
+	if !stillOwner(epoch) {
+		jslog.Log(jslog.LevelBasic, "MongoDB CMD CS - Node no longer active, command dropped")
 		return
 	}
 	connNumber := jsmongo.GetInt(doc, "protocolSourceConnectionNumber", 0)
@@ -218,7 +236,14 @@ func handleCommand(ctx context.Context, collCmds *mongo.Collection, conns []*Iec
 
 	jslog.Log(jslog.LevelNoLog, "%s Control %s Value %v", conn.Name, entry.Path, value)
 
-	ok, abort := dispatchCommand(ctx, conn, entry, value, useSBO)
+	if !stillOwner(epoch) {
+		jslog.Log(jslog.LevelNoLog, "MongoDB CMD CS - %s - Node no longer active, command not sent", conn.Name)
+		return
+	}
+
+	// the client checked above is used to the end: a disconnection clears
+	// conn.Client() at any moment, while calls on a closed client just fail
+	ok, abort := dispatchCommand(ctx, conn, cli, entry, value, useSBO)
 	if abort {
 		// Nothing was sent to the IED. The C# driver leaves the queue document
 		// untouched here; whoever waits for the answer (the operator, or a
@@ -257,20 +282,19 @@ func ackCommand(ctx context.Context, collCmds *mongo.Collection, id any, ok bool
 
 // dispatchCommand sends one command to the IED. It returns whether the
 // command succeeded, and whether it was given up before anything was sent.
-func dispatchCommand(ctx context.Context, conn *Iec61850Connection, entry *Iec61850Entry, value float64, useSBO bool) (ok bool, abort bool) {
+func dispatchCommand(ctx context.Context, conn *Iec61850Connection, cli *client.Client, entry *Iec61850Entry, value float64, useSBO bool) (ok bool, abort bool) {
 	reqCtx, cancel := context.WithTimeout(ctx, conn.requestTimeout())
 	defer cancel()
 
 	if entry.FC != model.CO {
-		return writeValueCommand(reqCtx, conn, entry, value)
+		return writeValueCommand(reqCtx, conn, cli, entry, value)
 	}
-	return controlCommand(reqCtx, conn, entry, value, useSBO)
+	return controlCommand(reqCtx, conn, cli, entry, value, useSBO)
 }
 
 // writeValueCommand performs a plain MMS write, choosing the written type
 // from the type the object currently has.
-func writeValueCommand(ctx context.Context, conn *Iec61850Connection, entry *Iec61850Entry, value float64) (bool, bool) {
-	cli := conn.Client()
+func writeValueCommand(ctx context.Context, conn *Iec61850Connection, cli *client.Client, entry *Iec61850Entry, value float64) (bool, bool) {
 	ref := model.ObjectReference(entry.Path)
 
 	current, err := cli.Read(ctx, ref, entry.FC)
@@ -337,8 +361,7 @@ func setBitsFromUint32(bs *mms.Value, v uint32) {
 // controlCommand operates a controllable object, following its control
 // model. The library runs the select step of an SBO model itself, reusing
 // the control number across the sequence.
-func controlCommand(ctx context.Context, conn *Iec61850Connection, entry *Iec61850Entry, value float64, useSBO bool) (bool, bool) {
-	cli := conn.Client()
+func controlCommand(ctx context.Context, conn *Iec61850Connection, cli *client.Client, entry *Iec61850Entry, value float64, useSBO bool) (bool, bool) {
 	ref := model.ObjectReference(entry.Path)
 
 	co, err := cli.ControlFor(ctx, ref)

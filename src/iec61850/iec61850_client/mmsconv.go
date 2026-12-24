@@ -233,24 +233,38 @@ func structQualityFailed(v *mms.Value, childs []string) bool {
 // mmsGetTimestamp looks for an IEC 61850 UtcTime inside an MMS value and
 // returns it as milliseconds since the Unix epoch, or 0 when absent.
 func mmsGetTimestamp(v *mms.Value) uint64 {
+	if t := mmsFindTime(v); t != nil {
+		return utcMillis(t)
+	}
+	return 0
+}
+
+// mmsTimestampOk reports whether the clock that stamped that UtcTime was
+// working and synchronised, as its quality octet says.
+func mmsTimestampOk(v *mms.Value) bool {
+	t := mmsFindTime(v)
+	return t != nil && t.TimeQualityFlags()&(mms.TimeClockFailure|mms.TimeClockNotSynchronized) == 0
+}
+
+func mmsFindTime(v *mms.Value) *mms.Value {
 	if v == nil {
-		return 0
+		return nil
 	}
 	switch v.Type() {
 	case mms.TypeStructure:
 		for i := 0; i < v.Len(); i++ {
 			e := v.Index(i)
 			if e != nil && e.Type() == mms.TypeUTCTime {
-				return utcMillis(e)
+				return e
 			}
 		}
 		if v.Len() > 0 {
-			return mmsGetTimestamp(v.Index(0))
+			return mmsFindTime(v.Index(0))
 		}
 	case mms.TypeUTCTime:
-		return utcMillis(v)
+		return v
 	}
-	return 0
+	return nil
 }
 
 func utcMillis(v *mms.Value) uint64 {

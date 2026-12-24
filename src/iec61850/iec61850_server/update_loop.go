@@ -92,6 +92,37 @@ func dequeueUpdate() (PointUpdate, bool) {
 	return u, true
 }
 
+// dequeueUpdateUnless takes the next update unless its point is in seen.
+func dequeueUpdateUnless(seen map[*MappedPoint]bool) (PointUpdate, bool) {
+	updateQueue.mu.Lock()
+	defer updateQueue.mu.Unlock()
+	if len(updateQueue.items) == 0 || seen[updateQueue.items[0].Point] {
+		return PointUpdate{}, false
+	}
+	u := updateQueue.items[0]
+	updateQueue.items = updateQueue.items[1:]
+	return u, true
+}
+
+// takeBatch returns first and the queued updates that can share its model
+// transaction. Reports are made when a transaction ends, with the values
+// the model then has: a second change of a point in it would overwrite the
+// first one (a breaker opening and closing would not be seen), so the batch
+// ends before a point repeats.
+func takeBatch(first PointUpdate) []PointUpdate {
+	batch := []PointUpdate{first}
+	seen := map[*MappedPoint]bool{first.Point: true}
+	for len(batch) < updateBatchLimit {
+		u, ok := dequeueUpdateUnless(seen)
+		if !ok {
+			break
+		}
+		seen[u.Point] = true
+		batch = append(batch, u)
+	}
+	return batch
+}
+
 func updateQueueLen() int {
 	updateQueue.mu.Lock()
 	defer updateQueue.mu.Unlock()
@@ -115,7 +146,7 @@ func updateFromPoint(mp *MappedPoint, p *Point) PointUpdate {
 	}
 }
 
-// updateLoop is the single model writer.
+// updateLoop is the single model writer, one transaction per takeBatch.
 func updateLoop(ctx context.Context, g *Gateway) {
 	for ctx.Err() == nil {
 		if !g.Serving() {
@@ -127,15 +158,10 @@ func updateLoop(ctx context.Context, g *Gateway) {
 			time.Sleep(20 * time.Millisecond)
 			continue
 		}
+		batch := takeBatch(upd)
 		g.srv.Update(func(tx *server.Tx) {
-			for n := 0; ; n++ {
-				applyUpdate(tx, upd)
-				if n+1 >= updateBatchLimit {
-					return
-				}
-				if upd, ok = dequeueUpdate(); !ok {
-					return
-				}
+			for _, u := range batch {
+				applyUpdate(tx, u)
 			}
 		})
 	}
