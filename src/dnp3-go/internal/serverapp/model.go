@@ -23,6 +23,7 @@ package serverapp
 
 import (
 	"context"
+	"math"
 	"strings"
 	"sync"
 
@@ -40,7 +41,7 @@ import (
 // Driver identity.
 const (
 	ProtocolDriverName = "DNP3_SERVER"
-	DriverVersion      = "0.11.1"
+	DriverVersion      = "0.11.2"
 	DriverMessage      = "{json:scada} DNP3 Outstation Server Driver (Go)"
 )
 
@@ -63,7 +64,7 @@ func DestinationFromDoc(d bson.M) Destination {
 	return Destination{
 		ConnectionNumber: jsmongo.GetInt(d, "protocolDestinationConnectionNumber", 0),
 		CommonAddress:    jsmongo.GetInt(d, "protocolDestinationCommonAddress", 0),
-		ObjectAddress:    jsmongo.GetInt(d, "protocolDestinationObjectAddress", 0),
+		ObjectAddress:    objectAddress(d["protocolDestinationObjectAddress"]),
 		ASDU:             jsmongo.GetInt(d, "protocolDestinationASDU", 0),
 		CommandDuration:  jsmongo.GetDouble(d, "protocolDestinationCommandDuration", 0),
 		CommandUseSBO:    jsmongo.GetBool(d, "protocolDestinationCommandUseSBO", false),
@@ -72,6 +73,20 @@ func DestinationFromDoc(d bson.M) Destination {
 		Group:            jsmongo.GetInt(d, "protocolDestinationGroup", 0),
 		HoursShift:       jsmongo.GetDouble(d, "protocolDestinationHoursShift", 0),
 	}
+}
+
+// objectAddress reads a destination's object address: -1 when it is missing or
+// not a whole number, which must not read as point 0 or be truncated onto a
+// neighbouring point.
+func objectAddress(v any) int {
+	if _, isBool := v.(bool); isBool {
+		return -1
+	}
+	f := jsmongo.ToFloat(v, math.NaN())
+	if math.IsNaN(f) || f != math.Trunc(f) || f < math.MinInt32 || f > math.MaxInt32 {
+		return -1
+	}
+	return int(f)
 }
 
 // ValidAddress reports whether the destination's object address is a DNP3 point

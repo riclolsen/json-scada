@@ -27,6 +27,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"math"
 	"time"
 
 	"dnp3-go/internal/dnp3sec"
@@ -126,10 +127,42 @@ func (h *commandHandler) HasOutput(_ dnp3.PointType, _ uint16) bool { return tru
 // not operate anything.
 func (h *commandHandler) SelectCROB(index uint16, c dnp3.ControlRelayOutputBlock) dnp3.CommandStatus {
 	tag, r := h.lookup(true, index, "ControlRelayOutputBlock")
+	if r.status == dnp3.CommandSuccess {
+		r = checkCROB(c)
+	}
 	if r.status != dnp3.CommandSuccess {
 		return h.refuse("SELECT", true, index, crobText(c), tag, r)
 	}
 	return dnp3.CommandSuccess
+}
+
+// checkCROB refuses a control code that asks for no defined operation: NUL, a
+// reserved operation type, or both trip and close. Left to crobValue, such a
+// code would read as 0 and switch the point off.
+func checkCROB(c dnp3.ControlRelayOutputBlock) refusal {
+	bad := func(why string) refusal {
+		return refusal{dnp3.CommandFormatError, dnp3sec.KindCmdRejected, why}
+	}
+	switch c.Code.OpType() {
+	case dnp3.ControlPulseOn, dnp3.ControlPulseOff, dnp3.ControlLatchOn, dnp3.ControlLatchOff:
+	case dnp3.ControlNUL:
+		return bad("control with operation type NUL")
+	default:
+		return bad("control with a reserved operation type")
+	}
+	// Both coil bits set is the reserved combination and means nothing.
+	if c.Code&(dnp3.ControlTrip|dnp3.ControlClose) == dnp3.ControlTrip|dnp3.ControlClose {
+		return bad("control with the reserved trip/close code (both bits set)")
+	}
+	return accepted
+}
+
+// checkSetpoint refuses a setpoint that is not a finite number.
+func checkSetpoint(v float64) refusal {
+	if math.IsNaN(v) || math.IsInf(v, 0) {
+		return refusal{dnp3.CommandFormatError, dnp3sec.KindCmdRejected, "setpoint that is not a finite number"}
+	}
+	return accepted
 }
 
 // crobValue is the command value a control code asks for: close is 1 and trip
@@ -162,18 +195,9 @@ func (h *commandHandler) OperateCROB(index uint16, c dnp3.ControlRelayOutputBloc
 	if r.status != dnp3.CommandSuccess {
 		return h.refuse(service, true, index, text, tag, r)
 	}
-	if c.Code.OpType() == dnp3.ControlNUL {
-		jslog.Log(jslog.LevelBasic, "%s - ControlRelayOutputBlock index: %d - OperationType: NUL",
-			h.conn.Name, index)
-		return h.refuse(service, true, index, text, tag, refusal{dnp3.CommandFormatError, dnp3sec.KindCmdRejected,
-			"control with operation type NUL"})
-	}
-	// Both coil bits set is the reserved combination and means nothing.
-	if c.Code&(dnp3.ControlTrip|dnp3.ControlClose) == dnp3.ControlTrip|dnp3.ControlClose {
-		jslog.Log(jslog.LevelBasic, "%s - ControlRelayOutputBlock index: %d - Invalid TripCloseCode!",
-			h.conn.Name, index)
-		return h.refuse(service, true, index, text, tag, refusal{dnp3.CommandFormatError, dnp3sec.KindCmdRejected,
-			"control with the reserved trip/close code (both bits set)"})
+	if bad := checkCROB(c); bad.status != dnp3.CommandSuccess {
+		jslog.Log(jslog.LevelBasic, "%s - ControlRelayOutputBlock index: %d - %s", h.conn.Name, index, bad.why)
+		return h.refuse(service, true, index, text, tag, bad)
 	}
 
 	dest, ok := h.destinationOf(tag, dnp3util.GroupCROBCommand, index)
@@ -209,6 +233,14 @@ func (h *commandHandler) OperateCROB(index uint16, c dnp3.ControlRelayOutputBloc
 // SelectAnalog answers whether the outstation would accept the setpoint.
 func (h *commandHandler) SelectAnalog(index uint16, v outstation.AnalogOutput) dnp3.CommandStatus {
 	tag, r := h.lookup(false, index, "AnalogOutput")
+	if r.status == dnp3.CommandSuccess {
+		r = checkSetpoint(v.Value)
+	}
+	if r.status == dnp3.CommandSuccess {
+		if dest, ok := h.destinationOf(tag, dnp3util.GroupAnalogOutputBlock, index); ok {
+			r = checkSetpoint(scaled(v.Value, dest))
+		}
+	}
 	if r.status != dnp3.CommandSuccess {
 		return h.refuse("SELECT", false, index, trimFloat(v.Value), tag, r)
 	}
@@ -229,6 +261,10 @@ func (h *commandHandler) OperateAnalog(index uint16, v outstation.AnalogOutput, 
 	}
 
 	value := scaled(v.Value, dest)
+	// after scaling, which can overflow a finite setpoint
+	if bad := checkSetpoint(value); bad.status != dnp3.CommandSuccess {
+		return h.refuse(service, false, index, text, tag, bad)
+	}
 	if !h.queue(tag, value, formatValue(value)) {
 		return h.refuse(service, false, index, text, tag, refusal{dnp3.CommandDownstreamFail, dnp3sec.KindCmdRejected,
 			"the command could not be queued"})

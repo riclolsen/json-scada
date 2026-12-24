@@ -187,7 +187,12 @@ func (e *Engine) executeCommand(ctx context.Context, coll, rt *mongo.Collection,
 		refuse("cmds_disabled", dnp3sec.KindCmdRejected, "commands are disabled on the connection")
 		return
 	}
-	ts := time.UnixMilli(jsmongo.GetDateMs(cmd, "timeTag", time.Now().UnixMilli()))
+	ts := jsmongo.GetTime(cmd, "timeTag")
+	if ts.IsZero() {
+		// Without it the command's age is unknown: it could be any age.
+		refuse("invalid_timetag", dnp3sec.KindCmdRejected, "the command has no valid timeTag")
+		return
+	}
 	if time.Since(ts) > CommandExpiry {
 		conn.Sec.Stale(cmd, ts, group, variation, address)
 		cancelCommand(ctx, coll, id, "expired")
@@ -204,7 +209,12 @@ func (e *Engine) executeCommand(ctx context.Context, coll, rt *mongo.Collection,
 	}
 	index := uint16(address)
 	useSBO := jsmongo.GetBool(cmd, "protocolSourceCommandUseSBO", false)
-	value := jsmongo.GetDouble(cmd, "value", 0)
+	value, valueOK := commandValue(cmd, group == dnp3util.GroupCROBCommand)
+	if !valueOK && (group == dnp3util.GroupCROBCommand || group == dnp3util.GroupAnalogOutputBlock) {
+		refuse("invalid_value", dnp3sec.KindCmdRejected,
+			"value missing or not a finite number, or not 0 or 1 for a digital command")
+		return
+	}
 	duration := jsmongo.GetInt(cmd, "protocolSourceCommandDuration", 0)
 
 	var command master.Command
@@ -244,8 +254,14 @@ func (e *Engine) executeCommand(ctx context.Context, coll, rt *mongo.Collection,
 		jslog.Log(jslog.LevelBasic, "%s - Issuing command %s useSBO=%v", name, command, useSBO)
 		conn.Sec.Command(rt, cmd, value, group == dnp3util.GroupCROBCommand, group, variation, address)
 
-		cctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+		// The deadline of the command itself: past it the library sends
+		// nothing more, neither a queued request nor the OPERATE after a
+		// slow SELECT.
+		cctx, cancel := context.WithDeadline(context.Background(), ts.Add(CommandExpiry))
 		defer cancel()
+		// a time tag in the future must not extend the wait without bound
+		cctx, cancelMax := context.WithTimeout(cctx, 60*time.Second)
+		defer cancelMax()
 
 		var (
 			res master.CommandResult
@@ -359,6 +375,21 @@ func commandAddress(cmd bson.M) (int, bool) {
 	return address, validPointIndex(address)
 }
 
+// commandValue reads a command's value, reporting false unless it is present
+// and a finite number; a digital command takes only 0 and 1 (or a boolean).
+// Reading anything else as a number would operate the point.
+func commandValue(cmd bson.M, digital bool) (float64, bool) {
+	v := cmd["value"]
+	if _, isBool := v.(bool); isBool && !digital {
+		return 0, false
+	}
+	f := jsmongo.ToFloat(v, math.NaN())
+	if math.IsNaN(f) || math.IsInf(f, 0) || (digital && f != 0 && f != 1) {
+		return 0, false
+	}
+	return f, true
+}
+
 // describeResult maps a command outcome onto the result vocabulary the C++
 // driver writes, so operator screens matching those strings keep matching.
 //
@@ -369,6 +400,10 @@ func describeResult(res master.CommandResult, err error) (bool, string) {
 		return true, "SUCCESS"
 	}
 	switch {
+	case errors.Is(err, context.DeadlineExceeded):
+		// Not confirmed in time. A request already on the wire may still
+		// have operated.
+		return false, "FAILURE_COMMAND_EXPIRED"
 	case errors.Is(err, dnp3.ErrTimeout):
 		return false, "FAILURE_RESPONSE_TIMEOUT"
 	case errors.Is(err, dnp3.ErrTaskFailed):

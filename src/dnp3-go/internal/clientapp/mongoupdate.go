@@ -109,25 +109,127 @@ func (e *Engine) drainLoop(ctx context.Context, db *mongo.Database) {
 		}
 		// A batch that could not be written goes back on the queue rather than
 		// being dropped: it holds events, and the auto-created tags of points
-		// seen for the first time. Writing it again is harmless, since every
-		// update sets the same fields to the same values.
+		// seen for the first time. The part that was sent is marked, so that
+		// what MongoDB did apply is not replayed (skipApplied).
 		if !jsmongo.IsLive(db) {
 			jslog.Log(jslog.LevelDetailed, "processMongo: MongoDB connection lost, reconnecting...")
 			e.queue.Requeue(batch)
 			return
 		}
-		written := 0
-		for chunk := range slices.Chunk(batch, mongoBatchSize) {
+		for written := 0; written < len(batch); {
 			if e.standby() {
 				break
 			}
-			if err := e.writeBatch(ctx, rtd, chunk); err != nil {
+			chunk := nextChunk(batch[written:])
+			var err error
+			if chunk[0].Invalidate {
+				err = e.invalidatePoints(ctx, rtd, chunk[0].ConnNumber)
+			} else {
+				err = e.writeBatch(ctx, rtd, chunk)
+			}
+			if err != nil {
 				jslog.Log(jslog.LevelNoLog, "Exception Mongo: %v", err)
+				for i := range chunk {
+					chunk[i].Retry = true
+				}
 				e.queue.Requeue(batch[written:])
 				return
 			}
 			written += len(chunk)
 		}
+	}
+}
+
+// nextChunk is what the next write takes from the head of a batch: one
+// invalidation alone, or the values before the next one, up to mongoBatchSize.
+func nextChunk(batch []Dnp3Value) []Dnp3Value {
+	if batch[0].Invalidate {
+		return batch[:1]
+	}
+	n := min(len(batch), mongoBatchSize)
+	if i := slices.IndexFunc(batch[:n], func(v Dnp3Value) bool { return v.Invalidate }); i >= 0 {
+		n = i
+	}
+	return batch[:n]
+}
+
+// repeatedRetries lists the points with more than one value in a batch that is
+// being written again. Only these need checking: writing a point's single value
+// twice changes nothing, but replaying a sequence such as 1, 0 over its own
+// result repeats both changes.
+func repeatedRetries(batch []Dnp3Value) []valueKey {
+	count := map[valueKey]int{}
+	var keys []valueKey
+	for _, v := range batch {
+		if !v.Retry {
+			continue
+		}
+		k := keyOf(v)
+		count[k]++
+		if count[k] == 2 {
+			keys = append(keys, k)
+		}
+	}
+	return keys
+}
+
+// dropApplied removes, for each point, the values up to the one realtimeData
+// holds (applied: its driverSequence). The writes of a point are applied in
+// order, so those before it were applied too.
+func dropApplied(batch []Dnp3Value, applied map[valueKey]int64) []Dnp3Value {
+	last := map[valueKey]int{}
+	for i, v := range batch {
+		if seq, ok := applied[keyOf(v)]; ok && v.Retry && v.Seq == seq {
+			last[keyOf(v)] = i
+		}
+	}
+	if len(last) == 0 {
+		return batch
+	}
+	var out []Dnp3Value
+	for i, v := range batch {
+		if at, ok := last[keyOf(v)]; !ok || i > at {
+			out = append(out, v)
+		}
+	}
+	return out
+}
+
+// skipApplied drops from a batch being written again what the failed attempt
+// did apply.
+func skipApplied(ctx context.Context, rtd *mongo.Collection, batch []Dnp3Value) ([]Dnp3Value, error) {
+	applied := map[valueKey]int64{}
+	for _, k := range repeatedRetries(batch) {
+		var doc struct {
+			SourceDataUpdate struct {
+				Seq int64 `bson:"driverSequence"`
+			} `bson:"sourceDataUpdate"`
+		}
+		tctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+		err := rtd.FindOne(tctx, pointFilter(k),
+			options.FindOne().SetProjection(bson.M{"sourceDataUpdate.driverSequence": 1})).Decode(&doc)
+		cancel()
+		if errors.Is(err, mongo.ErrNoDocuments) {
+			continue
+		}
+		if err != nil {
+			return nil, fmt.Errorf("checking what was written: %w", err)
+		}
+		applied[k] = doc.SourceDataUpdate.Seq
+	}
+	return dropApplied(batch, applied), nil
+}
+
+// pointFilter selects the tag of a point. It is served by the standard
+// realtimeData index on (protocolSourceConnectionNumber,
+// protocolSourceCommonAddress, protocolSourceObjectAddress). Without it every
+// update is a collection scan and a large batch cannot finish; see the timeout
+// hint in writeBatch.
+func pointFilter(k valueKey) bson.M {
+	return bson.M{
+		"protocolSourceConnectionNumber": k.conn,
+		"protocolSourceCommonAddress":    k.baseGroup,
+		"protocolSourceObjectAddress":    k.address,
 	}
 }
 
@@ -144,8 +246,13 @@ func (e *Engine) writeBatch(ctx context.Context, rtd *mongo.Collection, batch []
 	)
 	// Points already written in this batch, so the bulk write can be ordered
 	// only when it has to be.
-	seen := make(map[[3]int]bool, len(batch))
+	seen := make(map[valueKey]bool, len(batch))
 	hasDuplicates := false
+
+	batch, err := skipApplied(ctx, rtd, batch)
+	if err != nil {
+		return err
+	}
 
 	for _, iv := range batch {
 		if math.IsNaN(iv.Value) || math.IsInf(iv.Value, 0) || iv.Value > 1e100 || iv.Value < -1e100 {
@@ -173,26 +280,18 @@ func (e *Engine) writeBatch(ctx context.Context, rtd *mongo.Collection, batch []
 		jslog.Log(jslog.LevelDetailed, "Mongo: Writing conn=%d addr=%d group=%d val=%v",
 			iv.ConnNumber, iv.Address, iv.BaseGroup, iv.Value)
 
-		key := [3]int{iv.ConnNumber, iv.BaseGroup, iv.Address}
+		key := keyOf(iv)
 		if seen[key] {
 			hasDuplicates = true
 		}
 		seen[key] = true
 
-		// This filter is served by the standard realtimeData index on
-		// (protocolSourceConnectionNumber, protocolSourceCommonAddress,
-		// protocolSourceObjectAddress). Without it every update is a
-		// collection scan and a large batch cannot finish; see the timeout
-		// hint below.
-		filter := bson.M{
-			"protocolSourceConnectionNumber": iv.ConnNumber,
-			"protocolSourceCommonAddress":    iv.BaseGroup,
-			"protocolSourceObjectAddress":    iv.Address,
-		}
+		filter := pointFilter(key)
 		extra := bson.M{
 			"carryAtSource":     iv.Quality.Carry(),
 			"transientAtSource": iv.Quality.Transient,
 			"originator":        ProtocolDriverName + "|" + strconv.Itoa(iv.ConnNumber),
+			"driverSequence":    iv.Seq,
 		}
 		// the double-bit state as received (DNP3 and IEC number
 		// the four states alike: 0 intermediate, 1 off, 2 on, 3 indeterminate)
@@ -207,7 +306,7 @@ func (e *Engine) writeBatch(ctx context.Context, rtd *mongo.Collection, batch []
 			AsduAtSource:                strconv.Itoa(iv.Group) + " " + strconv.Itoa(iv.Variation),
 			CauseOfTransmissionAtSource: strconv.Itoa(iv.COT),
 			TimeTagAtSource:             bson.DateTime(sourceTime),
-			TimeTagAtSourceOk:           iv.TimeTagOk,
+			TimeTagAtSourceOk:           iv.TimeTagOk && sourceTime != 0,
 			TimeTag:                     bson.DateTime(serverTime),
 			NotTopicalAtSource:          iv.Quality.NotTopical(),
 			InvalidAtSource:             iv.Quality.Invalid(),
@@ -300,27 +399,19 @@ func tagExists(ctx context.Context, rtd *mongo.Collection, t newTag) bool {
 	return err == nil && n > 0
 }
 
-// invalidatePoints marks every point of a connection invalid after its link
-// drops. Port of the ChannelListener::OnStateChange handler.
-func (e *Engine) invalidatePoints(ctx context.Context, connNumber int, name string) {
-	cli, err := jsmongo.Connect(e.cfg)
-	if err != nil {
-		jslog.Log(jslog.LevelDetailed, "%s - Failed to invalidate points: %v", name, err)
-		return
-	}
-	defer func() { _ = cli.Disconnect(context.Background()) }()
-
+// invalidatePoints marks the supervised points of a connection invalid after
+// its link drops. Port of the ChannelListener::OnStateChange handler.
+func (e *Engine) invalidatePoints(ctx context.Context, rtd *mongo.Collection, connNumber int) error {
 	tctx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
 
-	_, err = cli.Database(e.cfg.MongoDatabaseName).
-		Collection(jsmongo.RealtimeDataCollectionName).
-		UpdateMany(tctx,
-			bson.M{"protocolSourceConnectionNumber": connNumber},
-			bson.M{"$set": bson.M{"invalid": true, "timeTag": jsmongo.Now()}})
+	_, err := rtd.UpdateMany(tctx,
+		bson.M{"protocolSourceConnectionNumber": connNumber, "origin": "supervised"},
+		bson.M{"$set": bson.M{"invalid": true, "timeTag": jsmongo.Now()}})
 	if err != nil {
-		jslog.Log(jslog.LevelDetailed, "%s - Failed to invalidate points: %v", name, err)
+		return fmt.Errorf("invalidating the points of connection %d: %w", connNumber, err)
 	}
+	return nil
 }
 
 func sleepCtx(ctx context.Context, d time.Duration) {
