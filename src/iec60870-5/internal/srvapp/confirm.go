@@ -13,10 +13,12 @@ package srvapp
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	"github.com/riclolsen/go-iecp5/asdu"
 	"go.mongodb.org/mongo-driver/v2/bson"
+	"go.mongodb.org/mongo-driver/v2/mongo"
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
 
 	"github.com/riclolsen/json-scada/src/go-common/jslog"
@@ -53,10 +55,9 @@ var selectPassDrivers = map[string]bool{
 	"IEC60870-5-101": true,
 }
 
-// sourceDriver returns the client driver of connection connNumber; "" on a
-// database error (then the command is confirmed when queued, as before, and a
-// select is confirmed by the server).
-func (e *Engine) sourceDriver(connNumber int) string {
+// sourceDriver returns the client driver of connection connNumber, "" when
+// there is no such connection, and an error when it cannot be read.
+func (e *Engine) sourceDriver(connNumber int) (string, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	var c struct {
@@ -65,10 +66,13 @@ func (e *Engine) sourceDriver(connNumber int) string {
 	err := e.DB().Collection(jsmongo.ProtocolConnectionsCollectionName).FindOne(ctx,
 		bson.M{"protocolConnectionNumber": connNumber},
 		options.FindOne().SetProjection(bson.M{"protocolDriver": 1})).Decode(&c)
-	if err != nil {
-		return ""
+	if errors.Is(err, mongo.ErrNoDocuments) {
+		return "", nil
 	}
-	return c.ProtocolDriver
+	if err != nil {
+		return "", err
+	}
+	return c.ProtocolDriver, nil
 }
 
 type cmdOutcome int

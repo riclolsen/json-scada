@@ -1,11 +1,32 @@
 package cliapp
 
 import (
+	"context"
 	"testing"
 	"time"
 
 	"go.mongodb.org/mongo-driver/v2/bson"
+
+	"iec60870-5/internal/testmongo"
+
+	"github.com/riclolsen/json-scada/src/go-common/jsmongo"
 )
+
+// A historian read that fails or times out must not leave the points valid.
+func TestInvalidatePointsWhenHistorianReadFails(t *testing.T) {
+	_, db := testmongo.DB(t, "json_scada_clilinkloss_test")
+	rt := db.Collection(jsmongo.RealtimeDataCollectionName)
+	if _, err := rt.InsertOne(context.Background(), bson.M{
+		"tag": "CB", "type": "digital", "value": 1.0, "invalid": false, "protocolSourceConnectionNumber": 7,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	invalidatePoints(db, 7, time.Nanosecond)
+	n, err := rt.CountDocuments(context.Background(), bson.M{"invalid": true, "notTopicalAtSource": true})
+	if err != nil || n != 1 {
+		t.Fatalf("invalidated %d points (%v), want 1", n, err)
+	}
+}
 
 func TestLinkLossRecords(t *testing.T) {
 	now := time.Date(2026, 12, 23, 10, 0, 0, 0, time.UTC)

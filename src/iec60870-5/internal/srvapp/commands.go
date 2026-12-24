@@ -489,6 +489,15 @@ func (e *Engine) forwardCommand(srv *Conn, replyTo asdu.Connect, pack *asdu.ASDU
 	srctag := point.Tag
 	srctype := point.Type
 
+	// the library keeps a time sent with the IV flag, marked: it says
+	// nothing about when the command was given
+	if req.cmdHasTime && asdu.IsTimeInvalid(req.cmdTime) {
+		jslog.Log(jslog.LevelBasic, "%s  Command rejected, time marked invalid (IV)", conName)
+		e.negativeCon(replyTo, pack)
+		srv.clearSelect(replyTo)
+		srv.Sec.Refused(replyTo, pack, req.objAddr, srctag, "command time marked invalid (IV)")
+		return
+	}
 	if req.cmdHasTime {
 		// the window applies both ways: a time in the future is as
 		// suspect as a stale one
@@ -504,7 +513,16 @@ func (e *Engine) forwardCommand(srv *Conn, replyTo asdu.Connect, pack *asdu.ASDU
 	// a select goes to the source RTU when the source point is select-
 	// before-operate, its driver is IEC 101/104 and the connection does not ask
 	// for a local confirmation; the RTU's answer is the master's ACT_CON
-	drv := e.sourceDriver(srcconn)
+	drv, derr := e.sourceDriver(srcconn)
+	if derr != nil && operates {
+		// unknown driver: it cannot be told whether the source's answer must
+		// be awaited, so confirming could report a command that never happens
+		jslog.Log(jslog.LevelBasic, "%s  Command rejected, cannot read the source connection %d: %s", conName, srcconn, derr.Error())
+		e.negativeCon(replyTo, pack)
+		srv.clearSelect(replyTo)
+		srv.Sec.Refused(replyTo, pack, req.objAddr, srctag, "the source connection could not be read: database error")
+		return
+	}
 	passSelect := req.isSelect && srcsbo && selectPassDrivers[drv] && !srv.Cfg.LocalSelectConfirmVal()
 	if req.isSelect && !passSelect {
 		srv.selectPoint(replyTo, srcpointkey, pack.Type, req.val) // flag selected point

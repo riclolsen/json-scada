@@ -190,6 +190,37 @@ func TestTimeTaggedCommandWindow(t *testing.T) {
 	}
 }
 
+// A command whose time is sent with the IV flag is refused, however recent.
+func TestCommandTimeMarkedInvalid(t *testing.T) {
+	e, c, db := cmdEngine(t, point(11, "digital", 0, dest(1, 1, 510, 58, nil)))
+	l := &fakeLink{}
+	e.HandleCommandASDU(c, l, singleCmd(t, 510, false, asdu.C_SC_TA_1, asdu.MarkTimeInvalid(time.Now())))
+	if got := confirmations(l); len(got) != 1 || got[0] {
+		t.Fatalf("confirmations %v, want [false]", got)
+	}
+	if n := len(queued(t, db)); n != 0 {
+		t.Fatalf("%d commands queued, want 0", n)
+	}
+}
+
+// A command is refused when the driver of its source connection cannot be read.
+func TestCommandSourceConnectionUnreadable(t *testing.T) {
+	e, c, db := cmdEngine(t, point(11, "digital", 0, dest(1, 1, 510, 45, nil)))
+	pt := point(11, "digital", 0, dest(1, 1, 510, 45, nil))
+	if _, err := db.Collection("protocolConnections").InsertOne(context.Background(),
+		bson.M{"protocolConnectionNumber": pt["protocolSourceConnectionNumber"], "protocolDriver": 5}); err != nil {
+		t.Fatal(err)
+	}
+	l := &fakeLink{}
+	e.HandleCommandASDU(c, l, singleCmd(t, 510, false, asdu.C_SC_NA_1, time.Time{}))
+	if got := confirmations(l); len(got) != 1 || got[0] {
+		t.Fatalf("confirmations %v, want [false]", got)
+	}
+	if n := len(queued(t, db)); n != 0 {
+		t.Fatalf("%d commands queued, want 0", n)
+	}
+}
+
 // values sent on a link, by IOA
 func sentValues(l *fakeLink) map[int]float64 {
 	out := map[int]float64{}

@@ -119,11 +119,30 @@ func TestHandleClockSyncModes(t *testing.T) {
 	}
 
 	srv := NewConn(model.ConnCfg{Name: "M", ClockSyncMode: "set"})
-	e.clock.checked, e.clock.sole = true, true
+	nums := []int{0}
+	e.clock.setConns = func() ([]int, error) { return nums, nil }
+
+	test := clockSyncPack(t, now)
+	test.Coa.IsTest = true
+	e.HandleClockSync(srv, l, test, time.Now().Add(2*time.Second))
+	if !lastCon(t, l) || !e.clock.lastSet.IsZero() {
+		t.Fatal("set: a test command set the clock")
+	}
+
 	e.HandleClockSync(srv, l, clockSyncPack(t, now), time.Now().Add(2*time.Second))
 	if lastCon(t, l) || e.clock.lastSet.IsZero() {
 		t.Fatal("set: not applied")
 	}
+
+	// the configuration changes while running: asked again each time
+	for _, changed := range [][]int{{0, 7}, {7}, {}} {
+		nums = changed
+		e.HandleClockSync(srv, l, clockSyncPack(t, now), time.Now().Add(2*time.Second))
+		if !lastCon(t, l) {
+			t.Fatalf("set with connections %v: confirmed", changed)
+		}
+	}
+	nums = []int{0}
 	e.HandleClockSync(srv, l, clockSyncPack(t, now), time.Now().Add(-time.Minute))
 	if !lastCon(t, l) {
 		t.Fatal("set: a 60 s step was confirmed")
@@ -171,7 +190,7 @@ func TestClockSyncLoopback(t *testing.T) {
 	l.Close()
 
 	e := &Engine{}
-	e.clock.checked, e.clock.sole = true, true
+	e.clock.setConns = func() ([]int, error) { return []int{0}, nil }
 	sh := &clockSrvHandler{bigGIHandler: bigGIHandler{e: e}, conn: NewConn(model.ConnCfg{Name: "MASTER", ClockSyncMode: "set"})}
 	srv := cs104.NewServer(sh)
 	srv.SetInfoObjTimeZone(time.Local)

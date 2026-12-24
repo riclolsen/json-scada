@@ -322,7 +322,11 @@ Deliberately different from the C# drivers:
   operator as substituted.
 - `clockSyncMode` on a server tells what a clock synchronisation from the
   master does: `ignore` (default), `reject` or `set`. `JS_CLOCKSYNC_DRYRUN=1`
-  leaves the clock alone in tests.
+  leaves the clock alone in tests. With `set`, a synchronisation with the test
+  bit is refused, and so is every one while this is not the only connection of
+  the database with `set` (checked each time).
+- A command whose time tag is marked invalid (IV) is refused. So is a command
+  whose source connection cannot be read from the database.
 - A 104 server with `serverModeMultiActive: false` sends again, to the next
   session, the spontaneous data the lost one had not confirmed (at most
   `maxQueueSize` messages). With several active masters nothing is kept.

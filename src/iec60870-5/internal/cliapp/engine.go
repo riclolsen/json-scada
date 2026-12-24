@@ -458,13 +458,27 @@ func (e *Engine) InvalidateConnPoints(connNumber int) {
 	}
 	defer client.Disconnect(context.Background())
 	jslog.Log(jslog.LevelBasic, "Invalidating points on connection %d", connNumber)
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-	defer cancel()
+	invalidatePoints(db, connNumber, linkLossReadTimeout)
+}
+
+// linkLossReadTimeout bounds how long the historian records may hold back the
+// invalidation of the points of a lost link.
+const linkLossReadTimeout = 10 * time.Second
+
+// invalidatePoints invalidates the points of a lost link and records the loss
+// in the historian. Each step has its own deadline: a slow or failing
+// historian must not leave the points valid.
+func invalidatePoints(db *mongo.Database, connNumber int, readTimeout time.Duration) {
 	now := time.Now()
 	// the points still valid get a record in the MongoDB historian, so a replay
-	// (Time Machine) shows the link loss on them and not only on the connection status
-	lost := linkLossHistory(ctx, db.Collection(jsmongo.RealtimeDataCollectionName), connNumber, now)
-	_, err = db.Collection(jsmongo.RealtimeDataCollectionName).UpdateMany(ctx,
+	// (Time Machine) shows the link loss on them and not only on the connection status.
+	// They are read first: afterwards none is valid.
+	readCtx, readCancel := context.WithTimeout(context.Background(), readTimeout)
+	lost := linkLossHistory(readCtx, db.Collection(jsmongo.RealtimeDataCollectionName), connNumber, now)
+	readCancel()
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	_, err := db.Collection(jsmongo.RealtimeDataCollectionName).UpdateMany(ctx,
 		bson.M{"protocolSourceConnectionNumber": connNumber},
 		// every point of a lost link is sent as not topical,
 		// also one already invalid for another reason; the next value from the source clears it
@@ -474,6 +488,8 @@ func (e *Engine) InvalidateConnPoints(connNumber int) {
 		return
 	}
 	if len(lost) > 0 {
+		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+		defer cancel()
 		if _, err := db.Collection(HistCollectionName).InsertMany(ctx, lost, options.InsertMany().SetOrdered(false)); err != nil {
 			jslog.Log(jslog.LevelBasic, "%s", "Error recording the link loss in the historian: "+err.Error())
 		} else {

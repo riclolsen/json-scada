@@ -18,8 +18,8 @@ package srvapp
 //
 // With "set" the confirmation is positive only when the clock was set (or was
 // already within clockSyncDeadband). A time marked invalid, a step over
-// clockSyncMaxStep, or more than one connection with "set" in the database is
-// refused, the clock untouched.
+// clockSyncMaxStep, a command with the test bit set, or more than one
+// connection with "set" in the database is refused, the clock untouched.
 
 import (
 	"context"
@@ -30,6 +30,7 @@ import (
 
 	"github.com/riclolsen/go-iecp5/asdu"
 	"go.mongodb.org/mongo-driver/v2/bson"
+	"go.mongodb.org/mongo-driver/v2/mongo/options"
 
 	"iec60870-5/internal/clockset"
 	"iec60870-5/internal/cs101util"
@@ -116,7 +117,7 @@ func decideClockSync(c clockSyncCfg, master, now, lastSet time.Time, sole bool) 
 	}
 	off := master.Sub(now)
 	if !sole {
-		return clockDecision{clockRefuse, off, "more than one connection has clockSyncMode set: none sets the clock"}
+		return clockDecision{clockRefuse, off, "more than one connection has clockSyncMode set, or this one no longer has: the clock is not set"}
 	}
 	if absDur(off) > c.maxStep {
 		return clockDecision{clockRefuse, off, fmt.Sprintf("step %v exceeds clockSyncMaxStep %v",
@@ -156,36 +157,57 @@ func serialFrameDelay(cc *model.ConnCfg) time.Duration {
 // clockState is the engine-wide clock synchronisation state.
 type clockState struct {
 	mu      sync.Mutex
-	checked bool // the database was checked for the single "set" source
-	sole    bool
+	warned  bool // the other time source was reported
 	lastSet time.Time
+	// setConns, when not nil, replaces the database query (tests)
+	setConns func() ([]int, error)
 }
 
-// clockSoleSource reports whether exactly one connection of the database
-// has clockSyncMode set (checked once; called with clock.mu held).
-func (e *Engine) clockSoleSource() (bool, error) {
-	if e.clock.checked {
-		return e.clock.sole, nil
+// clockSetConnections returns the numbers of the connections of the database
+// that have clockSyncMode set.
+func (e *Engine) clockSetConnections() ([]int, error) {
+	if e.clock.setConns != nil {
+		return e.clock.setConns()
 	}
 	db := e.DB()
 	if db == nil || !e.IsMongoLive.Load() {
-		return false, fmt.Errorf("database not available")
+		return nil, fmt.Errorf("database not available")
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
-	n, err := db.Collection(jsmongo.ProtocolConnectionsCollectionName).CountDocuments(ctx,
-		bson.M{"clockSyncMode": bson.M{"$regex": `^\s*set\s*$`, "$options": "i"}})
+	cur, err := db.Collection(jsmongo.ProtocolConnectionsCollectionName).Find(ctx,
+		bson.M{"clockSyncMode": bson.M{"$regex": `^\s*set\s*$`, "$options": "i"}},
+		options.Find().SetProjection(bson.M{"protocolConnectionNumber": 1}))
+	if err != nil {
+		return nil, err
+	}
+	var docs []bson.M
+	if err := cur.All(ctx, &docs); err != nil {
+		return nil, err
+	}
+	nums := make([]int, 0, len(docs))
+	for _, d := range docs {
+		nums = append(nums, int(jsmongo.GetU32(d, "protocolConnectionNumber", 0)))
+	}
+	return nums, nil
+}
+
+// clockSoleSource reports whether connection connNumber is the only one with
+// clockSyncMode set. It is asked at every synchronisation: the configuration
+// can change while the driver runs, also by another driver's connection.
+// Called with clock.mu held.
+func (e *Engine) clockSoleSource(connNumber int) (bool, error) {
+	nums, err := e.clockSetConnections()
 	if err != nil {
 		return false, err
 	}
-	e.clock.checked, e.clock.sole = true, n == 1
-	if n > 1 {
-		jslog.Log(jslog.LevelBasic, "Clock sync - %d connections have clockSyncMode set: clock synchronisations will be refused until only one has.", n)
+	if !e.clock.warned {
+		e.clock.warned = true
+		if o := clockset.OtherSource(); o != "" {
+			jslog.Log(jslog.LevelBasic, "Clock sync - Warning: %s also sets this computer clock; with clockSyncMode set the master should be the only time source.", o)
+		}
 	}
-	if o := clockset.OtherSource(); o != "" {
-		jslog.Log(jslog.LevelBasic, "Clock sync - Warning: %s also sets this computer clock; with clockSyncMode set the master should be the only time source.", o)
-	}
-	return e.clock.sole, nil
+	return len(nums) == 1 && nums[0] == connNumber, nil
 }
 
 // clockSync answers one C_CS_NA_1 and, in mode set, steps the clock.
@@ -198,11 +220,19 @@ func (e *Engine) clockSync(srv *Conn, replyTo asdu.Connect, pack *asdu.ASDU, t t
 		return
 	}
 
+	if cfg.mode == ClockSyncSet && pack.Coa.IsTest {
+		// a test must not change the computer clock
+		e.negativeCon(replyTo, pack)
+		jslog.Log(jslog.LevelBasic, "%s - Clock sync refused: test bit set", name)
+		srv.Sec.ClockSync(replyTo, pack, false, 0, "command with the test bit set")
+		return
+	}
+
 	e.clock.mu.Lock()
 	defer e.clock.mu.Unlock()
 	sole := true
 	if cfg.mode == ClockSyncSet {
-		ok, err := e.clockSoleSource()
+		ok, err := e.clockSoleSource(int(srv.Cfg.ProtocolConnectionNumber))
 		if err != nil {
 			e.negativeCon(replyTo, pack)
 			jslog.Log(jslog.LevelBasic, "%s - Clock sync refused: cannot check the other connections (%s)", name, err.Error())
