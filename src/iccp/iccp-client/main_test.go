@@ -1,6 +1,8 @@
 package main
 
 import (
+	"fmt"
+	"math"
 	"testing"
 	"time"
 
@@ -222,6 +224,103 @@ func TestConnRuntimePublishAndInvalidate(t *testing.T) {
 	}
 	if n := rt.invalidate(nil); n != 0 {
 		t.Errorf("second invalidate = %d, want 0 (already invalid)", n)
+	}
+}
+
+// An invalidation the full channel refuses is queued later, after what was
+// already queued, and a newer value of the point takes its place.
+func TestInvalidationRetriedWhenChannelFull(t *testing.T) {
+	ch := make(chan dataUpdate, 2)
+	rt := newConnRuntime(protocolConnection{ProtocolConnectionNumber: 7}, ch)
+	isActive.Store(true)
+	defer isActive.Store(false)
+	next := func() dataUpdate {
+		t.Helper()
+		select {
+		case u := <-ch:
+			return u
+		case <-time.After(2 * time.Second):
+			t.Fatal("nothing was queued")
+			return dataUpdate{}
+		}
+	}
+
+	rt.publish(dataUpdate{protocolSourceObjectAddress: "A/X", value: 1})
+	rt.publish(dataUpdate{protocolSourceObjectAddress: "A/Y", value: 2})
+	if n := rt.invalidate(nil); n != 2 { // the channel is full
+		t.Fatalf("invalidate = %d, want 2", n)
+	}
+	// A newer value of Y arrives before there is room.
+	if rt.publish(dataUpdate{protocolSourceObjectAddress: "A/Y", value: 5}) {
+		t.Fatal("publish succeeded on a full channel")
+	}
+
+	next()
+	next()
+	got := map[string]dataUpdate{}
+	for range 2 {
+		u := next()
+		got[u.protocolSourceObjectAddress] = u
+	}
+	if x := got["A/X"]; !x.invalid || x.value != 1 {
+		t.Errorf("A/X = %+v, want value 1 invalid", x)
+	}
+	if y := got["A/Y"]; y.invalid || y.value != 5 {
+		t.Errorf("A/Y = %+v, want the newer value 5", y)
+	}
+}
+
+// The updates of a point are written one after the other.
+func TestBatchRounds(t *testing.T) {
+	batch := []dataUpdate{
+		{protocolSourceObjectAddress: "A/X", value: 1},
+		{protocolSourceObjectAddress: "A/Y", value: 2},
+		{protocolSourceObjectAddress: "A/X", value: 0},
+		{protocolSourceObjectAddress: "A/X", value: 1},
+		{protocolSourceObjectAddress: "A/X", protocolSourceConnectionNumber: 2},
+	}
+	rounds := batchRounds(batch)
+	var sizes []int
+	for _, r := range rounds {
+		sizes = append(sizes, len(r))
+	}
+	if fmt.Sprint(sizes) != "[3 1 1]" {
+		t.Errorf("round sizes = %v, want [3 1 1]", sizes)
+	}
+}
+
+// A number the control point cannot hold is refused, not wrapped or truncated.
+func TestCommandValueRanges(t *testing.T) {
+	cases := []struct {
+		asdu  string
+		value float64
+		ok    bool
+	}{
+		{"uint16", -1, false}, {"uint16", 65535, true}, {"uint16", 65536, false},
+		{"int16", -32768, true}, {"int16", 32768, false}, {"int16", 1.5, false},
+		{"sbyte", 128, false}, {"byte", 255, true},
+		{"int32", math.NaN(), false}, {"uint32", math.Inf(1), false},
+		{"int64", math.Ldexp(1, 63), false}, {"uint64", math.Ldexp(1, 63), true},
+		{"float", 1e39, false}, {"float", 1.5, true},
+		{"double", math.NaN(), false}, {"boolean", math.NaN(), false},
+	}
+	for _, c := range cases {
+		_, err := commandToDataValue(commandQueueEntry{ProtocolSourceASDU: c.asdu, Value: c.value})
+		if (err == nil) != c.ok {
+			t.Errorf("%s %v: error %v, want accepted=%v", c.asdu, c.value, err, c.ok)
+		}
+	}
+}
+
+// A time stamp flagged invalid by the peer is not a source time.
+func TestInvalidTimeStampIsNotSourceTime(t *testing.T) {
+	m := tagMapping{ref: tase2.ObjectRef{Domain: "A", Item: "X"}}
+	for _, bad := range []bool{false, true} {
+		q := tase2.NewQuality(tase2.QualityValid, tase2.SourceTelemetered, false, bad)
+		upd := dataValueToUpdate(tase2.NewRealQTimeTagExtended(1, q, time.Now()), m, time.Now(), 0)
+		if upd.timeTagAtSourceOk == bad || upd.invalid {
+			t.Errorf("time stamp invalid=%v: %+v", bad, upd)
+		}
 	}
 }
 

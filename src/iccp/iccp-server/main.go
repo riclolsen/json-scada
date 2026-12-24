@@ -1107,10 +1107,18 @@ func getICCPType(tag rtData) tase2.ICCPType {
 // convertToICCPValue converts a realtimeData document to an ICCP-typed DataValue
 // using the appropriate constructor for the given ICCP type. The returned value
 // embeds quality and timestamp per the ICCP data type specification.
+//
+// The time stamp is the source time whenever the tag has one, else the current
+// time. It is flagged invalid (TimeStampQuality) unless it is a source time
+// marked as good (timeTagAtSourceOk).
 func convertToICCPValue(tag rtData, iccpType tase2.ICCPType) *tase2.DataValue {
 	q := tagQuality(tag)
+	hasSourceTime := tag.TimeTagAtSource != nil && tag.TimeTagAtSource.Unix() > 0
+	if !hasSourceTime || !tag.TimeTagAtSourceOk {
+		q.Detail |= tase2.QualityDetailTimeStampInvalid
+	}
 	ts := time.Now()
-	if tag.TimeTagAtSource != nil && tag.TimeTagAtSourceOk {
+	if hasSourceTime {
 		ts = *tag.TimeTagAtSource
 	}
 	state := tase2.StateOff

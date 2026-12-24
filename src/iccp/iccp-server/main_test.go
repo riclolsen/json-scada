@@ -80,6 +80,25 @@ func TestConvertToICCPValueRoundTrip(t *testing.T) {
 		t.Errorf("int32 analog: decoded time = %v (ok=%v), want between %v and now", got, ok, before)
 	}
 
+	// The time stamp is flagged invalid unless it is a good source time; a
+	// source time not marked as good is still the one sent.
+	for _, c := range []struct {
+		tag rtData
+		bad bool
+	}{
+		{rtData{Type: "digital", TimeTagAtSource: &ts, TimeTagAtSourceOk: true}, false},
+		{rtData{Type: "digital", TimeTagAtSource: &ts}, true},
+		{rtData{Type: "digital"}, true},
+	} {
+		dp = tase2.DecodeICCP(convertToICCPValue(c.tag, getICCPType(c.tag)))
+		if dp.Quality == nil || (dp.Quality.Detail&tase2.QualityDetailTimeStampInvalid != 0) != c.bad {
+			t.Errorf("%+v: quality %+v, want time stamp invalid=%v", c.tag, dp.Quality, c.bad)
+		}
+		if got, ok := dp.Time(); c.tag.TimeTagAtSource != nil && (!ok || !got.Equal(wantTS)) {
+			t.Errorf("%+v: time %v, want the source time %v", c.tag, got, wantTS)
+		}
+	}
+
 	// Legacy second-resolution types now carry GMTBasedS seconds.
 	dp = tase2.DecodeICCP(convertToICCPValue(rtData{Type: "analog", Value: 1, TimeTagAtSource: &ts, TimeTagAtSourceOk: true}, tase2.ICCPTypeRealQTimeTag))
 	if dp.TimeTag == nil || *dp.TimeTag != ts.Unix() {

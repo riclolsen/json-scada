@@ -23,6 +23,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"math"
 	"net"
 	"os"
 	"strconv"
@@ -209,12 +210,15 @@ type connRuntime struct {
 	dataChan chan<- dataUpdate
 	sec      *connSec // security events; nil reports nothing
 
-	mu   sync.Mutex
-	last map[string]dataUpdate // by protocolSourceObjectAddress
+	mu       sync.Mutex
+	last     map[string]dataUpdate // last queued update, by protocolSourceObjectAddress
+	held     map[string]dataUpdate // invalidations the full channel refused, waiting to be queued
+	retrying bool                  // retryHeld is running
 }
 
 func newConnRuntime(conn protocolConnection, dataChan chan<- dataUpdate) *connRuntime {
-	return &connRuntime{conn: conn, dataChan: dataChan, last: make(map[string]dataUpdate)}
+	return &connRuntime{conn: conn, dataChan: dataChan,
+		last: make(map[string]dataUpdate), held: make(map[string]dataUpdate)}
 }
 
 // publish queues an update for MongoDB. Nothing is written while this node is
@@ -225,15 +229,58 @@ func (r *connRuntime) publish(upd dataUpdate) bool {
 		return false
 	}
 	upd.protocolSourceConnectionNumber = float64(r.conn.ProtocolConnectionNumber)
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.queue(upd) {
+		return true
+	}
+	// An invalidation of this address is still waiting: this newer update
+	// takes its place, so it is neither lost nor overwritten by the older one.
+	if _, waiting := r.held[upd.protocolSourceObjectAddress]; waiting {
+		r.held[upd.protocolSourceObjectAddress] = upd
+	}
+	return false
+}
+
+// queue puts an update on the writer's channel without blocking. r.mu is held,
+// so the channel order of an address matches what last and held record.
+func (r *connRuntime) queue(upd dataUpdate) bool {
 	select {
 	case r.dataChan <- upd:
 	default:
 		return false
 	}
-	r.mu.Lock()
 	r.last[upd.protocolSourceObjectAddress] = upd
-	r.mu.Unlock()
+	delete(r.held, upd.protocolSourceObjectAddress)
 	return true
+}
+
+// invalidationRetry is how often refused invalidations are offered again.
+const invalidationRetry = 100 * time.Millisecond
+
+// retryHeld queues the held invalidations as the channel gets room. They are
+// dropped if the node is deactivated: the active node owns realtimeData then.
+func (r *connRuntime) retryHeld() {
+	for {
+		time.Sleep(invalidationRetry)
+		r.mu.Lock()
+		if !isActive.Load() {
+			clear(r.held)
+		}
+		for _, u := range r.held {
+			if !r.queue(u) {
+				break
+			}
+		}
+		done := len(r.held) == 0
+		if done {
+			r.retrying = false
+		}
+		r.mu.Unlock()
+		if done {
+			return
+		}
+	}
 }
 
 // seed records the last raw value stored in realtimeData for tags not seen
@@ -259,35 +306,46 @@ func (r *connRuntime) seed(tags []rtData) {
 
 // invalidate re-publishes the last value of the given addresses (all known
 // addresses when addrs is nil) flagged invalid. Addresses already invalid or
-// never seen are skipped. Returns how many were invalidated.
+// never seen are skipped. An invalidation the full channel refuses is kept and
+// retried. Returns how many were invalidated.
 func (r *connRuntime) invalidate(addrs []string) int {
+	if !isActive.Load() {
+		return 0
+	}
 	now := time.Now()
-	var pending []dataUpdate
 	r.mu.Lock()
+	defer r.mu.Unlock()
 	if addrs == nil {
-		for _, u := range r.last {
-			if !u.invalid {
-				pending = append(pending, u)
-			}
+		for a := range r.last {
+			addrs = append(addrs, a)
 		}
-	} else {
-		for _, a := range addrs {
-			if u, ok := r.last[a]; ok && !u.invalid {
-				pending = append(pending, u)
-			}
+		for a := range r.held {
+			addrs = append(addrs, a)
 		}
 	}
-	r.mu.Unlock()
 
 	n := 0
-	for _, u := range pending {
+	for _, a := range addrs {
+		u, ok := r.held[a] // newer than last
+		if !ok {
+			u, ok = r.last[a]
+		}
+		if !ok || u.invalid {
+			continue
+		}
+		u.protocolSourceConnectionNumber = float64(r.conn.ProtocolConnectionNumber)
 		u.invalid = true
 		u.timeTag = now
 		u.timeTagAtSource = time.Time{}
 		u.timeTagAtSourceOk = false
-		if r.publish(u) {
-			n++
+		if !r.queue(u) {
+			r.held[a] = u
 		}
+		n++
+	}
+	if len(r.held) > 0 && !r.retrying {
+		r.retrying = true
+		go r.retryHeld()
 	}
 	return n
 }
@@ -497,7 +555,7 @@ func runICCPConnection(conn protocolConnection, sec *connSec, collectionRtData *
 		removeActiveClient(connNumber, ac)
 		if client.IsConnected() {
 			for _, s := range subs {
-				if err := client.StopDSTransferSet(s.domain, s.slot); err != nil {
+				if err := stopDSTransferSet(client, s); err != nil {
 					LogMsg(LogLevelDetailed, "ICCP %s - DSTS stop %s/%s: %v", conn.Name, s.domain, s.slot, err)
 				}
 			}
@@ -639,6 +697,36 @@ const jsScadaDataSetName = "JSSCADA_DS"
 // the driver cannot create its own.
 const maxFallbackDataSets = 50
 
+// stopDSTransferSet disables a transfer set. Some servers accept
+// AllChangesReported and then refuse to stop the set while it has that option
+// (SDG): it is enabled again without it and stopped.
+func stopDSTransferSet(client *tase2.Client, s dstsSub) error {
+	err := client.StopDSTransferSet(s.domain, s.slot)
+	if err == nil {
+		return nil
+	}
+	cfg, _, readErr := client.ReadDSTransferSet(s.domain, s.slot)
+	if readErr != nil || !cfg.AllChangesReported {
+		return err
+	}
+	cfg.AllChangesReported = false
+	if client.EnableDSTransferSet(s.domain, s.slot, cfg) != nil {
+		return err
+	}
+	return client.StopDSTransferSet(s.domain, s.slot)
+}
+
+// startDSTransferSet configures and enables a transfer set.
+func startDSTransferSet(client *tase2.Client, ts tase2.ObjectRef, cfg tase2.DSTSConfig) error {
+	if err := client.ConfigureDSTransferSet(ts.Domain, ts.Item, cfg); err != nil {
+		return fmt.Errorf("configure: %w", err)
+	}
+	if err := client.StartDSTransferSet(ts.Domain, ts.Item); err != nil {
+		return fmt.Errorf("activate: %w", err)
+	}
+	return nil
+}
+
 // setupDSTSSubscriptions sets up one DSTS subscription per domain that has
 // mapped tags, so the server reports changes (RBE) plus periodic integrity
 // snapshots instead of the client polling. Returns the activated
@@ -668,7 +756,6 @@ func setupDSTSSubscriptions(
 			return
 		}
 		count, dropped := 0, 0
-		var failedAddrs []string
 		now := time.Now()
 		for _, v := range report.Values {
 			m, ok := mappingByRef[v.Domain+"/"+v.Item]
@@ -676,7 +763,8 @@ func setupDSTSSubscriptions(
 				continue
 			}
 			if v.Value == nil {
-				failedAddrs = append(failedAddrs, objAddrToString(m.tag.ProtocolSourceObjectAddress))
+				// In place: a report can carry later changes of the point.
+				rt.invalidate([]string{objAddrToString(m.tag.ProtocolSourceObjectAddress)})
 				continue
 			}
 			if rt.publish(dataValueToUpdate(v.Value, *m, now, hoursShift)) {
@@ -684,9 +772,6 @@ func setupDSTSSubscriptions(
 			} else {
 				dropped++
 			}
-		}
-		if len(failedAddrs) > 0 {
-			rt.invalidate(failedAddrs)
 		}
 		if dropped > 0 {
 			LogMsg(LogLevelMin, "ICCP %s - Data channel full, discarded %d value(s) of DSTS report #%d!",
@@ -733,19 +818,24 @@ func setupDSTSSubscriptions(
 			}
 		}
 
+		// AllChangesReported: without it a point changing several times within
+		// BufferTime is reported with its last value only.
 		dstsCfg := tase2.DSTSConfig{
-			DataSet:        dsRef,
-			BufferTime:     1,
-			IntegrityCheck: pollInterval,
-			RBE:            true,
-			Conditions:     tase2.DSConditionChange | tase2.DSConditionIntegrity,
+			DataSet:            dsRef,
+			BufferTime:         1,
+			IntegrityCheck:     pollInterval,
+			RBE:                true,
+			AllChangesReported: true,
+			Conditions:         tase2.DSConditionChange | tase2.DSConditionIntegrity,
 		}
-		if err := client.ConfigureDSTransferSet(tsRef.Domain, tsRef.Item, dstsCfg); err != nil {
-			LogMsg(LogLevelMin, "ICCP %s - DSTS configure %s: %v", connName, refKey(tsRef), err)
-			continue
+		err = startDSTransferSet(client, tsRef, dstsCfg)
+		if err != nil {
+			LogMsg(LogLevelNormal, "ICCP %s - DSTS %s with AllChangesReported: %v; trying without it", connName, refKey(tsRef), err)
+			dstsCfg.AllChangesReported = false
+			err = startDSTransferSet(client, tsRef, dstsCfg)
 		}
-		if err := client.StartDSTransferSet(tsRef.Domain, tsRef.Item); err != nil {
-			LogMsg(LogLevelMin, "ICCP %s - DSTS activate %s: %v", connName, refKey(tsRef), err)
+		if err != nil {
+			LogMsg(LogLevelMin, "ICCP %s - DSTS %s: %v", connName, refKey(tsRef), err)
 			continue
 		}
 
@@ -918,7 +1008,9 @@ func dataValueToUpdate(dv *tase2.DataValue, m tagMapping, now time.Time, hoursSh
 		}
 	}
 
-	if t, ok := dp.Time(); ok {
+	// A time stamp the peer flags as invalid is not taken as a source time.
+	timeInvalid := dp.Quality != nil && dp.Quality.Detail&tase2.QualityDetailTimeStampInvalid != 0
+	if t, ok := dp.Time(); ok && !timeInvalid {
 		upd.timeTagAtSource = iccpTimeStampToTime(t, hoursShift)
 		upd.timeTagAtSourceOk = true
 	}
@@ -962,15 +1054,14 @@ func updateConnectionStats(collectionConnections *mongo.Collection, conn protoco
 
 // mongoWriter receives data updates and bulk-writes them to MongoDB realtimeData.
 func mongoWriter(collectionRtData *mongo.Collection, dataChan <-chan dataUpdate) {
-	batch := make([]mongo.WriteModel, 0, 5000)
+	batch := make([]dataUpdate, 0, 5000)
 	ticker := time.NewTicker(500 * time.Millisecond)
 	defer ticker.Stop()
 
 	for {
 		select {
 		case upd := <-dataChan:
-			updOper := buildSourceDataUpdate(upd)
-			batch = append(batch, updOper)
+			batch = append(batch, upd)
 
 			if len(batch) >= 5000 {
 				flushBatch(collectionRtData, batch)
@@ -1028,23 +1119,45 @@ func buildSourceDataUpdate(upd dataUpdate) mongo.WriteModel {
 	return mongo.NewUpdateOneModel().SetFilter(filter).SetUpdate(update)
 }
 
+// batchRounds splits a batch into bulk writes holding one update per point
+// each: the nth update of a point is in the nth round. Rounds are written one
+// after the other, so the updates of a point keep their order while those of
+// different points can be written unordered.
+func batchRounds(batch []dataUpdate) [][]mongo.WriteModel {
+	type point struct {
+		connection float64
+		address    string
+	}
+	seen := make(map[point]int, len(batch))
+	var rounds [][]mongo.WriteModel
+	for _, upd := range batch {
+		p := point{upd.protocolSourceConnectionNumber, upd.protocolSourceObjectAddress}
+		n := seen[p]
+		seen[p] = n + 1
+		if n == len(rounds) {
+			rounds = append(rounds, nil)
+		}
+		rounds[n] = append(rounds[n], buildSourceDataUpdate(upd))
+	}
+	return rounds
+}
+
 // flushBatch writes a batch of updates to MongoDB.
-func flushBatch(collectionRtData *mongo.Collection, batch []mongo.WriteModel) {
-	if len(batch) == 0 {
-		return
-	}
-	res, err := collectionRtData.BulkWrite(
-		context.Background(),
-		batch,
-		options.BulkWrite().SetOrdered(false),
-	)
-	if err != nil {
-		LogMsg(LogLevelMin, "MongoDB - Bulk write error: %v", err)
-		return
-	}
-	if res != nil {
-		LogMsg(LogLevelDetailed, "MongoDB - Bulk write: %d matched, %d modified",
-			res.MatchedCount, res.ModifiedCount)
+func flushBatch(collectionRtData *mongo.Collection, batch []dataUpdate) {
+	for _, models := range batchRounds(batch) {
+		res, err := collectionRtData.BulkWrite(
+			context.Background(),
+			models,
+			options.BulkWrite().SetOrdered(false),
+		)
+		if err != nil {
+			LogMsg(LogLevelMin, "MongoDB - Bulk write error: %v", err)
+			continue
+		}
+		if res != nil {
+			LogMsg(LogLevelDetailed, "MongoDB - Bulk write: %d matched, %d modified",
+				res.MatchedCount, res.ModifiedCount)
+		}
 	}
 }
 
@@ -1072,6 +1185,8 @@ func commandWatcher(collectionCommands *mongo.Collection, collectionRtData *mong
 		LogMsg(LogLevelNormal, "Commands CS - Watching for commands...")
 
 		for cs.Next(context.TODO()) {
+			// The command belongs to this activation only: see stillOwner.
+			epoch := deactivations.Load()
 			if !isActive.Load() {
 				continue
 			}
@@ -1116,6 +1231,10 @@ func commandWatcher(collectionCommands *mongo.Collection, collectionRtData *mong
 				{Key: "origin", Value: "command"},
 			}
 			err := collectionRtData.FindOne(context.TODO(), filter).Decode(&cmdTag)
+			if !stillOwner(epoch) {
+				LogMsg(LogLevelMin, "Commands CS - Node no longer active, command dropped: %s", cmd.Tag)
+				continue
+			}
 			if err != nil {
 				LogMsg(LogLevelMin, "Commands CS - Cannot find command tag %s: %v", cmd.Tag, err)
 				cancelCommand(collectionCommands, cmd.ID, "tag not found")
@@ -1140,9 +1259,12 @@ func commandWatcher(collectionCommands *mongo.Collection, collectionRtData *mong
 			if ac != nil {
 				ac.mu.Lock()
 				if ac.client != nil {
-					dv, err := sendCommand(ac.client, sec, collectionRtData, cmd, cmdTag, domain, item)
+					dv, err := sendCommand(ac.client, sec, collectionRtData, cmd, cmdTag, domain, item, epoch)
 					ac.mu.Unlock()
-					if err != nil {
+					if errors.Is(err, errNotOwner) {
+						// The queue document is left to the active node.
+						LogMsg(LogLevelMin, "Commands CS - Node no longer active, command not sent: %s", cmd.Tag)
+					} else if err != nil {
 						LogMsg(LogLevelMin, "Commands CS - Command failed for %s/%s: %v", domain, item, err)
 						cancelCommand(collectionCommands, cmd.ID, err.Error())
 					} else {
@@ -1172,13 +1294,40 @@ func commandWatcher(collectionCommands *mongo.Collection, collectionRtData *mong
 // commandExpiry is how old a queued command may be when it is sent.
 const commandExpiry = 10 * time.Second
 
+// errNotOwner is returned for a command of an activation that has ended.
+var errNotOwner = errors.New("node no longer active")
+
 // sendCommand sends a command on the association of cl: with
 // protocolSourceCommandUseSBO it first selects the control point (Select
-// must succeed, and the command must still be fresh after it), then writes
-// the value. A refusal is reported as a security event; the error is the
-// reason to cancel the command with.
-func sendCommand(cl *tase2.Client, sec *connSec, rt *mongo.Collection, cmd commandQueueEntry, cmdTag rtData, domain, item string) (*tase2.DataValue, error) {
-	dv := adaptCommandValue(cl, sec, cmd, domain, item, commandToDataValue(cmd))
+// must succeed), then writes the value. Before the select and before the
+// write the node must still be the one that received the command (epoch) and
+// the command still fresh. A refusal is reported as a security event; the
+// error is the reason to cancel the command with, except errNotOwner.
+func sendCommand(cl *tase2.Client, sec *connSec, rt *mongo.Collection, cmd commandQueueEntry, cmdTag rtData, domain, item string, epoch uint64) (*tase2.DataValue, error) {
+	maySend := func() error {
+		if !stillOwner(epoch) {
+			return errNotOwner
+		}
+		if time.Since(cmd.TimeTag) > commandExpiry {
+			return errors.New("expired")
+		}
+		return nil
+	}
+	if err := maySend(); err != nil {
+		return nil, err
+	}
+	dv, err := commandToDataValue(cmd)
+	if err == nil {
+		dv, err = adaptCommandValue(cl, sec, cmd, domain, item, dv)
+	}
+	if err != nil {
+		sec.commandRefused(secevent.KindCmdRejected, cmd, domain, item, err, "command refused: "+err.Error())
+		return nil, err
+	}
+	// Reading the point's type took time.
+	if err := maySend(); err != nil {
+		return nil, err
+	}
 	sec.commandSent(rt, cmd, cmdTag, domain, item)
 	refused := func(stage string, err error) error {
 		if kind, detail, ok := classifyCommandError(err); ok {
@@ -1190,8 +1339,8 @@ func sendCommand(cl *tase2.Client, sec *connSec, rt *mongo.Collection, cmd comma
 		if err := selectControl(cl, domain, item); err != nil {
 			return nil, refused("select", err)
 		}
-		if time.Since(cmd.TimeTag) > commandExpiry {
-			return nil, errors.New("expired after select")
+		if err := maySend(); err != nil {
+			return nil, fmt.Errorf("after select: %w", err)
 		}
 	}
 	if err := writeCommand(cl, domain, item, dv); err != nil {
@@ -1200,41 +1349,102 @@ func sendCommand(cl *tase2.Client, sec *connSec, rt *mongo.Collection, cmd comma
 	return dv, nil
 }
 
-// commandToDataValue converts a command queue entry to a TASE2 DataValue.
-func commandToDataValue(cmd commandQueueEntry) *tase2.DataValue {
+// checkInteger reports why v is not an integer of the given size.
+func checkInteger(v float64, bits int, signed bool) error {
+	if err := checkFinite(v); err != nil {
+		return err
+	}
+	if v != math.Trunc(v) {
+		return fmt.Errorf("value %v is not a whole number", v)
+	}
+	if bits <= 0 || bits > 64 {
+		bits = 64
+	}
+	low, high, kind := 0.0, math.Ldexp(1, bits), "unsigned"
+	if signed {
+		low, high, kind = -math.Ldexp(1, bits-1), math.Ldexp(1, bits-1), "signed"
+	}
+	if v < low || v >= high {
+		return fmt.Errorf("value %v is out of the range of a %d bit %s integer", v, bits, kind)
+	}
+	return nil
+}
+
+func checkFinite(v float64) error {
+	if math.IsNaN(v) || math.IsInf(v, 0) {
+		return fmt.Errorf("value %v is not a finite number", v)
+	}
+	return nil
+}
+
+func checkFloat32(v float64) error {
+	if err := checkFinite(v); err != nil {
+		return err
+	}
+	if math.Abs(v) > math.MaxFloat32 {
+		return fmt.Errorf("value %v is out of the range of a 32 bit float", v)
+	}
+	return nil
+}
+
+// commandToDataValue converts a command queue entry to a TASE2 DataValue. A
+// numeric value the ASDU type cannot hold is an error: it is never wrapped or
+// truncated.
+func commandToDataValue(cmd commandQueueEntry) (*tase2.DataValue, error) {
 	asdu := strings.ToLower(asduToString(cmd.ProtocolSourceASDU))
 
 	if strings.Count(asdu, "[") > 0 {
-		return tase2.NewVisibleStringValue(cmd.ValueString)
+		return tase2.NewVisibleStringValue(cmd.ValueString), nil
+	}
+
+	v := cmd.Value
+	signed := func(bits int) (*tase2.DataValue, error) {
+		if err := checkInteger(v, bits, true); err != nil {
+			return nil, err
+		}
+		return tase2.NewIntegerValue(int64(v)), nil
+	}
+	unsigned := func(bits int) (*tase2.DataValue, error) {
+		if err := checkInteger(v, bits, false); err != nil {
+			return nil, err
+		}
+		return tase2.NewUnsignedValue(uint64(v)), nil
 	}
 
 	switch asdu {
 	case "boolean":
-		return tase2.NewBooleanValue(cmd.Value != 0)
+		if err := checkFinite(v); err != nil {
+			return nil, err
+		}
+		return tase2.NewBooleanValue(v != 0), nil
 	case "sbyte":
-		return tase2.NewIntegerValue(int64(int8(cmd.Value)))
+		return signed(8)
 	case "byte":
-		return tase2.NewUnsignedValue(uint64(byte(cmd.Value)))
+		return unsigned(8)
 	case "int16":
-		return tase2.NewIntegerValue(int64(int16(cmd.Value)))
+		return signed(16)
 	case "uint16":
-		return tase2.NewUnsignedValue(uint64(uint16(cmd.Value)))
+		return unsigned(16)
 	case "int32", "integer":
-		return tase2.NewIntegerValue(int64(int32(cmd.Value)))
+		return signed(32)
 	case "uint32":
-		return tase2.NewUnsignedValue(uint64(uint32(cmd.Value)))
+		return unsigned(32)
 	case "int64":
-		return tase2.NewIntegerValue(int64(cmd.Value))
+		return signed(64)
 	case "uint64":
-		return tase2.NewUnsignedValue(uint64(cmd.Value))
+		return unsigned(64)
 	case "float":
-		return tase2.NewFloat32Value(float32(cmd.Value))
-	case "double":
-		return tase2.NewFloat64Value(cmd.Value)
+		if err := checkFloat32(v); err != nil {
+			return nil, err
+		}
+		return tase2.NewFloat32Value(float32(v)), nil
 	case "string", "bytestring", "localizedtext", "qualifiedname", "nodeid", "guid":
-		return tase2.NewVisibleStringValue(cmd.ValueString)
-	default:
-		return tase2.NewFloat64Value(cmd.Value)
+		return tase2.NewVisibleStringValue(cmd.ValueString), nil
+	default: // "double" and unknown types
+		if err := checkFinite(v); err != nil {
+			return nil, err
+		}
+		return tase2.NewFloat64Value(v), nil
 	}
 }
 
@@ -1243,11 +1453,12 @@ func commandToDataValue(cmd commandQueueEntry) *tase2.DataValue {
 // as float and a Command/Discrete point as integer regardless of the ASDU
 // configured on the tag. If the type cannot be read, the value is unchanged.
 // A value that cannot be coerced to the point's type is reported (it is
-// still sent: the server decides).
-func adaptCommandValue(client *tase2.Client, sec *connSec, cmd commandQueueEntry, domain, item string, dv *tase2.DataValue) *tase2.DataValue {
+// still sent: the server decides). A number the point's type cannot hold
+// (range, sign or fraction) is an error instead: the command is not sent.
+func adaptCommandValue(client *tase2.Client, sec *connSec, cmd commandQueueEntry, domain, item string, dv *tase2.DataValue) (*tase2.DataValue, error) {
 	spec, err := client.GetVariableType(tase2.ObjectRef{Domain: domain, Item: item})
 	if err != nil || spec == nil {
-		return dv
+		return dv, nil
 	}
 	wrongType := func(want string) {
 		sec.emitOnce("type:"+domain+"/"+item, secevent.Event{Kind: kindCmdWrongType, Service: "write",
@@ -1256,6 +1467,9 @@ func adaptCommandValue(client *tase2.Client, sec *connSec, cmd commandQueueEntry
 	}
 
 	num, hasNum := dataValueToFloat(dv)
+	if hasNum && dv.BoolVal == nil {
+		num = cmd.Value // not rounded to the ASDU's float32
+	}
 	switch spec.Type {
 	case mms.FloatingPoint, mms.Integer, mms.Unsigned, mms.Boolean:
 		if !hasNum {
@@ -1269,29 +1483,45 @@ func adaptCommandValue(client *tase2.Client, sec *connSec, cmd commandQueueEntry
 
 	switch spec.Type {
 	case mms.FloatingPoint:
-		if dv.FloatVal == nil && hasNum {
-			if spec.FormatWidth > 32 {
-				return tase2.NewFloat64Value(num)
+		if !hasNum {
+			break
+		}
+		if spec.FormatWidth <= 32 {
+			if err := checkFloat32(num); err != nil {
+				return nil, err
 			}
-			return tase2.NewFloat32Value(float32(num))
+		}
+		if dv.FloatVal == nil {
+			if spec.FormatWidth > 32 {
+				return tase2.NewFloat64Value(num), nil
+			}
+			return tase2.NewFloat32Value(float32(num)), nil
 		}
 	case mms.Integer:
-		if dv.IntVal == nil && hasNum {
-			return tase2.NewIntegerValue(int64(num))
+		if !hasNum {
+			break
 		}
+		if err := checkInteger(num, spec.Size, true); err != nil {
+			return nil, err
+		}
+		return tase2.NewIntegerValue(int64(num)), nil
 	case mms.Unsigned:
-		if dv.UnsignedVal == nil && hasNum {
-			return tase2.NewUnsignedValue(uint64(num))
+		if !hasNum {
+			break
 		}
+		if err := checkInteger(num, spec.Size, false); err != nil {
+			return nil, err
+		}
+		return tase2.NewUnsignedValue(uint64(num)), nil
 	case mms.Boolean:
 		if dv.BoolVal == nil && hasNum {
-			return tase2.NewBooleanValue(num != 0)
+			return tase2.NewBooleanValue(num != 0), nil
 		}
 	case mms.Structure:
 		LogMsg(LogLevelMin, "Commands - Control point %s/%s is a structure; sending raw value (may be rejected)", domain, item)
 		wrongType("structure")
 	}
-	return dv
+	return dv, nil
 }
 
 // dataValueToFloat extracts a numeric value from a scalar DataValue.

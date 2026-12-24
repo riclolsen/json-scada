@@ -354,7 +354,8 @@ When a TASE.2 client writes to a control point, the driver:
 | `origin: "command"` | Control Point (SBO when `protocolSourceCommandUseSBO`, else direct operate), when some connection with `commandsEnabled` covers its domain; otherwise not exposed. A digital tag is a Control_Command (Integer16 0/1); an analog tag is a setpoint typed by its ASDU: Float32 (real setpoint, the default) or an integer (discrete setpoint, integer ASDUs) |
 | `invalid`, `transient`, `frozen` | Quality validity: invalid, else suspect (transient), else held (frozen), else valid |
 | `substituted`, `origin` | Quality source: entered (substituted or `origin: "manual"`), calculated (`origin: "calculated"`), else telemetered |
-| `timeTagAtSource` (when `timeTagAtSourceOk`, else current time) | Point TimeStamp: IEC 60870-6-802 Ed.2 TimeStampExtended {GMTBasedS, Milliseconds}, UTC, millisecond resolution |
+| `timeTagAtSource`, else current time | Point TimeStamp: IEC 60870-6-802 Ed.2 TimeStampExtended {GMTBasedS, Milliseconds}, UTC, millisecond resolution |
+| `timeTagAtSourceOk` | TimeStampQuality flag: invalid unless true and the tag has a `timeTagAtSource` |
 
 ## License
 

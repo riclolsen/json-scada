@@ -374,6 +374,16 @@ var (
 	keepRunningWhileInactive       atomic.Bool
 )
 
+// deactivations counts the times this node stopped being the active one.
+var deactivations atomic.Uint64
+
+// stillOwner reports whether the node is active and has not been deactivated
+// since epoch was read from deactivations. A command received before a
+// failover is not to be executed, even if the node becomes active again.
+func stillOwner(epoch uint64) bool {
+	return isActive.Load() && deactivations.Load() == epoch
+}
+
 // protocolRunning reports whether this node keeps ICCP associations up: it is
 // the active node, or the instance has keepProtocolRunningWhileInactive set.
 func protocolRunning() bool {
@@ -405,6 +415,7 @@ func processRedundancy(collectionInstances *mongo.Collection, id bson.ObjectID, 
 			LogMsg(LogLevelMin, "Redundancy - DEACTIVATING this Node (other node active)!")
 			countKeepAliveUpdates = 0
 			isActive.Store(false)
+			deactivations.Add(1)
 			time.Sleep(1 * time.Second)
 		}
 		if lastActiveNodeKeepAliveTimeTag == instance.ActiveNodeKeepAliveTimeTag {

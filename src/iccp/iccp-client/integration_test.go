@@ -1,6 +1,7 @@
 package main
 
 import (
+	"fmt"
 	"net"
 	"testing"
 	"time"
@@ -25,6 +26,8 @@ func TestDSTSSubscriptionAndPollLoopback(t *testing.T) {
 	d := dm.AddDomain("SUB_A")
 	volt := d.AddDataPoint("ICCP_RealQ_01", tase2.ICCPTypeRealQ)
 	volt.UpdateValue(tase2.NewRealQ(230.5, tase2.QualityGood), tase2.QualityGood)
+	breaker := d.AddDataPoint("ICCP_State_01", tase2.ICCPTypeStateQ)
+	breaker.UpdateValue(tase2.NewStateQ(tase2.StateOff, tase2.QualityGood), tase2.QualityGood)
 	d.AddDSTransferSet("DSTrans")
 	dm.BuildDiscoverySnapshots()
 
@@ -70,9 +73,13 @@ func TestDSTSSubscriptionAndPollLoopback(t *testing.T) {
 			ProtocolSourceObjectAddress: "SUB_A/ICCP_RealQ_01",
 		},
 		ref: tase2.ObjectRef{Domain: "SUB_A", Item: "ICCP_RealQ_01"},
+	}, {
+		tag: rtData{Tag: "BREAKER", ProtocolSourceObjectAddress: "SUB_A/ICCP_State_01"},
+		ref: tase2.ObjectRef{Domain: "SUB_A", Item: "ICCP_State_01"},
 	}}
 	mappingByRef := map[string]*tagMapping{
 		"SUB_A/ICCP_RealQ_01": &mappings[0],
+		"SUB_A/ICCP_State_01": &mappings[1],
 	}
 	dataChan := make(chan dataUpdate, 100)
 	rt := newConnRuntime(conn, dataChan)
@@ -91,8 +98,8 @@ func TestDSTSSubscriptionAndPollLoopback(t *testing.T) {
 	if subs[0].domain != "SUB_A" || subs[0].slot != "DSTrans" {
 		t.Errorf("subscription = %+v, want SUB_A/DSTrans", subs[0])
 	}
-	if !covered["SUB_A/ICCP_RealQ_01"] || len(covered) != 1 {
-		t.Errorf("covered = %v, want exactly SUB_A/ICCP_RealQ_01", covered)
+	if !covered["SUB_A/ICCP_RealQ_01"] || !covered["SUB_A/ICCP_State_01"] || len(covered) != 2 {
+		t.Errorf("covered = %v, want the two mapped points", covered)
 	}
 
 	// Push a value change on the server; the RBE report must land in dataChan
@@ -121,8 +128,29 @@ func TestDSTSSubscriptionAndPollLoopback(t *testing.T) {
 		}
 	}
 
+	// State changes faster than BufferTime are all reported, in order.
+	for _, s := range []tase2.StateValue{tase2.StateOn, tase2.StateOff, tase2.StateOn, tase2.StateOff} {
+		dm.UpdateOnlineValue(breaker, tase2.NewStateQ(s, tase2.QualityGood), tase2.QualityGood)
+		time.Sleep(10 * time.Millisecond)
+	}
+	var states []float64
+	for timeout := time.After(3 * time.Second); len(states) < 4; {
+		select {
+		case upd := <-dataChan:
+			// Skip the snapshot taken at activation (Off before any change).
+			if upd.protocolSourceObjectAddress == "SUB_A/ICCP_State_01" && (len(states) > 0 || upd.value == 1) {
+				states = append(states, upd.value)
+			}
+		case <-timeout:
+			t.Fatalf("state changes reported = %v, want [1 0 1 0]", states)
+		}
+	}
+	if fmt.Sprint(states) != "[1 0 1 0]" {
+		t.Errorf("state changes reported = %v, want [1 0 1 0]", states)
+	}
+
 	// Poll path: with a nil skip set everything is read.
-	performPoll(client, rt, mappings, nil)
+	performPoll(client, rt, mappings[:1], nil)
 	select {
 	case upd := <-dataChan:
 		if upd.value < 231.2 || upd.value > 231.3 {
