@@ -100,6 +100,14 @@ The Model Context Protocol (MCP) server connects AI assistants to {json:scada} o
 - **Diagnose a stale reading.** Check point quality, driver status and connection health, then search process logs for errors around the last update.
 - **Act on findings.** The server can send commands to control points. Optional administration tools use configured AdminUI credentials to manage tags and connections, restart services and deploy PLC projects.
 
+It also helps developers and integrators build on the platform. Saving displays and calculated tags, and all soft-PLC tools, need the administration tools.
+
+- **Create displays.** Guidance for SVG markup and High Performance HMI design, with validation of labels and tag references before saving.
+- **Build web apps.** A development guide, API reference and prompt for [custom applications](src/custom-developments/README.md), plus checks of their builds and referenced tags.
+- **Develop control logic.** Check calculated-tag designs with a value preview. Compile-check, save, deploy and roll back IEC 61131-3 projects.
+- **Query and visualize data.** Inspect MongoDB, run read-only PostgreSQL queries, manage SQL views and work with Grafana dashboards through proxied Grafana MCP tools (writes follow the administration setting by default).
+- **Load skills over MCP.** Compatible clients get instructions for GraphQL integrations, protocol driver development and driver configuration without a repository checkout.
+
 [MCP server setup and tools](src/mcp-json-scada-db/README.md)
 
 </details>
