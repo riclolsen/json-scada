@@ -38,8 +38,8 @@ import (
 const (
 	CopyrightMessage   = "{json:scada} OPC-UA Client Driver (Go) - Copyright 2020-2026 Ricardo L. Olsen"
 	ProtocolDriverName = "OPC-UA"
-	DriverVersion      = "0.3.2"
-	LibraryVersion     = "gopcua v0.9.5 + security events (github.com/riclolsen/opcua 9d524fc)"
+	DriverVersion      = "0.3.3"
+	LibraryVersion     = "gopcua v0.9.5 + security events (github.com/riclolsen/opcua d47c565)"
 )
 
 // Queue and key-allocation limits, same values as the C# driver.
@@ -134,6 +134,10 @@ type OPCUAConnection struct {
 
 	sec *connSec // security events and the server's identity (secevents.go)
 
+	// discarded: the writer dropped a value of this connection because the
+	// node was on standby.
+	discarded atomic.Bool
+
 	// Runtime state, guarded by mu: the connection goroutine writes it
 	// while the MongoDB writer and the command dispatcher read it.
 	mu                sync.Mutex
@@ -185,6 +189,10 @@ type OPCValue struct {
 	DisplayName                string
 	ParentName                 string
 	Path                       string
+
+	// InvalidOnly is a bad status that came without a value: the writer
+	// keeps the last measurement and marks it invalid (deviation D45).
+	InvalidOnly bool
 
 	// From the variable's EngineeringUnits and EURange (or InstrumentRange,
 	// NumberRange) properties, for a new analog tag's unit and its

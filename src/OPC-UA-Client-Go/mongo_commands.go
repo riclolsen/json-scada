@@ -28,6 +28,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"strconv"
 	"strings"
 	"sync"
@@ -55,35 +56,76 @@ const commandTimeout = 10 * time.Second
 // commandQueueSize bounds the commands waiting for one connection.
 const commandQueueSize = 256
 
+// queuedCommand is a command and the term as active node it was taken in.
+type queuedCommand struct {
+	doc  bson.M
+	term context.Context
+}
+
+// commandDispatcher outlives the change stream: what is queued, and how far
+// the stream was read, survive a reconnection (deviation D47).
+type commandDispatcher struct {
+	conns   []*OPCUAConnection
+	workers map[*OPCUAConnection]chan queuedCommand
+	running sync.WaitGroup
+	resume  bson.Raw
+}
+
 // commandsLoop watches commandsQueue for inserted commands.
 func commandsLoop(ctx context.Context, cfg jsconfig.Config, conns []*OPCUAConnection) {
-	for ctx.Err() == nil {
-		cli, _, err := jsmongo.ConnectAndPing(cfg)
-		if err != nil {
-			jslog.Log(jslog.LevelNoLog, "Exception MongoCmd")
-			jslog.Log(jslog.LevelNoLog, "%v", err)
-			time.Sleep(3 * time.Second)
-			continue
-		}
-		db := cli.Database(cfg.MongoDatabaseName)
-		collCmds := db.Collection(jsmongo.CommandsQueueCollectionName)
+	d := &commandDispatcher{conns: conns, workers: map[*OPCUAConnection]chan queuedCommand{}}
+	defer d.running.Wait() // let in-flight commands report
 
-		if err := watchCommands(ctx, db, collCmds, conns); err != nil && ctx.Err() == nil {
+	// One client for the life of the process: the workers hold its
+	// collections, and it reconnects by itself.
+	var cli *mongo.Client
+	for ctx.Err() == nil {
+		var err error
+		if cli, _, err = jsmongo.ConnectAndPing(cfg); err == nil {
+			break
+		}
+		jslog.Log(jslog.LevelNoLog, "Exception MongoCmd")
+		jslog.Log(jslog.LevelNoLog, "%v", err)
+		sleepCtx(ctx, 3*time.Second)
+	}
+	if cli == nil {
+		return
+	}
+	defer func() { _ = cli.Disconnect(context.Background()) }()
+	db := cli.Database(cfg.MongoDatabaseName)
+	collCmds := db.Collection(jsmongo.CommandsQueueCollectionName)
+
+	for ctx.Err() == nil {
+		if err := d.watch(ctx, db, collCmds); err != nil && ctx.Err() == nil {
 			jslog.Log(jslog.LevelNoLog, "Exception MongoCmd")
 			jslog.Log(jslog.LevelNoLog, "%v", err)
-			time.Sleep(3 * time.Second)
+			if resumeTokenLost(err) {
+				jslog.Log(jslog.LevelNoLog, "MongoDB CMD CS - the stream cannot be resumed; commands queued meanwhile are not executed")
+				d.resume = nil
+			}
+			sleepCtx(ctx, 3*time.Second)
 		}
-		_ = cli.Disconnect(context.Background())
 	}
 }
 
-func watchCommands(ctx context.Context, db *mongo.Database, collCmds *mongo.Collection, conns []*OPCUAConnection) error {
+// resumeTokenLost reports a stream that cannot continue from its token.
+func resumeTokenLost(err error) bool {
+	var se mongo.ServerError
+	return errors.As(err, &se) &&
+		(se.HasErrorCode(286) || se.HasErrorCode(280) || se.HasErrorLabel("NonResumableChangeStreamError"))
+}
+
+// watch reads the change stream until it fails.
+func (d *commandDispatcher) watch(ctx context.Context, db *mongo.Database, collCmds *mongo.Collection) error {
 	if err := jsmongo.Ping(db, 1*time.Second); err != nil {
 		return err
 	}
 
-	pipeline := jscommands.InsertOnlyPipeline()
-	cs, err := collCmds.Watch(ctx, pipeline, options.ChangeStream().SetFullDocument(options.UpdateLookup))
+	opts := options.ChangeStream().SetFullDocument(options.UpdateLookup).SetMaxAwaitTime(time.Second)
+	if d.resume != nil {
+		opts.SetResumeAfter(d.resume)
+	}
+	cs, err := collCmds.Watch(ctx, jscommands.InsertOnlyPipeline(), opts)
 	if err != nil {
 		return err
 	}
@@ -91,66 +133,98 @@ func watchCommands(ctx context.Context, db *mongo.Database, collCmds *mongo.Coll
 
 	jslog.Log(jslog.LevelNoLog, "MongoDB CMD CS - Start listening for commands via changestream...")
 
-	// deviation D33: each connection runs its commands on its own worker, in
-	// arrival order. One slow or dead server used to hold this loop for up to
-	// 20 s per command while every other connection's commands aged past the
-	// expiry.
-	workers := map[*OPCUAConnection]chan bson.M{}
-	var running sync.WaitGroup
-	wctx, stopWorkers := context.WithCancel(ctx)
-	defer running.Wait() // runs after stopWorkers: let in-flight commands report
-	defer stopWorkers()
-
-	for cs.Next(ctx) {
+	save := func() {
+		if token := cs.ResumeToken(); token != nil {
+			d.resume = append(bson.Raw(nil), token...)
+		}
+	}
+	save()
+	for ctx.Err() == nil {
+		if !cs.TryNext(ctx) {
+			if err := cs.Err(); err != nil {
+				return err
+			}
+			if cs.ID() == 0 {
+				break
+			}
+			save()
+			continue
+		}
 		var ev struct {
 			FullDocument bson.M `bson:"fullDocument"`
 		}
 		if err := cs.Decode(&ev); err != nil {
 			jslog.Log(jslog.LevelDetailed, "MongoDB CMD CS - decode: %v", err)
-			continue
+		} else {
+			d.dispatch(ctx, collCmds, ev.FullDocument)
 		}
-		// parity: commands are executed by the active node only.
-		if !redundancy.Active() {
-			continue
-		}
-		conn := connByNumber(conns, jsmongo.GetInt(ev.FullDocument, "protocolSourceConnectionNumber", 0))
-		if conn == nil {
-			continue // not a connection of this driver instance
-		}
-		queue, ok := workers[conn]
-		if !ok {
-			queue = make(chan bson.M, commandQueueSize)
-			workers[conn] = queue
-			running.Add(1)
-			go func() {
-				defer running.Done()
-				for {
-					select {
-					case <-wctx.Done():
-						return
-					case doc := <-queue:
-						handleCommand(ctx, collCmds, conns, doc)
-					}
-				}
-			}()
-		}
-		select {
-		case queue <- ev.FullDocument:
-		default:
-			jslog.Log(jslog.LevelNoLog, "MongoDB CMD CS - %s - too many commands waiting, refusing one", conn.Name)
-			conn.secCommandRefused(kindFloodCommands, ev.FullDocument,
-				fmt.Sprintf("more than %d commands waiting for the server, refused", commandQueueSize), "")
-			cancelCommand(ctx, collCmds, ev.FullDocument["_id"], "busy")
-		}
-	}
-	if err := cs.Err(); err != nil {
-		return err
+		save()
 	}
 	return errors.New("command change stream closed")
 }
 
+// dispatch hands a command to the worker of its connection.
+//
+// deviation D33: each connection runs its commands on its own worker, in
+// arrival order. One slow or dead server used to hold the stream for up to
+// 20 s per command while every other connection's commands aged past the
+// expiry.
+func (d *commandDispatcher) dispatch(ctx context.Context, collCmds *mongo.Collection, doc bson.M) {
+	term := commandOwner.Term()
+	// parity: commands are executed by the active node only.
+	if !redundancy.Active() {
+		return
+	}
+	conn := connByNumber(d.conns, jsmongo.GetInt(doc, "protocolSourceConnectionNumber", 0))
+	if conn == nil {
+		return // not a connection of this driver instance
+	}
+	queue, ok := d.workers[conn]
+	if !ok {
+		queue = make(chan queuedCommand, commandQueueSize)
+		d.workers[conn] = queue
+		d.running.Add(1)
+		go func() {
+			defer d.running.Done()
+			for {
+				select {
+				case <-ctx.Done():
+					return
+				case c := <-queue:
+					// A command read after a reconnection may have been
+					// dealt with already.
+					if commandSettled(ctx, collCmds, c.doc["_id"]) {
+						continue
+					}
+					handleCommand(ctx, c.term, collCmds, d.conns, c.doc)
+				}
+			}
+		}()
+	}
+	select {
+	case queue <- queuedCommand{doc, term}:
+	default:
+		jslog.Log(jslog.LevelNoLog, "MongoDB CMD CS - %s - too many commands waiting, refusing one", conn.Name)
+		conn.secCommandRefused(kindFloodCommands, doc,
+			fmt.Sprintf("more than %d commands waiting for the server, refused", commandQueueSize), "")
+		cancelCommand(ctx, collCmds, doc["_id"], "busy")
+	}
+}
+
+// commandSettled reports a command already delivered or cancelled. A command
+// that cannot be read back is left to the expiry check.
+func commandSettled(ctx context.Context, collCmds *mongo.Collection, docID any) bool {
+	tctx, cancel := context.WithTimeout(ctx, 2*time.Second)
+	defer cancel()
+	n, err := collCmds.CountDocuments(tctx, bson.M{"_id": docID, "$or": bson.A{
+		bson.M{"ackTimeTag": bson.M{"$exists": true}},
+		bson.M{"cancelReason": bson.M{"$exists": true}},
+	}})
+	return err == nil && n > 0
+}
+
 // handleCommand validates one queued command and dispatches it.
-func handleCommand(ctx context.Context, collCmds *mongo.Collection, conns []*OPCUAConnection, doc bson.M) {
+func handleCommand(ctx, term context.Context, collCmds *mongo.Collection, conns []*OPCUAConnection, doc bson.M) {
 	if doc == nil {
 		return
 	}
@@ -165,8 +239,7 @@ func handleCommand(ctx context.Context, collCmds *mongo.Collection, conns []*OPC
 	docID := doc["_id"]
 	address := jsmongo.GetString(doc, "protocolSourceObjectAddress", "")
 	asdu := jsmongo.GetString(doc, "protocolSourceASDU", "")
-	value := jsmongo.GetDouble(doc, "value", 0)
-	valueString := jsmongo.GetString(doc, "valueString", "")
+	value, valueString, invalid := commandValue(asdu, doc)
 
 	// Expired: the operator's intent is stale, so refuse rather than act.
 	age := time.Since(jsmongo.GetTime(doc, "timeTag"))
@@ -176,6 +249,18 @@ func handleCommand(ctx context.Context, collCmds *mongo.Collection, conns []*OPC
 		conn.secCommandRefused(kindCmdStaleTime, doc,
 			fmt.Sprintf("command older than its expiry (%.0f s), not sent", age.Seconds()), "")
 		cancelCommand(ctx, collCmds, docID, "expired")
+		return
+	}
+
+	if !stillOwned(term) {
+		cancelNotActive(ctx, collCmds, conn, docID)
+		return
+	}
+
+	if invalid != "" {
+		jslog.Log(jslog.LevelNoLog, "MongoDB CMD CS - %s - Address %s - %s", conn.Name, address, invalid)
+		conn.secCommandRefused(kindCmdWrongType, doc, "command not sent: "+invalid, "")
+		cancelCommand(ctx, collCmds, docID, invalid)
 		return
 	}
 
@@ -198,19 +283,20 @@ func handleCommand(ctx context.Context, collCmds *mongo.Collection, conns []*OPC
 	// An OPC UA method is invoked through the Call service, not written as
 	// a Value attribute.
 	if strings.EqualFold(asdu, "method") {
-		callMethod(ctx, collCmds, conn, cli, doc, address, valueString)
+		callMethod(ctx, term, collCmds, conn, cli, doc, address, valueString)
 		return
 	}
 
-	writeValue(ctx, collCmds, conn, cli, doc, address, asdu, value, valueString)
+	writeValue(ctx, term, collCmds, conn, cli, doc, address, asdu, value, valueString)
 }
 
 // callMethod resolves the object owning a method and calls it.
-func callMethod(ctx context.Context, collCmds *mongo.Collection, conn *OPCUAConnection, cli *opcua.Client, doc bson.M, address, valueString string) {
+func callMethod(ctx, term context.Context, collCmds *mongo.Collection, conn *OPCUAConnection, cli *opcua.Client, doc bson.M, address, valueString string) {
 	docID := doc["_id"]
 	ok := false
 	resultDescription := ""
 	expired := false
+	notOwned := false
 
 	err := func() error {
 		methodID, err := ua.ParseNodeID(address)
@@ -239,6 +325,10 @@ func callMethod(ctx context.Context, collCmds *mongo.Collection, conn *OPCUAConn
 		// have expired meanwhile.
 		if commandExpired(conn, doc) {
 			expired = true
+			return nil
+		}
+		if !stillOwned(term) {
+			notOwned = true
 			return nil
 		}
 
@@ -282,6 +372,10 @@ func callMethod(ctx context.Context, collCmds *mongo.Collection, conn *OPCUAConn
 		return nil
 	}()
 
+	if notOwned {
+		cancelNotActive(ctx, collCmds, conn, docID)
+		return
+	}
 	if expired {
 		cancelCommand(ctx, collCmds, docID, "expired")
 		return
@@ -379,7 +473,13 @@ func methodArguments(valueString string) ([]*ua.Variant, error) {
 }
 
 // typedMethodArguments builds the optional input arguments, given as a JSON
-// array in valueString.
+// array in valueString. types holds the declared data type of each argument,
+// nil when the server does not say what the method takes.
+//
+// A valueString that does not look like a list is no arguments (parity: the
+// HMI sends "1" or a state text with a method call). One that does must be a
+// well formed array, and its length must match the declared arguments
+// (deviation D48).
 //
 // deviation D34: when the server declares the argument types, each element
 // is converted to its declared type (a whole number for an Int32 parameter
@@ -387,54 +487,141 @@ func methodArguments(valueString string) ([]*ua.Variant, error) {
 // type, or for types not handled here, typing is best effort, the ladder the
 // C# driver used: bool, then integer, then float, then string.
 func typedMethodArguments(valueString string, types []uint32) ([]*ua.Variant, error) {
-	if strings.TrimSpace(valueString) == "" {
-		return nil, nil
-	}
 	var raw []any
-	if err := json.Unmarshal([]byte(valueString), &raw); err != nil {
-		// parity: a valueString that is not a JSON array is simply no
-		// arguments, not an error.
-		return nil, nil
+	if s := strings.TrimSpace(valueString); strings.HasPrefix(s, "[") {
+		var ok bool
+		if raw, ok = decodeJSONArray(s); !ok {
+			return nil, errors.New("not a well formed JSON array")
+		}
+	}
+	if types != nil && len(raw) != len(types) {
+		return nil, fmt.Errorf("the method takes %d, the command has %d", len(types), len(raw))
 	}
 
 	args := make([]*ua.Variant, 0, len(raw))
 	for i, el := range raw {
-		var v *ua.Variant
-		var err error
-		if i < len(types) && types[i] != 0 {
-			if tv, handled, terr := typedArgument(el, types[i]); terr != nil {
-				return nil, fmt.Errorf("argument %d: %w", i, terr)
-			} else if handled {
+		var typeID uint32
+		if i < len(types) {
+			typeID = types[i]
+		}
+		if typeID != 0 {
+			tv, handled, err := typedArgument(el, typeID)
+			if err != nil {
+				return nil, fmt.Errorf("argument %d: %w", i, err)
+			}
+			if handled {
 				args = append(args, tv)
 				continue
 			}
 		}
-		switch t := el.(type) {
-		case bool:
-			v, err = ua.NewVariant(t)
-		case float64:
-			if t == float64(int64(t)) {
-				v, err = ua.NewVariant(int64(t))
-			} else {
-				v, err = ua.NewVariant(t)
-			}
-		case string:
-			v, err = ua.NewVariant(t)
-		default:
-			v, err = ua.NewVariant(fmt.Sprint(t))
-		}
+		v, err := untypedArgument(el)
 		if err != nil {
-			return nil, err
+			return nil, fmt.Errorf("argument %d: %w", i, err)
 		}
 		args = append(args, v)
 	}
 	return args, nil
 }
 
+// maxExactInteger is the largest magnitude a float64 holds exactly.
+const maxExactInteger = 1 << 53
+
+// untypedArgument types one JSON element from what it looks like.
+func untypedArgument(el any) (*ua.Variant, error) {
+	switch t := el.(type) {
+	case bool:
+		return ua.NewVariant(t)
+	case string:
+		return ua.NewVariant(t)
+	case json.Number:
+		if n, err := strconv.ParseInt(t.String(), 10, 64); err == nil {
+			return ua.NewVariant(n)
+		}
+		if n, err := strconv.ParseUint(t.String(), 10, 64); err == nil {
+			return ua.NewVariant(n)
+		}
+		if !strings.ContainsAny(t.String(), ".eE") {
+			return nil, fmt.Errorf("%v does not fit a 64-bit integer", t)
+		}
+		f, err := t.Float64()
+		if err != nil {
+			return nil, err
+		}
+		if f == math.Trunc(f) && math.Abs(f) <= maxExactInteger {
+			return ua.NewVariant(int64(f))
+		}
+		return ua.NewVariant(f)
+	}
+	return nil, fmt.Errorf("%v is not a number, a boolean or a string", el)
+}
+
+// exactInteger converts an integer written as one, without the detour
+// through float64 that loses the low digits above 2^53. done is false when
+// text is not a plain integer.
+func exactInteger(text string, typeID uint32) (v *ua.Variant, done bool, err error) {
+	bits := map[uint32]int{id.SByte: 8, id.Byte: 8, id.Int16: 16, id.UInt16: 16,
+		id.Int32: 32, id.UInt32: 32, id.Int64: 64, id.UInt64: 64}[typeID]
+	if bits == 0 || text == "" || strings.ContainsAny(text, ".eE") {
+		return nil, false, nil
+	}
+	var x any
+	switch typeID {
+	case id.SByte, id.Int16, id.Int32, id.Int64:
+		n, err := strconv.ParseInt(text, 10, bits)
+		if err != nil {
+			return nil, true, err
+		}
+		switch typeID {
+		case id.SByte:
+			x = int8(n)
+		case id.Int16:
+			x = int16(n)
+		case id.Int32:
+			x = int32(n)
+		default:
+			x = n
+		}
+	default:
+		n, err := strconv.ParseUint(text, 10, bits)
+		if err != nil {
+			return nil, true, err
+		}
+		switch typeID {
+		case id.Byte:
+			x = uint8(n)
+		case id.UInt16:
+			x = uint16(n)
+		case id.UInt32:
+			x = uint32(n)
+		default:
+			x = n
+		}
+	}
+	v, err = ua.NewVariant(x)
+	return v, true, err
+}
+
 // typedArgument converts one JSON element to the built-in type with the given
 // namespace-0 id. handled is false for types this does not cover.
 func typedArgument(el any, typeID uint32) (v *ua.Variant, handled bool, err error) {
+	text := ""
+	switch t := el.(type) {
+	case json.Number:
+		text = t.String()
+	case string:
+		text = t
+	case float64:
+		text = strconv.FormatFloat(t, 'f', -1, 64)
+	}
 	num := func() (float64, error) {
+		switch el.(type) {
+		case json.Number, string:
+			f, err := strconv.ParseFloat(text, 64)
+			if err == nil && (math.IsNaN(f) || math.IsInf(f, 0)) {
+				err = fmt.Errorf("%v is not a finite number", el)
+			}
+			return f, err
+		}
 		switch t := el.(type) {
 		case float64:
 			return t, nil
@@ -443,22 +630,24 @@ func typedArgument(el any, typeID uint32) (v *ua.Variant, handled bool, err erro
 				return 1, nil
 			}
 			return 0, nil
-		case string:
-			return strconv.ParseFloat(t, 64)
 		}
 		return 0, fmt.Errorf("%v is not a number", el)
 	}
 	if typeID == id.Boolean {
+		var b bool
 		switch t := el.(type) {
 		case bool:
-			v, err = ua.NewVariant(t)
+			b = t
 		default:
-			f, nerr := num()
-			if nerr != nil {
-				return nil, true, nerr
+			switch text {
+			case "0", "false":
+			case "1", "true":
+				b = true
+			default:
+				return nil, true, fmt.Errorf("%v is not a boolean (true, false, 0 or 1)", el)
 			}
-			v, err = ua.NewVariant(f != 0)
 		}
+		v, err = ua.NewVariant(b)
 		return v, true, err
 	}
 	if typeID == id.String {
@@ -487,9 +676,15 @@ func typedArgument(el any, typeID uint32) (v *ua.Variant, handled bool, err erro
 	default:
 		return nil, false, nil
 	}
+	if v, done, err := exactInteger(text, typeID); done {
+		return v, true, err
+	}
 	f, nerr := num()
 	if nerr != nil {
 		return nil, true, nerr
+	}
+	if typeID != id.Float && typeID != id.Double && math.Abs(f) > maxExactInteger {
+		return nil, true, fmt.Errorf("%v must be written as a plain integer", el)
 	}
 	switch typeID {
 	case id.SByte:
@@ -518,7 +713,7 @@ func typedArgument(el any, typeID uint32) (v *ua.Variant, handled bool, err erro
 
 // writeValue converts the command to the type the node expects and writes
 // it to the Value attribute.
-func writeValue(ctx context.Context, collCmds *mongo.Collection, conn *OPCUAConnection, cli *opcua.Client, doc bson.M, address, asdu string, value float64, valueString string) {
+func writeValue(ctx, term context.Context, collCmds *mongo.Collection, conn *OPCUAConnection, cli *opcua.Client, doc bson.M, address, asdu string, value float64, valueString string) {
 	docID := doc["_id"]
 	nodeID, err := ua.ParseNodeID(address)
 	if err != nil {
@@ -551,6 +746,11 @@ func writeValue(ctx context.Context, collCmds *mongo.Collection, conn *OPCUAConn
 
 	if commandExpired(conn, doc) {
 		cancelCommand(ctx, collCmds, docID, "expired")
+		return
+	}
+
+	if !stillOwned(term) {
+		cancelNotActive(ctx, collCmds, conn, docID)
 		return
 	}
 
@@ -776,6 +976,13 @@ func commandExpired(conn *OPCUAConnection, doc bson.M) bool {
 	conn.secCommandRefused(kindCmdStaleTime, doc,
 		fmt.Sprintf("command older than its expiry (%.0f s) at dispatch, not sent", age.Seconds()), "")
 	return true
+}
+
+// cancelNotActive refuses a command whose node lost the active role after
+// taking it (deviation D43).
+func cancelNotActive(ctx context.Context, collCmds *mongo.Collection, conn *OPCUAConnection, docID any) {
+	jslog.Log(jslog.LevelNoLog, "MongoDB CMD CS - %s - command not sent, this node is no longer the active one", conn.Name)
+	cancelCommand(ctx, collCmds, docID, "node no longer active")
 }
 
 // cancelCommand marks a command refused before it reached the server.

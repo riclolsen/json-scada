@@ -40,21 +40,20 @@ import (
 	"go.mongodb.org/mongo-driver/v2/mongo"
 )
 
-// redundancy is the arbitrator. Command execution consults it; acquisition
-// does not, which is this driver's deviation D9.
+// redundancy is the arbitrator. Command execution and the MongoDB writer
+// consult it; acquisition runs on both nodes (deviation D9).
 var redundancy = &jsredundancy.Controller{}
 
 // initRedundancy configures the arbitrator. Called from main before any
 // goroutine that consults it starts.
 //
-// parity: no OnActivate/OnDeactivate is supplied, because the active flag
-// gates command execution only. Acquisition and the MongoDB writer run on
-// both the active and the standby node, exactly as in the C# driver — see
-// deviation D9 in DEVIATIONS.md.
+// Sessions stay up on both nodes, so there is no OnActivate: the connection
+// loops notice the takeover themselves (see watchClient).
 func initRedundancy(ctx context.Context, cfg jsconfig.Config, conns []*OPCUAConnection) {
 	redundancy.Config = cfg
 	redundancy.DriverName = ProtocolDriverName
 	redundancy.InstanceNumber = instanceNumber
+	redundancy.OnDeactivate = commandOwner.Revoke
 	redundancy.OnTick = func(db *mongo.Database) {
 		updateConnectionStats(ctx,
 			db.Collection(jsmongo.ProtocolConnectionsCollectionName), cfg, conns)

@@ -225,6 +225,16 @@ func connectionLoop(ctx context.Context, cfg jsconfig.Config, conn *OPCUAConnect
 		if ctx.Err() != nil {
 			return
 		}
+		if reason == takeoverReason {
+			jslog.Log(jslog.LevelNoLog, "%s - %s", conn.Name, reason)
+			if !waitWriterIdle(ctx, 30*time.Second) && ctx.Err() != nil {
+				return
+			}
+			if err := reloadConnectionTags(ctx, cfg, conn); err != nil {
+				jslog.Log(jslog.LevelNoLog, "%s - Error reloading tags on takeover: %v", conn.Name, err)
+			}
+			continue
+		}
 		jslog.Log(jslog.LevelNoLog, "%s - Connection lost (%s), reconnecting...", conn.Name, reason)
 		attempt++
 		if !sleepCtx(ctx, retryPeriod) {
@@ -232,6 +242,9 @@ func connectionLoop(ctx context.Context, cfg jsconfig.Config, conn *OPCUAConnect
 		}
 	}
 }
+
+// takeoverReason ends a healthy session because this node became active.
+const takeoverReason = "now the active node, restarting to refresh the values"
 
 // connectOnce builds and connects a client against one of the configured
 // endpoint URLs.
@@ -522,6 +535,13 @@ func watchClient(ctx context.Context, conn *OPCUAConnection, cli *opcua.Client, 
 		case <-ctx.Done():
 			return "shutting down"
 		case <-ticker.C:
+		}
+
+		// Values dropped while on standby, and tags the other node may have
+		// created, are recovered by rebuilding: the new subscriptions report
+		// every current value (deviation D9).
+		if redundancy.Active() && conn.discarded.Swap(false) {
+			return takeoverReason
 		}
 
 		switch cli.State() {

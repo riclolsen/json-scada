@@ -1,10 +1,10 @@
 {
   "name": "opc-ua-server",
-  "version": "0.6.2",
+  "version": "0.6.3",
   "description": "",
   "main": "index.js",
   "scripts": {
-    "test": "node test-history.js && node test-secevents.js"
+    "test": "node test-history.js && node test-secevents.js && node test-command-value.js"
   },
   "author": "",
   "license": "ISC",

@@ -191,11 +191,11 @@ func equalAny(a, b any) bool {
 }
 
 func TestTypedMethodArguments(t *testing.T) {
-	args, err := typedMethodArguments(`[7, 2.5, "x", 9]`, []uint32{id.Int32, id.Double, 0})
+	args, err := typedMethodArguments(`[7, 2.5, "x"]`, []uint32{id.Int32, id.Double, 0})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(args) != 4 {
+	if len(args) != 3 {
 		t.Fatalf("got %d arguments", len(args))
 	}
 	if args[0].Value() != int32(7) {
@@ -207,8 +207,11 @@ func TestTypedMethodArguments(t *testing.T) {
 	if args[2].Value() != "x" {
 		t.Errorf("undeclared string sent as %T", args[2].Value())
 	}
-	if args[3].Value() != int64(9) {
-		t.Errorf("an argument beyond the declared ones keeps the ladder, got %T", args[3].Value())
+	if _, err := typedMethodArguments(`[7, 9]`, []uint32{id.Int32}); err == nil {
+		t.Error("more arguments than the method declares must be refused")
+	}
+	if _, err := typedMethodArguments(`1`, []uint32{id.Int32}); err == nil {
+		t.Error("a missing argument must be refused")
 	}
 
 	if _, err := typedMethodArguments(`[300]`, []uint32{id.Byte}); err == nil {
