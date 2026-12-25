@@ -499,7 +499,6 @@ func (p *Processor) handleChange(ev changeEvent) {
 
 		// check for limits (all the configured levels, see limits.go)
 		if hasLimits(fd) && !alarmDisabled {
-			prevRange, prevRangeOk := fd.num("alarmRange")
 			r := alarmRangeOf(fd, value, hysteresis)
 			alarmRange = float64(r.rng)
 			rangeEscalated = r.escalated
@@ -508,10 +507,7 @@ func (p *Processor) handleChange(ev changeEvent) {
 			}
 
 			// SOE entry when the analog alarm condition changes.
-			// A missing/null alarmRange compares unequal to any number,
-			// exactly like the loose != of the JavaScript version.
-			rangeChanged := !prevRangeOk || prevRange != alarmRange
-			if !alarmDisabled && rangeChanged {
+			if !alarmDisabled && rangeChanged(fd, r.rng) {
 				if alarmRange != 0 {
 					alarmed = true
 				}

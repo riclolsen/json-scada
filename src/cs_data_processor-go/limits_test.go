@@ -99,6 +99,27 @@ func TestHasLimits(t *testing.T) {
 	}
 }
 
+func TestRangeChanged(t *testing.T) {
+	cases := []struct {
+		d    bson.D
+		rng  int
+		want bool
+	}{
+		{bson.D{}, 0, false},
+		{bson.D{}, 1, true},
+		{bson.D{{Key: "alarmRange", Value: nil}}, 0, false},
+		{bson.D{{Key: "alarmRange", Value: 0.0}}, 0, false},
+		{bson.D{{Key: "alarmRange", Value: 1.0}}, 0, true},
+		{bson.D{{Key: "alarmRange", Value: 1.0}}, 1, false},
+		{bson.D{{Key: "alarmRange", Value: 1.0}}, 2, true},
+	}
+	for _, c := range cases {
+		if got := rangeChanged(limitsDoc(t, c.d), c.rng); got != c.want {
+			t.Errorf("rangeChanged(%v, %d) = %v, want %v", c.d, c.rng, got, c.want)
+		}
+	}
+}
+
 func TestRangeLabel(t *testing.T) {
 	want := map[int]string{-3: "LOLOLO", -2: "LOLO", -1: "LO", 0: "", 1: "HI", 2: "HIHI", 3: "HIHIHI"}
 	for r, w := range want {

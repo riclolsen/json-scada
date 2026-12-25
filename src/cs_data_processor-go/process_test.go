@@ -532,6 +532,27 @@ func TestAnalogConversionAndHighLimitAlarm(t *testing.T) {
 	}
 }
 
+// A new tag has no alarmRange: a first value inside the limits is not a
+// return to normal and writes no event.
+func TestFirstValueWithinLimitsHasNoSoe(t *testing.T) {
+	p := newTestProcessor(t)
+	fd := bson.D{}
+	for _, e := range baseAnalog() {
+		if e.Key != "alarmRange" {
+			fd = append(fd, e)
+		}
+	}
+	sdu := bson.D{
+		{Key: "valueAtSource", Value: 10.0}, // 10*2 + 1 = 21
+		{Key: "timeTag", Value: time.Now()},
+	}
+	p.handleChange(mkChange("update", fd, sdu))
+
+	if soe := drainSoe(p); len(soe) != 0 {
+		t.Errorf("expected no SOE, got %d", len(soe))
+	}
+}
+
 // An unacknowledged HI alarm that goes to HIHI is a new alarm: it beeps
 // again, gets a new alarm time and a HIHI event.
 func TestAnalogLimitEscalation(t *testing.T) {

@@ -5,7 +5,12 @@
 
 const test = require('node:test')
 const assert = require('node:assert')
-const { hasLimits, alarmRangeOf, rangeLabel } = require('./limits')
+const {
+  hasLimits,
+  alarmRangeOf,
+  rangeLabel,
+  rangeChanged,
+} = require('./limits')
 
 const all = {
   lololoLimit: -30,
@@ -62,6 +67,16 @@ test('hasLimits', () => {
   assert.strictEqual(hasLimits({ hiLimit: NaN }), false)
   assert.strictEqual(hasLimits({ lololoLimit: -5 }), true)
   assert.strictEqual(hasLimits({ hiLimit: Infinity }), true)
+})
+
+test('rangeChanged', () => {
+  assert.strictEqual(rangeChanged(undefined, 0), false)
+  assert.strictEqual(rangeChanged(undefined, 1), true)
+  assert.strictEqual(rangeChanged(null, 0), false)
+  assert.strictEqual(rangeChanged(0, 0), false)
+  assert.strictEqual(rangeChanged(1, 0), true)
+  assert.strictEqual(rangeChanged(1, 1), false)
+  assert.strictEqual(rangeChanged(1, 2), true)
 })
 
 test('rangeLabel', () => {

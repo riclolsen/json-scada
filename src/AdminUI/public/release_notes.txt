@@ -174,7 +174,8 @@ Notes for version 0.79:
 * OPC-UA server updated to v0.6.2, MQTT Sparkplug B to v0.4.2, and Node-RED, n8n and OPC DA server drivers to v0.1.2.
 * OPC UA server updated to node-opcua v2.198.5.
 * OPC UA client library updated with the latest upstream gopcua fixes.
-* Data processors updated to v0.1.12 (Node.js) and v0.1.9-go.2 (Go).
+* Data processors updated to v0.1.13 (Node.js) and v0.1.10-go.2 (Go).
+* Fixed a false "return to normal" event logged for each new analog tag when its first value was processed.
 * Go modules updated. BACnet client updated to v0.1.1 (go-bacnet v0.27.0) and IEC 61131-3 runtime to v0.1.1 (Nautilus 0.24.1).
 * IEC 61131-3 programs, changes from the new Nautilus engine: EXIT and CONTINUE outside a loop are now errors; in "a, b : T := v" both variables start at v; integers converted to REAL are rounded to 32-bit (use LREAL above 2^24); a function block declared in VAR_GLOBAL is a single instance, is retained and cannot be called by two programs; an output assigned by the program now wins over an external write made during the same scan. Check projects before upgrading.
 * The other Go drivers and services were rebuilt with updated supporting libraries (compress 1.21.0, scram 1.4.1, x/crypto 0.62.0), including the ICCP client and server binaries.

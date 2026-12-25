@@ -1123,7 +1123,7 @@ const pipeline = [
 
                     // create a SOE entry for the limits alarm/normalization when analog alarm condition changes
                     if (!fullDocument.alarmDisabled)
-                      if (fullDocument?.alarmRange != alarmRange) {
+                      if (Limits.rangeChanged(fullDocument?.alarmRange, alarmRange)) {
                         if (alarmRange != 0) alarmed = true
                         const eventDate = new Date()
                         const eventText =
