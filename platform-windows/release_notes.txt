@@ -170,13 +170,14 @@ Notes for version 0.79:
 * Fixed the ICCP drivers: the client asks for all changes of a point to be reported, sends commands only while still the active node and retries refused invalidations. The server sends the source time whenever there is one, flagged invalid unless good.
 * Fixed the DNP3 drivers: the server refuses reserved CROB codes and non-finite setpoints, and the client validates and expires commands, keeps the order of invalidations after a link loss and no longer marks an absent or implausible source time as good.
 * Fixed the Modbus client and server and the SunSpec client: commands need a valid unit id, time tag and value in range, are never retried after a write timeout and are checked for expiry before each write. The server answers only after the command is stored, a standby node writes nothing and register bit writes follow the byte order.
+* Fixed the SunSpec client: unavailable points and a restart with the device offline no longer overwrite values with 0 or "not implemented" codes, a command the device accepted is no longer reported as failed, a silent or briefly failing unit no longer blocks or drops the others, and a standby node creates no tags.
 * The BACnet client no longer reads a device one property at a time for the rest of the session after one unanswered request. New BACnet, Modbus and SunSpec connections get the driver's default timeout.
 * The create_postgresql_view MCP tool now grants Grafana read access to the model views.
 * Linux installers: fixed problems found on AlmaLinux, Rocky Linux and Ubuntu (Metabase Java version, MongoDB SELinux module, PostgreSQL tuning, service autostart), and JSON-SCADA can now be installed with another user and folder. On RHEL 10 x86-64 the full TimescaleDB is installed.
 * IEC 60870-5 drivers updated to v0.8.0 (go-iecp5 v0.8.0).
 * DNP3 drivers updated to v0.11.2.
 * IEC 61850 drivers updated to v0.12.1.
-* Modbus client updated to v0.4.2, Modbus server to v0.4.3 and SunSpec client to v0.1.2 (go-modbus v1.35.1).
+* Modbus client updated to v0.4.2, Modbus server to v0.4.3 and SunSpec client to v0.1.3 (go-modbus v1.35.1).
 * ICCP client updated to v0.1.5 and server to v0.1.6.
 * OPC-UA server updated to v0.6.2, MQTT Sparkplug B to v0.4.2, and Node-RED, n8n and OPC DA server drivers to v0.1.2.
 * OPC UA server updated to node-opcua v2.198.5.

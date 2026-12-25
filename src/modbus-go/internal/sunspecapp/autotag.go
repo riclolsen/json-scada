@@ -45,6 +45,8 @@ type TagStore interface {
 	Existing(ctx context.Context, connNumber float64) (map[string]ExistingTag, map[string]bool, error)
 	NextKey(ctx context.Context) float64
 	Insert(ctx context.Context, doc bson.M) error
+	// ResetKeys makes NextKey look the highest key up again.
+	ResetKeys()
 	// SetCommandOf links a supervised tag to its command tag.
 	SetCommandOf(ctx context.Context, id any, cmdID float64) error
 }
@@ -86,6 +88,9 @@ func (m MongoTags) Existing(ctx context.Context, connNumber float64) (map[string
 func (m MongoTags) NextKey(ctx context.Context) float64 {
 	return m.Keys.Next(ctx, m.Coll, m.ConnNumber)
 }
+
+// ResetKeys implements TagStore.
+func (m MongoTags) ResetKeys() { m.Keys.Reset() }
 
 // Insert implements TagStore.
 func (m MongoTags) Insert(ctx context.Context, doc bson.M) error {
@@ -212,8 +217,8 @@ func AutoCreateTags(ctx context.Context, cfg Config, um UnitModels, store TagSto
 			name := fmt.Sprintf("%s;%d;%s", cfg.Name(), um.Unit, addr)
 			kctx, cancel := context.WithTimeout(ctx, 10*time.Second)
 			if !hasSup {
-				id := store.NextKey(kctx)
-				err = insertUnique(kctx, store, names, name, func(tag string) bson.M {
+				var id float64
+				id, err = insertUnique(kctx, store, names, name, func(tag string, id float64) bson.M {
 					return newTagDoc(cfg, um.Unit, dp, modelLabel, tag, id, false)
 				})
 				if err == nil {
@@ -222,8 +227,8 @@ func AutoCreateTags(ctx context.Context, cfg Config, um UnitModels, store TagSto
 				}
 			}
 			if err == nil && writable && !hasCmd {
-				id := store.NextKey(kctx)
-				err = insertUnique(kctx, store, names, name+";cmd", func(tag string) bson.M {
+				var id float64
+				id, err = insertUnique(kctx, store, names, name+";cmd", func(tag string, id float64) bson.M {
 					doc := newTagDoc(cfg, um.Unit, dp, modelLabel, tag, id, true)
 					doc["supervisedOfCommand"] = sup.ID
 					return doc
@@ -251,20 +256,31 @@ func AutoCreateTags(ctx context.Context, cfg Config, um UnitModels, store TagSto
 	return created, nil
 }
 
-// insertUnique inserts the tag document doc(name), with a "~N" suffix when
-// the name is taken: names has the connection's own tags, and a tag of
-// another connection with the name fails the unique index on tag.
-func insertUnique(ctx context.Context, store TagStore, names map[string]bool, name string, doc func(tag string) bson.M) error {
+// insertUnique inserts the tag document doc(name, key) and returns the key
+// used. A name gets a "~N" suffix when it is taken: names has the
+// connection's own tags, and a tag of another connection with the name fails
+// the unique index on tag. A key taken meanwhile is looked up again.
+func insertUnique(ctx context.Context, store TagStore, names map[string]bool, name string,
+	doc func(tag string, id float64) bson.M) (float64, error) {
+	id := store.NextKey(ctx)
 	for range maxNameTries {
 		tag := uniqueName(names, name)
-		err := store.Insert(ctx, doc(tag))
-		names[tag] = true
-		if !mongo.IsDuplicateKeyError(err) {
-			return err
+		err := store.Insert(ctx, doc(tag, id))
+		switch {
+		case !mongo.IsDuplicateKeyError(err):
+			if err == nil {
+				names[tag] = true
+			}
+			return id, err
+		case strings.Contains(err.Error(), "index: _id_"):
+			store.ResetKeys()
+			id = store.NextKey(ctx)
+		default:
+			names[tag] = true
+			jslog.Log(jslog.LevelDetailed, "tag name %s is in use, trying another", tag)
 		}
-		jslog.Log(jslog.LevelDetailed, "tag name %s is in use, trying another", tag)
 	}
-	return fmt.Errorf("no free tag name for %s", name)
+	return 0, fmt.Errorf("no free tag name or key for %s", name)
 }
 
 // maxNameTries bounds the names insertUnique tries.

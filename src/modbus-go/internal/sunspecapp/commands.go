@@ -15,6 +15,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	"modbus-go/internal/clientapp"
@@ -54,7 +55,15 @@ func (c *Connection) ack(ctx context.Context, doc bson.M, ok bool, desc string) 
 
 // Revoke ends the node's term: commands received in it are not sent, even if
 // the node becomes active again before they are dispatched.
-func (c *Connection) Revoke() { c.owner.Revoke() }
+func (c *Connection) Revoke() {
+	c.owner.Revoke()
+	// The other node writes the tags from here on.
+	c.mu.Lock()
+	for _, b := range c.bindings {
+		b.seeded = true
+	}
+	c.mu.Unlock()
+}
 
 // owns reports whether the node is still active, in the term given.
 func (c *Connection) owns(term context.Context) bool {
@@ -154,6 +163,7 @@ func (c *Connection) executeCommand(ctx context.Context, doc bson.M, term contex
 
 	var p *sunspec.DecodedPoint
 	var seq uint64
+	accepted := false
 	err = c.exec(ctx, true, false, func(ctx context.Context) error {
 		// The gate may have waited for a poll: check again what HandleCommand checked.
 		if !c.owns(term) {
@@ -173,12 +183,26 @@ func (c *Connection) executeCommand(ctx context.Context, doc bson.M, term contex
 		}
 		var e error
 		seq = c.nextSeq()
+		c.writeAccepted.Store(false)
 		p, e = us.dev.WritePoint(ctx, inst, a.Point, val)
+		accepted = c.writeAccepted.Load()
 		return e
 	})
 	var ns errNotSent
 	if errors.As(err, &ns) {
 		return false, ns.desc
+	}
+	// The device took the write and only reading the point back failed: the
+	// command was executed, a failure would invite sending it again.
+	if err != nil && accepted && !strings.HasPrefix(err.Error(), "sunspec: write ") {
+		c.countError(err)
+		if errors.Is(err, sunspec.ErrModelChanged) {
+			c.mu.Lock()
+			us.rediscover = true
+			c.mu.Unlock()
+		}
+		c.stat(func(s *Stats) { s.Writes++ })
+		return true, "OK (written; reading it back failed: " + clientapp.ErrText(err) + ")"
 	}
 	if err != nil {
 		if isException(err) || linkError(err) {

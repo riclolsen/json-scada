@@ -58,7 +58,11 @@ over the same go-modbus transports.
     `ReadModels` polling, `WritePoint` commands, security events. Values (invalid ones too) are
     written as whole `sourceDataUpdate` documents (the data processors watch that field), in
     read order (`nextSeq` taken inside the gate); a binding's `last` moves only after the write.
-    Commands recheck expiry, active node and session inside the gate.
+    Commands recheck expiry, active node and session inside the gate. A write the device
+    answered is never reported as failed. An invalid value without data keeps the last one,
+    seeded from the stored `sourceDataUpdate` (`binding.seeded`, set again by `Revoke`).
+    Discovery takes the link one probe at a time, a failed rediscovery keeps the unit's map,
+    and a standby node creates no tags.
   - `internal/loopback` — client ↔ server tests over every network transport
   - `src/go-common` via a `replace` directive — `jsconfig`, `jslog`, `jsmongo`,
     `jsredundancy`, `jsstats`, `jsrtdata`, `jscommands`, `jstls`, `jsmodel`, `jssecevents`

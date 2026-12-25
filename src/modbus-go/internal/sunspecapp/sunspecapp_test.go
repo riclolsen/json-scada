@@ -68,6 +68,8 @@ func (f *fakeDB) Insert(_ context.Context, doc bson.M) error {
 	return nil
 }
 
+func (f *fakeDB) ResetKeys() {}
+
 func (f *fakeDB) SetCommandOf(_ context.Context, id any, cmd float64) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -324,8 +326,8 @@ func TestPointValue(t *testing.T) {
 	}{
 		{sunspec.DecodedPoint{Type: "int16", RawValue: int16(1234), ScaledValue: &sf, SFName: "W_SF", Implemented: true}, Value{Num: 123.4, Str: "123.4"}},
 		{sunspec.DecodedPoint{Type: "uint16", RawValue: uint16(7), Implemented: true}, Value{Num: 7, Str: "7"}},
-		{sunspec.DecodedPoint{Type: "int16", RawValue: int16(-32768), SFName: "W_SF"}, Value{Num: -32768, Str: "-32768", Invalid: true}},
-		{sunspec.DecodedPoint{Type: "uint16", RawValue: uint16(5), SFName: "A_SF", Implemented: true}, Value{Num: 5, Str: "5", Invalid: true}},
+		{sunspec.DecodedPoint{Type: "int16", RawValue: int16(-32768), SFName: "W_SF"}, Value{Invalid: true}},
+		{sunspec.DecodedPoint{Type: "uint16", RawValue: uint16(5), SFName: "A_SF", Implemented: true}, Value{Invalid: true}},
 		{sunspec.DecodedPoint{Type: "enum16", RawValue: uint16(4), Symbols: []string{"MPPT"}, Implemented: true}, Value{Num: 4, Str: "MPPT"}},
 		{sunspec.DecodedPoint{Type: "string", RawValue: "Acme", Implemented: true}, Value{Str: "Acme"}},
 	}
@@ -403,7 +405,7 @@ func TestPublishOrderAndInvalid(t *testing.T) {
 
 	// a failed write does not move the cache: the same value is written again
 	sink.fail = true
-	if err := pub(Value{Num: 1}, c.nextSeq()); err == nil || b.last != nil {
+	if err := pub(Value{Num: 1}, c.nextSeq()); err == nil || !b.stale || b.seq != 0 {
 		t.Fatalf("failed flush: err %v, last %v", err, b.last)
 	}
 	sink.fail = false
@@ -447,8 +449,8 @@ func (s takenStore) Insert(ctx context.Context, doc bson.M) error {
 func TestInsertUniqueSkipsNamesOfOtherConnections(t *testing.T) {
 	s := takenStore{fakeDB: newFakeDB(), taken: map[string]bool{"X": true, "X~2": true}}
 	names := map[string]bool{}
-	err := insertUnique(context.Background(), s, names, "X", func(tag string) bson.M {
-		return bson.M{"_id": 1.0, "tag": tag}
+	_, err := insertUnique(context.Background(), s, names, "X", func(tag string, id float64) bson.M {
+		return bson.M{"_id": id, "tag": tag}
 	})
 	if err != nil || s.byTag("X~3") == nil {
 		t.Fatalf("err %v, tags %v", err, s.tags)
