@@ -28,7 +28,7 @@ import (
 var App = drv.AppDefs{
 	Name:      "SUNSPEC",
 	EnvPrefix: "JS_SUNSPEC_",
-	Version:   "0.1.0",
+	Version:   "0.1.2",
 	Msg:       "{json:scada} - SunSpec Client Driver (Go)",
 }
 

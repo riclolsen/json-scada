@@ -131,7 +131,8 @@ func TestCommandValidation(t *testing.T) {
 		// the client is never reached: validation comes first
 		ok, desc := c.executeCommand(context.Background(), nil, bson.M{
 			"protocolSourceObjectAddress": tc.addr, "protocolSourceASDU": tc.asdu, "value": tc.value,
-		})
+			"protocolSourceCommonAddress": 1.0,
+		}, nil)
 		if ok || !strings.HasPrefix(desc, tc.want) {
 			t.Errorf("%s %s %v: got %v %q, want %q", tc.addr, tc.asdu, tc.value, ok, desc, tc.want)
 		}

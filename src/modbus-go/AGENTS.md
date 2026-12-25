@@ -31,6 +31,11 @@ over the same go-modbus transports.
   `replace github.com/otfabric/go-sunspec => github.com/riclolsen/go-sunspec <pseudo-version>`.
   Its own go.mod requires go-modbus; this module's go-modbus `replace` decides the version.
 - **Binaries:** `modbus-client(.exe)`, `modbus-server(.exe)` and `sunspec-client(.exe)` in `bin/`.
+- **Command safety:** a command field is never defaulted (`drv.CommandUnit`, `drv.CommandNumber`,
+  `timeTag`), and a client write is never repeated after a timeout. Both clients check the
+  node's term (`drv.Owner`, revoked on deactivation), the deadline and the session right before
+  writing. A standby connection writes no measurement or invalidation. The server answers a
+  master only after the `commandsQueue` insert is confirmed.
 - **Service names do not change:** Supervisor programs `modbusclient` / `modbusserver`, Windows
   services `JSON_SCADA_modbusclient` / `JSON_SCADA_modbusserver`, process-manager keys
   `MODBUS` / `MODBUS_SERVER`. SunSpec: `sunspecclient`, `JSON_SCADA_sunspecclient`, `SUNSPEC`,

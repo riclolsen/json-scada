@@ -6,8 +6,8 @@ github.com/klauspost/compress v1.20.5 h1:rJj5VjH4xQxbnLphg6eqUcDxRFCw1jpMdDY9qXl
 github.com/klauspost/compress v1.20.5/go.mod h1:LUdAzn7YLVvxLpc7y3V1m40wESHTgc1422pwwBSKYuI=
 github.com/otfabric/go-serial v0.7.0 h1:ZPexAGdvZUNniyTituy3v/YOQQHAAxq7or7lSqWrqtE=
 github.com/otfabric/go-serial v0.7.0/go.mod h1:CGEz7RtffVDY/EBU8oN/ydSCjMOdtRpB0LNTc8BmSUQ=
-github.com/riclolsen/go-modbus v1.24.2-0.20261207153541-5c3e24705713 h1:2WDVl66BHnohMcuBhqwkIbM0i3XF3igrhOlpwAmWKAk=
-github.com/riclolsen/go-modbus v1.24.2-0.20261207153541-5c3e24705713/go.mod h1:vPP3e6BiL8H/jwlK90htH7HLHduWhiEHx7M46QTeMcw=
+github.com/riclolsen/go-modbus v1.24.2-0.20261225000848-9120bf0d6df5 h1:y87XQDWuoKisoPpMuGnBdJZkC+4m05Mr7lGZ2fcMaAQ=
+github.com/riclolsen/go-modbus v1.24.2-0.20261225000848-9120bf0d6df5/go.mod h1:9UIaiEp4EKZssH7eAkcHBXvr3Vv9rQZ5/I48LVlrq4A=
 github.com/riclolsen/go-sunspec v0.0.0-20261123154126-961c323ad866 h1:LFDP8V00dmR03H4F67dMgW0i1Jm2aYArVFZ2hQ4VaQg=
 github.com/riclolsen/go-sunspec v0.0.0-20261123154126-961c323ad866/go.mod h1:zzVcqnr1xIPXdwbnXEAtZhAmKqSIMIoPJsFfSWOm+9c=
 github.com/xdg-go/scram v1.4.0 h1:3/wY9vMc786lAsuowR1CGxl0oVQDUWnCliDnWKhiZJs=

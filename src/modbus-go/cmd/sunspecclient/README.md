@@ -122,7 +122,7 @@ compared again and, with `autoCreateTags`, the tags of new points are created.
 | Field | Value |
 |---|---|
 | `protocolSourceConnectionNumber` | The connection's `protocolConnectionNumber`. |
-| `protocolSourceCommonAddress` | The unit id (default 1). |
+| `protocolSourceCommonAddress` | The unit id (default 1; a command needs it). |
 | `protocolSourceObjectAddress` | `<modelId>[#<occurrence>]/[<group>[<index>]/...]<point>`, see below. |
 | `protocolSourceASDU` | The SunSpec point type (`int16`, `uint32`, `acc32`, `enum16`, `bitfield32`, `float32`, `string`, ...); informative. |
 
@@ -182,7 +182,9 @@ writable.
 A `commandsQueue` document for the connection is executed when the node is active and the
 link is connected:
 
-1. A command older than its expiry is not executed (`command expired`, `cmd.stale_time`).
+1. A command needs a `timeTag` (BSON date), an integer unit id 1 to 255 and, for a numeric point,
+   a finite `value`: none is defaulted. A command older than its expiry is not executed
+   (`command expired`, `cmd.stale_time`).
    This, the node being active and the session are checked again when the command gets the
    link (after a poll request in progress), so a command is never sent on a new session or
    after a failover.

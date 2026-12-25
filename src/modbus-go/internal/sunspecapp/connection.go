@@ -74,7 +74,9 @@ type binding struct {
 	// publish. seq is the read sequence of that value: an older read is not
 	// written over it.
 	last *Value
-	seq  uint64
+	// stale: last was read on standby and is not in the database yet.
+	stale bool
+	seq   uint64
 }
 
 // unitState is the discovered device behind one unit id.
@@ -127,10 +129,21 @@ type Connection struct {
 	endpointIndex int
 	lastGi        time.Time
 	sec           clientSec
+	owner         drv.Owner
 }
 
 // commandQueueSize bounds the commands waiting for execution.
 const commandQueueSize = 256
+
+// queuedCommand is a command and the term it was received in.
+type queuedCommand struct {
+	doc  bson.M
+	term context.Context
+}
+
+// standby reports a connection kept running on a node that is not the active
+// one: it communicates but writes no measurement to the database.
+func (c *Connection) standby() bool { return c.Active != nil && !c.Active() }
 
 // NewConnection prepares a connection; Start runs it.
 func NewConnection(cfg Config, sink clientapp.Sink) *Connection {
@@ -180,7 +193,7 @@ func (c *Connection) SetBindings(docs []bson.M) {
 		key := drv.AnyString(doc["_id"])
 		b := &binding{ID: doc["_id"], Tag: tag, Unit: int(unit), Addr: addr}
 		if o := old[key]; o != nil && o.Unit == b.Unit && o.Addr.String() == b.Addr.String() {
-			b.last, b.seq = o.last, o.seq
+			b.last, b.seq, b.stale = o.last, o.seq, o.stale
 		}
 		bindings = append(bindings, b)
 		byID[key] = b
@@ -217,13 +230,19 @@ func (c *Connection) Start() {
 		defer close(done)
 		var wg sync.WaitGroup
 		if c.Cfg.Link.CommandsEnabled && c.Commands != nil {
-			queue := make(chan bson.M, commandQueueSize)
+			queue := make(chan queuedCommand, commandQueueSize)
 			wg.Add(2)
 			go func() {
 				defer wg.Done()
 				c.Commands.Watch(ctx, c.Cfg.ConnNumber(), func(doc bson.M) {
+					// The term first: a deactivation after this check revokes it.
+					term := c.owner.Term()
+					if !c.owns(term) {
+						c.log.Info("command ignored, this node is not the active one")
+						return
+					}
 					select {
-					case queue <- doc:
+					case queue <- queuedCommand{doc, term}:
 					case <-ctx.Done():
 					}
 				})
@@ -240,18 +259,18 @@ func (c *Connection) Start() {
 
 // runCommands executes queued commands one at a time, in arrival order,
 // until ctx ends; the ones still queued then are acknowledged "connection down".
-func (c *Connection) runCommands(ctx context.Context, queue chan bson.M) {
+func (c *Connection) runCommands(ctx context.Context, queue chan queuedCommand) {
 	for {
 		select {
-		case doc := <-queue:
-			c.HandleCommand(ctx, doc)
+		case q := <-queue:
+			c.handleCommand(ctx, q.doc, q.term)
 			continue
 		case <-ctx.Done():
 		}
 		for {
 			select {
-			case doc := <-queue:
-				c.ack(ctx, doc, false, "connection down")
+			case q := <-queue:
+				c.ack(ctx, q.doc, false, "connection down")
 			default:
 				return
 			}
@@ -376,6 +395,9 @@ func (c *Connection) publishAllInvalid(ctx context.Context) bool {
 	c.mu.Lock()
 	bindings := c.bindings
 	c.mu.Unlock()
+	if c.standby() {
+		return false // only the active node writes; try again later
+	}
 	if len(bindings) == 0 {
 		return true
 	}
@@ -973,7 +995,7 @@ func (c *Connection) publish(u *updater, b *binding, v Value, cot string, isGi b
 	if v == (Value{Invalid: true}) && b.last != nil {
 		v.Num, v.Str = b.last.Num, b.last.Str
 	}
-	changed := seq > b.seq && (b.last == nil || *b.last != v || isGi)
+	changed := seq > b.seq && (b.stale || b.last == nil || *b.last != v || isGi)
 	c.mu.Unlock()
 	if !changed {
 		return
@@ -1009,6 +1031,16 @@ func (c *Connection) flush(ctx context.Context, u *updater) error {
 		ops = append(ops, clientapp.RtOp{ID: e.b.ID, Set: e.set})
 		kept = append(kept, e)
 	}
+	if c.standby() {
+		// Nothing is written. The values are kept, so a later invalidation
+		// carries them, and marked to be written once this node takes over.
+		for _, e := range kept {
+			b, v := c.current(e.b), e.v
+			b.last, b.stale = &v, true
+		}
+		c.mu.Unlock()
+		return nil
+	}
 	c.mu.Unlock()
 	if len(ops) == 0 {
 		return nil
@@ -1022,7 +1054,7 @@ func (c *Connection) flush(ctx context.Context, u *updater) error {
 			continue
 		}
 		v := e.v
-		b.last, b.seq = &v, e.seq
+		b.last, b.seq, b.stale = &v, e.seq, false
 	}
 	c.mu.Unlock()
 	return err

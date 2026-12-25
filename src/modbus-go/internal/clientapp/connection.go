@@ -91,6 +91,7 @@ type Connection struct {
 	// polled is the block list the poll loop last used; only the poll
 	// goroutine touches it.
 	polled []*Block
+	owner  drv.Owner
 }
 
 // silentBlocks is how many blocks in a row may time out, with nothing
@@ -99,6 +100,12 @@ const silentBlocks = 3
 
 // commandQueueSize bounds the commands waiting for execution.
 const commandQueueSize = 256
+
+// queuedCommand is a command and the term it was received in.
+type queuedCommand struct {
+	doc  bson.M
+	term context.Context
+}
 
 // NewConnection prepares a connection; Start runs it.
 func NewConnection(cfg Config, sink Sink) *Connection {
@@ -194,13 +201,19 @@ func (c *Connection) Start() {
 		if c.Cfg.CommandsEnabled && c.Commands != nil {
 			// Commands run one at a time, in arrival order, so two commands to
 			// the same point reach the device in the order they were issued.
-			queue := make(chan bson.M, commandQueueSize)
+			queue := make(chan queuedCommand, commandQueueSize)
 			wg.Add(2)
 			go func() {
 				defer wg.Done()
 				c.Commands.Watch(ctx, c.Cfg.ProtocolConnectionNumber, func(doc bson.M) {
+					// The term first: a deactivation after this check revokes it.
+					term := c.owner.Term()
+					if !c.owns(term) {
+						c.log.Info("command ignored, this node is not the active one")
+						return
+					}
 					select {
-					case queue <- doc:
+					case queue <- queuedCommand{doc, term}:
 					case <-ctx.Done():
 					}
 				})
@@ -217,18 +230,18 @@ func (c *Connection) Start() {
 
 // runCommands executes queued commands until ctx ends; the ones still queued
 // then are acknowledged "connection down".
-func (c *Connection) runCommands(ctx context.Context, queue chan bson.M) {
+func (c *Connection) runCommands(ctx context.Context, queue chan queuedCommand) {
 	for {
 		select {
-		case doc := <-queue:
-			c.HandleCommand(ctx, doc)
+		case q := <-queue:
+			c.handleCommand(ctx, q.doc, q.term)
 			continue
 		case <-ctx.Done():
 		}
 		for {
 			select {
-			case doc := <-queue:
-				c.ack(ctx, doc, false, "connection down")
+			case q := <-queue:
+				c.ack(ctx, q.doc, false, "connection down")
 			default:
 				return
 			}
@@ -359,6 +372,9 @@ func (c *Connection) publishAllInvalid(ctx context.Context) bool {
 		ids = append(ids, b.ID)
 	}
 	c.mu.Unlock()
+	if c.standby() {
+		return false // only the active node writes; try again later
+	}
 	if len(ids) == 0 {
 		return true
 	}
@@ -567,7 +583,20 @@ func (g *gate) release() {
 	g.mu.Unlock()
 }
 
-// exec runs one request through the gate, retrying a timed-out request up to
+func isWriteFC(fc byte) bool {
+	switch fc {
+	case mbcore.FCWriteSingleCoil, mbcore.FCWriteSingleRegister, mbcore.FCWriteMultipleCoils,
+		mbcore.FCWriteMultipleRegisters, mbcore.FCMaskWriteRegister:
+		return true
+	}
+	return false
+}
+
+// standby reports a connection kept running on a node that is not the active
+// one: it communicates but writes nothing to the database.
+func (c *Connection) standby() bool { return c.Active != nil && !c.Active() }
+
+// exec runs one request through the gate, retrying a timed-out read up to
 // maxRetries times. interRequestDelayMs is observed after every request.
 func (c *Connection) exec(ctx context.Context, prio bool, unit int, pdu []byte, fn func(ctx context.Context) error) error {
 	c.gate.acquire(prio)
@@ -576,7 +605,8 @@ func (c *Connection) exec(ctx context.Context, prio bool, unit int, pdu []byte, 
 		c.gate.release()
 	}()
 	retries := int(c.Cfg.MaxRetries)
-	if retries < 0 {
+	// A write whose answer is lost may have been executed: never repeat it.
+	if retries < 0 || isWriteFC(pdu[0]) {
 		retries = 0
 	}
 	for left := retries; ; left-- {
@@ -732,13 +762,21 @@ func (c *Connection) pollCycle(ctx context.Context, cl *modbus.Client) (answered
 		time.Since(start).Milliseconds(), u.Pending(), map[bool]string{true: " [integrity]", false: ""}[isGi])
 	wctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 30*time.Second)
 	defer cancel()
-	if err := u.Flush(wctx, c.sink); err != nil {
-		jslog.Log(jslog.LevelBasic, "%s: realtimeData write error, values will be written again: %v", c.Cfg.Name, err)
-		// Forget what was written so the next cycle writes every value, and
-		// every invalidation, again.
+	// Forget what was written so that a later cycle writes every value, and
+	// every invalidation, again: after a failed write, or once this node takes
+	// over from the one that wrote meanwhile.
+	forget := func() {
 		for _, b := range blocks {
 			b.lastRaw, b.invalidPublished = nil, false
 		}
+	}
+	if c.standby() {
+		forget()
+		return
+	}
+	if err := u.Flush(wctx, c.sink); err != nil {
+		jslog.Log(jslog.LevelBasic, "%s: realtimeData write error, values will be written again: %v", c.Cfg.Name, err)
+		forget()
 	}
 	return
 }

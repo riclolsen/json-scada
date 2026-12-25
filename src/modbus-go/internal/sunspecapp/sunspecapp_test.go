@@ -232,9 +232,9 @@ func TestLoopbackDiscoveryAutotagPollCommand(t *testing.T) {
 
 	// refused commands
 	c.HandleCommand(context.Background(), bson.M{"_id": "c2", "protocolSourceCommonAddress": 2.0,
-		"protocolSourceObjectAddress": "103/W", "value": 1.0})
+		"protocolSourceObjectAddress": "103/W", "value": 1.0, "timeTag": time.Now()})
 	c.HandleCommand(context.Background(), bson.M{"_id": "c3", "protocolSourceCommonAddress": 2.0,
-		"protocolSourceObjectAddress": "999/X", "value": 1.0})
+		"protocolSourceObjectAddress": "999/X", "value": 1.0, "timeTag": time.Now()})
 	c.HandleCommand(context.Background(), bson.M{"_id": "c4", "protocolSourceCommonAddress": 2.0,
 		"protocolSourceObjectAddress": "123/WMaxLimPct", "value": 1.0, "timeTag": time.Now().Add(-time.Hour)})
 	for _, id := range []string{"c2", "c3", "c4"} {
@@ -454,3 +454,42 @@ func TestInsertUniqueSkipsNamesOfOtherConnections(t *testing.T) {
 		t.Fatalf("err %v, tags %v", err, s.tags)
 	}
 }
+
+// A standby node keeps what it reads but writes nothing; what it read is
+// written once it takes over, even if unchanged from what it wrote before.
+func TestStandbyPublication(t *testing.T) {
+	sink := &memSink{}
+	c := NewConnection(Normalize(bson.M{"protocolConnectionNumber": 3.0}), sink)
+	active := true
+	c.Active = func() bool { return active }
+	addr, err := ParseAddress("103/W")
+	if err != nil {
+		t.Fatal(err)
+	}
+	b := &binding{ID: 1.0, Tag: "T", Unit: 1, Addr: addr}
+	c.bindings, c.byID = []*binding{b}, map[string]*binding{"1": b}
+	read := func(v float64) {
+		u := newUpdater(3)
+		c.publish(u, b, Value{Num: v}, "3", false, c.nextSeq())
+		if err := c.flush(context.Background(), u); err != nil {
+			t.Fatal(err)
+		}
+	}
+	read(5)
+	active = false
+	read(5)
+	read(6)
+	if c.publishAllInvalid(context.Background()) || sink.n != 1 {
+		t.Fatalf("standby wrote %d time(s)", sink.n-1)
+	}
+	active = true
+	read(6)
+	read(6)
+	if sink.n != 2 {
+		t.Fatalf("%d writes, want 2", sink.n)
+	}
+}
+
+type memSink struct{ n int }
+
+func (s *memSink) Apply(context.Context, []clientapp.RtOp) error { s.n++; return nil }

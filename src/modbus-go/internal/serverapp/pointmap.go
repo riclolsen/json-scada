@@ -52,6 +52,8 @@ type Point struct {
 	CmdCommonAddress    *float64
 	CmdObjectAddress    any
 	CmdAsdu             any
+	CmdDuration         float64
+	CmdUseSBO           bool
 }
 
 // HasBit reports a bit-in-register point.
@@ -73,6 +75,8 @@ type TagDoc struct {
 	ProtocolSourceCommonAddress    any
 	ProtocolSourceObjectAddress    any
 	ProtocolSourceASDU             any
+	ProtocolSourceCommandDuration  any
+	ProtocolSourceCommandUseSBO    any
 	Dest                           map[string]any
 }
 
@@ -397,6 +401,10 @@ func (m *PointMap) buildPoint(doc TagDoc, d mbcore.AsduDefaults) (*Point, error)
 			p.CmdObjectAddress = ""
 		}
 		p.CmdAsdu = doc.ProtocolSourceASDU
+		if d := numOrNil(doc.ProtocolSourceCommandDuration); d != nil {
+			p.CmdDuration = *d
+		}
+		p.CmdUseSBO, _ = doc.ProtocolSourceCommandUseSBO.(bool)
 	}
 	return p, nil
 }
@@ -657,6 +665,9 @@ func DecodeWrittenValue(p *Point, regs []uint16) (mbcore.Value, error) {
 	res, err := mbcore.Decode(p.Asdu.Type, wire, 0, p.Asdu.Perm, p.Asdu.Str)
 	if err != nil {
 		return mbcore.Value{}, err
+	}
+	if res.Invalid {
+		return mbcore.Value{}, fmt.Errorf("invalid or non-finite value")
 	}
 	return res.Value, nil
 }

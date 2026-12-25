@@ -250,6 +250,7 @@ func TestLoopback(t *testing.T) {
 			go cli.HandleCommand(context.Background(), bson.M{
 				"_id": "k2", "tag": "AN1", "protocolSourceObjectAddress": "hr:0",
 				"protocolSourceASDU": "float32", "protocolSourceCommonAddress": 1.0, "value": 1.0,
+				"timeTag": time.Now(),
 			})
 			if a := <-acks.ch; a == "OK" {
 				t.Fatalf("write to supervised point accepted")

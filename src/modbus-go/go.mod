@@ -5,7 +5,7 @@ go 1.26.0
 replace github.com/riclolsen/json-scada/src/go-common => ../go-common
 
 require (
-	github.com/otfabric/go-modbus v1.33.0
+	github.com/otfabric/go-modbus v1.35.1
 	github.com/otfabric/go-serial v0.7.0
 	github.com/otfabric/go-sunspec v0.0.0-20261123154126-961c323ad866
 	github.com/riclolsen/json-scada/src/go-common v0.0.0-00010101000000-000000000000
@@ -23,6 +23,6 @@ require (
 	golang.org/x/text v0.45.0 // indirect
 )
 
-replace github.com/otfabric/go-modbus => github.com/riclolsen/go-modbus v1.24.2-0.20261207153541-5c3e24705713
+replace github.com/otfabric/go-modbus => github.com/riclolsen/go-modbus v1.24.2-0.20261225000848-9120bf0d6df5
 
 replace github.com/otfabric/go-sunspec => github.com/riclolsen/go-sunspec v0.0.0-20261123154126-961c323ad866
