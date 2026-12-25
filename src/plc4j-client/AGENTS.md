@@ -39,6 +39,8 @@ Java-based generic PLC client driver using Apache PLC4X/PLC4J. This is the shipp
 - Commands run serially per connection; inactive, stopped or retired handlers must neither dispatch nor cancel commands. Reopen failed change streams. Synthetic array-element addresses are explicitly cancelled; use a scalar PLC address for commands. Reject numeric overflow and non-finite command values.
 - Bind each scan task to its original PlcConnection; stale tasks must never close a replacement. Retire and close all old connections when a Mongo session ends. Cancel timed-out reads/pings/writes; recycle a connection after three consecutive read failures.
 - Failed/short array responses invalidate every configured element. Non-finite real samples are bad quality and carry valid JSON.
+- A bad value keeps the last one (`ProtocolConnection.lastValues`, seeded from the stored `sourceDataUpdate`, dropped on standby). Failed reads and failed connection attempts invalidate the connection's points once per outage. Always replace `sourceDataUpdate` as a whole document.
+- A common read failing with a decoding error is repeated address by address. Auto-created tags start invalid with `invalidDetectTimeout` max(60000, 2.5 × giInterval).
 - Auto-tag counters use long arithmetic and retain BSON double IDs within the connection's million-key range.
 - Mongo TLS certificate files enable TLS; validation switches alone preserve the URI TLS setting. Apply CA/client material through SSLContext, never unsupported URI file options.
 - Document-level unordered bulk errors are logged without tearing down MongoDB; transport failures reconnect.

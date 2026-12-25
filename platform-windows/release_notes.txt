@@ -173,6 +173,7 @@ Notes for version 0.79:
 * Fixed the SunSpec client: unavailable points and a restart with the device offline no longer overwrite values with 0 or "not implemented" codes, a command the device accepted is no longer reported as failed, a silent or briefly failing unit no longer blocks or drops the others, and a standby node creates no tags.
 * Node.js modules updated, MongoDB driver to v8.0.0 (v7.10.1 in the realtime web server, required by Mongoose). Node.js 22.24 or newer is required.
 * Fixed n8n commands to points with an empty protocol address field, which the new MongoDB driver refuses to convert to a number.
+* Fixed the PLC4J client (v0.3.0): auto-created tags no longer expire between reads, the Modbus "unit-identifier" URL option is honoured, unreachable PLCs and failed points mark tags invalid keeping the last value, one bad address no longer stops a connection, and integer commands are rounded.
 * The BACnet client no longer reads a device one property at a time for the rest of the session after one unanswered request. New BACnet, Modbus and SunSpec connections get the driver's default timeout.
 * The create_postgresql_view MCP tool now grants Grafana read access to the model views.
 * Linux installers: fixed problems found on AlmaLinux, Rocky Linux and Ubuntu (Metabase Java version, MongoDB SELinux module, PostgreSQL tuning, service autostart), and JSON-SCADA can now be installed with another user and folder. On RHEL 10 x86-64 the full TimescaleDB is installed.

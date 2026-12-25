@@ -103,6 +103,8 @@ public class AutoTagCreator {
     tagDoc.put("stateTextTrue", "ON");
     tagDoc.put("origin", "supervised");
     tagDoc.put("unit", "");
+    // seconds; unchanged values are written every giInterval
+    tagDoc.put("invalidDetectTimeout", Math.max(60000.0, 2.5 * pc.giInterval));
 
     long keyLimit = ((long) pc.protocolConnectionNumber + 1) * AUTO_KEY_MULTIPLIER;
     while (true) {
@@ -120,13 +122,14 @@ public class AutoTagCreator {
       } catch (MongoWriteException e) {
         String msg = e.getMessage() != null ? e.getMessage() : "";
         boolean dup = e.getError() != null && e.getError().getCode() == 11000;
-        if (dup && msg.contains("_id")) {
+        // match the index, not the text: a tag name may itself contain "_id"
+        if (dup && msg.contains("index: _id_ ")) {
           // duplicate _id: increment key and retry
           Log.log("Mongodb: duplicated _id while inserting new tag - " + tag + " "
               + tagDoc.get("_id"));
           continue;
         }
-        if (dup && msg.contains("tag")) {
+        if (dup && msg.contains("dup key: { tag:")) {
           // existing tag name: update its object address instead
           Log.log("Mongodb: duplicated tag while inserting new tag - " + tag + " "
               + tagDoc.get("_id"));

@@ -18,19 +18,128 @@
 
 package org.jsonscada.plc4jclient;
 
+import com.mongodb.client.MongoCollection;
+import com.mongodb.client.model.Filters;
+import com.mongodb.client.model.Projections;
 import com.mongodb.client.model.UpdateManyModel;
 import com.mongodb.client.model.WriteModel;
+import java.util.ArrayList;
 import java.util.Date;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import org.bson.Document;
 
 /**
- * Builds the realtimeData sourceDataUpdate operations.
+ * Builds the realtimeData sourceDataUpdate operations. A bad value (failed
+ * point, lost connection) keeps the last value of the point: the data processor
+ * applies valueAtSource even when it is invalid.
  */
 public final class SourceDataUpdater {
 
   private SourceDataUpdater() {}
+
+  private static final String[] VALUE_FIELDS = {
+    "valueAtSource", "valueStringAtSource", "valueJsonAtSource", "valueBsonAtSource"
+  };
+
+  /**
+   * Reads the stored values of the connection's tags once, so that a restart or a
+   * failover while the PLC is unreachable does not overwrite them with zeros.
+   */
+  static void loadLastValues(MongoCollection<Document> rtData, ProtocolConnection pc) {
+    if (pc.lastValuesLoaded || rtData == null) {
+      return;
+    }
+    try {
+      for (Document d : rtData
+          .find(Filters.eq("protocolSourceConnectionNumber", pc.protocolConnectionNumber))
+          .projection(Projections.include("protocolSourceObjectAddress", "sourceDataUpdate"))) {
+        if (d.get("protocolSourceObjectAddress") instanceof String address
+            && d.get("sourceDataUpdate") instanceof Document sdu) {
+          pc.lastValues.putIfAbsent(address, sdu);
+        }
+      }
+      pc.lastValuesLoaded = true;
+      pc.lastValuesFailed = false;
+    } catch (Exception e) {
+      pc.lastValuesFailed = true;
+      Log.log(pc.name + ": error reading the stored values - " + e);
+    }
+  }
+
+  /**
+   * Marks every point of the connection invalid, keeping its last value. Done
+   * once per outage, by the active node only.
+   */
+  static void invalidate(MongoWriter writer, ProtocolConnection pc) {
+    if (writer == null || pc.invalidated || pc.retired || !RedundancyManager.isActive) {
+      return;
+    }
+    loadLastValues(writer.rtDataColl, pc);
+    LinkedHashSet<String> keys = new LinkedHashSet<>();
+    for (String topic : pc.topics) {
+      TopicParser.ParsedTopic pt = TopicParser.parse(topic, pc.addrSeparator);
+      if (pt.address.isEmpty() || pt.arrayLength < 0) {
+        continue;
+      }
+      if (pt.arrayLength > 1) {
+        for (int i = 0; i < pt.arrayLength; i++) {
+          keys.add(pt.address + "[" + i + "]");
+        }
+      } else {
+        keys.add(pt.address);
+      }
+    }
+    keys.addAll(pc.lastValues.keySet());
+    List<WriteModel<Document>> ops = new ArrayList<>();
+    for (String key : keys) {
+      append(ops, pc, key, sdu(0.0, "", "{}", null, true, "NOT_CONNECTED"), true);
+    }
+    pc.invalidated = ops.isEmpty() || writer.queue.offer(ops);
+  }
+
+  private static Document sdu(
+      double value, String valStr, String valJson, Document valBson, boolean bad, String asdu) {
+    return new Document()
+        .append("valueAtSource", value)
+        .append("valueStringAtSource", valStr)
+        .append("valueJsonAtSource", valJson)
+        .append("valueBsonAtSource", valBson)
+        .append("invalidAtSource", bad)
+        .append("notTopicalAtSource", false)
+        .append("substitutedAtSource", false)
+        .append("blockedAtSource", false)
+        .append("overflowAtSource", false)
+        .append("transientAtSource", false)
+        .append("carryAtSource", false)
+        .append("asduAtSource", asdu)
+        .append("causeOfTransmissionAtSource", 20)
+        .append("timeTag", new Date());
+  }
+
+  private static void append(
+      List<WriteModel<Document>> ops, ProtocolConnection pc, String key, Document sdu,
+      boolean bad) {
+    if (bad) {
+      Document last = pc.lastValues.get(key);
+      if (last != null) {
+        for (String field : VALUE_FIELDS) {
+          if (last.containsKey(field)) {
+            sdu.put(field, last.get(field));
+          }
+        }
+      } else if (pc.lastValuesFailed) {
+        return; // the stored value is unknown: do not overwrite it
+      }
+    }
+    pc.lastValues.put(key, sdu);
+    Document filter = new Document()
+        .append("protocolSourceConnectionNumber", pc.protocolConnectionNumber)
+        .append("protocolSourceObjectAddress", key);
+    ops.add(new UpdateManyModel<>(filter, new Document("$set",
+        new Document("sourceDataUpdate", sdu))));
+  }
 
   public static void appendOps(
       List<WriteModel<Document>> ops,
@@ -49,25 +158,14 @@ public final class SourceDataUpdater {
         boolean missing = i >= ev.valArrDbl.size();
         double elem = missing ? 0 : ev.valArrDbl.get(i);
         String valStr = String.format(Locale.US, "%f", elem);
-        Document sdu = new Document()
-            .append("valueAtSource", elem)
-            .append("valueStringAtSource", valStr)
-            .append("valueJsonAtSource", valStr)
-            .append("invalidAtSource", ev.bad || missing)
-            .append("notTopicalAtSource", false)
-            .append("substitutedAtSource", false)
-            .append("blockedAtSource", false)
-            .append("overflowAtSource", false)
-            .append("transientAtSource", false)
-            .append("carryAtSource", false)
-            .append("asduAtSource", asduAtSource)
-            .append("causeOfTransmissionAtSource", 20)
-            .append("timeTag", new Date());
-        Document filter = new Document()
-            .append("protocolSourceConnectionNumber", pc.protocolConnectionNumber)
-            .append("protocolSourceObjectAddress", plc4xTagName + "[" + i + "]");
-        ops.add(new UpdateManyModel<>(filter, new Document("$set",
-            new Document("sourceDataUpdate", sdu))));
+        String valJson = valStr;
+        if (i < ev.valArrStr.size()) { // text array
+          valStr = ev.valArrStr.get(i);
+          valJson = ValueExtractor.jsonQuote(valStr);
+        }
+        boolean bad = ev.bad || missing;
+        append(ops, pc, plc4xTagName + "[" + i + "]",
+            sdu(elem, valStr, valJson, null, bad, asduAtSource), bad);
       }
       return;
     }
@@ -80,25 +178,7 @@ public final class SourceDataUpdater {
         // tolerate unparseable JSON: the value is still published as text
       }
     }
-    Document sdu = new Document()
-        .append("valueAtSource", ev.valDbl)
-        .append("valueStringAtSource", ev.valStr)
-        .append("valueJsonAtSource", ev.valJson)
-        .append("valueBsonAtSource", valBson)
-        .append("invalidAtSource", ev.bad)
-        .append("notTopicalAtSource", false)
-        .append("substitutedAtSource", false)
-        .append("blockedAtSource", false)
-        .append("overflowAtSource", false)
-        .append("transientAtSource", false)
-        .append("carryAtSource", false)
-        .append("asduAtSource", asduAtSource)
-        .append("causeOfTransmissionAtSource", 20)
-        .append("timeTag", new Date());
-    Document filter = new Document()
-        .append("protocolSourceConnectionNumber", pc.protocolConnectionNumber)
-        .append("protocolSourceObjectAddress", plc4xTagName);
-    ops.add(new UpdateManyModel<>(filter, new Document("$set",
-        new Document("sourceDataUpdate", sdu))));
+    append(ops, pc, plc4xTagName,
+        sdu(ev.valDbl, ev.valStr, ev.valJson, valBson, ev.bad, asduAtSource), ev.bad);
   }
 }

@@ -23,7 +23,7 @@
 
   <groupId>org.jsonscada</groupId>
   <artifactId>plc4j-client</artifactId>
-  <version>0.2.0</version>
+  <version>0.3.0</version>
   <packaging>jar</packaging>
 
   <name>{json:scada} PLC4J Client</name>

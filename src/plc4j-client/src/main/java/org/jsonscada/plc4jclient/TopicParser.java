@@ -43,6 +43,19 @@ public final class TopicParser {
   private static final Pattern RANGE_ARRAY_PATTERN =
       Pattern.compile("\\[(\\d+)\\.\\.(\\d+)\\]");
 
+  /** Modbus addresses without a data type: PLC4X reads them as BOOL or INT. */
+  private static final Pattern UNTYPED_BIT = Pattern.compile(
+      "^(?:(?:coil|discrete-input):\\d+|[01]x?\\d{5})(?:\\[[^\\]]*\\])?(?:\\{.*\\})?$",
+      Pattern.CASE_INSENSITIVE);
+  private static final Pattern UNTYPED_REGISTER = Pattern.compile(
+      "^(?:(?:holding-register|input-register):\\d+|[34]x?\\d{5})"
+          + "(?:\\[[^\\]]*\\])?(?:\\{.*\\})?$",
+      Pattern.CASE_INSENSITIVE);
+
+  static boolean isUntypedModbusRegister(String address) {
+    return UNTYPED_REGISTER.matcher(address).matches();
+  }
+
   public static class ParsedTopic {
     public String jsTagName = "";
     /** Address exactly as configured: PLC4X tag name and realtimeData key. */
@@ -129,7 +142,7 @@ public final class TopicParser {
    */
   public static String inferType(String address, String addrSeparator) {
     String addr = address.toUpperCase(Locale.ROOT);
-    if (addr.contains(addrSeparator + "BOOL")) {
+    if (addr.contains(addrSeparator + "BOOL") || UNTYPED_BIT.matcher(address).matches()) {
       return "digital";
     }
     if (addr.contains(addrSeparator + "STRING") || addr.contains(addrSeparator + "CHAR")

@@ -47,6 +47,12 @@ public class ProtocolConnection {
   public final Map<String, String> endiannessByTag = new ConcurrentHashMap<>();
   /** Element count of array addresses, by configured address (absent for scalars). */
   public final Map<String, Integer> arrayLengthByTag = new ConcurrentHashMap<>();
+  /** Last published sourceDataUpdate by object address: bad values keep it. */
+  public final Map<String, Document> lastValues = new ConcurrentHashMap<>();
+  public volatile boolean lastValuesLoaded = false;
+  public volatile boolean lastValuesFailed = false;
+  /** Set once the points were marked invalid, until the next successful read. */
+  public volatile boolean invalidated = false;
   /** Last _id handed out in the connection's auto-tag key range (long: no int overflow). */
   public long autoKeyId = 0;
   public int reconnectCount = 0;
@@ -94,6 +100,14 @@ public class ProtocolConnection {
       }
     }
     return out;
+  }
+
+  /** Drops the cached values: another node publishes them while this one is standby. */
+  public void forgetLastValues() {
+    lastValues.clear();
+    lastValuesLoaded = false;
+    lastValuesFailed = false;
+    invalidated = false;
   }
 
   /** Closes the current PLC connection ignoring errors and clears the reference. */

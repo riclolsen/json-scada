@@ -273,13 +273,17 @@ public final class ValueExtractor {
               r.bad = true;
             }
             r.valArrDbl.add(ev.valDbl);
+            boolean text = isText(list.get(i));
+            if (text) {
+              r.valArrStr.add(ev.valStr);
+            }
             if (i == 0) {
               r.valDbl = ev.valDbl;
             }
             if (i > 0) {
               sb.append(",");
             }
-            sb.append(formatDouble(ev.valDbl));
+            sb.append(text ? ev.valJson : formatDouble(ev.valDbl));
           }
           sb.append("]");
           r.valJson = sb.toString();
@@ -326,6 +330,16 @@ public final class ValueExtractor {
       Log.log(connName + ": Read result '" + plc4xTagName + "': error reading " + type + "!");
     }
     return r;
+  }
+
+  private static boolean isText(PlcValue v) {
+    if (v == null || v.getPlcValueType() == null) {
+      return false;
+    }
+    return switch (v.getPlcValueType().name()) {
+      case "CHAR", "WCHAR", "STRING", "WSTRING" -> true;
+      default -> false;
+    };
   }
 
   /** Recursive conversion of a PlcValue to a plain Java object for BSON/JSON embedding. */

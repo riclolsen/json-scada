@@ -21,6 +21,9 @@ package org.jsonscada.plc4jclient;
 import com.mongodb.client.model.WriteModel;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import org.apache.plc4x.java.api.PlcConnection;
@@ -48,10 +51,19 @@ public class ScanTask implements Runnable {
   private final MongoWriter writer;
   private final PlcConnection conn;
   private final PlcReadRequest request;
+  /** One request per address, to isolate an address that breaks the common read. */
+  private final Map<String, PlcReadRequest> singles;
   private int consecutiveFailures = 0;
 
   public ScanTask(
       ProtocolConnection pc, MongoWriter writer, PlcConnection conn, PlcReadRequest request) {
+    this(pc, writer, conn, request, Map.of());
+  }
+
+  public ScanTask(
+      ProtocolConnection pc, MongoWriter writer, PlcConnection conn, PlcReadRequest request,
+      Map<String, PlcReadRequest> singles) {
+    this.singles = singles;
     this.pc = pc;
     this.writer = writer;
     this.conn = conn;
@@ -117,25 +129,71 @@ public class ScanTask implements Runnable {
     if (Log.level >= Log.LEVEL_BASIC) {
       Log.log(pc.name + ": integrity read...");
     }
-    PlcReadResponse resp;
-    java.util.concurrent.CompletableFuture<? extends PlcReadResponse> future = null;
-    try {
-      future = request.execute();
-      long timeoutS = Math.max(5, Math.min(60, (long) pc.giInterval));
-      resp = future.get(timeoutS, TimeUnit.SECONDS);
-    } catch (Exception e) {
-      if ((e instanceof TimeoutException || e instanceof InterruptedException) && future != null) {
-        future.cancel(true); // do not leave the request pending against a hung device
-      }
-      if (e instanceof InterruptedException) {
-        Thread.currentThread().interrupt();
-      }
-      Log.log(pc.name + ": error executing read-request: "
-          + (e.getMessage() != null ? e.getMessage() : e.toString()));
-      return false;
-    }
-
+    SourceDataUpdater.loadLastValues(writer.rtDataColl, pc);
     List<WriteModel<org.bson.Document>> ops = new ArrayList<>();
+    try {
+      publish(await(request), ops);
+    } catch (Exception e) {
+      // a decoding error of one address fails the whole response: read one by one
+      if (!(e instanceof ExecutionException && alive() && readOneByOne(ops))) {
+        if (e instanceof InterruptedException) {
+          Thread.currentThread().interrupt();
+        }
+        Log.log(pc.name + ": error executing read-request: " + describe(e));
+        if (pc.plcConn == conn || pc.plcConn == null) {
+          SourceDataUpdater.invalidate(writer, pc);
+        }
+        return false;
+      }
+    }
+    pc.invalidated = false;
+    if (alive() && !ops.isEmpty() && !writer.queue.offer(ops)) {
+      Log.log("Error: mongo write channel full. Discarding values!");
+    }
+    return true;
+  }
+
+  private static String describe(Exception e) {
+    return e.getMessage() != null ? e.getMessage() : e.toString();
+  }
+
+  private PlcReadResponse await(PlcReadRequest req) throws Exception {
+    CompletableFuture<? extends PlcReadResponse> future = req.execute();
+    // a slow device needs time for many blocks, even with a short giInterval
+    long timeoutS = Math.max(30, Math.min(60, (long) pc.giInterval));
+    try {
+      return future.get(timeoutS, TimeUnit.SECONDS);
+    } catch (TimeoutException | InterruptedException e) {
+      future.cancel(true); // do not leave the request pending against a hung device
+      throw e;
+    }
+  }
+
+  /** Reads each address on its own; false when none could be read. */
+  private boolean readOneByOne(List<WriteModel<org.bson.Document>> ops) {
+    int read = 0;
+    for (Map.Entry<String, PlcReadRequest> single : singles.entrySet()) {
+      if (!alive()) {
+        return false;
+      }
+      try {
+        publish(await(single.getValue()), ops);
+        read++;
+      } catch (ExecutionException e) {
+        Log.log(pc.name + ": error reading '" + single.getKey() + "': " + describe(e));
+        SourceDataUpdater.appendOps(ops, pc, single.getKey(), "ERROR", ExtractedValue.ofBad(),
+            pc.arrayLengthByTag.getOrDefault(single.getKey(), 0));
+      } catch (InterruptedException e) {
+        Thread.currentThread().interrupt();
+        return false;
+      } catch (Exception e) {
+        return false; // timeout: the device stopped answering
+      }
+    }
+    return read > 0;
+  }
+
+  private void publish(PlcReadResponse resp, List<WriteModel<org.bson.Document>> ops) {
     for (String tagName : resp.getTagNames()) {
       PlcResponseCode rc = null;
       try {
@@ -167,9 +225,5 @@ public class ScanTask implements Runnable {
       SourceDataUpdater.appendOps(
           ops, pc, tagName, asduAtSource, ev, pc.arrayLengthByTag.getOrDefault(tagName, 0));
     }
-    if (alive() && !ops.isEmpty() && !writer.queue.offer(ops)) {
-      Log.log("Error: mongo write channel full. Discarding values!");
-    }
-    return true;
   }
 }
