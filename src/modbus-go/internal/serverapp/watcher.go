@@ -67,6 +67,9 @@ func ExtractTagDoc(d bson.M, connNumber float64) (TagDoc, bool) {
 		ProtocolSourceObjectAddress:    d["protocolSourceObjectAddress"],
 		ProtocolSourceASDU:             d["protocolSourceASDU"],
 		Dest:                           dest,
+
+		ProtocolSourceCommandDuration: d["protocolSourceCommandDuration"],
+		ProtocolSourceCommandUseSBO:   d["protocolSourceCommandUseSBO"],
 	}, true
 }
 

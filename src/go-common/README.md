@@ -34,12 +34,12 @@ Both are described below.
 |---|---|
 | `jsconfig` | `conf/json-scada.json`, CLI args (`<instance> <logLevel> <configFile>`), path resolution |
 | `jslog` | Levelled logger, buffered stdout writer, `slog` bridge for protocol libraries |
-| `jsmongo` | Connect/ping, collection names, permissive BSON accessors |
+| `jsmongo` | Connect/ping, collection names, permissive BSON accessors, `ChangeEvent` (a point as one change wrote it, not as `updateLookup` finds it later) |
 | `jsmodel` | `protocolDriverInstances` document, node-allowed check |
 | `jstls` | Certificate/version/cipher plumbing for IEC 62351-3 and equivalents |
 | `jsstats` | The `protocolConnections` statistics update shape and stamping; `Entry.IsConnected` (set with `jsstats.Bool`) writes `stats.isConnected` |
-| `jsrtdata` | The acquired-value queue and the `sourceDataUpdate` document |
-| `jscommands` | The `commandsQueue` pipeline, field extraction, expiry and ack/cancel writeback |
+| `jsrtdata` | The acquired-value queue, the `sourceDataUpdate` document, and the double point state a server sends (`DoublePointState`) |
+| `jscommands` | The `commandsQueue` pipeline, field extraction, expiry and ack/cancel writeback; `BlockedReason`, the operator's block every server driver checks before queueing a command |
 | `jstags` | The auto-created tag defaults and the `_id` partition per connection |
 | `jsredundancy` | Active-node arbitration: the unchanged-count takeover rule |
 | `jssecevents` | The `secEvents` document, a non-blocking batched writer (`Writer.Emit` / `Run`, MAC enrichment), change trackers, rate limits, throttles (`Throttle`: one event per period with a count), the OS neighbour-table MAC lookup, certificate and TLS session documents (`CertDoc`, `TLSStateDoc`, `IsCertError`) and the supervised state of a command tag as it was before a time (`SupervisedState(ctx, rt, cmdKey, before)`, for unnecessary commands, run after the dispatch). `Writer` assigns each event its `_id` and keeps unstored events across failed inserts and reconnections (bounded, oldest dropped and counted); `Throttle` and `RateLimit` are bounded to 4096 keys; no protocol library dependency (drivers map their library's events onto `Event`) |

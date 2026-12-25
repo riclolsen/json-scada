@@ -197,6 +197,18 @@ const ProtocolConnection = mongoose.model(
     useSingleCharACK: { type: Boolean, default: true },
     sizeOfLinkAddress: { type: Double, min: 0, default: 1 },
 
+    // IEC60870-5-101, IEC60870-5-103 - repeats of an unanswered link frame before
+    // the link is declared down (no schema default: missing means 6)
+    linkMaxRetries: { type: Double, min: 0, max: 255 },
+
+    // IEC60870-5-101_SERVER, IEC60870-5-104_SERVER - clock synchronisation from the
+    // master, and local confirmation of selects (no schema defaults: the driver's apply)
+    clockSyncMode: { type: String, enum: ['ignore', 'reject', 'set'] },
+    clockSyncMaxStep: { type: Double, min: 0 }, // s
+    clockSyncDeadband: { type: Double, min: 0 }, // ms
+    clockSyncMinInterval: { type: Double, min: 0 }, // s
+    localSelectConfirm: Boolean,
+
     // MODBUS, MODBUS_SERVER - data representation for non-standard register layouts.
     // Each accepts a named alias (BE|LE|SW|SB) or an explicit byte permutation
     // string over the value's bytes (e.g. AB/BA, ABCD/DCBA/CDAB/BADC,

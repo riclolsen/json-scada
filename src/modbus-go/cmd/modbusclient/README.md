@@ -94,7 +94,7 @@ the wrong type takes the default.
 | `name` | `MODBUS-<number>` | Prefix of every log line of the connection. |
 | `enabled` | `true` | Only enabled connections are loaded. |
 | `commandsEnabled` | `true` | When `false`, commands for the connection are ignored and not acknowledged. |
-| `keepProtocolRunningWhileInactive` | `false` | When `true`, the connection keeps polling on the standby node of a redundant pair. Commands are still executed only on the active node. |
+| `keepProtocolRunningWhileInactive` | `false` | When `true`, the connection keeps polling on the standby node of a redundant pair. Only the active node writes to `realtimeData` and executes commands. |
 | `peerIdentification` | `true` | Identify the device on every connection into `stats.peerIdentity` and report changes of its identity as security events. See [Peer identification](#peer-identification). |
 
 ### Transport
@@ -117,7 +117,7 @@ The serial port always uses 8 data bits.
 | Key | Default | Meaning |
 |---|---|---|
 | `timeoutMs` | `1000` | Response timeout of one request. The maximum is `600000` ms (10 minutes). The dial timeout is three times the response timeout, bounded to 3 seconds through 10 minutes. |
-| `maxRetries` | `2` | Retries of a request that timed out. A request is tried at most `maxRetries + 1` times. |
+| `maxRetries` | `2` | Retries of a read that timed out: a read is tried at most `maxRetries + 1` times. Writes are never repeated, since a write whose answer was lost may have been executed. |
 | `pollingInterval` | `1000` | Scan cycle in milliseconds, measured from the start of one cycle to the start of the next. |
 | `giInterval` | `300` | Integrity cycle in seconds (see [Polling](#polling)). |
 | `interRequestDelayMs` | `0` | Pause after each request, for slow lines and gateways. |
@@ -186,7 +186,7 @@ db.realtimeData.updateOne({ tag: 'A_TAG_NAME' }, {
 | Field | Meaning |
 |---|---|
 | `protocolSourceConnectionNumber` | The connection that reads the tag. |
-| `protocolSourceCommonAddress` | Modbus unit id, 0 to 255. Missing or out of range is 1. Unit 0 is broadcast and is valid only for commands. |
+| `protocolSourceCommonAddress` | Modbus unit id, 0 to 255. For a supervised tag, missing or out of range is 1. A command needs an integer unit id; unit 0 is broadcast and is valid only for commands. |
 | `protocolSourceObjectAddress` | `area:offset[.bN]`, such as `hr:4`, `ir:20`, `co:5`, `di:3`, `hr:100.b7`. |
 | `protocolSourceASDU` | Value type with an optional byte order: `uint16`, `int32_le`, `float32_cdab`, `string:16`. Empty means `bool` on `co`/`di` and `uint16` on `hr`/`ir`. |
 | `kconv1`, `kconv2` | Scaling: `value = raw * kconv1 + kconv2`. On `co`/`di`, `kconv1 = -1` inverts the state. |
@@ -252,15 +252,32 @@ to the device while the connection runs. They are executed only when:
 - `commandsEnabled` is `true` (otherwise the command is ignored);
 - this node is the active one of a redundant pair (otherwise the command is ignored, and the
   active node executes it);
-- the command's `timeTag` is less than 10 seconds old (otherwise `command expired`);
+- the command has a `timeTag` (a BSON date) less than 10 seconds old (otherwise `command without
+  a valid timeTag` or `command expired`);
 - the link is up (otherwise `connection down`).
+
+These are checked again right before each write, after any wait for the link or the read of a
+read-modify-write: a command that expired meanwhile is not sent, nor one received before the
+node lost and regained the active role. A standby node that keeps polling writes nothing to
+`realtimeData`.
+
+The command watch resumes its change stream after a MongoDB error, so commands inserted during
+the outage are delivered (and refused when expired). When MongoDB can no longer resume it, this
+is logged and the stream starts from the present.
 
 Commands are executed one at a time, in the order they were inserted. Commands still queued when
 the connection stops are acknowledged `connection down`.
 
 The value is sent with the function the address and type call for. Only `co` and `hr` can be
-written; a command for `di` or `ir` is refused. An ON/OFF command (coil, register bit, ASDU `bool`)
-whose value is not a number is refused.
+written; a command for `di` or `ir` is refused. The command also needs:
+
+- an integer unit id, 0 to 255, in `protocolSourceCommonAddress`; it is never defaulted, so only
+  an explicit 0 broadcasts;
+- a finite numeric `value` (ON/OFF commands send ON for any number but 0), or `valueString` for a
+  string point;
+- a value the register type holds after scaling (no wrapping or saturation).
+
+Register bit writes follow the byte order: the bit written is the bit a poll reads.
 
 | Target | Function |
 |---|---|
@@ -285,7 +302,10 @@ The driver updates the command document with `delivered: true`, `ack`, `ackTimeT
 | `Modbus exception 02 ILLEGAL DATA ADDRESS (FC 6)` and the like | `false` |
 | an encoding error, such as a value out of range for the type | `false` |
 | `area di is read-only`, `area ir is read-only` | `false` |
-| `invalid value for an ON/OFF command: <value>` | `false` |
+| `invalid value for an ON/OFF command: <value>`, `invalid value for a numeric command: <value>` | `false` |
+| `invalid unit id (protocolSourceCommonAddress): <value>` | `false` |
+| `a string point needs valueString` | `false` |
+| `command without a valid timeTag`, `this node is no longer the active one` | `false` |
 | `command expired`, `connection down` | `false` |
 
 Modbus has no end-to-end confirmation: `ack: true` means the device answered the write.

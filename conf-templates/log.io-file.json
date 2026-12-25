@@ -296,6 +296,16 @@
     },
     {
       "source": "node1",
+      "stream": "unspublisher",
+      "config": {
+        "path": "/json-scada/log/unspublisher.out.log",
+        "watcherOptions": {
+          "usePolling": true
+        }
+      }
+    },
+    {
+      "source": "node1",
       "stream": "onvif",
       "config": {
         "path": "/json-scada/log/onvif.out.log",

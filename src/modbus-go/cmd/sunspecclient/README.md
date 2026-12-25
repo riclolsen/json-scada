@@ -113,6 +113,12 @@ counts as failed and is retried with the back-off of the MODBUS client (1 s doub
 moving to the next address of `ipAddresses`). A configured unit without a map is discovered
 again on every integrity cycle.
 
+An integrity cycle also discovers the units that have a map again. A unit whose discovery
+fails then keeps the map it had, unless its model chain had changed: a device that is really
+gone fails its reads and its tags turn invalid. Each base address is probed on its own, so that
+commands go between the probes of a unit that does not answer, and a unit is usable as soon as
+its own discovery ends. A unit that timed out is probed without retries until it answers.
+
 When a read finds a model header that no longer matches the discovery (a firmware update, a
 reconfigured device), the unit is discovered again before the next cycle, its identity is
 compared again and, with `autoCreateTags`, the tags of new points are created.
@@ -122,7 +128,7 @@ compared again and, with `autoCreateTags`, the tags of new points are created.
 | Field | Value |
 |---|---|
 | `protocolSourceConnectionNumber` | The connection's `protocolConnectionNumber`. |
-| `protocolSourceCommonAddress` | The unit id (default 1). |
+| `protocolSourceCommonAddress` | The unit id (default 1; a command needs it). |
 | `protocolSourceObjectAddress` | `<modelId>[#<occurrence>]/[<group>[<index>]/...]<point>`, see below. |
 | `protocolSourceASDU` | The SunSpec point type (`int16`, `uint32`, `acc32`, `enum16`, `bitfield32`, `float32`, `string`, ...); informative. |
 
@@ -144,19 +150,22 @@ not expose stays invalid and is reported once per connection (`access.object_non
 - Enum and bitfield points publish the raw number in `value` and the names of the active
   symbols (comma separated) in `valueString`.
 - `string`, `ipaddr`, `ipv6addr` and `eui48` points are string tags.
-- A point the device reports as not implemented (0x8000, 0xFFFF, NaN, ...) is invalid.
+- A point the device reports as not implemented (0x8000, 0xFFFF, NaN, ...) is invalid. The
+  same holds for a point without a usable scale factor. Such a tag keeps its last value: the
+  registers hold no measurement.
 - The driver does not apply `kconv1`/`kconv2`; the data processor does.
 
 Each poll cycle reads, per unit, the model instances the tags use (adjacent models in shared
 requests of up to 125 registers) and publishes the values that changed; every `giInterval`
 seconds an integrity cycle publishes every value (cause of transmission 20, else 3). A link
-that does not answer marks every tag invalid, keeping its last value. Values are written in
+that does not answer marks every tag invalid, keeping its last value (after a restart or a
+failover, the one stored in the database). Values are written in
 the order they were read: an older poll value never overwrites a newer one (a command
 read-back), and a value whose write failed is written again on the next cycle.
 
 ## Automatic tag creation
 
-With `autoCreateTags`, after each discovery every point of every decoded model instance
+With `autoCreateTags`, after each discovery (a standby node waits until it is the active one) every point of every decoded model instance
 (repeating groups included) without a tag gets one. Scale factor (`sunssf`) and `pad` points,
 the model header (`ID`, `L`) and, unless `autoCreateUnimplemented`, the points the device
 reports as not implemented get no tag. A tag is matched by unit and address, so a renamed tag
@@ -182,7 +191,9 @@ writable.
 A `commandsQueue` document for the connection is executed when the node is active and the
 link is connected:
 
-1. A command older than its expiry is not executed (`command expired`, `cmd.stale_time`).
+1. A command needs a `timeTag` (BSON date), an integer unit id 1 to 255 and, for a numeric point,
+   a finite `value`: none is defaulted. A command older than its expiry is not executed
+   (`command expired`, `cmd.stale_time`).
    This, the node being active and the session are checked again when the command gets the
    link (after a poll request in progress), so a command is never sent on a new session or
    after a failover.
@@ -194,7 +205,9 @@ link is connected:
    function 16 and reads the point back; the read-back value is published to the supervised
    tags of the point at once.
 
-The command is acknowledged `OK`, or with the failure: `point not writable` (`R` point,
+A write the device accepted is acknowledged `OK` even when reading the point back fails (the
+reason is added to the result, and the next poll publishes the value). Otherwise the command
+is acknowledged `OK`, or with the failure: `point not writable` (`R` point,
 count point, input registers, unusable scale factor), a value the encoder refuses, a device
 exception, `response timeout`, `connection down`. Commands run one at a time, in arrival
 order, and overtake polling.

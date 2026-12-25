@@ -28,6 +28,7 @@ import (
 
 	"github.com/riclolsen/json-scada/src/go-common/jslog"
 	"github.com/riclolsen/json-scada/src/go-common/jsmongo"
+	"github.com/riclolsen/json-scada/src/go-common/jsrtdata"
 
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
@@ -46,10 +47,13 @@ type Point struct {
 	Value       float64
 	ValueString string
 
-	Invalid            bool
-	Substituted        bool
-	Overflow           bool
-	Transient          bool
+	Invalid     bool
+	Substituted bool
+	Overflow    bool
+	Transient   bool
+	// The quality the source sent, kept by the data processor; nil for a point
+	// without it and for a value substituted by the operator
+	Src                *SourceQuality
 	TimeTagAtSource    time.Time
 	HasTimeTagAtSource bool
 	TimeTagAtSourceOk  bool
@@ -67,6 +71,14 @@ type Point struct {
 	SrcASDU             any
 	SrcCommandDuration  float64
 	SrcCommandUseSBO    bool
+}
+
+// SourceQuality is the quality a source sent for a point. DoublePoint is the
+// double point state as sent (0 intermediate, 1 off, 2 on, 3 faulty), -1 for
+// other points.
+type SourceQuality struct {
+	Invalid, NotTopical, Substituted, Blocked bool
+	DoublePoint                               int
 }
 
 // IsCommand reports whether the point is a control point.
@@ -101,6 +113,15 @@ func pointFromDoc(doc bson.M) *Point {
 		SrcASDU:             mRaw(doc, "protocolSourceASDU", ""),
 		SrcCommandDuration:  jsmongo.GetDouble(doc, "protocolSourceCommandDuration", 0),
 		SrcCommandUseSBO:    jsmongo.GetBool(doc, "protocolSourceCommandUseSBO", false),
+	}
+	if _, has := doc["invalidAtSource"]; has && !p.Substituted {
+		p.Src = &SourceQuality{
+			Invalid:     jsmongo.GetBool(doc, "invalidAtSource", false),
+			NotTopical:  jsmongo.GetBool(doc, "notTopicalAtSource", false),
+			Substituted: jsmongo.GetBool(doc, "substitutedAtSource", false),
+			Blocked:     jsmongo.GetBool(doc, "blockedAtSource", false),
+			DoublePoint: jsrtdata.DoublePointStateOf(doc),
+		}
 	}
 	if t := jsmongo.GetTime(doc, "timeTagAtSource"); !t.IsZero() {
 		p.TimeTagAtSource = t.UTC()

@@ -23,6 +23,7 @@ net start JSON_SCADA_telegraf_listener
 net start JSON_SCADA_telegraf_runtime
 net start JSON_SCADA_nodered_driver
 rem net start JSON_SCADA_n8nclient
+rem net start JSON_SCADA_unspublisher
 REM net start JSON_SCADA_iec104server
 REM net start JSON_SCADA_iec101server
 REM net start JSON_SCADA_dnp3server

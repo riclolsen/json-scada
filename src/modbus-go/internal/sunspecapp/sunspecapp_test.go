@@ -68,6 +68,8 @@ func (f *fakeDB) Insert(_ context.Context, doc bson.M) error {
 	return nil
 }
 
+func (f *fakeDB) ResetKeys() {}
+
 func (f *fakeDB) SetCommandOf(_ context.Context, id any, cmd float64) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -232,9 +234,9 @@ func TestLoopbackDiscoveryAutotagPollCommand(t *testing.T) {
 
 	// refused commands
 	c.HandleCommand(context.Background(), bson.M{"_id": "c2", "protocolSourceCommonAddress": 2.0,
-		"protocolSourceObjectAddress": "103/W", "value": 1.0})
+		"protocolSourceObjectAddress": "103/W", "value": 1.0, "timeTag": time.Now()})
 	c.HandleCommand(context.Background(), bson.M{"_id": "c3", "protocolSourceCommonAddress": 2.0,
-		"protocolSourceObjectAddress": "999/X", "value": 1.0})
+		"protocolSourceObjectAddress": "999/X", "value": 1.0, "timeTag": time.Now()})
 	c.HandleCommand(context.Background(), bson.M{"_id": "c4", "protocolSourceCommonAddress": 2.0,
 		"protocolSourceObjectAddress": "123/WMaxLimPct", "value": 1.0, "timeTag": time.Now().Add(-time.Hour)})
 	for _, id := range []string{"c2", "c3", "c4"} {
@@ -324,8 +326,8 @@ func TestPointValue(t *testing.T) {
 	}{
 		{sunspec.DecodedPoint{Type: "int16", RawValue: int16(1234), ScaledValue: &sf, SFName: "W_SF", Implemented: true}, Value{Num: 123.4, Str: "123.4"}},
 		{sunspec.DecodedPoint{Type: "uint16", RawValue: uint16(7), Implemented: true}, Value{Num: 7, Str: "7"}},
-		{sunspec.DecodedPoint{Type: "int16", RawValue: int16(-32768), SFName: "W_SF"}, Value{Num: -32768, Str: "-32768", Invalid: true}},
-		{sunspec.DecodedPoint{Type: "uint16", RawValue: uint16(5), SFName: "A_SF", Implemented: true}, Value{Num: 5, Str: "5", Invalid: true}},
+		{sunspec.DecodedPoint{Type: "int16", RawValue: int16(-32768), SFName: "W_SF"}, Value{Invalid: true}},
+		{sunspec.DecodedPoint{Type: "uint16", RawValue: uint16(5), SFName: "A_SF", Implemented: true}, Value{Invalid: true}},
 		{sunspec.DecodedPoint{Type: "enum16", RawValue: uint16(4), Symbols: []string{"MPPT"}, Implemented: true}, Value{Num: 4, Str: "MPPT"}},
 		{sunspec.DecodedPoint{Type: "string", RawValue: "Acme", Implemented: true}, Value{Str: "Acme"}},
 	}
@@ -403,7 +405,7 @@ func TestPublishOrderAndInvalid(t *testing.T) {
 
 	// a failed write does not move the cache: the same value is written again
 	sink.fail = true
-	if err := pub(Value{Num: 1}, c.nextSeq()); err == nil || b.last != nil {
+	if err := pub(Value{Num: 1}, c.nextSeq()); err == nil || !b.stale || b.seq != 0 {
 		t.Fatalf("failed flush: err %v, last %v", err, b.last)
 	}
 	sink.fail = false
@@ -447,10 +449,49 @@ func (s takenStore) Insert(ctx context.Context, doc bson.M) error {
 func TestInsertUniqueSkipsNamesOfOtherConnections(t *testing.T) {
 	s := takenStore{fakeDB: newFakeDB(), taken: map[string]bool{"X": true, "X~2": true}}
 	names := map[string]bool{}
-	err := insertUnique(context.Background(), s, names, "X", func(tag string) bson.M {
-		return bson.M{"_id": 1.0, "tag": tag}
+	_, err := insertUnique(context.Background(), s, names, "X", func(tag string, id float64) bson.M {
+		return bson.M{"_id": id, "tag": tag}
 	})
 	if err != nil || s.byTag("X~3") == nil {
 		t.Fatalf("err %v, tags %v", err, s.tags)
 	}
 }
+
+// A standby node keeps what it reads but writes nothing; what it read is
+// written once it takes over, even if unchanged from what it wrote before.
+func TestStandbyPublication(t *testing.T) {
+	sink := &memSink{}
+	c := NewConnection(Normalize(bson.M{"protocolConnectionNumber": 3.0}), sink)
+	active := true
+	c.Active = func() bool { return active }
+	addr, err := ParseAddress("103/W")
+	if err != nil {
+		t.Fatal(err)
+	}
+	b := &binding{ID: 1.0, Tag: "T", Unit: 1, Addr: addr}
+	c.bindings, c.byID = []*binding{b}, map[string]*binding{"1": b}
+	read := func(v float64) {
+		u := newUpdater(3)
+		c.publish(u, b, Value{Num: v}, "3", false, c.nextSeq())
+		if err := c.flush(context.Background(), u); err != nil {
+			t.Fatal(err)
+		}
+	}
+	read(5)
+	active = false
+	read(5)
+	read(6)
+	if c.publishAllInvalid(context.Background()) || sink.n != 1 {
+		t.Fatalf("standby wrote %d time(s)", sink.n-1)
+	}
+	active = true
+	read(6)
+	read(6)
+	if sink.n != 2 {
+		t.Fatalf("%d writes, want 2", sink.n)
+	}
+}
+
+type memSink struct{ n int }
+
+func (s *memSink) Apply(context.Context, []clientapp.RtOp) error { s.n++; return nil }

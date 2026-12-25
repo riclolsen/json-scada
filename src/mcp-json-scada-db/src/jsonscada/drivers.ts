@@ -51,6 +51,7 @@ const drivers =
     PLC4X: { doc: 'plc4j-client/README.md', role: 'client' },
     'TELEGRAF-LISTENER': { doc: 'telegraf-listener/README.md', role: 'server' },
     'NODE-RED': { doc: 'node-red-driver/README.md', role: 'server' },
+    'MQTT-UNS': { doc: 'uns-publisher/README.md', role: 'client' },
     N8N: { doc: 'n8n-client/README.md', role: 'client/server' },
     ICCP: { doc: 'iccp/iccp-client/README.md', role: 'client' },
     ICCP_SERVER: { doc: 'iccp/iccp-server/README.md', role: 'server' },

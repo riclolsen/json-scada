@@ -24,8 +24,10 @@ import com.mongodb.client.MongoCollection;
 import com.mongodb.client.model.Filters;
 import com.mongodb.client.model.Updates;
 import java.util.Date;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.ServiceLoader;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -131,6 +133,7 @@ public final class Plc4jClient {
         // the standby node must not stay connected to the PLCs (or write commands)
         for (ProtocolConnection pc : conns) {
           pc.closeQuietly();
+          pc.forgetLastValues();
         }
         RedundancyManager.sleepMs(1000);
         continue;
@@ -207,6 +210,7 @@ public final class Plc4jClient {
         pc.closeQuietly();
       } finally {
         if (pc.plcConn == null) {
+          SourceDataUpdater.invalidate(writer, pc);
           pc.nextAttemptMs = System.currentTimeMillis() + RETRY_DELAY_MS;
         }
         pc.connecting.set(false);
@@ -233,7 +237,8 @@ public final class Plc4jClient {
       return;
     }
 
-    String connUrl = pc.endpointURLs.get(pc.reconnectCount % pc.endpointURLs.size());
+    String connUrl =
+        normalizeUrl(pc.endpointURLs.get(pc.reconnectCount % pc.endpointURLs.size()));
     pc.reconnectCount++;
     Log.log("Instance: " + pc.protocolDriverInstanceNumber + " Connection: "
         + pc.protocolConnectionNumber + " " + pc.name);
@@ -291,6 +296,7 @@ public final class Plc4jClient {
     // build a read-request with all topics; each topic is validated on its own
     // request so that one invalid address does not discard the others
     PlcReadRequest.Builder reqBld = connection.readRequestBuilder();
+    Map<String, PlcReadRequest> singles = new LinkedHashMap<>();
     pc.endiannessByTag.clear();
     pc.arrayLengthByTag.clear();
     int validTopics = 0;
@@ -314,6 +320,7 @@ public final class Plc4jClient {
           throw new IllegalArgumentException("PLC4X rejected topic: " + status);
         }
         reqBld.addTagAddress(pt.address, pt.plc4xAddress);
+        singles.put(pt.address, probe);
       } catch (Exception e) {
         Log.log(pc.name + ": invalid address '" + pt.address + "', topic ignored - "
             + (e.getMessage() != null ? e.getMessage() : e.toString()));
@@ -379,9 +386,21 @@ public final class Plc4jClient {
       return;
     }
     Thread scanThread =
-        new Thread(new ScanTask(pc, writer, connection, readRequest), pc.name + "-scan");
+        new Thread(new ScanTask(pc, writer, connection, readRequest, singles), pc.name + "-scan");
     scanThread.setDaemon(true);
     scanThread.start();
+  }
+
+  /**
+   * PLC4X 1.0.0 names the Modbus unit id "default-unit-identifier" and ignores
+   * the "unit-identifier" of earlier configurations (reading unit 1 instead).
+   */
+  static String normalizeUrl(String url) {
+    if (!url.toLowerCase(Locale.ROOT).startsWith("modbus-")
+        || url.contains("default-unit-identifier=")) {
+      return url;
+    }
+    return url.replaceFirst("([?&])unit-identifier=", "$1default-unit-identifier=");
   }
 
   /**

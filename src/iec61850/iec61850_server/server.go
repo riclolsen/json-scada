@@ -44,6 +44,11 @@ type Gateway struct {
 	built *BuiltModel
 	srv   *server.Server
 
+	// blocked tells why a control of a command point must be refused because
+	// the operator blocked it, or "". Set before the server starts; nil (tests)
+	// blocks nothing.
+	blocked func(pointKey any) string
+
 	bindAddr string
 	useTLS   bool
 	tlsCfg   *tls.Config

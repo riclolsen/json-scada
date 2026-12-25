@@ -44,7 +44,7 @@ func TestMatchAck(t *testing.T) {
 		wantOK bool
 	}{
 		{cmdAck(true, false, 2, 100, asdu.C_SC_NA_1), "a", true},        // oldest first
-		{cmdAck(true, true, 2, 100, asdu.C_SC_NA_1), nil, true},         // closes "a"
+		{cmdAck(true, true, 2, 100, asdu.C_SC_NA_1), "a", true},         // closes "a" (actTerm)
 		{cmdAck(false, false, 2, 100, asdu.C_SC_NA_1), "b", true},       // then "b"
 		{cmdAck(true, true, 2, 100, asdu.C_SC_NA_1), nil, false},        // nothing left
 		{cmdAck(true, false, 2, 100, asdu.C_SE_NC_1), "setpoint", true}, // by type
@@ -158,5 +158,88 @@ func TestTakeSelectedValue(t *testing.T) {
 	c.DropSelected(conv.SelectConfirm{Ca: 1, Ioa: 500, Type: asdu.C_SE_NC_1, Value: 1.5})
 	if c.SelectPending() {
 		t.Fatal("refused select still pending")
+	}
+}
+
+// TestWriteActTerm checks that a termination is recorded as actTerm, and that
+// one without a confirmation also decides the ack.
+func TestWriteActTerm(t *testing.T) {
+	_, db := testmongo.DB(t, "json_scada_cliterm_test")
+	col := db.Collection(jsmongo.CommandsQueueCollectionName)
+	ctx := context.Background()
+	res, err := col.InsertMany(ctx, []interface{}{
+		bson.M{"name": "confirmed"},
+		bson.M{"name": "unconfirmed"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	e := &Engine{ackQ: make(chan conv.IecCmdAck, 10)}
+	c := &Conn{Cfg: model.ConnCfg{ProtocolConnectionNumber: 1}}
+	e.Conns = []*Conn{c}
+	c.AddPending(res.InsertedIDs[0], 2, 100, int(asdu.C_SC_NA_1))
+	c.AddPending(res.InsertedIDs[1], 2, 101, int(asdu.C_SC_NA_1))
+
+	e.EnqueueAcks([]conv.IecCmdAck{
+		cmdAck(true, false, 2, 100, asdu.C_SC_NA_1), // ACT_CON +
+		cmdAck(true, true, 2, 100, asdu.C_SC_NA_1),  // ACT_TERM +
+		cmdAck(false, true, 2, 101, asdu.C_SC_NA_1), // ACT_TERM - without ACT_CON
+	})
+	for i := 0; i < 3; i++ {
+		e.carryAcks = append(e.carryAcks, <-e.ackQ)
+	}
+	if !e.flushAcks(col) {
+		t.Fatal("acks not written")
+	}
+	want := map[string][2]interface{}{"confirmed": {true, true}, "unconfirmed": {false, false}}
+	cur, err := col.Find(ctx, bson.M{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []bson.M
+	if err := cur.All(ctx, &got); err != nil {
+		t.Fatal(err)
+	}
+	for _, d := range got {
+		w := want[d["name"].(string)]
+		if d["ack"] != w[0] || d["actTerm"] != w[1] {
+			t.Errorf("%s: ack %v actTerm %v, want %v %v", d["name"], d["ack"], d["actTerm"], w[0], w[1])
+		}
+	}
+}
+
+// TestMatchSelectOnly checks that a select sent alone is closed by its select
+// confirmation only, and an execute's confirmation never closes it.
+func TestMatchSelectOnly(t *testing.T) {
+	sel := func(ack bool) conv.IecCmdAck {
+		a := cmdAck(ack, false, 2, 100, asdu.C_SC_NA_1)
+		a.Select = true
+		return a
+	}
+	c := &Conn{}
+	c.AddPendingSelect("select", 2, 100, int(asdu.C_SC_NA_1))
+	c.AddPending("execute", 2, 100, int(asdu.C_SC_NA_1))
+	if id, ok := c.matchAck(cmdAck(true, false, 2, 100, asdu.C_SC_NA_1)); id != "execute" || !ok {
+		t.Fatalf("execute confirmation: got (%v, %v)", id, ok)
+	}
+	if id, ok := c.matchAck(sel(true)); id != "select" || !ok {
+		t.Fatalf("select confirmation: got (%v, %v)", id, ok)
+	}
+	if id, ok := c.matchAck(sel(true)); ok {
+		t.Fatalf("duplicate select confirmation matched %v", id)
+	}
+	// the execute's termination still finds the execute
+	if id, ok := c.matchAck(cmdAck(true, true, 2, 100, asdu.C_SC_NA_1)); id != "execute" || !ok {
+		t.Fatalf("termination: got (%v, %v)", id, ok)
+	}
+	// a negative select confirmation also refuses a client select-before-operate command
+	c.AddPending("sbo", 2, 100, int(asdu.C_SC_NA_1))
+	if id, ok := c.matchAck(sel(false)); id != "sbo" || !ok {
+		t.Fatalf("negative select of an SBO command: got (%v, %v)", id, ok)
+	}
+	// a positive one never confirms it (its execute does)
+	c.AddPending("sbo2", 2, 100, int(asdu.C_SC_NA_1))
+	if id, ok := c.matchAck(sel(true)); ok {
+		t.Fatalf("positive select confirmed an SBO command: %v", id)
 	}
 }

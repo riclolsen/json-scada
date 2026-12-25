@@ -137,6 +137,55 @@ func mmsTestDoubleStateTransient(v *mms.Value) bool {
 	return v != nil && v.Type() == mms.TypeBitString && v.BitLen() == 2 && !v.Bit(0) && !v.Bit(1)
 }
 
+// structQuality returns the quality bit string of a value as received:
+// its q attribute when the attribute names are known,
+// otherwise the first quality bit string found. ok is false when it has none.
+func structQuality(v *mms.Value, childs []string) (model.Quality, bool) {
+	if v != nil && v.Type() == mms.TypeStructure && len(childs) == v.Len() {
+		for i, name := range childs {
+			if name != "q" {
+				continue
+			}
+			if q := v.Index(i); q != nil && q.Type() == mms.TypeBitString && q.BitLen() > 2 {
+				return model.QualityFromValue(q), true
+			}
+		}
+	}
+	return findQuality(v)
+}
+
+func findQuality(v *mms.Value) (model.Quality, bool) {
+	if v == nil || v.Type() != mms.TypeStructure {
+		return 0, false
+	}
+	for i := 0; i < v.Len(); i++ {
+		if e := v.Index(i); e != nil && e.Type() == mms.TypeBitString && e.BitLen() > 2 {
+			return model.QualityFromValue(e), true
+		}
+	}
+	if v.Len() > 0 {
+		return findQuality(v.Index(0))
+	}
+	return 0, false
+}
+
+// doublePointState is the position of a Dbpos bit string numbered as IEC
+// 60870-5 does: 0 intermediate (00), 1 off (01), 2 on (10), 3 bad (11).
+// -1 when the value is no Dbpos.
+func doublePointState(pos *mms.Value) int {
+	if pos == nil || pos.Type() != mms.TypeBitString || pos.BitLen() != 2 {
+		return -1
+	}
+	s := 0
+	if pos.Bit(0) {
+		s |= 2
+	}
+	if pos.Bit(1) {
+		s |= 1
+	}
+	return s
+}
+
 // mmsGetQualityFailed looks for an IEC 61850 Quality bit string inside an
 // MMS value and reports whether its validity is other than good.
 func mmsGetQualityFailed(v *mms.Value) bool {
@@ -184,24 +233,38 @@ func structQualityFailed(v *mms.Value, childs []string) bool {
 // mmsGetTimestamp looks for an IEC 61850 UtcTime inside an MMS value and
 // returns it as milliseconds since the Unix epoch, or 0 when absent.
 func mmsGetTimestamp(v *mms.Value) uint64 {
+	if t := mmsFindTime(v); t != nil {
+		return utcMillis(t)
+	}
+	return 0
+}
+
+// mmsTimestampOk reports whether the clock that stamped that UtcTime was
+// working and synchronised, as its quality octet says.
+func mmsTimestampOk(v *mms.Value) bool {
+	t := mmsFindTime(v)
+	return t != nil && t.TimeQualityFlags()&(mms.TimeClockFailure|mms.TimeClockNotSynchronized) == 0
+}
+
+func mmsFindTime(v *mms.Value) *mms.Value {
 	if v == nil {
-		return 0
+		return nil
 	}
 	switch v.Type() {
 	case mms.TypeStructure:
 		for i := 0; i < v.Len(); i++ {
 			e := v.Index(i)
 			if e != nil && e.Type() == mms.TypeUTCTime {
-				return utcMillis(e)
+				return e
 			}
 		}
 		if v.Len() > 0 {
-			return mmsGetTimestamp(v.Index(0))
+			return mmsFindTime(v.Index(0))
 		}
 	case mms.TypeUTCTime:
-		return utcMillis(v)
+		return v
 	}
-	return 0
+	return nil
 }
 
 func utcMillis(v *mms.Value) uint64 {

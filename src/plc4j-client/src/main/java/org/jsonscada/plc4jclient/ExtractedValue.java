@@ -27,6 +27,8 @@ public class ExtractedValue {
   public String valStr = "";
   public String valJson = "{}";
   public List<Double> valArrDbl = new ArrayList<>();
+  /** Element texts of a text array (empty for other values). */
+  public List<String> valArrStr = new ArrayList<>();
   public boolean bad = false;
 
   public static ExtractedValue ofBad() {

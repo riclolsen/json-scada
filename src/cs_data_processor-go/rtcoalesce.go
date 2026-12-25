@@ -24,13 +24,18 @@
 // set are kept) and $addToSet values accumulate. The pending updates of a
 // writer are a map keyed by point instead of a bounded FIFO, so nothing is
 // ever dropped and memory is bounded by the number of points, not by the
-// update rate. Under overload the intermediate states are skipped in
+// update rate. Under overload intermediate analog values are skipped in
 // realtimeData only; SOE, alarms and the historian still get every value.
 //
-// Per point order: a point's entry leaves the map when its batch is taken,
-// and each writer writes one batch at a time, so a newer update is always
-// written after the older one. A failed batch is merged back under any newer
-// pending update of the same point and retried.
+// A state change of a digital point (rtUpdate.separate) is not merged: the
+// protocol servers must see each state, so it waits behind the pending update
+// of the point, up to rtMaxStates of them. A batch takes at most one update
+// per point.
+//
+// Per point order: a point's oldest update is taken first and each writer
+// writes one batch at a time, so a newer update is always written after the
+// older one. A failed batch is put back ahead of the newer pending updates
+// (merged with the next one unless that is a state change) and retried.
 
 package main
 
@@ -42,16 +47,20 @@ import (
 	"go.mongodb.org/mongo-driver/v2/bson"
 )
 
+// rtMaxStates bounds the pending updates of one point (a chattering input
+// under overload); further states are merged into the last one.
+const rtMaxStates = 32
+
 // rtPending is the coalescing buffer of one realtimeData writer.
 type rtPending struct {
 	mu     sync.Mutex
-	m      map[string]*rtUpdate
-	order  []string // keys in arrival order of their first pending update
+	m      map[string][]*rtUpdate // oldest first, never empty
+	order  []string               // keys in arrival order of their first pending update
 	notify chan struct{}
 }
 
 func newRtPending() *rtPending {
-	return &rtPending{m: map[string]*rtUpdate{}, notify: make(chan struct{}, 1)}
+	return &rtPending{m: map[string][]*rtUpdate{}, notify: make(chan struct{}, 1)}
 }
 
 func (pd *rtPending) len() int {
@@ -84,17 +93,23 @@ func mergeRt(dst, src *rtUpdate) {
 	// dst.enqueuedAt stays the oldest: the linger the point really waited
 }
 
-// put adds an update, coalescing it with a pending one of the same point.
+// put adds an update, coalescing it with a pending one of the same point
+// unless it is a state change.
 func (pd *rtPending) put(u *rtUpdate) {
 	k := idKey(u.id)
 	pd.mu.Lock()
-	if cur, ok := pd.m[k]; ok {
-		mergeRt(cur, u)
+	if chain, ok := pd.m[k]; ok {
+		if u.separate && len(chain) < rtMaxStates {
+			pd.m[k] = append(chain, u)
+			pd.mu.Unlock()
+			return
+		}
+		mergeRt(chain[len(chain)-1], u)
 		pd.mu.Unlock()
 		M.Inc(CntRtCoalesced, 1)
 		return
 	}
-	pd.m[k] = u
+	pd.m[k] = []*rtUpdate{u}
 	pd.order = append(pd.order, k)
 	pd.mu.Unlock()
 	select {
@@ -103,8 +118,8 @@ func (pd *rtPending) put(u *rtUpdate) {
 	}
 }
 
-// putBack returns a batch whose write failed, under any newer pending
-// update; the batch is older, so its points go first.
+// putBack returns a batch whose write failed, ahead of the newer pending
+// updates; the batch is older, so its points go first.
 func (pd *rtPending) putBack(batch []*rtUpdate) {
 	pd.mu.Lock()
 	defer pd.mu.Unlock()
@@ -112,10 +127,12 @@ func (pd *rtPending) putBack(batch []*rtUpdate) {
 	retried := make(map[string]bool, len(batch))
 	for _, u := range batch {
 		k := idKey(u.id)
-		if newer, ok := pd.m[k]; ok {
-			mergeRt(u, newer)
+		newer := pd.m[k]
+		if len(newer) > 0 && !newer[0].separate {
+			mergeRt(u, newer[0])
+			newer = newer[1:]
 		}
-		pd.m[k] = u
+		pd.m[k] = append([]*rtUpdate{u}, newer...)
 		order = append(order, k)
 		retried[k] = true
 	}
@@ -127,7 +144,7 @@ func (pd *rtPending) putBack(batch []*rtUpdate) {
 	pd.order = order
 }
 
-// take removes up to max pending updates, oldest first.
+// take removes the oldest update of up to max points, oldest first.
 func (pd *rtPending) take(max int) []*rtUpdate {
 	pd.mu.Lock()
 	defer pd.mu.Unlock()
@@ -136,11 +153,18 @@ func (pd *rtPending) take(max int) []*rtUpdate {
 		n = max
 	}
 	batch := make([]*rtUpdate, 0, n)
+	var more []string // points with further states, taken after the others
 	for _, k := range pd.order[:n] {
-		batch = append(batch, pd.m[k])
-		delete(pd.m, k)
+		chain := pd.m[k]
+		batch = append(batch, chain[0])
+		if len(chain) == 1 {
+			delete(pd.m, k)
+		} else {
+			pd.m[k] = chain[1:]
+			more = append(more, k)
+		}
 	}
-	pd.order = append(pd.order[:0], pd.order[n:]...)
+	pd.order = append(append(pd.order[:0], pd.order[n:]...), more...)
 	return batch
 }
 
@@ -151,8 +175,10 @@ func (p *Processor) rtCoalescingWriter(ctx context.Context, pd *rtPending) {
 	for {
 		select {
 		case <-ctx.Done():
-			if b := pd.take(0); len(b) > 0 {
-				p.flushRtBatch(context.Background(), b)
+			for b := pd.take(0); len(b) > 0; b = pd.take(0) {
+				if !p.flushRtBatch(context.Background(), b) {
+					break
+				}
 			}
 			return
 		case <-pd.notify:

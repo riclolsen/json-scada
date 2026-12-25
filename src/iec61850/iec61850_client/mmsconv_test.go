@@ -8,6 +8,8 @@ import (
 
 	"github.com/dscsystems/go-iec61850/mms"
 	"github.com/dscsystems/go-iec61850/model"
+	"go.mongodb.org/mongo-driver/v2/bson"
+	"go.mongodb.org/mongo-driver/v2/mongo"
 )
 
 func dbpos(b0, b1 bool) *mms.Value {
@@ -163,6 +165,34 @@ func TestGetTimestamp(t *testing.T) {
 	if mmsGetTimestamp(mms.NewStructure(mms.NewFloat32(1))) != 0 {
 		t.Error("timestamp found where there is none")
 	}
+}
+
+func TestTimestampClockQuality(t *testing.T) {
+	when := time.Date(2026, 8, 5, 12, 0, 0, 0, time.UTC)
+	for _, c := range []struct {
+		q    mms.TimeQuality
+		want bool
+	}{
+		{mms.TimeAccuracy(10), true},
+		{mms.TimeAccuracy(10) | mms.TimeClockNotSynchronized, false},
+		{mms.TimeAccuracy(10) | mms.TimeClockFailure, false},
+	} {
+		st := mms.NewStructure(mms.NewBool(true), mms.NewUTCTime(when, c.q))
+		if got := mmsTimestampOk(st); got != c.want || mmsGetTimestamp(st) == 0 {
+			t.Errorf("quality %#x: ok %v, want %v", c.q, got, c.want)
+		}
+		sdu := IECValue{HasSourceTimestamp: true, SourceTimestamp: when, SourceTimeUnreliable: !c.want}
+		if ok := sourceUpdateDoc(t, sdu)["timeTagAtSourceOk"]; ok != c.want {
+			t.Errorf("quality %#x: timeTagAtSourceOk %v, want %v", c.q, ok, c.want)
+		}
+	}
+}
+
+// sourceUpdateDoc is the sourceDataUpdate the writer would set for a value.
+func sourceUpdateDoc(t *testing.T, iv IECValue) bson.M {
+	t.Helper()
+	um := updateModel(iv).(*mongo.UpdateOneModel)
+	return um.Update.(bson.M)["$set"].(bson.M)["sourceDataUpdate"].(bson.M)
 }
 
 func TestMmsToString(t *testing.T) {

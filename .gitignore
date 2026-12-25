@@ -130,6 +130,7 @@ platform-windows/services/
 /platform-rhel/my-mongod.*
 /platform-ubuntu/mongodb-compass_*.deb
 /log/*.err
+/log/uns-spool/
 /src/cim-ems/build/
 
 # Working plans (local only; see AGENTS.md)

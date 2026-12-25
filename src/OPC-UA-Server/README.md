@@ -104,7 +104,7 @@ Parameters for communication with OPC-UA servers.
 
 ## Commands Routing
 
-Commands received on this driver (OPC UA tag writes) can be routed to protocol clients. The write result reflects the outcome: `BadNotWritable` for blocked commands, `BadNotFound` for unknown tags, `BadTypeMismatch` for values that are not a scalar number/boolean, `Good` only when the command was queued. Enabling commands on a connection that allows anonymous clients over an unsecured channel from any address logs a warning: set `useSecurity`, `users` or `ipAddresses`. When commands are enabled for the connection, command tags will be automatically made available on the OPC-UA server. When a write is performed on an OPC object (associated with a command tag) on the OPC-UA server, the command is routed to the protocol source of the command tag.
+Commands received on this driver (OPC UA tag writes) can be routed to protocol clients. The write result reflects the outcome: `BadNotWritable` for blocked commands, `BadNotFound` for unknown tags, `BadTypeMismatch` for arrays, null values and, on digital and analog commands, text that is not a whole number or `true`/`false` (string and json commands keep any text in `valueString`), `Good` only when the command was queued. Enabling commands on a connection that allows anonymous clients over an unsecured channel from any address logs a warning: set `useSecurity`, `users` or `ipAddresses`. When commands are enabled for the connection, command tags will be automatically made available on the OPC-UA server. When a write is performed on an OPC object (associated with a command tag) on the OPC-UA server, the command is routed to the protocol source of the command tag.
 
 ## Security Events and Client Identification
 

@@ -262,45 +262,50 @@ public class CommandsWatcher implements Runnable {
     if (!Double.isFinite(value) && !TopicParser.inferType(address, sep).equals("string")) {
       throw new UnsupportedOperationException("non-finite command value");
     }
-    if (addr.contains(sep + "BOOL")) {
+    if (TopicParser.inferType(address, sep).equals("digital")) {
       return value != 0;
     }
+    if (TopicParser.isUntypedModbusRegister(address)) {
+      addr = addr + sep + "INT";
+    }
+    // integer types take the nearest integer, not the truncated one
+    double whole = Math.signum(value) * Math.floor(Math.abs(value) + 0.5);
     if (addr.contains(sep + "BYTE") || addr.contains(sep + "USINT")
         || addr.contains(sep + "SUINT")) {
-      requireRange(value, 0, 255, "BYTE/USINT");
-      return (short) ((long) value & 0xFF);
+      requireRange(whole, 0, 255, "BYTE/USINT");
+      return (short) ((long) whole & 0xFF);
     }
     if (addr.contains(sep + "SINT")) {
-      requireRange(value, -128, 127, "SINT");
-      return (byte) value;
+      requireRange(whole, -128, 127, "SINT");
+      return (byte) whole;
     }
     if (addr.contains(sep + "UINT") || addr.contains(sep + "WORD")) {
-      requireRange(value, 0, 65535, "UINT/WORD");
-      int u16 = (int) value & 0xFFFF;
+      requireRange(whole, 0, 65535, "UINT/WORD");
+      int u16 = (int) whole & 0xFFFF;
       if (swap) {
         u16 = EndianUtils.swapU16(u16);
       }
       return u16;
     }
     if (addr.contains(sep + "INT")) {
-      requireRange(value, Short.MIN_VALUE, Short.MAX_VALUE, "INT");
-      short s = (short) value;
+      requireRange(whole, Short.MIN_VALUE, Short.MAX_VALUE, "INT");
+      short s = (short) whole;
       if (swap) {
         s = EndianUtils.swap(s);
       }
       return s;
     }
     if (addr.contains(sep + "UDINT") || addr.contains(sep + "DWORD")) {
-      requireRange(value, 0, 4294967295.0, "UDINT/DWORD");
-      long u32 = (long) value & 0xFFFFFFFFL;
+      requireRange(whole, 0, 4294967295.0, "UDINT/DWORD");
+      long u32 = (long) whole & 0xFFFFFFFFL;
       if (swap) {
         u32 = EndianUtils.swapU32(u32);
       }
       return u32;
     }
     if (addr.contains(sep + "DINT")) {
-      requireRange(value, Integer.MIN_VALUE, Integer.MAX_VALUE, "DINT");
-      int i32 = (int) value;
+      requireRange(whole, Integer.MIN_VALUE, Integer.MAX_VALUE, "DINT");
+      int i32 = (int) whole;
       if (swap) {
         i32 = EndianUtils.swap(i32);
       }
@@ -308,10 +313,10 @@ public class CommandsWatcher implements Runnable {
     }
     if (addr.contains(sep + "ULINT") || addr.contains(sep + "LWORD")) {
       // 2^64 is the first value out of range (exactly representable as double)
-      if (Double.isNaN(value) || value < 0 || value >= 18446744073709551616.0) {
+      if (Double.isNaN(whole) || whole < 0 || whole >= 18446744073709551616.0) {
         throw new UnsupportedOperationException("value out of range for ULINT/LWORD");
       }
-      BigInteger bi = new BigDecimal(value).toBigInteger();
+      BigInteger bi = new BigDecimal(whole).toBigInteger();
       if (swap) {
         bi = new BigInteger(Long.toUnsignedString(EndianUtils.swap(bi.longValue())));
       }
@@ -319,11 +324,11 @@ public class CommandsWatcher implements Runnable {
     }
     if (addr.contains(sep + "LINT")) {
       // 2^63 is the first value out of range (exactly representable as double)
-      if (Double.isNaN(value) || value < -9223372036854775808.0
-          || value >= 9223372036854775808.0) {
+      if (Double.isNaN(whole) || whole < -9223372036854775808.0
+          || whole >= 9223372036854775808.0) {
         throw new UnsupportedOperationException("value out of range for LINT");
       }
-      long l = (long) value;
+      long l = (long) whole;
       if (swap) {
         l = EndianUtils.swap(l);
       }

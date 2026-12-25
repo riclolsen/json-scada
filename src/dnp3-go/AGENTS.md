@@ -116,9 +116,11 @@ mongo-cxx-driver, OpenSSL, vcpkg or CMake.
 
 - The C++ drivers were the specification. Before changing behaviour marked `parity:`, read what
   they did in git history (`git show e0227836^:src/dnp3/...`). Quirks are reproduced on purpose and
-  numbered Q in `README.md`; intentional differences are numbered D1..D38 there — add to that list
+  numbered Q in `README.md`; intentional differences are numbered D1..D43 there — add to that list
   rather than diverging silently.
-- **The client writer takes at most 5,000 values per MongoDB chunk.** On failure, requeue the failed chunk and everything after it (`ValueQueue.Requeue`). Previously completed chunks stay committed.
+- **The client writer takes at most 5,000 values per MongoDB chunk.** On failure, requeue the failed chunk and everything after it (`ValueQueue.Requeue`). Previously completed chunks stay committed, and the values of the failed one are marked `Retry`: `skipApplied` drops those `driverSequence` shows were applied, so a sequence such as 1, 0 is not replayed.
+- **Invalidation travels through the value queue** (`Dnp3Value.Invalidate`, written alone by `drainLoop`), never from its own goroutine; `ValueQueue.barrier` keeps later values behind it.
+- **A command is validated, not coerced**: `commandValue`, a required `timeTag`, and dispatch under the command's own deadline; the server checks codes and setpoints in both SELECT and OPERATE (`checkCROB`, `checkSetpoint`).
   An auto-created address is marked when its document is built and unmarked by `settleInserts` when
   the insert fails for anything but an existing tag, so the next value retries it.
 - **Going to standby does not invalidate points** (`Engine.observeLink`): only a link lost while

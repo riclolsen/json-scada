@@ -85,6 +85,7 @@ All major utility, industrial, and IIoT protocols run as modular, redundancy-awa
 | **OPC** | OPC UA | [Client](https://github.com/riclolsen/json-scada/blob/master/src/OPC-UA-Client-Go/README.md) · [Server](https://github.com/riclolsen/json-scada/blob/master/src/OPC-UA-Server/README.md) | Go client, Node.js server + HDA + PubSub |
 | **OPC** | OPC DA | [Client](https://github.com/riclolsen/json-scada/blob/master/src/OPC-DA-Client/README.md) · [Server](https://github.com/riclolsen/json-scada/blob/master/src/OPC-DA-Server/README.md) | .NET (Windows) |
 | **IIoT** | MQTT / Sparkplug B | [Client](https://github.com/riclolsen/json-scada/blob/master/src/mqtt-sparkplug/README.md) | Pub/Sub over TCP/TLS, compressed payloads |
+| **IIoT** | MQTT Unified Namespace | [Publisher](https://github.com/riclolsen/json-scada/blob/master/src/uns-publisher/README.md) | Equipment models as ISA-95 topics and JSON, store-and-forward, TLS |
 | **IIoT, Video** | Telegraf / ONVIF | [Telegraf](https://github.com/riclolsen/json-scada/blob/master/src/telegraf-listener/README.md) · [ONVIF Camera](https://github.com/riclolsen/json-scada/blob/master/src/camera-onvif/README.md) | SNMP/APIs/DBs. PTZ & RTSP video |
 | **Power & Utility** | CIM/CGMES-EMS | [CIM-EMS](https://github.com/riclolsen/json-scada/blob/master/src/cim-ems/README.md) | CIM/CGMES-EMS studies |
 
@@ -98,6 +99,14 @@ The Model Context Protocol (MCP) server connects AI assistants to {json:scada} o
 - **Explore a display.** Read an SVG diagram, identify the tags bound to its elements and compare live readings with historical values.
 - **Diagnose a stale reading.** Check point quality, driver status and connection health, then search process logs for errors around the last update.
 - **Act on findings.** The server can send commands to control points. Optional administration tools use configured AdminUI credentials to manage tags and connections, restart services and deploy PLC projects.
+
+It also helps developers and integrators build on the platform. Saving displays and calculated tags, and all soft-PLC tools, need the administration tools.
+
+- **Create displays.** Guidance for SVG markup and High Performance HMI design, with validation of labels and tag references before saving.
+- **Build web apps.** A development guide, API reference and prompt for [custom applications](src/custom-developments/README.md), plus checks of their builds and referenced tags.
+- **Develop control logic.** Check calculated-tag designs with a value preview. Compile-check, save, deploy and roll back IEC 61131-3 projects.
+- **Query and visualize data.** Inspect MongoDB, run read-only PostgreSQL queries, manage SQL views and work with Grafana dashboards through proxied Grafana MCP tools (writes follow the administration setting by default).
+- **Load skills over MCP.** Compatible clients get instructions for GraphQL integrations, protocol driver development and driver configuration without a repository checkout.
 
 [MCP server setup and tools](src/mcp-json-scada-db/README.md)
 
@@ -113,6 +122,19 @@ Turn raw tag history into models that engineers and BI tools understand. Adminis
 - **Manage views safely.** The AdminUI deploys each model in one transaction. Over MCP, views are created, replaced and dropped only through the `create_postgresql_view`, `update_postgresql_view` and `delete_postgresql_view` tools.
 
 [Data modelling skill](.agents/skills/json-scada-data-modelling/SKILL.md) · [MCP server tools](src/mcp-json-scada-db/README.md)
+
+</details>
+
+<details>
+<summary><strong>UNS Publisher</strong> — Share equipment models over MQTT</summary>
+
+The publisher sends the assets of deployed equipment models to an MQTT broker as a Unified Namespace, so that MES, analytics and other consumers can read plant data by equipment rather than by tag. It only publishes, so it cannot be used to change the process.
+
+- **Organize by plant structure.** ISA-95 topics carry plain JSON with units, quality and source times, sent when values or quality change.
+- **Ride through broker outages.** Changes are stored on disk, within configurable limits, and replayed in order with their original times after reconnecting.
+- **Set up in AdminUI.** Configure the broker under **Engineering > Equipment Models > Unified Namespace**, then turn on publishing in each model.
+
+[Unified Namespace publisher](src/uns-publisher/README.md)
 
 </details>
 
@@ -205,7 +227,7 @@ Field drivers ingest telemetry and execute commands via **MongoDB**, which holds
 - [User Guide](https://json-scada.github.io/json-scada-user-guide/)
 - [Generic Installation Guide](https://github.com/riclolsen/json-scada/blob/master/docs/install.md) · [Configuration (`json-scada.json`)](https://github.com/riclolsen/json-scada/blob/master/conf/README.md)
 - [Docker Image](https://github.com/riclolsen/json-scada/blob/master/docs/docker_image.md) · [Three-Node Redundant Docker Swarm](https://github.com/riclolsen/json-scada/blob/master/docs/docker_image.md#three-node-redundant-docker-swarm) · [Docker Compose Demo](https://github.com/riclolsen/json-scada/blob/master/demo-docker/README.md)
-- [Ubuntu 24.04/26.04 Installer](https://github.com/riclolsen/json-scada/blob/master/docs/install.md#ubuntu-24042604-scripted-installation) · [RHEL/Rocky/Alma 9/10 Installer](https://github.com/riclolsen/json-scada/blob/master/docs/install.md#rhel-910-and-compatible-systems-rockyalmaoracle-linux-scripted-installation) · [Windows Installer](https://github.com/riclolsen/json-scada/releases/latest) · [Windows Build](https://github.com/riclolsen/json-scada/blob/master/docs/build_windows.md)
+- [Ubuntu 24.04/26.04 Installer](https://github.com/riclolsen/json-scada/blob/master/docs/install.md#ubuntu-24042604-scripted-installation) · [RHEL/Rocky/Alma 9/10 Installer](https://github.com/riclolsen/json-scada/blob/master/docs/install.md#rhel-910-and-compatible-systems-rockyalma-scripted-installation) · [Windows Installer](https://github.com/riclolsen/json-scada/releases/latest) · [Windows Build](https://github.com/riclolsen/json-scada/blob/master/docs/build_windows.md)
 
 ### Core Services, Security & Visualization
 - [Schema Documentation](https://github.com/riclolsen/json-scada/blob/master/docs/schema.md) · [Security Events (`secEvents`)](https://github.com/riclolsen/json-scada/blob/master/docs/schema.md#secevents-collection)

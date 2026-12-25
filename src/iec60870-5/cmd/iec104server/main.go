@@ -52,7 +52,7 @@ import (
 
 const (
 	protocolDriverName = "IEC60870-5-104_SERVER"
-	driverVersion      = "0.7.0"
+	driverVersion      = "0.8.0"
 )
 
 // srv104 holds the runtime state of one served IEC 104 connection.
@@ -316,6 +316,16 @@ func main() {
 		}
 		server.SetConfig(srvCfg)
 		server.SetInfoObjTimeZone(time.Local)
+		// with one controlling station at a time (serverModeMultiActive
+		// false) the spontaneous data a lost connection left unconfirmed is
+		// sent first on the next one (IEC 60870-5-104 subclause 5.1), so no
+		// event of the seconds before the loss was noticed (t1) is missed
+		if !cc.MultiActiveVal() {
+			name := cc.Name
+			server.SetRetainUnconfirmed(defInt(int(cc.MaxQueueSize), srvapp.DefaultMaxQueueSize), func(m string) {
+				jslog.Log(jslog.LevelBasic, "%s - %s", name, m)
+			})
+		}
 		if jslog.Level() >= jslog.LevelDebug {
 			server.LogMode(true)
 		}

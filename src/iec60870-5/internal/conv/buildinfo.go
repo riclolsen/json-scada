@@ -105,7 +105,29 @@ func BuildInfoObj(
 	kconv2 float64,
 	transient bool,
 ) *InfoObject {
-	tt := time.Now()
+	return BuildInfoObjDP(asduNum, addr, value, sbo, cmdQualif, quality, timeTag, kconv1, kconv2, transient, -1)
+}
+
+// BuildInfoObjDP is BuildInfoObj with the state of a double point as the
+// source sent it: dpState 0..3 (0 intermediate,
+// 1 off, 2 on, 3 faulty) is sent as it is, so 00 and 11 reach the master
+// unchanged; kconv1 -1 swaps only 1 and 2. dpState -1: from the value.
+func BuildInfoObjDP(
+	asduNum int,
+	addr int,
+	value float64,
+	sbo bool,
+	cmdQualif int,
+	quality Quality,
+	timeTag *time.Time,
+	kconv1 float64,
+	kconv2 float64,
+	transient bool,
+	dpState int,
+) *InfoObject {
+	// to the millisecond: a binary time cannot hold more, and the
+	// nanoseconds carry the invalid-time mark (asdu.MarkTimeInvalid)
+	tt := time.Now().Truncate(time.Millisecond)
 	if timeTag != nil {
 		tt = *timeTag
 		// has time tag, so change ASDU if necessary to embed a timetag
@@ -129,7 +151,12 @@ func BuildInfoObj(
 		obj.Info = asdu.SinglePointInfo{Ioa: ioa, Value: boolVal(), Qds: quality.ToQds(), Time: tt}
 	case 3, 31: // M_DP_NA_1 / M_DP_TB_1
 		var dp asdu.DoublePoint
-		if transient {
+		if dpState >= 0 && dpState <= 3 {
+			dp = asdu.DoublePoint(dpState)
+			if kconv1 == -1 && (dpState == 1 || dpState == 2) {
+				dp = asdu.DoublePoint(3 - dpState)
+			}
+		} else if transient {
 			dp = asdu.DPIIndeterminateOrIntermediate
 		} else if kconv1 == -1 {
 			if value != 0 {
@@ -168,6 +195,10 @@ func BuildInfoObj(
 	case 13, 36: // M_ME_NC_1 / M_ME_TF_1
 		v := value*kconv1 + kconv2
 		obj.Info = asdu.MeasuredValueFloatInfo{Ioa: ioa, Value: float32(v), Qds: quality.ToQds(), Time: tt}
+	case 15, 37: // M_IT_NA_1 / M_IT_TB_1
+		v := clamp(value*kconv1+kconv2, math.MinInt32, math.MaxInt32, &quality)
+		obj.Info = asdu.BinaryCounterReadingInfo{Ioa: ioa, Value: asdu.BinaryCounterReading{
+			CounterReading: int32(v), IsInvalid: quality.Invalid || quality.Overflow}, Time: tt}
 	case 45, 58: // C_SC_NA_1 / C_SC_TA_1
 		obj.Info = asdu.SingleCommandInfo{Ioa: ioa, Value: boolVal(),
 			Qoc: asdu.QualifierOfCommand{Qual: asdu.QOCQual(cmdQualif), InSelect: sbo}, Time: tt}

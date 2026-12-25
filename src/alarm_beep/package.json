@@ -10,6 +10,6 @@
   "license": "GPL-3.0-or-later",
   "dependencies": {
     "fs": "0.0.1-security",
-    "mongodb": "^7.10.0"
+    "mongodb": "^8.0.0"
   }
 }

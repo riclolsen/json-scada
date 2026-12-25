@@ -374,7 +374,13 @@ func handleNotification(conn *OPCUAConnection, item *ua.MonitoredItemNotificatio
 			conn.Name, item.ClientHandle)
 		return
 	}
-	if item.Value == nil || item.Value.Value == nil || item.Value.Value.Value() == nil {
+	if item.Value == nil {
+		return
+	}
+	hasValue := item.Value.Value != nil && item.Value.Value.Value() != nil
+	// deviation D45: a bad status without a value (BadNoCommunication and
+	// the like) still says the measurement can no longer be trusted.
+	if !hasValue && statusIsGood(item.Value.Status) {
 		jslog.Log(jslog.LevelDetailed, "%s - %s %s NULL VALUE!", conn.Name, it.NodeID, it.DisplayName)
 		return
 	}
@@ -390,6 +396,18 @@ func handleNotification(conn *OPCUAConnection, item *ua.MonitoredItemNotificatio
 				"%s - %s %s reports more than %d values per second; the excess is dropped",
 				conn.Name, it.NodeID, it.DisplayName, maxItemEventsPerSecond)
 		}
+		return
+	}
+
+	if !hasValue {
+		enqueueValue(OPCValue{
+			InvalidOnly:     true,
+			Address:         it.NodeID,
+			PointKey:        it.PointKey,
+			ServerTimestamp: time.Now(),
+			ConnNumber:      conn.ProtocolConnectionNumber,
+			ConnName:        conn.Name,
+		})
 		return
 	}
 

@@ -83,6 +83,12 @@ function alarmRangeOf(doc, value, hysteresis, prevRange) {
   return { range, normal: range === 0 && (hold === 0 || prev !== 0), escalated }
 }
 
+// Change of the alarm condition from the document's alarmRange. A tag without
+// one yet (never processed) counts as normal.
+function rangeChanged(prevRange, range) {
+  return (limitOf(prevRange) ?? 0) !== range
+}
+
 // text of an alarm range for events: HI, HIHI, ..., '' for normal
 function rangeLabel(range) {
   return RangeLabels[range] || ''
@@ -96,4 +102,5 @@ module.exports = {
   limitLevel,
   alarmRangeOf,
   rangeLabel,
+  rangeChanged,
 }

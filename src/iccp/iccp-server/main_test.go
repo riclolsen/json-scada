@@ -80,6 +80,25 @@ func TestConvertToICCPValueRoundTrip(t *testing.T) {
 		t.Errorf("int32 analog: decoded time = %v (ok=%v), want between %v and now", got, ok, before)
 	}
 
+	// The time stamp is flagged invalid unless it is a good source time; a
+	// source time not marked as good is still the one sent.
+	for _, c := range []struct {
+		tag rtData
+		bad bool
+	}{
+		{rtData{Type: "digital", TimeTagAtSource: &ts, TimeTagAtSourceOk: true}, false},
+		{rtData{Type: "digital", TimeTagAtSource: &ts}, true},
+		{rtData{Type: "digital"}, true},
+	} {
+		dp = tase2.DecodeICCP(convertToICCPValue(c.tag, getICCPType(c.tag)))
+		if dp.Quality == nil || (dp.Quality.Detail&tase2.QualityDetailTimeStampInvalid != 0) != c.bad {
+			t.Errorf("%+v: quality %+v, want time stamp invalid=%v", c.tag, dp.Quality, c.bad)
+		}
+		if got, ok := dp.Time(); c.tag.TimeTagAtSource != nil && (!ok || !got.Equal(wantTS)) {
+			t.Errorf("%+v: time %v, want the source time %v", c.tag, got, wantTS)
+		}
+	}
+
 	// Legacy second-resolution types now carry GMTBasedS seconds.
 	dp = tase2.DecodeICCP(convertToICCPValue(rtData{Type: "analog", Value: 1, TimeTagAtSource: &ts, TimeTagAtSourceOk: true}, tase2.ICCPTypeRealQTimeTag))
 	if dp.TimeTag == nil || *dp.TimeTag != ts.Unix() {
@@ -310,6 +329,13 @@ func TestCommandTarget(t *testing.T) {
 		"Operate", "SUB_A", "CMD_OK"); ok {
 		t.Error("command allowed outside the connection topics")
 	}
+
+	// blocked by the operator: annotation, or the supervised point.
+	commandBlocking = func(float64) string { return "blocked" }
+	if _, ok := commandTarget(conn, "Operate", "SUB_A", "CMD_OK"); ok {
+		t.Error("command blocked by an annotation allowed")
+	}
+	commandBlocking = nil
 
 	// commandBlocked set at runtime (change stream) is honoured.
 	blocked := tags[0]

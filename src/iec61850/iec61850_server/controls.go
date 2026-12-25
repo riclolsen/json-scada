@@ -104,6 +104,14 @@ func (g *Gateway) handleControl(mp *MappedPoint, ctx *server.ControlCtx) model.A
 		sec.controlRefused(ctx.Conn, mp, model.AddCauseBlockedByMode, true, ctx.CtlNum, "test command refused")
 		return model.AddCauseBlockedByMode
 	}
+	if g.blocked != nil {
+		// Blocked by the operator on the HMI: neither selected nor operated.
+		if why := g.blocked(mp.PointKey); why != "" {
+			jslog.Log(jslog.LevelBasic, "Control refused for %s: %s (from %s).", mp.Tag, why, ctx.Peer)
+			sec.controlRefused(ctx.Conn, mp, model.AddCauseBlockedByCommand, ctx.Test, ctx.CtlNum, why)
+			return model.AddCauseBlockedByCommand
+		}
+	}
 	if ctx.Select {
 		// The selection is accepted; only an operate produces a command.
 		return model.AddCauseNone
@@ -239,6 +247,20 @@ func formatFloat(f float64) string {
 	return strconv.FormatFloat(f, 'G', -1, 64)
 }
 
+// insertCommand inserts a command document. It gets its _id before the first
+// try and keeps it: a try whose insertion was committed but not answered
+// must not queue the command a second time, which would operate twice.
+func insertCommand(ctx context.Context, coll *mongo.Collection, doc bson.M) error {
+	if _, ok := doc["_id"]; !ok {
+		doc["_id"] = bson.NewObjectID()
+	}
+	_, err := coll.InsertOne(ctx, doc)
+	if mongo.IsDuplicateKeyError(err) {
+		return nil // inserted by an earlier try
+	}
+	return err
+}
+
 // commandInserterLoop persists queued commands into commandsQueue.
 func commandInserterLoop(ctx context.Context, cfg jsconfig.Config) {
 	var coll *mongo.Collection
@@ -262,7 +284,7 @@ func commandInserterLoop(ctx context.Context, cfg jsconfig.Config) {
 		}
 
 		insCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
-		_, err := coll.InsertOne(insCtx, doc)
+		err := insertCommand(insCtx, coll, doc)
 		cancel()
 		if err != nil {
 			jslog.Log(jslog.LevelNoLog, "commandsQueue insert error: %v", err)

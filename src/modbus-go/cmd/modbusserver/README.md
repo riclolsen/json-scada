@@ -235,7 +235,11 @@ A write to a mapped command address:
    - `string`: the decoded text in `valueString`, `value` 0;
 3. is inserted into `commandsQueue` with the tag's own `protocolSource*` routing, so whichever
    client driver owns the tag (Modbus, IEC 104, DNP3, ...) sends it to the field;
-4. is answered to the master at once. Modbus cannot wait for an end-to-end confirmation.
+4. is answered to the master once the insert is confirmed, or with exception 04 SERVER DEVICE
+   FAILURE when it fails (5 s limit). Delivery to the field device is not waited for: Modbus
+   cannot wait for an end-to-end confirmation. A request that reaches several command points
+   inserts them in address order and stops at the first failure; those already inserted stay
+   queued.
 
 The inserted document:
 
@@ -258,7 +262,8 @@ The inserted document:
 ```
 
 `timeTag` is a BSON date. `protocolSourceObjectAddress` and `protocolSourceASDU` are copied as
-stored on the tag, numbers included.
+stored on the tag, numbers included, and so are `protocolSourceCommandDuration` and
+`protocolSourceCommandUseSBO` (0 and `false` when the tag has none).
 
 How each write function is mapped:
 
@@ -283,7 +288,8 @@ Write outcomes:
 | No tag at the address; FC6 to part of a multi-register tag; FC16 that covers no tag completely; FC22 that changes no mapped bit | Exception 02 ILLEGAL DATA ADDRESS |
 | A supervised tag, with `allowWritesToSupervised: false` | Exception 01 ILLEGAL FUNCTION |
 | `commandsEnabled: false` | Exception 01 ILLEGAL FUNCTION |
-| The written registers cannot be decoded as the ASDU | Exception 03 ILLEGAL DATA VALUE |
+| The written registers cannot be decoded as the ASDU (invalid BCD, NaN, infinity), or the command value is not finite | Exception 03 ILLEGAL DATA VALUE |
+| The command cannot be inserted into `commandsQueue` | Exception 04 SERVER DEVICE FAILURE |
 | An FC5 value other than 0x0000 or 0xFF00 | Exception 03 ILLEGAL DATA VALUE |
 
 Refused writes are logged at level 1 with the reason. A failed `commandsQueue` insert is logged

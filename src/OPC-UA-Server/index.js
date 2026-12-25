@@ -43,6 +43,7 @@ const {
   isTagEligibleForHistory,
   convertHistValue,
 } = require('./historian')
+const { variantToCommandValue } = require('./command-value')
 const { SecEventWriter, ConnSec, COLLECTION: SecEventsCollection } = require('./secevents')
 let HintMongoIsConnected = true
 
@@ -189,6 +190,10 @@ process.on('unhandledRejection', (reason) =>
 
           // specify db and collections
           const db = client.db(jsConfig.mongoDatabaseName)
+          // the change stream starts from here, before any tag is read, so
+          // no change made while the servers are built is missed
+          const startAtOperationTime = (await db.command({ ping: 1 }))
+            .operationTime
           const rtCollection = db.collection(
             jsConfig.RealtimeDataCollectionName
           )
@@ -245,7 +250,11 @@ process.on('unhandledRejection', (reason) =>
 
           // one shared change stream dispatches updates to every server
           // (replaces the previous one-stream-per-connection approach)
-          setupChangeStream(rtCollection, allGroups1ToFilterCS)
+          setupChangeStream(
+            rtCollection,
+            allGroups1ToFilterCS,
+            startAtOperationTime
+          )
 
           async function startOpcuaServer(
             connection,
@@ -286,10 +295,18 @@ process.on('unhandledRejection', (reason) =>
               }
               out.asdu = cmdRes.protocolSourceASDU
 
-              if (cmdRes?.commandBlocked !== false) {
+              // the operator's blocking, as on the HMI (server_realtime_auth):
+              // commandBlocked or a blocking annotation
+              const annotated = (doc) =>
+                typeof doc?.annotation === 'string' &&
+                doc.annotation.trim() !== ''
+
+              if (cmdRes?.commandBlocked !== false || annotated(cmdRes)) {
                 Log.log('Command blocked! Tag: ' + tag)
                 out.kind = 'cmd.rejected'
-                out.detail = 'command blocked (commandBlocked)'
+                out.detail = annotated(cmdRes)
+                  ? 'command blocked (annotation)'
+                  : 'command blocked (commandBlocked)'
                 return StatusCodes.BadNotWritable
               }
 
@@ -307,16 +324,18 @@ process.on('unhandledRejection', (reason) =>
                   return StatusCodes.BadInternalError
                 }
                 if (supRes && '_id' in supRes) {
-                  if (supRes?.commandBlocked !== false) {
+                  if (supRes?.commandBlocked !== false || annotated(supRes)) {
                     Log.log('Command blocked (sup)! Tag: ' + tag)
                     out.kind = 'cmd.rejected'
-                    out.detail = 'command blocked (commandBlocked of the supervised point)'
+                    out.detail = annotated(supRes)
+                      ? 'command blocked (annotation of the supervised point)'
+                      : 'command blocked (commandBlocked of the supervised point)'
                     return StatusCodes.BadNotWritable
                   }
                 }
               }
 
-              const cv = variantToCommandValue(variant)
+              const cv = variantToCommandValue(variant, cmdRes?.type)
               if (cv === null) {
                 Log.log('Command with invalid value type! Tag: ' + tag)
                 out.kind = 'cmd.wrong_type'
@@ -1097,7 +1116,7 @@ process.on('unhandledRejection', (reason) =>
           // stream (instead of one per connection) avoids O(N^2) redundant
           // updates and prevents a single stream's error/close/end from
           // tearing down the Mongo client shared by every connection.
-          function setupChangeStream(rtColl, groups1ToFilter) {
+          function setupChangeStream(rtColl, groups1ToFilter, startAt) {
             let csFilterGroup1 = {
               'fullDocument.group1': {
                 $exists: true,
@@ -1145,6 +1164,7 @@ process.on('unhandledRejection', (reason) =>
 
             const changeStream = rtColl.watch(csPipeline, {
               fullDocument: 'updateLookup',
+              ...(startAt ? { startAtOperationTime: startAt } : {}),
             })
             const csClient = clientMongo
 
@@ -1170,6 +1190,12 @@ process.on('unhandledRejection', (reason) =>
               changeStream.on('change', (change) => {
                 try {
                   if (!change.fullDocument) return // deleted before the lookup
+                  // the point as this change wrote it, not as it is when the
+                  // event is read (two fast changes are kept apart)
+                  for (const [k, v] of Object.entries(
+                    change.updateDescription?.updatedFields ?? {}
+                  ))
+                    if (!k.includes('.')) change.fullDocument[k] = v
                   const v = convertValueVariant(change.fullDocument)
                   if (!v.dataType) return
                   for (let i = 0; i < servers.length; i++) {
@@ -1513,55 +1539,4 @@ function sourceTimestampOf(el) {
   if (el?.timeTagAtSource && el.timeTagAtSourceOk !== false)
     return el.timeTagAtSource
   return el?.timeTag || new Date()
-}
-
-// Convert the Variant of a client write into the command value. Returns
-// { doubleVal, strVal } or null when the value cannot be used (null value,
-// array, or a non-numeric string).
-function variantToCommandValue(variant) {
-  if (!variant || variant.value === null || variant.value === undefined)
-    return null
-  if (variant.arrayType !== undefined && variant.arrayType !== VariantArrayType.Scalar)
-    return null
-  let doubleVal
-  let strVal
-  switch (variant.dataType) {
-    case DataType.Boolean:
-      doubleVal = variant.value ? 1 : 0
-      strVal = variant.value ? 'true' : 'false'
-      break
-    case DataType.Int64:
-    case DataType.UInt64:
-      // node-opcua represents 64-bit integers as [high, low] 32-bit words
-      if (Array.isArray(variant.value) && variant.value.length === 2) {
-        let hi = variant.value[0]
-        if (variant.dataType === DataType.Int64 && hi >= 0x80000000)
-          hi -= 0x100000000
-        doubleVal = hi * 4294967296 + variant.value[1]
-      } else doubleVal = Number(variant.value)
-      strVal = String(doubleVal)
-      break
-    case DataType.SByte:
-    case DataType.Byte:
-    case DataType.Int16:
-    case DataType.UInt16:
-    case DataType.Int32:
-    case DataType.UInt32:
-    case DataType.Float:
-    case DataType.Double:
-      doubleVal = Number(variant.value)
-      strVal = String(variant.value)
-      break
-    case DataType.String: {
-      const sv = String(variant.value).trim()
-      if (/^(true|false)$/i.test(sv)) doubleVal = /^true$/i.test(sv) ? 1 : 0
-      else doubleVal = parseFloat(sv)
-      strVal = String(variant.value)
-      break
-    }
-    default:
-      return null
-  }
-  if (!Number.isFinite(doubleVal)) return null
-  return { doubleVal, strVal }
 }

@@ -25,6 +25,7 @@ import (
 	"context"
 	"sync"
 	"sync/atomic"
+	"time"
 
 	"dnp3-go/internal/dnp3sec"
 	"dnp3-go/internal/dnp3util"
@@ -39,7 +40,7 @@ import (
 // Driver identity.
 const (
 	ProtocolDriverName = "DNP3"
-	DriverVersion      = "0.11.0"
+	DriverVersion      = "0.11.2"
 	DriverMessage      = "{json:scada} DNP3 Client Driver (Go)"
 )
 
@@ -236,6 +237,13 @@ type Dnp3Value struct {
 	ConnNumber         int
 	// IsEvent distinguishes an event from a static read.
 	IsEvent bool
+	// Invalidate is not a measurement: the connection lost its link, so its
+	// points are to be marked invalid at this place in the queue.
+	Invalidate bool
+	// Seq identifies the value in realtimeData (driverSequence).
+	Seq int64
+	// Retry marks a value a failed write may already have applied.
+	Retry bool
 }
 
 // ValueQueue carries acquired values from the DNP3 sessions to the MongoDB
@@ -270,7 +278,9 @@ type ValueQueue struct {
 	// squashed counts values folded into an existing entry because the queue
 	// was over the threshold, for the writer to report.
 	squashed int
-	closed   bool
+	// seq numbers the values pushed, from the start time of the process.
+	seq    int64
+	closed bool
 }
 
 // valueKey identifies the point a value belongs to.
@@ -286,7 +296,7 @@ func keyOf(v Dnp3Value) valueKey {
 
 // NewValueQueue returns an empty queue.
 func NewValueQueue() *ValueQueue {
-	q := &ValueQueue{coalesceAt: map[valueKey]int{}}
+	q := &ValueQueue{coalesceAt: map[valueKey]int{}, seq: time.Now().UnixMicro()}
 	q.cond = sync.NewCond(&q.mu)
 	return q
 }
@@ -294,6 +304,15 @@ func NewValueQueue() *ValueQueue {
 // Push enqueues a value.
 func (q *ValueQueue) Push(v Dnp3Value) {
 	q.mu.Lock()
+	if v.Invalidate {
+		q.values = append(q.values, v)
+		q.barrier(v.ConnNumber)
+		q.mu.Unlock()
+		q.cond.Signal()
+		return
+	}
+	q.seq++
+	v.Seq = q.seq
 	key := keyOf(v)
 
 	// Past the threshold everything coalesces, events included: the queue then
@@ -323,6 +342,16 @@ func (q *ValueQueue) Push(v Dnp3Value) {
 	delete(q.coalesceAt, key)
 	q.mu.Unlock()
 	q.cond.Signal()
+}
+
+// barrier keeps a later value of a connection from being folded into an entry
+// queued before its invalidation. q.mu is held.
+func (q *ValueQueue) barrier(conn int) {
+	for k := range q.coalesceAt {
+		if k.conn == conn {
+			delete(q.coalesceAt, k)
+		}
+	}
 }
 
 // Drain takes everything queued, blocking until there is something or the
@@ -356,7 +385,9 @@ func (q *ValueQueue) Requeue(batch []Dnp3Value) {
 	q.values = values
 	clear(q.coalesceAt)
 	for i, v := range q.values {
-		if v.IsEvent {
+		if v.Invalidate {
+			q.barrier(v.ConnNumber)
+		} else if v.IsEvent {
 			delete(q.coalesceAt, keyOf(v))
 		} else {
 			q.coalesceAt[keyOf(v)] = i

@@ -38,7 +38,6 @@ import (
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
-	"go.mongodb.org/mongo-driver/v2/mongo/writeconcern"
 )
 
 // dataQueue holds acquired values until the writer flushes them. It stands
@@ -56,13 +55,12 @@ var writerBusy atomic.Bool
 
 // waitWriterIdle waits until every queued value has been written, so a caller
 // that is about to read the database back sees the tags those values created.
-// The writes are unacknowledged, hence the short pause once the writer is
-// idle. Returns false when the budget runs out or ctx ends.
+// Returns false when the budget runs out or ctx ends.
 func waitWriterIdle(ctx context.Context, budget time.Duration) bool {
 	deadline := time.Now().Add(budget)
 	for time.Now().Before(deadline) {
 		if queueLen() == 0 && !writerBusy.Load() {
-			return sleepCtx(ctx, 500*time.Millisecond)
+			return true
 		}
 		if !sleepCtx(ctx, 50*time.Millisecond) {
 			return false
@@ -86,11 +84,9 @@ func mongoUpdateLoop(ctx context.Context, cfg jsconfig.Config, conns []*OPCUACon
 		}
 		db := cli.Database(cfg.MongoDatabaseName)
 
-		// parity: the C# driver writes with an unacknowledged write
-		// concern, trading durability for throughput on a stream that is
-		// refreshed continuously anyway.
-		collRTD := db.Collection(jsmongo.RealtimeDataCollectionName,
-			options.Collection().SetWriteConcern(writeconcern.Unacknowledged()))
+		// deviation D46: acknowledged writes, where the C# driver did not
+		// ask for an answer and lost whatever failed.
+		collRTD := db.Collection(jsmongo.RealtimeDataCollectionName)
 
 		jslog.Log(jslog.LevelNoLog, "MongoDB Update Thread Started...")
 
@@ -106,6 +102,27 @@ func mongoUpdateLoop(ctx context.Context, cfg jsconfig.Config, conns []*OPCUACon
 
 func updateCycle(ctx context.Context, collRTD *mongo.Collection, conns []*OPCUAConnection) error {
 	var writes []mongo.WriteModel
+	// points with a write not yet delivered
+	pending := map[string]bool{}
+
+	flush := func() {
+		if len(writes) == 0 {
+			return
+		}
+		flushStart := time.Now()
+		jslog.Log(jslog.LevelBasic, "MongoDB - Bulk writing %d, Total enqueued data %d", len(writes), queueLen())
+		deliver(ctx, func(ctx context.Context, models []mongo.WriteModel) error {
+			// deviation D46: ordered, so that the values of a point are
+			// applied as they arrived.
+			_, err := collRTD.BulkWrite(ctx, models,
+				options.BulkWrite().SetOrdered(true).SetBypassDocumentValidation(true))
+			return err
+		}, writes)
+		jslog.Log(jslog.LevelBasic, "MongoDB - Bulk of %d writes done in %d ms",
+			len(writes), time.Since(flushStart).Milliseconds())
+		writes = writes[:0]
+		clear(pending)
+	}
 
 	for {
 		if ctx.Err() != nil {
@@ -113,7 +130,6 @@ func updateCycle(ctx context.Context, collRTD *mongo.Collection, conns []*OPCUAC
 		}
 
 		start := time.Now()
-		writes = writes[:0]
 		writerBusy.Store(true)
 
 		for {
@@ -122,17 +138,50 @@ func updateCycle(ctx context.Context, collRTD *mongo.Collection, conns []*OPCUAC
 				break
 			}
 
-			m := updateModel(ov)
-			if ov.SelfPublish {
-				if m == nil {
-					// Too large to store: a new tag is still created, but
-					// without the value, or the insert would fail too.
-					ov.ValueString, ov.ValueJSON = "", ""
+			// deviation D9: only the active node publishes. The connection
+			// is rebuilt on takeover to get the current values again.
+			if !redundancy.Active() {
+				if conn := connByNumber(conns, ov.ConnNumber); conn != nil {
+					conn.discarded.Store(true)
 				}
-				writes = append(writes, maybeInsertTag(ctx, collRTD, conns, &ov)...)
+				continue
 			}
-			if m != nil {
-				writes = append(writes, m)
+
+			point := strconv.Itoa(ov.ConnNumber) + "|" + ov.Address
+			if ov.InvalidOnly {
+				// It reads the point back: what is queued for it goes first.
+				if pending[point] {
+					flush()
+				}
+				for redundancy.Active() {
+					m, err := invalidationModel(ctx, collRTD, ov)
+					if err == nil {
+						if m != nil {
+							writes = append(writes, m)
+							pending[point] = true
+						}
+						break
+					}
+					jslog.Log(jslog.LevelNoLog, "%s - Error reading %s to invalidate it: %v", ov.ConnName, ov.Address, err)
+					if !transientWriteError(err) || !sleepCtx(ctx, writeRetryPause) {
+						break
+					}
+				}
+			} else {
+				m := updateModel(ov)
+				if ov.SelfPublish {
+					if m == nil {
+						// Too large to store: a new tag is still created, but
+						// without the value, or the insert would fail too.
+						ov.ValueString, ov.ValueJSON = "", ""
+					}
+					writes = append(writes, maybeInsertTag(ctx, collRTD, conns, &ov)...)
+				}
+				if m != nil {
+					stampSequence(m)
+					writes = append(writes, m)
+					pending[point] = true
+				}
 			}
 
 			if len(writes) >= BulkWriteLimit {
@@ -144,23 +193,7 @@ func updateCycle(ctx context.Context, collRTD *mongo.Collection, conns []*OPCUAC
 			}
 		}
 
-		if len(writes) > 0 {
-			flushStart := time.Now()
-			jslog.Log(jslog.LevelBasic, "MongoDB - Bulk writing %d, Total enqueued data %d", len(writes), queueLen())
-			_, err := collRTD.BulkWrite(ctx, writes,
-				options.BulkWrite().SetOrdered(false).SetBypassDocumentValidation(true))
-			if err != nil {
-				jslog.Log(jslog.LevelNoLog, "MongoDB - Bulk write error - %v", err)
-			} else {
-				ms := time.Since(flushStart).Milliseconds()
-				ups := 0
-				if ms > 0 {
-					ups = int(float64(len(writes)) / (float64(ms) / 1000))
-				}
-				jslog.Log(jslog.LevelBasic, "MongoDB - Bulk written %d documents in %d ms, updates per second: %d",
-					len(writes), ms, ups)
-			}
-		}
+		flush()
 
 		if queueLen() == 0 {
 			writerBusy.Store(false)

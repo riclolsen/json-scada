@@ -447,6 +447,12 @@ const deadBandCache = new Map() // last-sent analog values for dead-band
       changeStream.on('change', (change) => {
         if (!Redundancy.ProcessStateIsActive()) return
         const doc = change.fullDocument
+        // the point as this change wrote it, not as it is when the event is
+        // read (two fast changes are kept apart)
+        for (const [k, v] of Object.entries(
+          change.updateDescription?.updatedFields ?? {}
+        ))
+          if (doc && !k.includes('.')) doc[k] = v
         if (!doc || parseInt(doc._id) <= 0) return
         if (!Filters.MatchValue(doc, ParsedFilters.valueRules)) return
         // numeric dead-band for analog points

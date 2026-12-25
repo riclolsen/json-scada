@@ -213,6 +213,8 @@ npm install
 npm run build
 cd ../n8n-client
 npm install
+cd ../uns-publisher
+npm install
 cd ../carbone-reports
 npm install
 cd ../backup-mongo

@@ -38,6 +38,7 @@ const ProcessManager = require('../services/process-manager')
 const RestartScheduler = require('../services/restart-scheduler')
 const SystemSettings = require('../services/system-settings')
 const Prune = require('../services/configuration-prune')
+const { iecConnectionSettings } = require('../services/iec-connection-settings')
 const ProjectArchive = require('../services/project-archive')
 const { getPgPool } = require('../../pg-pool')
 const User = db.user
@@ -1115,7 +1116,7 @@ exports.updateProtocolConnection = async (req, res) => {
     if (!('portName' in req.body)) {
       req.body.portName = ''
     }
-    if (!('baudRate ' in req.body)) {
+    if (!('baudRate' in req.body)) {
       req.body.baudRate = 9600.0
     } else {
       req.body.baudRate = Math.floor(req.body.baudRate)
@@ -1124,7 +1125,7 @@ exports.updateProtocolConnection = async (req, res) => {
       req.body.parity = 'Even'
     }
     if (!('stopBits' in req.body)) {
-      req.body.stopBits = ''
+      req.body.stopBits = 'One'
     }
     if (!('handshake' in req.body)) {
       req.body.handshake = 'None'
@@ -1144,6 +1145,8 @@ exports.updateProtocolConnection = async (req, res) => {
       req.body.sizeOfLinkAddress = Math.floor(req.body.sizeOfLinkAddress)
     }
   }
+
+  iecConnectionSettings(req.body)
 
   // MODBUS, MODBUS_SERVER - shared data representation and link parameters
   if (['MODBUS', 'MODBUS_SERVER'].includes(req?.body?.protocolDriver)) {
@@ -1427,6 +1430,20 @@ exports.updateProtocolConnection = async (req, res) => {
     if (!('allowPlcCommands' in req.body)) {
       req.body.allowPlcCommands = false
     }
+  }
+
+  // Unified Namespace publisher (src/uns-publisher): it sends no commands, and
+  // verifies the certificate of the broker unless that is turned off
+  if (['MQTT-UNS'].includes(req?.body?.protocolDriver)) {
+    const defaults = {
+      endpointURLs: [], topics: [], publishTopicRoot: '', options: '', clientId: '', username: '', password: '',
+      useSecurity: false, chainValidation: true, allowTLSv10: false, allowTLSv11: false, allowTLSv12: true,
+      allowTLSv13: true, cipherList: '', rootCertFilePath: '', localCertFilePath: '', privateKeyFilePath: '',
+      pfxFilePath: '', passphrase: '',
+    }
+    for (const [k, v] of Object.entries(defaults)) if (!(k in req.body)) req.body[k] = v
+    req.body.commandsEnabled = false
+    req.body.autoCreateTags = false
   }
 
   // CIM-EMS specific: defaults equal what the driver assumes for a missing field

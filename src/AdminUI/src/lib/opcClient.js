@@ -869,8 +869,9 @@ export async function readHistory(tag, timeBegin, timeEnd, namespace = OpcNamesp
 
 // --- historical point-in-time snapshot (Time Machine) ------------------------
 // Reads the value each given tag had at instant `timeSnap` (StartTime==EndTime),
-// from the MongoDB hist collection (last sample within half a day). Returns
-// [{ tag, value, type, quality, serverTime(ms) }] for tags that had a sample.
+// from the MongoDB hist collection (last sample up to it, whatever its age).
+// Returns [{ tag, value, valueString, type, quality, serverTime(ms) }] for tags
+// that had a sample; valueString is the state text of a digital point, if kept.
 export async function readHistorySnapshot(tags, timeSnap) {
   if (!Array.isArray(tags) || tags.length === 0) return []
   const handle = newHandle()
@@ -920,6 +921,7 @@ export async function readHistorySnapshot(tags, timeSnap) {
       out.push({
         tag: node.NodeId.Id,
         value: hd.Value.Body,
+        valueString: hd.Value.ValueString,
         type: hd.Value.Type,
         quality: hd.Value.Quality,
         serverTime: Date.parse(hd.ServerTimestamp),

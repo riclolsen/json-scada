@@ -47,7 +47,8 @@ func skippedType(t string) bool { return t == "sunssf" || t == "pad" }
 // PointValue converts a decoded point: the scaled value when the point has a
 // scale factor, the raw value otherwise; enum and bitfield points carry
 // their symbol names in the string. A point the device reports as not
-// implemented, or whose scale factor cannot be resolved, is invalid.
+// implemented, or whose scale factor cannot be resolved, is invalid and has
+// no data (the last value is kept): its registers hold no measurement.
 func PointValue(p *sunspec.DecodedPoint) Value {
 	if p == nil {
 		return Value{Invalid: true}
@@ -59,26 +60,26 @@ func PointValue(p *sunspec.DecodedPoint) Value {
 		}
 		return Value{Str: sb.String(), Invalid: true}
 	}
+	if !p.Implemented {
+		return Value{Invalid: true}
+	}
 	if isStringType(p.Type) {
 		s, _ := p.RawValue.(string)
-		return Value{Str: s, Invalid: !p.Implemented}
+		return Value{Str: s}
 	}
-	v := Value{Invalid: !p.Implemented}
+	var v Value
 	switch {
 	case p.ScaledValue != nil:
 		v.Num = *p.ScaledValue
 	default:
 		f, ok := rawFloat(p.RawValue)
-		if !ok {
+		if !ok || p.SFName != "" { // the scale factor could not be resolved
 			return Value{Invalid: true}
 		}
 		v.Num = f
-		if p.SFName != "" && p.Implemented {
-			v.Invalid = true // the scale factor could not be resolved
-		}
 	}
 	if math.IsNaN(v.Num) || math.IsInf(v.Num, 0) {
-		v.Num, v.Invalid = 0, true
+		return Value{Invalid: true}
 	}
 	switch {
 	case len(p.Symbols) > 0:

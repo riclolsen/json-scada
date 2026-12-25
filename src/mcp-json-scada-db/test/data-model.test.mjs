@@ -6,6 +6,8 @@ import {
   literal,
   parseExpression,
   references,
+  unsNameOf,
+  unsTopic,
   validateModel,
 } from '../dist/jsonscada/data-model.js'
 
@@ -278,4 +280,47 @@ test('state changes require continuity within the age limit', () => {
   const agg = compileModel(validateModel(m).model).views[4].query
   assert.match(agg, /h\.time_tag <= lag\(h\.time_tag\) OVER w \+ b\.max_age AS changed/)
   assert.match(agg, /"S\d first_t" <= c\d\.time_tag \+ interval/)
+})
+
+test('Unified Namespace fields: paths, names, categories', () => {
+  const m = model()
+  const check = () => validateModel(m)
+  const messages = (list) => list.map((e) => `${e.path}: ${e.message}`).join('\n')
+  m.uns = { enabled: true }
+  assert.match(messages(check().warnings), /instances\[0\]\.unsPath: missing/)
+  m.instances[0].unsPath = 'sao_paulo/norte/se01'
+  assert.deepEqual(check().errors, [])
+  assert.equal(unsTopic(m.instances[0]), 'sao_paulo/norte/se01/se01_tr01')
+  // the fields travel in the deployed specification
+  assert.match(compileModel(check().model).views[0].query, /"unsPath":"sao_paulo\/norte\/se01"/)
+
+  for (const [path, problem] of [
+    ['', /segment ""/], ['a//b', /segment ""/], ['/a', /segment ""/], ['a/+', /segment "\+"/], ['a/#', /segment "#"/],
+    ['$sys/a', /segment "\$sys"/], ['Site/a', /segment "Site"/], ['a/telemetry', /reserved topic/], ['a/b/c/d/e/f/g/h/i', /at most 8 levels/],
+  ]) {
+    m.instances[0].unsPath = path
+    assert.match(messages(check().errors), problem, path)
+    assert.equal(unsTopic(m.instances[0]), null)
+  }
+
+  m.instances[0].unsPath = 'a'
+  m.instances.push({ assetId: 'Se01 Tr01', unsPath: 'a', bindings: {} })
+  assert.match(messages(check().errors), /topic "a\/se01_tr01" is already used by asset "SE01_TR01"/)
+  m.instances[1].unsName = 'tr02'
+  assert.deepEqual(check().errors, [])
+
+  m.attributes[0].category = 'alarms'
+  m.attributes[1].deadband = -1
+  m.attributes.push({ name: 'historical', required: false })
+  assert.match(messages(check().errors), /attributes\[0\]\.category.*\n.*attributes\[1\]\.deadband.*\n.*attributes\[5\]\.name: "historical" is reserved/)
+  m.attributes[0].category = 'kpis'
+  m.attributes[1].deadband = 0.5
+  m.attributes[5].publish = false
+  assert.deepEqual(check().errors, [])
+})
+
+test('default Unified Namespace names drop accents and other characters', () => {
+  assert.equal(unsNameOf({ assetId: 'Subestação Óleo #1' }), 'subestacao_oleo_1')
+  assert.equal(unsNameOf({ assetId: 'KAW2~TR1' }), 'kaw2_tr1')
+  assert.equal(unsNameOf({ assetId: 'X', unsName: 'filler' }), 'filler')
 })

@@ -94,6 +94,7 @@ All protocol drivers, web UI, data processors, and tools. Contains its own child
 - [src/bacnet-go/](src/bacnet-go/AGENTS.md) — BACnet/IP client (Go)
 - [src/iec61131-go/](src/iec61131-go/AGENTS.md) — IEC 61131-3 soft-PLC driver (Go, nautilus engine)
 - [src/mqtt-sparkplug/](src/mqtt-sparkplug/AGENTS.md) — MQTT/Sparkplug B (Node.js)
+- [src/uns-publisher/](src/uns-publisher/AGENTS.md) — MQTT Unified Namespace publisher of the equipment models (Node.js)
 - [src/server_realtime_auth/](src/server_realtime_auth/AGENTS.md) — Realtime WebSocket server (Node.js)
 - [src/calculations/](src/calculations/AGENTS.md) — Calculations engine (Go)
 - [src/mongowr/](src/mongowr/AGENTS.md) — 1-way replication: MongoDB writer (Node.js)

@@ -261,7 +261,7 @@
 
         <v-switch
           v-if="
-            !['TELEGRAF-LISTENER', 'CIM-EMS'].includes(
+            !['TELEGRAF-LISTENER', 'CIM-EMS', 'MQTT-UNS'].includes(
               editedConnection.protocolDriver
             )
           "
@@ -449,6 +449,7 @@
                 [
                   'OPC-UA',
                   'MQTT-SPARKPLUG-B',
+                  'MQTT-UNS',
                   'PLC4X',
                   'OPC-DA',
                   'ONVIF',
@@ -498,6 +499,8 @@
                         rules.required,
                         editedConnection.protocolDriver === 'MQTT-SPARKPLUG-B'
                           ? rules.endpointMQTT
+                          : editedConnection.protocolDriver === 'MQTT-UNS'
+                          ? rules.endpointUNS
                           : editedConnection.protocolDriver === 'OPC-UA'
                           ? rules.endpointOPC
                           : editedConnection.protocolDriver === 'N8N'
@@ -536,6 +539,7 @@
                 [
                   'ONVIF',
                   'N8N',
+                  'MQTT-UNS',
                 ].includes(editedConnection.protocolDriver)
               "
             >
@@ -568,6 +572,7 @@
               v-if="
                 [
                   'MQTT-SPARKPLUG-B',
+                  'MQTT-UNS',
                   'IEC61850',
                   'OPC-DA',
                   'OPC-UA',
@@ -607,6 +612,7 @@
               v-if="
                 [
                   'MQTT-SPARKPLUG-B',
+                  'MQTT-UNS',
                   'IEC61850',
                   'OPC-DA',
                   'OPC-UA',
@@ -1681,6 +1687,50 @@
               </template>
             </v-list-item>
 
+            <template v-if="isIecServer">
+              <v-list-item>
+                <v-switch
+                  :model-value="editedConnection.localSelectConfirm === true"
+                  @update:model-value="
+                    editedConnection.localSelectConfirm = $event
+                  "
+                  inset
+                  color="primary"
+                  :label="$t('admin.protocolConnections.localSelectConfirm')"
+                  :hint="$t('admin.protocolConnections.localSelectConfirmHint')"
+                  persistent-hint
+                ></v-switch>
+              </v-list-item>
+              <v-list-item>
+                <v-select
+                  :items="['ignore', 'reject', 'set']"
+                  :model-value="editedConnection.clockSyncMode || 'ignore'"
+                  @update:model-value="editedConnection.clockSyncMode = $event"
+                  :label="$t('admin.protocolConnections.clockSyncMode')"
+                  :hint="$t('admin.protocolConnections.clockSyncModeHint')"
+                  persistent-hint
+                ></v-select>
+              </v-list-item>
+              <v-list-item v-if="editedConnection.clockSyncMode === 'set'">
+                <v-row>
+                  <v-col v-for="field in clockSyncFields" :key="field.name">
+                    <v-text-field
+                      type="number"
+                      min="0"
+                      :model-value="
+                        editedConnection[field.name] ?? field.default
+                      "
+                      @update:model-value="
+                        editedConnection[field.name] = $event
+                      "
+                      :label="$t('admin.protocolConnections.' + field.name)"
+                      hide-details="auto"
+                    ></v-text-field>
+                  </v-col>
+                </v-row>
+              </v-list-item>
+            </template>
+
             <v-list-item
               v-if="
                 ['DNP3', 'IEC61850'].includes(editedConnection.protocolDriver)
@@ -2079,6 +2129,7 @@
                 [
                   'OPC-UA',
                   'MQTT-SPARKPLUG-B',
+                  'MQTT-UNS',
                   'OPC-UA_SERVER',
                   'IEC61850',
                   'OPC-DA',
@@ -2320,6 +2371,7 @@
             ) ||
             ([
               'MQTT-SPARKPLUG-B',
+              'MQTT-UNS',
               'OPC-UA_SERVER',
               'IEC61850',
               'IEC61850_SERVER',
@@ -2356,6 +2408,7 @@
                   'DNP3',
                   'DNP3_SERVER',
                   'MQTT-SPARKPLUG-B',
+                  'MQTT-UNS',
                   'OPC-UA_SERVER',
                   'OPC-DA',
                   'OPC-UA',
@@ -2468,6 +2521,7 @@
               v-if="
                 [
                   'MQTT-SPARKPLUG-B',
+                  'MQTT-UNS',
                   'OPC-UA',
                 ].includes(editedConnection.protocolDriver)
               "
@@ -2501,6 +2555,7 @@
               v-if="
                 [
                   'MQTT-SPARKPLUG-B',
+                  'MQTT-UNS',
                   'OPC-UA',
                   'IEC60870-5-104_SERVER',
                   'IEC60870-5-104',
@@ -2543,6 +2598,7 @@
                   'DNP3',
                   'DNP3_SERVER',
                   'MQTT-SPARKPLUG-B',
+                  'MQTT-UNS',
                   'OPC-UA_SERVER',
                   'IEC61850',
                   'IEC61850_SERVER',
@@ -2767,6 +2823,7 @@
                   'IEC60870-5-104',
                   'IEC60870-5-104_SERVER',
                   'MQTT-SPARKPLUG-B',
+                  'MQTT-UNS',
                   'IEC61850',
                   'IEC61850_SERVER',
                   'ICCP',
@@ -2817,6 +2874,7 @@
                   'DNP3', 
                   'DNP3_SERVER',
                   'MQTT-SPARKPLUG-B',
+                  'MQTT-UNS',
                   'MODBUS',
                   'SUNSPEC',
                   'MODBUS_SERVER',
@@ -2862,6 +2920,7 @@
                   'DNP3',
                   'DNP3_SERVER',
                   'MQTT-SPARKPLUG-B',
+                  'MQTT-UNS',
                   'ICCP',
                   'ICCP_SERVER',
                 ].includes(editedConnection.protocolDriver)
@@ -2886,6 +2945,7 @@
                   'DNP3',
                   'DNP3_SERVER',
                   'MQTT-SPARKPLUG-B',
+                  'MQTT-UNS',
                   'ICCP',
                   'ICCP_SERVER',
                 ].includes(editedConnection.protocolDriver)
@@ -2910,6 +2970,7 @@
                   'DNP3',
                   'DNP3_SERVER',
                   'MQTT-SPARKPLUG-B',
+                  'MQTT-UNS',
                   'ICCP',
                   'ICCP_SERVER',
                   'MODBUS',
@@ -2937,6 +2998,7 @@
                   'DNP3',
                   'DNP3_SERVER',
                   'MQTT-SPARKPLUG-B',
+                  'MQTT-UNS',
                   'ICCP',
                   'ICCP_SERVER',
                   'MODBUS',
@@ -2990,6 +3052,7 @@
                   'IEC60870-5-104',
                   'IEC60870-5-104_SERVER',
                   'MQTT-SPARKPLUG-B',
+                  'MQTT-UNS',
                   'IEC61850',
                   'IEC61850_SERVER',
                   'ICCP',
@@ -3043,6 +3106,7 @@
           v-if="
             [
               'MQTT-SPARKPLUG-B',
+              'MQTT-UNS',
               'OPC-UA_SERVER',
               'IEC61850',
               'IEC61850_SERVER',
@@ -3077,6 +3141,7 @@
               v-if="
                 [
                   'MQTT-SPARKPLUG-B',
+                  'MQTT-UNS',
                   'OPC-UA',
                   'OPC-UA_SERVER',
                   'IEC61850',
@@ -3451,6 +3516,7 @@
               v-if="
                 [
                   'MQTT-SPARKPLUG-B',
+                  'MQTT-UNS',
                   'PI_DATA_ARCHIVE_INJECTOR',
                   'PI_DATA_ARCHIVE_CLIENT',
                 ].includes(editedConnection.protocolDriver)
@@ -3614,7 +3680,7 @@
 
             <v-list-item
               v-if="
-                ['MQTT-SPARKPLUG-B'].includes(editedConnection.protocolDriver)
+                ['MQTT-SPARKPLUG-B', 'MQTT-UNS'].includes(editedConnection.protocolDriver)
               "
             >
               <template v-slot:default="{ active }">
@@ -3629,7 +3695,7 @@
                         "
                         hide-details="auto"
                         v-model="editedConnection.publishTopicRoot"
-                        :rules="[rules.subtopic]"
+                        :rules="[rules.topicRoot]"
                       ></v-text-field>
                     </div>
                   </v-col>
@@ -4746,6 +4812,24 @@
           <v-list flat density="compact" shaped>
             <v-list-item
               v-if="
+                ['IEC60870-5-101', 'IEC60870-5-103'].includes(
+                  editedConnection.protocolDriver
+                )
+              "
+            >
+              <v-text-field
+                type="number"
+                min="0"
+                max="255"
+                :model-value="editedConnection.linkMaxRetries ?? 6"
+                @update:model-value="editedConnection.linkMaxRetries = $event"
+                :label="$t('admin.protocolConnections.linkMaxRetries')"
+                :hint="$t('admin.protocolConnections.linkMaxRetriesHint')"
+                persistent-hint
+              ></v-text-field>
+            </v-list-item>
+            <v-list-item
+              v-if="
                 [
                   'IEC60870-5-101',
                   'IEC60870-5-103',
@@ -5278,6 +5362,17 @@
   const itemsSizeOfCOT = ref([1, 2])
   const itemsSizeOfCA = ref([1, 2])
   const itemsSizeOfIOA = ref([1, 2, 3])
+  // clock synchronisation from the master, with the driver's defaults
+  const clockSyncFields = [
+    { name: 'clockSyncMaxStep', default: 30 },
+    { name: 'clockSyncDeadband', default: 20 },
+    { name: 'clockSyncMinInterval', default: 10 },
+  ]
+  const isIecServer = computed(() =>
+    ['IEC60870-5-101_SERVER', 'IEC60870-5-104_SERVER'].includes(
+      editedConnection.value?.protocolDriver
+    )
+  )
   const dialogAddIP = ref(false)
   const dialogAddCertPath = ref(false)
   const dialogAddURL = ref(false)
@@ -5355,6 +5450,15 @@
         t('admin.protocolConnections.rulesInvalidEndpoint')
       )
     },
+    endpointUNS: (value) =>
+      /^(mqtts?|wss?):\/\/[^\s/]+(\/[^\s]*)?$/.test(value) ||
+      t('admin.protocolConnections.rulesInvalidEndpoint'),
+    // the enterprise of MQTT-UNS can have more than one level
+    topicRoot: (value) =>
+      editedConnection.value.protocolDriver === 'MQTT-UNS'
+        ? (!!value && !/[+#]|^\/|\/$|\/\/|^\$/.test(value)) ||
+          t('admin.protocolConnections.rulesInvalidTopic')
+        : rules.subtopic(value),
     subtopic: (value) => {
       return (
         !(
@@ -5441,6 +5545,7 @@
     'MODBUS_SERVER',
     'IEC61131',
     'MQTT-SPARKPLUG-B',
+    'MQTT-UNS',
     'OPC-UA',
     'OPC-UA_SERVER',
     'OPC-DA',
@@ -5642,6 +5747,11 @@
     if (
       editedConnection.value.protocolDriver === 'MQTT-SPARKPLUG-B' &&
       rules.endpointMQTT(newURL.value) !== true
+    )
+      return
+    if (
+      editedConnection.value.protocolDriver === 'MQTT-UNS' &&
+      rules.endpointUNS(newURL.value) !== true
     )
       return
     if (

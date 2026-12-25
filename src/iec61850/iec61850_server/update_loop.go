@@ -48,6 +48,7 @@ type PointUpdate struct {
 	Overflow    bool
 	Transient   bool
 	Test        bool
+	Src         *SourceQuality // as sent by the source, nil: from the flags above
 
 	SourceTime    time.Time
 	HasSourceTime bool
@@ -91,6 +92,37 @@ func dequeueUpdate() (PointUpdate, bool) {
 	return u, true
 }
 
+// dequeueUpdateUnless takes the next update unless its point is in seen.
+func dequeueUpdateUnless(seen map[*MappedPoint]bool) (PointUpdate, bool) {
+	updateQueue.mu.Lock()
+	defer updateQueue.mu.Unlock()
+	if len(updateQueue.items) == 0 || seen[updateQueue.items[0].Point] {
+		return PointUpdate{}, false
+	}
+	u := updateQueue.items[0]
+	updateQueue.items = updateQueue.items[1:]
+	return u, true
+}
+
+// takeBatch returns first and the queued updates that can share its model
+// transaction. Reports are made when a transaction ends, with the values
+// the model then has: a second change of a point in it would overwrite the
+// first one (a breaker opening and closing would not be seen), so the batch
+// ends before a point repeats.
+func takeBatch(first PointUpdate) []PointUpdate {
+	batch := []PointUpdate{first}
+	seen := map[*MappedPoint]bool{first.Point: true}
+	for len(batch) < updateBatchLimit {
+		u, ok := dequeueUpdateUnless(seen)
+		if !ok {
+			break
+		}
+		seen[u.Point] = true
+		batch = append(batch, u)
+	}
+	return batch
+}
+
 func updateQueueLen() int {
 	updateQueue.mu.Lock()
 	defer updateQueue.mu.Unlock()
@@ -107,13 +139,14 @@ func updateFromPoint(mp *MappedPoint, p *Point) PointUpdate {
 		Substituted:   p.Substituted,
 		Overflow:      p.Overflow,
 		Transient:     p.Transient,
+		Src:           p.Src,
 		SourceTime:    p.TimeTagAtSource,
 		HasSourceTime: p.HasTimeTagAtSource,
 		SourceTimeOk:  p.TimeTagAtSourceOk,
 	}
 }
 
-// updateLoop is the single model writer.
+// updateLoop is the single model writer, one transaction per takeBatch.
 func updateLoop(ctx context.Context, g *Gateway) {
 	for ctx.Err() == nil {
 		if !g.Serving() {
@@ -125,15 +158,10 @@ func updateLoop(ctx context.Context, g *Gateway) {
 			time.Sleep(20 * time.Millisecond)
 			continue
 		}
+		batch := takeBatch(upd)
 		g.srv.Update(func(tx *server.Tx) {
-			for n := 0; ; n++ {
-				applyUpdate(tx, upd)
-				if n+1 >= updateBatchLimit {
-					return
-				}
-				if upd, ok = dequeueUpdate(); !ok {
-					return
-				}
+			for _, u := range batch {
+				applyUpdate(tx, u)
 			}
 		})
 	}
@@ -171,9 +199,51 @@ func applyUpdate(tx *server.Tx, upd PointUpdate) {
 	}
 }
 
+// mapSourceQuality maps the quality the source sent (IEC 61850-80-1): IV gives
+// invalid, NT questionable + oldData, OV questionable + overflow, SB source
+// substituted, BL operatorBlocked. A point marked invalid for no reason the
+// source gave (link lost, stale) is questionable + oldData (invalid + oldData
+// when it was invalid already). A double point in intermediate or faulty state
+// is invalid: the model carries it as a bool.
+func mapSourceQuality(upd PointUpdate) model.Quality {
+	s := upd.Src
+	dpBad := s.DoublePoint == 0 || s.DoublePoint == 3
+	old := s.NotTopical || (upd.Invalid && !(s.Invalid || s.NotTopical || upd.Overflow || upd.Transient || dpBad))
+	q := model.QualityGood
+	switch {
+	case s.Invalid || dpBad:
+		q = q.WithValidity(model.ValidityInvalid)
+	case old || upd.Overflow:
+		q = q.WithValidity(model.ValidityQuestionable)
+		if upd.Overflow {
+			q |= model.QualityOverflow
+		}
+	default:
+		q = q.WithValidity(model.ValidityGood)
+	}
+	// oldData also next to invalid: a lost link must reach the client for a
+	// point that was already invalid (a double point in faulty state)
+	if old {
+		q |= model.QualityOldData
+	}
+	if s.Substituted || upd.Substituted {
+		q |= model.QualitySubstituted
+	}
+	if s.Blocked {
+		q |= model.QualityOperatorBlocked
+	}
+	if upd.Test {
+		q |= model.QualityTest
+	}
+	return q
+}
+
 // mapQuality maps the json-scada quality flags onto an IEC 61850-7-3
 // Quality, exactly as the C# driver does.
 func mapQuality(upd PointUpdate) model.Quality {
+	if upd.Src != nil {
+		return mapSourceQuality(upd)
+	}
 	q := model.QualityGood
 	switch {
 	case upd.Invalid:

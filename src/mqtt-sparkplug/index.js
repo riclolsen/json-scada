@@ -64,7 +64,7 @@ const RebirthRequests = {} // by node locator: time of last rebirth request
 const ValuesQueue = new Queue() // queue of values to update acquisition
 const SparkplugPublishQueue = new Queue() // queue of values to publish as Sparkplug-B
 const BirthAliases = new Set() // aliases declared in the last published DBIRTH
-const BirthWindowChanges = new Map() // by _id: changes seen during the first births
+const BirthWindowChanges = [] // changes seen during the first births, in order
 const SCRIPT_TIMEOUT_MS = 1000 // limit for each topicsScripted script run
 let SparkplugDeviceBirthed = false
 let PendingDeviceRebirth = false // a changed tag is missing from the DBIRTH
@@ -357,6 +357,12 @@ let MongoUpdatesRunning = false
               // start listen to changes
               changeStream.on('change', (change) => {
                 if (!change.fullDocument) return // deleted before the lookup
+                // the point as this change wrote it, not as it is when the
+                // event is read (two fast changes are kept apart)
+                for (const [k, v] of Object.entries(
+                  change.updateDescription?.updatedFields ?? {}
+                ))
+                  if (!k.includes('.')) change.fullDocument[k] = v
                 // do not queue data changes until connected
                 if (!SparkplugClientObj?.handle?.connected) return
 
@@ -373,12 +379,9 @@ let MongoUpdatesRunning = false
                 ) {
                   if (
                     PublishingBirths &&
-                    BirthWindowChanges.size < AppDefs.MAX_QUEUEDMETRICS
+                    BirthWindowChanges.length < AppDefs.MAX_QUEUEDMETRICS
                   )
-                    BirthWindowChanges.set(
-                      String(change.fullDocument._id),
-                      data
-                    )
+                    BirthWindowChanges.push(data)
                   return
                 }
                 SparkplugPublishQueue.enqueue(data)
@@ -1409,7 +1412,7 @@ async function sparkplugProcess(
           return
 
         SparkplugPublishQueue.clear() // clear old data
-        BirthWindowChanges.clear()
+        BirthWindowChanges.length = 0
         try {
           const dbc = await publishBirths(
             handle,
@@ -1432,7 +1435,7 @@ async function sparkplugProcess(
         } catch (err) {
           Log.log(logModS + 'Error publishing births: ' + err)
         } finally {
-          BirthWindowChanges.clear()
+          BirthWindowChanges.length = 0
         }
       })
 

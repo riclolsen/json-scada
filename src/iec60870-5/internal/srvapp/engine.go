@@ -39,6 +39,7 @@ import (
 	"github.com/riclolsen/json-scada/src/go-common/jsconfig"
 	"github.com/riclolsen/json-scada/src/go-common/jslog"
 	"github.com/riclolsen/json-scada/src/go-common/jsmongo"
+	"github.com/riclolsen/json-scada/src/go-common/jsrtdata"
 )
 
 // TimeToExpireCommandsWithTime is the validity window for time-tagged
@@ -122,6 +123,7 @@ type Conn struct {
 	selType asdu.TypeID  // command type of the select
 	selVal  float64      // command value of the select (as received)
 	selAt   time.Time
+	selSrc  bool // the select was confirmed by the source RTU
 }
 
 // NewConn creates the state of one served connection, its spontaneous
@@ -158,6 +160,8 @@ type Engine struct {
 	IsMongoLive atomic.Bool
 
 	flow flowControl
+
+	clock clockState // clock synchronisation from the master
 }
 
 // New creates the engine and opens its MongoDB handle.
@@ -320,11 +324,19 @@ func (e *Engine) RunRealtimeStream() {
 			// Split in two stages with the same result: the first does not
 			// reference fullDocument, so the server applies it before the
 			// updateLookup and skips the document read for raw driver writes.
+			// An update is sent only when something the master gets changed
+			// (value, quality, source time), not on an alarm acknowledgement,
+			// a configuration edit or a note.
+			sentFields := bson.A{}
+			for _, f := range ForwardedFields {
+				sentFields = append(sentFields, bson.M{"updateDescription.updatedFields." + f: bson.M{"$exists": true}})
+			}
 			pipeline := mongo.Pipeline{
 				{{Key: "$match", Value: bson.M{"$or": bson.A{
 					bson.M{"$and": bson.A{
 						bson.M{"updateDescription.updatedFields.sourceDataUpdate": bson.M{"$exists": false}},
 						bson.M{"operationType": "update"},
+						bson.M{"$or": sentFields},
 					}},
 					bson.M{"operationType": "replace"},
 				}}}},
@@ -344,17 +356,24 @@ func (e *Engine) RunRealtimeStream() {
 			defer stream.Close(ctx)
 
 			for stream.Next(ctx) {
-				var change struct {
-					OperationType string            `bson:"operationType"`
-					FullDocument  model.RtDataPoint `bson:"fullDocument"`
-				}
+				// the point as this change wrote it, not as it is when
+				// the event is read (two fast changes kept apart)
+				var change jsmongo.ChangeEvent
 				if err := stream.Decode(&change); err != nil {
 					continue
 				}
 				if change.OperationType != "update" && change.OperationType != "replace" {
 					continue
 				}
-				e.processPointUpdate(&change.FullDocument)
+				doc := change.DocRaw()
+				if doc == nil {
+					continue
+				}
+				var point model.RtDataPoint
+				if err := bson.Unmarshal(doc, &point); err != nil {
+					continue
+				}
+				e.processPointUpdate(&point)
 			}
 			if err := stream.Err(); err != nil {
 				jslog.Log(jslog.LevelBasic, "%s", "Exception MongoCS: "+err.Error())
@@ -363,6 +382,12 @@ func (e *Engine) RunRealtimeStream() {
 		}()
 	}
 }
+
+// ForwardedFields are the point fields a master's data comes from: a write
+// that changes none of them sends nothing.
+var ForwardedFields = []string{"value", "invalid", "transient", "overflow", "substituted",
+	"timeTagAtSource", "timeTagAtSourceOk", "invalidAtSource", "notTopicalAtSource",
+	"substitutedAtSource", "blockedAtSource", "doublePointState"}
 
 func (e *Engine) processPointUpdate(doc *model.RtDataPoint) {
 	if doc.ProtocolDestinations == nil {
@@ -374,14 +399,7 @@ func (e *Engine) processPointUpdate(doc *model.RtDataPoint) {
 			if int(dst.ConnectionNumber) != int(srv.Cfg.ProtocolConnectionNumber) {
 				continue
 			}
-			var timeTag *time.Time
-			if doc.TimeTagAtSource != nil {
-				t := doc.TimeTagAtSource.Add(time.Duration(dst.HoursShift * float64(time.Hour)))
-				timeTag = &t
-				// note: the C# driver flags the CP56 time invalid when
-				// timeTagAtSourceOk is false; go-iecp5 does not expose the
-				// IV bit on encoding, the timestamp is sent as-is
-			}
+			timeTag := destTimeTag(doc, dst)
 			io := destInfoObj(doc, dst, int(dst.ASDU), timeTag)
 			if io != nil {
 				srv.EnqueueInfo(io, int(dst.CommonAddress))
@@ -392,6 +410,21 @@ func (e *Engine) processPointUpdate(doc *model.RtDataPoint) {
 	}
 }
 
+// destTimeTag is the source time of a point as sent to one destination (nil
+// without one). A time the source marked invalid (timeTagAtSourceOk false) is
+// sent with its IV bit set, as the C# driver did; go-iecp5 sets the bit from
+// the mark.
+func destTimeTag(p *model.RtDataPoint, dst *model.ProtocolDestination) *time.Time {
+	if p.TimeTagAtSource == nil {
+		return nil
+	}
+	t := p.TimeTagAtSource.Add(time.Duration(dst.HoursShift * float64(time.Hour)))
+	if p.InvalidAtSource != nil && p.TimeTagAtSourceOk != nil && !*p.TimeTagAtSourceOk {
+		t = asdu.MarkTimeInvalid(t)
+	}
+	return &t
+}
+
 // destInfoObj builds the information object sent for a point on one of its
 // destinations. Spontaneous data, interrogation and read replies all use it,
 // so a master sees the same value whichever way it gets it: the destination
@@ -400,15 +433,45 @@ func (e *Engine) processPointUpdate(doc *model.RtDataPoint) {
 // sent as an indeterminate double point or a transient step position; the
 // other types have no way to carry it.
 func destInfoObj(p *model.RtDataPoint, dst *model.ProtocolDestination, asduNum int, timeTag *time.Time) *conv.InfoObject {
-	quality := conv.Quality{
-		Invalid:     p.Invalid,
-		Substituted: p.Substituted,
-		Overflow:    p.Overflow,
+	quality, dpState := SourceQuality(p)
+	if dpState == 0 || dpState == 3 {
+		switch asduNum {
+		case 3, 4, 31: // a double point carries 00 / 11 itself
+		default: // a single point cannot: its value is not determined
+			quality.Invalid = true
+		}
 	}
 	kconv1 := dst.KConv1
 	if kconv1 == 0 {
 		kconv1 = 1 // missing field
 	}
-	return conv.BuildInfoObj(asduNum, int(dst.ObjectAddress), p.Value,
-		false, 0, quality, timeTag, kconv1, dst.KConv2, p.Transient)
+	return conv.BuildInfoObjDP(asduNum, int(dst.ObjectAddress), p.Value,
+		false, 0, quality, timeTag, kconv1, dst.KConv2, p.Transient, dpState)
+}
+
+// SourceQuality is the quality a master gets for a point: the bits as the
+// source sent them, kept in the point by the data processor, plus what
+// JSON-SCADA itself knows. A point marked invalid for no reason the source
+// gave (link lost, no update within invalidDetectTimeout) is sent not topical.
+// Substituted is the source's flag or the operator's; of a value substituted
+// by the operator the source's bits say nothing. A point the data processor has
+// not written since these fields exist is sent with invalid as IV.
+// dpState is the double point's state as sent, -1 when there is none to send.
+func SourceQuality(p *model.RtDataPoint) (conv.Quality, int) {
+	dpState := jsrtdata.DoublePointState(p.DoublePointState, p.Value, p.Substituted)
+	if p.InvalidAtSource == nil || p.Substituted {
+		return conv.Quality{Invalid: p.Invalid, Substituted: p.Substituted, Overflow: p.Overflow}, dpState
+	}
+	q := conv.Quality{
+		Invalid:     *p.InvalidAtSource,
+		NonTopical:  p.NotTopicalAtSource,
+		Substituted: p.SubstitutedAtSource,
+		Blocked:     p.BlockedAtSource,
+		Overflow:    p.Overflow,
+	}
+	explained := q.Invalid || q.NonTopical || q.Overflow || p.Transient || dpState == 0 || dpState == 3
+	if p.Invalid && !explained {
+		q.NonTopical = true
+	}
+	return q, dpState
 }

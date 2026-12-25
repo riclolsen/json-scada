@@ -26,6 +26,7 @@
       <v-btn variant="text" prepend-icon="mdi-refresh" :loading="loadingList" @click="fetchModels">
         {{ $t('common.refresh') }}
       </v-btn>
+      <v-btn variant="text" prepend-icon="mdi-family-tree" @click="unsDialog = true">{{ $t('equipment.uns.title') }}</v-btn>
       <span class="text-body-small text-medium-emphasis">{{ $t('equipment.hint') }}</span>
     </div>
     <v-alert v-if="listError" type="error" variant="tonal" density="compact" class="mb-3">{{ listError }}</v-alert>
@@ -172,6 +173,17 @@
                     @update:model-value="setAggregates"
                   ></v-select>
                 </v-col>
+                <v-col cols="12">
+                  <v-switch
+                    :model-value="model.uns?.enabled === true"
+                    :label="$t('equipment.uns.enabled')"
+                    :hint="$t('equipment.uns.enabledHint')"
+                    persistent-hint
+                    color="primary"
+                    density="compact"
+                    @update:model-value="setOptional('uns', $event ? { ...model.uns, enabled: true } : '')"
+                  ></v-switch>
+                </v-col>
               </v-row>
 
               <div class="d-flex align-center mt-4 mb-1">
@@ -253,6 +265,16 @@
                 >
                   {{ $t('equipment.findInstances') }}
                 </v-btn>
+                <v-btn
+                  v-if="model.uns?.enabled"
+                  size="small"
+                  variant="text"
+                  prepend-icon="mdi-family-tree"
+                  :disabled="!model.instances.length"
+                  @click="pathDialog = true"
+                >
+                  {{ $t('equipment.uns.setPaths') }}
+                </v-btn>
                 <v-spacer></v-spacer>
                 <v-text-field
                   v-model="search"
@@ -277,6 +299,10 @@
                 <template #[`item.assetId`]="{ item }"><span class="mono">{{ item.assetId }}</span></template>
                 <template #[`item.bound`]="{ item }">
                   <span :class="{ 'text-error': item.missing }">{{ item.bound }} / {{ boundNames.length }}</span>
+                </template>
+                <template #[`item.topic`]="{ item }">
+                  <span v-if="item.topic" class="mono">{{ item.topic }}</span>
+                  <span v-else class="text-warning">{{ $t('equipment.uns.notPublished') }}</span>
                 </template>
                 <template #[`item.actions`]="{ item }">
                   <div class="actions">
@@ -328,6 +354,33 @@
         @apply="applyInstance"
       />
     </template>
+
+    <equipment-uns-dialog v-model:open="unsDialog" @notify="notify" @loaded="enterprise = $event" />
+
+    <v-dialog v-model="pathDialog" max-width="560">
+      <v-card v-if="model">
+        <v-card-title>{{ $t('equipment.uns.setPaths') }}</v-card-title>
+        <v-card-text>
+          <v-text-field
+            v-model.trim="bulkPath"
+            :label="$t('equipment.uns.path')"
+            :hint="$t('equipment.uns.pathHint')"
+            persistent-hint
+            placeholder="site/area/line"
+            autofocus
+          ></v-text-field>
+          <v-checkbox v-model="replacePaths" :label="$t('equipment.uns.replacePaths')" density="compact" hide-details></v-checkbox>
+          <div class="text-body-medium mt-2">{{ $t('equipment.uns.pathCount', { n: pathTargets.length }) }}</div>
+        </v-card-text>
+        <v-card-actions>
+          <v-spacer></v-spacer>
+          <v-btn variant="text" @click="pathDialog = false">{{ $t('common.cancel') }}</v-btn>
+          <v-btn color="primary" variant="tonal" :disabled="!validPath(bulkPath) || !pathTargets.length" @click="applyPaths">
+            {{ $t('common.ok') }}
+          </v-btn>
+        </v-card-actions>
+      </v-card>
+    </v-dialog>
 
     <v-dialog v-model="propertyDialog" max-width="480">
       <v-card v-if="property">
@@ -452,6 +505,8 @@
   import EquipmentAttributeDialog from './EquipmentAttributeDialog.vue'
   import EquipmentInstanceDialog from './EquipmentInstanceDialog.vue'
   import EquipmentPreview from './EquipmentPreview.vue'
+  import EquipmentUnsDialog from './EquipmentUnsDialog.vue'
+  import { loadPublishers, topicOf, validPath } from '../lib/unsPublisher'
 
   const MAX_PROBLEMS = 200
   const { t } = useI18n()
@@ -634,6 +689,7 @@
     { title: t('equipment.description'), key: 'description' },
     { title: t('equipment.parent'), key: 'parent' },
     { title: t('equipment.bindings'), key: 'bound', filterable: false },
+    ...(model.value.uns?.enabled ? [{ title: t('equipment.uns.topic'), key: 'topic' }] : []),
     { title: '', key: 'actions', sortable: false, filterable: false },
   ])
   const instanceRows = computed(() => {
@@ -643,6 +699,7 @@
       assetId: i.assetId,
       description: i.description || '',
       parent: i.parent || '',
+      topic: topicOf(i) && (enterprise.value ? enterprise.value + '/' : '') + topicOf(i),
       bound: Object.keys(i.bindings).length,
       missing: required.some((a) => !i.bindings[a.name]),
     }))
@@ -660,6 +717,20 @@
   function dropInstance(i) {
     if (!window.confirm(t('equipment.removeConfirm', { name: model.value.instances[i].assetId }))) return
     model.value.instances.splice(i, 1)
+    touch()
+  }
+
+  // --- Unified Namespace -------------------------------------------------------
+
+  const unsDialog = ref(false)
+  const enterprise = ref('') // first level of the topics, from the publisher's settings
+  const pathDialog = ref(false)
+  const bulkPath = ref('')
+  const replacePaths = ref(false)
+  const pathTargets = computed(() => model.value.instances.filter((i) => replacePaths.value || !i.unsPath))
+  function applyPaths() {
+    for (const i of pathTargets.value) i.unsPath = bulkPath.value
+    pathDialog.value = false
     touch()
   }
 
@@ -753,6 +824,9 @@
   onMounted(async () => {
     window.addEventListener('beforeunload', beforeUnload)
     fetchModels()
+    loadPublishers()
+      .then((p) => (enterprise.value = p.connections[0]?.publishTopicRoot || ''))
+      .catch(() => {})
     // templates are a help only: the page works without them
     templates.value = (await modelApi('listTemplates').catch(() => ({ templates: [] }))).templates
   })

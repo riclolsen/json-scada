@@ -69,6 +69,9 @@ func csPipeline(topics []string) mongo.Pipeline {
 				bson.M{"updateDescription.updatedFields.sourceDataUpdate": bson.M{"$exists": false}},
 				bson.M{"documentKey._id": bson.M{"$gt": 0}},
 				bson.M{"operationType": "update"},
+				// only an update of a published field is sent, not an alarm
+				// acknowledgement or a configuration edit
+				bson.M{"$or": forwardedFieldUpdates()},
 			}},
 			bson.M{"operationType": "replace"},
 		},
@@ -82,6 +85,19 @@ func csPipeline(topics []string) mongo.Pipeline {
 		}}})
 	}
 	return pipeline
+}
+
+// forwardedFields are the realtimeData fields the model publishes.
+var forwardedFields = []string{"value", "valueString", "invalid", "transient", "overflow", "substituted",
+	"timeTagAtSource", "timeTagAtSourceOk", "invalidAtSource", "notTopicalAtSource",
+	"substitutedAtSource", "blockedAtSource", "doublePointState"}
+
+func forwardedFieldUpdates() bson.A {
+	a := bson.A{}
+	for _, f := range forwardedFields {
+		a = append(a, bson.M{"updateDescription.updatedFields." + f: bson.M{"$exists": true}})
+	}
+	return a
 }
 
 // resyncPoints queues the current value of every point in the model.
@@ -130,10 +146,9 @@ func watchRealtimeData(ctx context.Context, db *mongo.Database, g *Gateway) erro
 	}
 
 	for cs.Next(ctx) {
-		var ev struct {
-			OperationType string `bson:"operationType"`
-			FullDocument  bson.M `bson:"fullDocument"`
-		}
+		// the point as this change wrote it, not as it is when the
+		// event is read (two fast changes kept apart)
+		var ev jsmongo.ChangeEvent
 		if err := cs.Decode(&ev); err != nil {
 			jslog.Log(jslog.LevelDetailed, "MongoDB CS - decode: %v", err)
 			continue
@@ -141,10 +156,11 @@ func watchRealtimeData(ctx context.Context, db *mongo.Database, g *Gateway) erro
 		if ev.OperationType != "update" && ev.OperationType != "replace" {
 			continue
 		}
-		if ev.FullDocument == nil {
+		full := ev.Doc()
+		if full == nil {
 			continue
 		}
-		p := pointFromDoc(ev.FullDocument)
+		p := pointFromDoc(full)
 		if p.Tag == "" {
 			continue
 		}

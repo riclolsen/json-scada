@@ -515,7 +515,7 @@ db.realtimeData.updateOne({ tag: "Boiler.SetPoint.cmd" }, { $set: {
 
 | `protocolSourceASDU` | Written as | Value taken from |
 |---|---|---|
-| `Boolean` | Boolean (true when `value` is not 0) | `value` |
+| `Boolean` | Boolean | `value`, which must be 0 or 1 |
 | `SByte`, `Byte`, `Int16`, `UInt16`, `Int32` (or `Integer`), `UInt32`, `Int64`, `UInt64` | that integer type | `value` |
 | `Float`, `Double` | that floating-point type | `value` |
 | `DateTime` | DateTime | `value` as Unix milliseconds |
@@ -534,15 +534,17 @@ be written. Array elements of type DateTime are ISO-8601 strings, unlike a singl
 
 #### Numeric values are checked, never wrapped
 
-A command whose value does not fit the target type is **refused** with `type conversion error`;
-nothing is written to the server.
+A numeric command needs a `value` that is a finite number, and a string command needs a
+`valueString`; otherwise it is refused and the `cancelReason` says what is wrong. A value that does
+not fit the target type is **refused** with `type conversion error`. Nothing is written to the
+server.
 
 | Target | Rule |
 |---|---|
-| `SByte`, `Byte`, `Int16`, `UInt16`, `Int32`, `UInt32`, `Int64`, `UInt64` | `value` is rounded to the nearest whole number (a half goes to the even neighbour: 2.5 becomes 2, 3.5 becomes 4), and the result must be inside the type's range. `300` for a `Byte`, `-1` for a `UInt32` and `3e9` for an `Int32` are refused. `NaN` and the infinities are refused. |
+| `SByte`, `Byte`, `Int16`, `UInt16`, `Int32`, `UInt32`, `Int64`, `UInt64` | `value` is rounded to the nearest whole number (a half goes to the even neighbour: 2.5 becomes 2, 3.5 becomes 4), and the result must be inside the type's range. `300` for a `Byte`, `-1` for a `UInt32` and `3e9` for an `Int32` are refused. |
 | `DateTime` | The same rounding, and the result must be a date a .NET `DateTime` can hold (years 0001 to 9999). |
-| `Float` | A finite value too large for a `Float` is refused. `NaN` and the infinities are passed on. |
-| `Double` | Any `value`, `NaN` and the infinities included, is passed on. |
+| `Float` | A value too large for a `Float` is refused. |
+| `Double` | Any finite `value`. |
 | Integer array elements | Each element must be written as a plain integer inside the type's range. `2.0`, `1e2` and `40000` for an `Int16` are refused, and nothing is rounded. 64-bit values are kept exact. |
 | `Float` or `Double` array elements | Any number; one too large for the type is refused. |
 
@@ -555,6 +557,8 @@ nothing is written to the server.
    |---|---|
    | `expired` | the command is more than 10 seconds old, on arrival or when it is about to be sent |
    | `not connected` | the connection has no live session |
+   | `node no longer active` | the node lost the active role after receiving the command |
+   | `the command has no numeric value`, `the command value is not a finite number`, `a boolean command takes 0 or 1, not ...`, `... does not fit a Float`, `the command has no string value` | the value cannot be used (see above) |
    | `commands disabled` | `commandsEnabled` is `false` for the connection |
    | `type conversion error` | the value does not fit the type (out of range, `NaN`, ...), a base64 string, node id, GUID or array element cannot be converted, or the type cannot be written |
    | `busy` | more than 256 commands were already waiting for the same connection |
@@ -569,13 +573,17 @@ nothing is written to the server.
 
 Commands for a connection that belongs to another instance are ignored. Each connection executes
 its commands one at a time, in the order they arrived, and independently of the other connections:
-a slow or unreachable server delays only its own commands.
+a slow or unreachable server delays only its own commands. After a MongoDB interruption the driver
+resumes where it stopped: commands queued meanwhile are handled, and refused as `expired` if they
+are too old.
 
 ### Method calls
 
 A command with `protocolSourceASDU: "method"` calls the OPC UA method at the node id. The driver
 finds the object that owns the method itself. Input arguments come from `valueString` as a JSON
-array — `[]` or empty for none. The driver reads the method's `InputArguments` property and
+array — `[]` or empty for none (text that does not start with `[`, such as the `1` the HMI sends,
+is also none). A malformed array, or a number of elements different from what the method declares,
+refuses the call. Integers keep all their digits. The driver reads the method's `InputArguments` property and
 converts each element to the declared type (Boolean, any integer type, Float, Double, String,
 ByteString), refusing the call with the conversion error when a value does not fit. For an
 argument whose type is not declared or not one of those, the element is sent as Boolean, Int64
@@ -680,9 +688,10 @@ The nodes arbitrate through the instance document:
 - An active node that finds another node named active steps down after a random pause of 1 to 5 s.
 - If the instance document disappears, the node becomes inactive.
 
-**The active flag controls commands only.** Both nodes connect to the servers, subscribe and write
-to MongoDB all the time; only the active node executes commands. Keep that in mind: two redundant
-nodes write the same data.
+Both nodes connect to the servers and subscribe all the time, but **only the active node writes
+values, creates tags and executes commands**. A node that takes over logs `now the active node,
+restarting to refresh the values` and rebuilds its connections, so every point is written with its
+current value; commands arriving in those few seconds are refused as `not connected`.
 
 The active node's log line shows the health of acquisition:
 
@@ -706,7 +715,7 @@ second; the excess is dropped`). Fix the node or move it out of the subscription
 | The server closes the connection, or a browse or read fails, during discovery | The driver does **not** publish a partial address space. It rebuilds the connection and discovers again, waiting 5 s, then 10 s, doubling up to 5 minutes between attempts. A node attribute read is tried twice first; a lost continuation point fails the browse. Before the rebuild the driver waits for the queued values to be written, so tags created by the partial pass are read back and monitored. |
 | The driver is stopped | The sessions are closed before the process exits (up to 10 s), so the server frees them at once. |
 | The server drops the connection when asked for many values at once | Each failed discovery halves the number of values requested per read, from 500 down to 10, and tries again (`Reading fewer values at a time from now on: 250`). It can take several attempts. |
-| MongoDB is unreachable | Each worker (data writer, command listener, redundancy) retries by itself. Repeat notifications above the 50,000-entry queue threshold are dropped and counted in `Lost updates`. First notifications can still be queued. |
+| MongoDB is unreachable | Each worker (data writer, command listener, redundancy) retries by itself. Values are kept and written when it returns, in order. Repeat notifications above the 50,000-entry queue threshold are dropped and counted in `Lost updates`. First notifications can still be queued. |
 
 ## Logging and troubleshooting
 
@@ -767,8 +776,10 @@ The [realtime benchmark](../benchmark/README.md) verifies 200,000 preconfigured 
 OPC UA endpoint. The driver preloads the tag IDs and uses the MongoDB `_id` index when writing
 those values. Restart the driver after recreating tag documents so it loads their new IDs.
 
-Writes to `realtimeData` are unacknowledged: they favour throughput, and an individual failed
-update is not reported. Discovering a server of about 5,000 nodes took around a minute on the
+Writes to `realtimeData` are acknowledged and ordered. A batch whose outcome is unknown is written
+again without repeating the values already applied; a write MongoDB rejects is logged and skipped.
+When the server reports a point as bad without sending a value, the last value is kept and marked
+invalid. Discovering a server of about 5,000 nodes took around a minute on the
 public servers this driver was tried against.
 
 ## Known limitations
@@ -787,7 +798,7 @@ public servers this driver was tried against.
 - The server certificate's host name is not checked, and only RSA certificates are supported.
 - A point reporting more than 200 values per second has the excess dropped; the newest value of
   such a burst can be lost.
-- Redundant nodes both acquire and write (see [Redundancy](#redundancy)).
+- A redundancy takeover rebuilds the server connections (see [Redundancy](#redundancy)).
 
 ## Moving from the .NET driver
 
@@ -805,8 +816,8 @@ unchanged and existing tags keep updating. To switch:
 The visible differences are: certificates are plain files; numbers in `valueStringAtSource` always
 use a decimal point; commands write only the value; discovery is more complete on large servers
 (it follows continuation points and survives servers that drop the connection on large reads);
-the JSON of structured values has a different shape; and a standby node needs consecutive missed
-keep-alives before taking over.
+the JSON of structured values has a different shape; only the active node of a redundant pair writes
+values; and a standby node needs consecutive missed keep-alives before taking over.
 
 ## Building and testing
 

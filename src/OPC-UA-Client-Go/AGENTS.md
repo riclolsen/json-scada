@@ -44,8 +44,10 @@ C# driver (`src/OPC-UA-Client`, removed from the repository): same `protocolDriv
   - `diagnostics.go` — per-session/per-subscription server diagnostics, never tagged or monitored
   - `uaconv.go` — value conversion (← `ConvertOpcValue`)
   - `mongo_update.go` — acquired-value queue and bulk writer (← `MongoUpdate.cs`)
+  - `mongo_write.go` — ordered delivery with replay guard, invalidation of a point without a value
   - `tags_creation.go` — automatic tag documents (← `TagsCreation.cs`)
   - `mongo_commands.go` — command change stream and dispatch (← `MongoCommands.cs`)
+  - `command_guard.go` — command value validation and active-term ownership
   - `commandconv.go` — checked numeric conversion of command values (rounding, range, JSON arrays)
   - `redundancy.go` — active/standby arbitration (← `Redundancy.cs`), connection stats
   - `secevents.go` — security events (`secEvents`) and the server's identity
@@ -65,7 +67,7 @@ C# driver (`src/OPC-UA-Client`, removed from the repository): same `protocolDriv
 ## Work Guidance
 
 - Behaviour of the former C# driver is the specification; its quirks are reproduced on purpose
-  and marked `parity:` in comments. Intentional differences are numbered (D1 to D42) and listed in
+  and marked `parity:` in comments. Intentional differences are numbered (D1 to D48) and listed in
   `DEVIATIONS.md`, each marked `deviation Dn` at its code site — add to that list
   rather than silently diverging.
 - Keep `README.md` true. It states behaviour to users (defaults, `cancelReason` values, the topic
@@ -74,7 +76,12 @@ C# driver (`src/OPC-UA-Client`, removed from the repository): same `protocolDriv
   `testdata/csharp_convert.golden`, measured with `testdata/csharp_convert_probe.cs.txt` on .NET 8.
   Never go back to plain Go casts for a command value: they wrap silently. If the .NET behaviour
   needs re-checking, regenerate the golden with the probe rather than editing it.
-- Only `sourceDataUpdate` is written for data; never tag `value`, alarms or history.
+- Only `sourceDataUpdate` is written for data; never tag `value`, alarms or history. Always replace
+  the whole subdocument: the data processor ignores dotted-field updates of it.
+- Every path to `Write`/`Call` checks `commandValue` and `stillOwned(term)` (D43, D44). Never read
+  a command value with a default.
+- Only the active node writes `realtimeData` (D9). Writes go through `deliver`: acknowledged,
+  ordered, numbered with `stampSequence` (D46).
 - All numbers written to MongoDB must be Go `float64` so they land as BSON doubles.
 - A subscription notification carries only a `ClientHandle`, never the node id. The driver owns
   the handle → item map (`OPCUAConnection.handles`); for a preconfigured tag the item's `NodeID`
@@ -126,9 +133,7 @@ C# driver (`src/OPC-UA-Client`, removed from the repository): same `protocolDriv
   `engmeta_test.go`, subscribe, write, identify) against an in-process gopcua server. No MongoDB or
   device needed.
 - `go vet ./...` and `gofmt -l .` must be clean.
-- `go test -race` can report a race inside gopcua's in-process test server (`server/node.go`,
-  reached from `setServerValue` in `loopback_test.go`) in the two loopback acquisition tests; it is
-  in the harness, not the driver. Any race with a frame in a non-test file of this module is real.
+- `go test -race ./...` must be clean: any race it reports is real.
 - End-to-end: seed an instance and connection, run against a real server, and diff the resulting
   `realtimeData` documents against the C# driver's, allowing for the deviations in `DEVIATIONS.md`.
   The runs already done, with servers and numbers, are recorded there.

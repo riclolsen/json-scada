@@ -84,6 +84,7 @@ services:
                      cd /src/alarm_beep && npm install &&
                      cd /src/node-red-driver && npm install && npm run build &&
                      cd /src/n8n-client && npm install &&
+                     cd /src/uns-publisher && npm install &&
                      cd /src/carbone-reports && npm install &&
                      cd /src/backup-mongo && npm install &&
                      cd /src/mongofw && npm install &&

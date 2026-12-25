@@ -29,6 +29,15 @@ class CommandsWatcherTest {
   }
 
   @Test
+  void integerCommandsAreRounded() {
+    assertEquals((short) 3, build("holding-register:1:INT", "", 2.9999999, null));
+    assertEquals((short) -2, build("holding-register:1:INT", "", -1.5, null));
+    assertEquals((short) 3, build("holding-register:1", "", 2.9999999, null));
+    assertEquals(3, build("holding-register:1:DINT", "", 2.5, null));
+    assertEquals(true, build("coil:1", "", 1, null));
+  }
+
+  @Test
   void appliesEndiannessSwap() {
     assertEquals((short) 0x0201, build("holding-register:1:INT", "LITTLE_ENDIAN", 0x0102, null));
   }

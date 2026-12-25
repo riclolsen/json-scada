@@ -7,6 +7,7 @@ export const FORMAT = 'json-scada-data-model/1'
 export const DEFAULT_MAX_AGE = 300
 export const BUCKETS = ['1min', '5min', '10min', '15min', '30min', '1h', '1d']
 export const PROPERTY_TYPES = ['number', 'text', 'boolean']
+export const UNS_CATEGORIES = ['telemetry', 'state', 'kpis']
 const NAME = /^[a-z][a-z0-9_]*$/
 
 export const isIdentifier = (v, max = 50) => NAME.test(v || '') && v.length <= max

@@ -15,7 +15,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"math"
+	"strings"
 	"time"
 
 	"modbus-go/internal/clientapp"
@@ -23,7 +23,6 @@ import (
 	"modbus-go/internal/mbsec"
 
 	"github.com/otfabric/go-sunspec"
-	"github.com/riclolsen/json-scada/src/go-common/jscommands"
 	"github.com/riclolsen/json-scada/src/go-common/jslog"
 	"github.com/riclolsen/json-scada/src/go-common/jsmongo"
 
@@ -54,17 +53,49 @@ func (c *Connection) ack(ctx context.Context, doc bson.M, ok bool, desc string) 
 	jslog.Log(jslog.LevelBasic, "%s: command %s -> %s (%s)", c.Cfg.Name(), fieldStr(doc, "tag"), res, desc)
 }
 
+// Revoke ends the node's term: commands received in it are not sent, even if
+// the node becomes active again before they are dispatched.
+func (c *Connection) Revoke() {
+	c.owner.Revoke()
+	// The other node writes the tags from here on.
+	c.mu.Lock()
+	for _, b := range c.bindings {
+		b.seeded = true
+	}
+	c.mu.Unlock()
+}
+
+// owns reports whether the node is still active, in the term given.
+func (c *Connection) owns(term context.Context) bool {
+	return term.Err() == nil && (c.Active == nil || c.Active())
+}
+
 // HandleCommand executes one commandsQueue document.
 func (c *Connection) HandleCommand(ctx context.Context, doc bson.M) {
+	c.handleCommand(ctx, doc, c.owner.Term())
+}
+
+// handleCommand executes a command received in the given term.
+func (c *Connection) handleCommand(ctx context.Context, doc bson.M, term context.Context) {
 	if !c.Cfg.Link.CommandsEnabled {
 		c.log.Info("command ignored, commands are disabled for this connection")
 		return
 	}
-	if c.Active != nil && !c.Active() {
+	if !c.owns(term) {
 		c.log.Info("command ignored, this node is not the active one")
 		return
 	}
-	if c.expired(doc) {
+	// Stale commands are refused, so a restart or a long wait for the link
+	// does not replay them.
+	ts := jsmongo.GetTime(doc, "timeTag")
+	if ts.IsZero() {
+		c.secCommandRefused(doc, mbsec.KindCmdRejected, "command without a valid timeTag", nil)
+		c.ack(ctx, doc, false, "command without a valid timeTag")
+		return
+	}
+	deadline := drv.CommandDeadline(ts, time.Now())
+	if !time.Now().Before(deadline) {
+		c.secCommandStale(doc, ts)
 		c.ack(ctx, doc, false, "command expired")
 		return
 	}
@@ -72,19 +103,13 @@ func (c *Connection) HandleCommand(ctx context.Context, doc bson.M) {
 		c.ack(ctx, doc, false, "connection down")
 		return
 	}
-	ok, desc := c.executeCommand(ctx, doc)
+	// The write reads the model first: the deadline or the end of the term
+	// during that read stops it before anything is written.
+	cctx, cancel := context.WithDeadline(ctx, deadline)
+	defer cancel()
+	defer context.AfterFunc(term, cancel)()
+	ok, desc := c.executeCommand(cctx, doc, term, deadline)
 	c.ack(ctx, doc, ok, desc)
-}
-
-// expired reports (and logs as a security event) a command older than the
-// expiry, so a restart or a long wait for the link does not replay it.
-func (c *Connection) expired(doc bson.M) bool {
-	ts := jsmongo.GetTime(doc, "timeTag")
-	if ts.IsZero() || time.Since(ts) <= jscommands.DefaultExpiry {
-		return false
-	}
-	c.secCommandStale(doc, ts)
-	return true
 }
 
 // errNotSent stops a command in the gate before it reaches the device.
@@ -92,7 +117,7 @@ type errNotSent struct{ desc string }
 
 func (e errNotSent) Error() string { return e.desc }
 
-func (c *Connection) executeCommand(ctx context.Context, doc bson.M) (bool, string) {
+func (c *Connection) executeCommand(ctx context.Context, doc bson.M, term context.Context, deadline time.Time) (bool, string) {
 	refuse := func(kind, desc string) (bool, string) {
 		c.secCommandRefused(doc, kind, desc, nil)
 		return false, desc
@@ -101,15 +126,15 @@ func (c *Connection) executeCommand(ctx context.Context, doc bson.M) (bool, stri
 	if err != nil {
 		return refuse(mbsec.KindCmdObjectUnknown, err.Error())
 	}
-	unit := drv.ToNum(doc["protocolSourceCommonAddress"], doc["protocolSourceCommonAddress"] != nil, 1)
-	if math.IsNaN(unit) || unit != math.Trunc(unit) || unit < 1 || unit > 255 {
+	unit, ok := drv.CommandUnit(doc["protocolSourceCommonAddress"])
+	if !ok || unit < 1 {
 		return refuse(mbsec.KindCmdObjectUnknown, "invalid unit id "+fieldStr(doc, "protocolSourceCommonAddress"))
 	}
 	c.mu.Lock()
-	us := c.units[int(unit)]
+	us := c.units[unit]
 	c.mu.Unlock()
 	if us == nil {
-		return refuse(mbsec.KindCmdObjectUnknown, fmt.Sprintf("no SunSpec device discovered at unit %d", int(unit)))
+		return refuse(mbsec.KindCmdObjectUnknown, fmt.Sprintf("no SunSpec device discovered at unit %d", unit))
 	}
 	inst, ok := instanceOf(us.dev.Discovery, a)
 	if !ok || inst.Schema == nil || inst.Schema.Group == nil {
@@ -122,7 +147,7 @@ func (c *Connection) executeCommand(ctx context.Context, doc bson.M) (bool, stri
 	if pm == nil {
 		return refuse(mbsec.KindCmdObjectUnknown, fmt.Sprintf("no point %s in model %d", a.Point, a.ModelID))
 	}
-	num := drv.ToNum(doc["value"], doc["value"] != nil, math.NaN())
+	num, numOk := drv.CommandNumber(doc["value"])
 	var val any = num
 	numeric := !isStringType(pm.Type)
 	if !numeric {
@@ -131,23 +156,24 @@ func (c *Connection) executeCommand(ctx context.Context, doc bson.M) (bool, stri
 			return refuse(mbsec.KindCmdRejected, "a string point needs valueString")
 		}
 		val = s
-	} else if math.IsNaN(num) || math.IsInf(num, 0) {
+	} else if !numOk {
 		return refuse(mbsec.KindCmdRejected, "invalid value for a numeric point: "+fieldStr(doc, "value"))
 	}
 	c.secCommand(ctx, doc, num, numeric)
 
 	var p *sunspec.DecodedPoint
 	var seq uint64
+	accepted := false
 	err = c.exec(ctx, true, false, func(ctx context.Context) error {
 		// The gate may have waited for a poll: check again what HandleCommand checked.
-		if c.Active != nil && !c.Active() {
+		if !c.owns(term) {
 			return errNotSent{"this node is no longer the active one"}
 		}
-		if c.expired(doc) {
+		if !time.Now().Before(deadline) {
 			return errNotSent{"command expired"}
 		}
 		c.mu.Lock()
-		same := c.units[int(unit)] == us
+		same := c.units[unit] == us
 		c.mu.Unlock()
 		if !c.Connected() || us.dev.Client != c.currentClient() {
 			return errNotSent{"connection down"}
@@ -157,12 +183,26 @@ func (c *Connection) executeCommand(ctx context.Context, doc bson.M) (bool, stri
 		}
 		var e error
 		seq = c.nextSeq()
+		c.writeAccepted.Store(false)
 		p, e = us.dev.WritePoint(ctx, inst, a.Point, val)
+		accepted = c.writeAccepted.Load()
 		return e
 	})
 	var ns errNotSent
 	if errors.As(err, &ns) {
 		return false, ns.desc
+	}
+	// The device took the write and only reading the point back failed: the
+	// command was executed, a failure would invite sending it again.
+	if err != nil && accepted && !strings.HasPrefix(err.Error(), "sunspec: write ") {
+		c.countError(err)
+		if errors.Is(err, sunspec.ErrModelChanged) {
+			c.mu.Lock()
+			us.rediscover = true
+			c.mu.Unlock()
+		}
+		c.stat(func(s *Stats) { s.Writes++ })
+		return true, "OK (written; reading it back failed: " + clientapp.ErrText(err) + ")"
 	}
 	if err != nil {
 		if isException(err) || linkError(err) {
@@ -185,7 +225,7 @@ func (c *Connection) executeCommand(ctx context.Context, doc bson.M) (bool, stri
 		return false, clientapp.ErrText(err)
 	}
 	c.stat(func(s *Stats) { s.Writes++ })
-	c.publishWritten(int(unit), a, p, seq)
+	c.publishWritten(unit, a, p, seq)
 	return true, "OK"
 }
 

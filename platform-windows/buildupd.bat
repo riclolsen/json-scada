@@ -220,6 +220,10 @@ call %NPM% update
 cd %SRCPATH%\OPC-UA-Server
 call %NPM% i --package-lock-only
 call %NPM% update
+cd %SRCPATH%\uns-publisher
+call %NPM% i --package-lock-only
+call %NPM% update
+
 cd %SRCPATH%\node-red-driver
 call %NPM% i --package-lock-only
 call %NPM% update

@@ -28,6 +28,7 @@ import (
 
 	"github.com/otfabric/go-modbus"
 	"github.com/otfabric/go-modbus/secevent"
+	"github.com/riclolsen/json-scada/src/go-common/jscommands"
 	"github.com/riclolsen/json-scada/src/go-common/jslog"
 
 	"go.mongodb.org/mongo-driver/v2/bson"
@@ -103,8 +104,16 @@ func NewServer(cfg Config, sink CommandSink, feeder Feeder) *Server {
 }
 
 // SetSecurity sets, before Start, where the security events go (nil: only
-// logged) and the realtimeData collection the command checks read.
-func (s *Server) SetSecurity(rep *mbsec.Reporter, rt *mongo.Collection) { s.sec.set(rep, rt) }
+// logged) and the realtimeData collection the command checks read (the
+// operator's blocking and the unnecessary-command check).
+func (s *Server) SetSecurity(rep *mbsec.Reporter, rt *mongo.Collection) {
+	s.sec.set(rep, rt)
+	if rt != nil {
+		s.wh.blocked = func(pointKey any) string {
+			return jscommands.BlockedReasonOfPoint(context.Background(), rt, pointKey)
+		}
+	}
+}
 
 // PeerIdentity is stats.peerIdentity, nil when peerIdentification is off.
 func (s *Server) PeerIdentity() bson.M { return s.sec.statsDoc() }

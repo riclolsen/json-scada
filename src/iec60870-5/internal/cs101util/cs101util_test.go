@@ -6,7 +6,13 @@
 
 package cs101util
 
-import "testing"
+import (
+	"testing"
+
+	"iec60870-5/internal/model"
+
+	"github.com/riclolsen/go-iecp5/cs101"
+)
 
 func TestIsTCPAddress(t *testing.T) {
 	cases := map[string]bool{
@@ -25,5 +31,22 @@ func TestIsTCPAddress(t *testing.T) {
 		if got := IsTCPAddress(in); got != want {
 			t.Errorf("IsTCPAddress(%q) = %v, want %v", in, got, want)
 		}
+	}
+}
+
+func TestLinkRetries(t *testing.T) {
+	f := func(v float64) *float64 { return &v }
+	for _, c := range []struct {
+		in   *float64
+		want int
+	}{{nil, 6}, {f(0), cs101.NoRetries}, {f(3), 3}, {f(6), 6}, {f(1000), cs101.MaxRetriesMax}, {f(-1), 6}} {
+		if got := LinkRetries(&model.ConnCfg{MaxRetries: c.in}); got != c.want {
+			t.Errorf("maxRetries %v: got %d, want %d", c.in, got, c.want)
+		}
+	}
+	cc := &model.ConnCfg{PortName: "COM9"}
+	cfg, err := BuildConfig(cc, false)
+	if err != nil || cfg.MaxRetries != 6 {
+		t.Errorf("BuildConfig: err %v, MaxRetries %d", err, cfg.MaxRetries)
 	}
 }

@@ -30,7 +30,7 @@ import (
 var App = drv.AppDefs{
 	Name:      "MODBUS",
 	EnvPrefix: "JS_MODBUS_",
-	Version:   "0.4.0",
+	Version:   "0.4.2",
 	Msg:       "{json:scada} - Modbus Client Driver (Go)",
 }
 
@@ -42,6 +42,8 @@ type ManagedConnection interface {
 	Start()
 	Stop()
 	KeepRunning() bool
+	// Revoke drops the commands received while this node was active.
+	Revoke()
 	StatsEntry() jsstats.Entry
 	Reload(context.Context, *mongo.Collection) error
 }
@@ -178,6 +180,7 @@ func Run(argv []string, app drv.AppDefs, factory Factory) int {
 		OnDeactivate: func() {
 			jslog.Log(jslog.LevelNoLog, "Driver - Becoming INACTIVE, stopping connections.")
 			for _, c := range conns {
+				c.Revoke()
 				if !c.KeepRunning() {
 					c.Stop()
 				}

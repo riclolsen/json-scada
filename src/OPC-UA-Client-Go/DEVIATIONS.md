@@ -17,7 +17,7 @@ certificate items covered by `security.go` (D1 to D4).
 | D6 | JSON of structured values differs from System.Text.Json | `uaconv.go` |
 | D7 | Commands write only the value bit of the DataValue (no status, no timestamps) | `mongo_commands.go` |
 | D8 | `CreateMonitoredItems` is chunked at 1,000 items | `subscribe.go` |
-| D9 | The active flag gates command execution only; both nodes acquire and write | `redundancy.go` |
+| D9 | Both nodes acquire, only the active one writes values and creates tags (the C# driver wrote from both). A node that dropped values while on standby rebuilds its connections when it takes over, to get every current value | `redundancy.go`, `mongo_update.go`, `session.go` |
 | D10 | Stopped by signal instead of the Esc key | `main.go` |
 | D11 | A connection out of the Connected state for 60 s is torn down and rebuilt on the next endpoint URL | `session.go` |
 | D12 | `protocolSourceDiscardOldest` and `giInterval` are ignored, as in C# | `subscribe.go`, `config.go` |
@@ -33,7 +33,7 @@ certificate items covered by `security.go` (D1 to D4).
 | D26 | Updates over 3 MB encoded are dropped, not sent to fail with BSONObjectTooLarge | `mongo_update.go` |
 | D27 | Browse depth is a path-depth limit, not a request count, and ends only when nothing is left to browse; a lost continuation point, an exhausted `BadNoContinuationPoints` retry budget or a node attribute batch that fails twice fails the discovery instead of publishing a partial namespace | `browse.go`, `autotag.go` |
 | D28 | Session health: each subscription monitors the server clock, any notification counts as alive, silence beyond `max(30 s, 5 publishing intervals)` or an unrecoverable subscription error rebuilds the session; an incomplete subscription setup rebuilds it up to 3 times in a row. Notification pumps are bound to the session context | `subscribe.go`, `session.go` |
-| D29 | Before the tags are reloaded after a failed discovery the driver waits for the writer to drain (and 0.5 s for the unacknowledged writes to land), so the reload sees the tags the partial pass created and the key allocator restarts above them | `mongo_update.go`, `session.go` |
+| D29 | Before the tags are reloaded after a failed discovery or a takeover the driver waits for the writer to drain, so the reload sees the tags the partial pass created and the key allocator restarts above them | `mongo_update.go`, `session.go` |
 | D30 | Endpoint fallback never picks a security mode weaker than configured; it fails instead | `session.go` |
 | D31 | A node whose value reads null is registered for monitoring once, however many times the session is rebuilt | `autotag.go` |
 | D32 | Shutdown waits (up to 10 s) for the sessions to close | `main.go` |
@@ -47,6 +47,12 @@ certificate items covered by `security.go` (D1 to D4).
 | D40 | Publishing groups split into subscriptions of up to 10,000 data items, each with a heartbeat and a notification pump running during setup | `subscribe.go` |
 | D41 | The first valid value for each handle in a subscription can exceed the writer queue threshold. Later values still follow the backpressure limit | `subscribe.go` |
 | D42 | Preload streams projected tag documents. Updates to preloaded tags use the BSON `_id` along with the supervised source filter | `main.go`, `mongo_update.go` |
+| D43 | A command is sent only if the node has stayed active since receiving it, checked right before `Write`/`Call`; otherwise it is cancelled `node no longer active` | `command_guard.go`, `mongo_commands.go` |
+| D44 | A numeric command needs a finite numeric `value` (Boolean: 0 or 1) and a string command needs `valueString`; a missing value is not read as 0 | `command_guard.go` |
+| D45 | A bad status without a value rewrites the last `sourceDataUpdate` with `invalidAtSource` true, keeping the measurement | `subscribe.go`, `mongo_write.go` |
+| D46 | `realtimeData` writes are acknowledged and ordered. After an unknown outcome the batch is made again, `sourceDataUpdate.driverSequence` keeping applied values from being replayed | `mongo_update.go`, `mongo_write.go` |
+| D47 | The command change stream resumes where it stopped, and queued commands survive the reconnection | `mongo_commands.go` |
+| D48 | A method argument list must be a well formed JSON array matching the declared argument count; integers keep all their digits | `mongo_commands.go` |
 
 ## How it was verified
 

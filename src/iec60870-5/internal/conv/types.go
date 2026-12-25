@@ -114,6 +114,10 @@ type IecCmdAck struct {
 	// Term marks an activation termination (the command finished), which
 	// closes a command already confirmed.
 	Term bool
+	// Select marks the confirmation of a select: it is recorded on a
+	// select-only command (protocolSourceCommandSelectOnly), or, when
+	// negative, on a select-before-operate command of the client.
+	Select bool
 	// ID is the commandsQueue _id of the command the confirmation belongs
 	// to, set by the engine when it correlates the confirmation.
 	ID interface{}

@@ -93,6 +93,11 @@ A instance for this driver can have many server ports defined that must be descr
 - _**sizeOfCA**_ [Double] - Size of Command Address protocol field in bytes (1 or 2). **Mandatory parameter**.
 - _**sizeOfIOA**_ [Double] - Size of Information Object Address protocol field in bytes (1, 2, or 3). **Mandatory parameter**.
 - _**maxQueueSize**_ [Double] - Maximum number of (Class1 or Class 2) messages that can be buffered, and of spontaneous information objects waiting to be packed into messages (the oldest are dropped when full; 5000 objects when unset). **Mandatory parameter**.
+- _**localSelectConfirm**_ [Boolean] - When false, the select of a command whose source is an IEC 60870-5-101/104 connection with select-before-operate goes to the source device, and the master gets the answer of the device. When true the server confirms it itself. Default: false. **Optional parameter**.
+- _**clockSyncMode**_ [String] - What a clock synchronisation from the master does. "ignore" confirms it and leaves the clock alone. "reject" refuses it. "set" sets the clock of this computer: the driver needs the right to do so, and only one connection of the system can have it. Default: "ignore". **Optional parameter**.
+- _**clockSyncMaxStep**_ [Double] - With "set", largest clock step accepted, in seconds; a larger one is refused. Default: 30. **Optional parameter**.
+- _**clockSyncDeadband**_ [Double] - With "set", clock difference left as it is, in milliseconds. Default: 20. **Optional parameter**.
+- _**clockSyncMinInterval**_ [Double] - With "set", least time between two clock steps, in seconds. Default: 10. **Optional parameter**.
 
 ## Configure tags for distribution
 

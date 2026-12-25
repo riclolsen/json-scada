@@ -115,6 +115,16 @@ func alarmRangeOf(d rawDoc, value, hysteresis float64) alarmRangeResult {
 	return r
 }
 
+// rangeChanged reports a change of the alarm condition from the document's
+// alarmRange. A tag without one yet (never processed) counts as normal.
+func rangeChanged(d rawDoc, rng int) bool {
+	prev, ok := d.num("alarmRange")
+	if !ok {
+		prev = 0
+	}
+	return prev != float64(rng)
+}
+
 // rangeLabel is the text of an alarm range for events: HI, HIHI, ..., "" for normal.
 func rangeLabel(rng int) string {
 	switch rng {

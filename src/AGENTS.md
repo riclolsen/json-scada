@@ -52,6 +52,7 @@ All source code for the JSON-SCADA platform: protocol drivers, web UI, data proc
 - [bacnet-go](bacnet-go/AGENTS.md) — BACnet/IP client driver on go-bacnet (Go)
 - [iec61131-go](iec61131-go/AGENTS.md) — IEC 61131-3 soft-PLC driver (ST/LD/FBD/SFC) on the nautilus engine, with its project CLI (Go)
 - [mqtt-sparkplug](mqtt-sparkplug/AGENTS.md) — MQTT/Sparkplug-B pub/sub client (Node.js)
+- [uns-publisher](uns-publisher/AGENTS.md) — MQTT Unified Namespace publisher of the equipment models, polling PostgreSQL (Node.js)
 - [server_realtime_auth](server_realtime_auth/AGENTS.md) — Realtime WebSocket data server with JWT auth (Node.js)
 - [calculations](calculations/AGENTS.md) — Compiled cyclic calculations engine (Go)
 - [mongowr](mongowr/AGENTS.md) — MongoDB writer for one-way UDP replication (Node.js)

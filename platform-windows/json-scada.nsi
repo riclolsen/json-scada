@@ -24,8 +24,8 @@ RequestExecutionLevel admin
 
 ;--------------------------------
 
-!define VERSION "v.0.78"
-!define VERSION_ "0.78.0.0"
+!define VERSION "v.0.79"
+!define VERSION_ "0.79.0.0"
 
 ; PostgreSQL major version bundled in postgresql-runtime (PGBIN_1), read from pg_ctl.exe at compile time.
 ; Upgrades over data of another major keep the old runtime (see upgrade.ps1).
@@ -424,6 +424,7 @@ SetRegView 64
   !insertmacro CleanNodeModules "mqtt-sparkplug"
   !insertmacro CleanNodeModules "OPC-UA-Server"
   !insertmacro CleanNodeModules "n8n-client"
+  !insertmacro CleanNodeModules "uns-publisher"
   !insertmacro CleanNodeModules "node-red-driver"
   !insertmacro CleanNodeModules "carbone-reports"
   !insertmacro CleanNodeModules "log-io\inputs\file"
@@ -545,6 +546,15 @@ SetRegView 64
   File /a "..\src\n8n-client\*.md"
   SetOutPath $INSTDIR\src\n8n-client\node_modules
   File /a /r ${ExcludeJsMaps} "..\src\n8n-client\node_modules\*.*"
+
+  SetOutPath $INSTDIR\src\uns-publisher
+  File /a "..\src\uns-publisher\*.js"
+  File /a "..\src\uns-publisher\*.json"
+  File /a "..\src\uns-publisher\*.md"
+  SetOutPath $INSTDIR\src\uns-publisher\lib
+  File /a "..\src\uns-publisher\lib\*.js"
+  SetOutPath $INSTDIR\src\uns-publisher\node_modules
+  File /a /r ${ExcludeJsMaps} "..\src\uns-publisher\node_modules\*.*"
 
   SetOutPath $INSTDIR\src\node-red-driver
   File /a "..\src\node-red-driver\*.json"
@@ -937,6 +947,11 @@ Section "Uninstall"
   ExecWait `"${SC}" stop "JSON_SCADA_n8nclient"`
   Sleep 50
   ExecWait `"${SC}" delete "JSON_SCADA_n8nclient"`
+  ClearErrors
+
+  ExecWait `"${SC}" stop "JSON_SCADA_unspublisher"`
+  Sleep 50
+  ExecWait `"${SC}" delete "JSON_SCADA_unspublisher"`
   ClearErrors
 
   ExecWait `"${SC}" stop "JSON_SCADA_nodered_driver"`

@@ -59,6 +59,34 @@
               <v-checkbox v-model="form.state" density="compact" hide-details :label="$t('equipment.stateHint')"></v-checkbox>
             </v-col>
           </template>
+          <template v-if="model.uns?.enabled">
+            <v-col cols="12">
+              <v-checkbox v-model="form.publish" density="compact" hide-details :label="$t('equipment.uns.publish')"></v-checkbox>
+            </v-col>
+            <template v-if="form.publish">
+              <v-col cols="12" sm="6">
+                <v-select
+                  v-model="form.category"
+                  :items="UNS_CATEGORIES"
+                  :label="$t('equipment.uns.category')"
+                  :placeholder="!derived && form.state ? 'state' : 'telemetry'"
+                  persistent-placeholder
+                  clearable
+                ></v-select>
+              </v-col>
+              <v-col cols="12" sm="6">
+                <v-text-field
+                  v-model="form.deadband"
+                  type="number"
+                  min="0"
+                  step="any"
+                  :label="$t('equipment.uns.deadband')"
+                  placeholder="0"
+                  persistent-placeholder
+                ></v-text-field>
+              </v-col>
+            </template>
+          </template>
         </v-row>
       </v-card-text>
       <v-card-actions>
@@ -76,7 +104,7 @@
   // One attribute of an equipment model: bound to a tag of each instance, or
   // derived by an expression over what is declared before it.
   import { computed, ref, watch } from 'vue'
-  import { compact, DEFAULT_MAX_AGE, isBound, nameProblem } from '../lib/equipmentModel'
+  import { compact, DEFAULT_MAX_AGE, isBound, nameProblem, UNS_CATEGORIES } from '../lib/equipmentModel'
 
   const props = defineProps({
     model: { type: Object, required: true },
@@ -94,7 +122,9 @@
     derived.value = !isBound(a)
     form.value = {
       name: '', unit: '', description: '', expression: '', scale: '', offset: '', maxAgeSeconds: '',
+      category: null, deadband: '',
       ...a,
+      publish: a.publish !== false,
       required: a.required !== false,
       state: a.state === true,
     }
@@ -112,6 +142,8 @@
   function apply() {
     const { expression, scale, offset, maxAgeSeconds, required, state, ...common } = form.value
     const number = (v) => (v === '' || v === null ? undefined : Number(v))
+    common.deadband = number(common.deadband)
+    common.publish = common.publish ? undefined : false
     emit('apply', compact(derived.value
       ? { ...common, expression: expression.trim() }
       : {

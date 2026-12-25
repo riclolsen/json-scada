@@ -181,6 +181,12 @@ Configuration and behaviour match the former Node.js drivers except for the foll
 
 1. **Commands and redundancy.** The client executes commands only on the active node and while
    the connection runs; a command for a link that is down is acknowledged `connection down`.
+   Just before each write it checks again that the node is still active, without a failover
+   since the command arrived, and that the command has not expired. A standby node that keeps
+   polling (`keepProtocolRunningWhileInactive`) writes no values and no invalidation to
+   `realtimeData`; after taking over it writes every value again. The command watch keeps its
+   change stream resume token, so a command inserted during a MongoDB reconnection is delivered,
+   and refused if it expired meanwhile.
 2. **String byte order.** `byteOrderStr` and a `_ba` suffix on a string ASDU now swap the bytes
    of each register; the Node.js driver read the setting and did not apply it.
 3. **Broadcast.** Unit 0 writes work for coils and register bits and are acknowledged
@@ -219,13 +225,19 @@ Configuration and behaviour match the former Node.js drivers except for the foll
     `stateTextFalse`/`eventTextFalse` `FALSE`, as the other Go client drivers do. The Node.js
     driver left the state texts empty, so the data processor stored an empty `valueString` and
     displays showed no value.
-17. **Client command checks.** A command for `di` or `ir` is refused (`area di is read-only`), and
-    an ON/OFF command whose value is not a number is refused instead of switching ON. A register
-    with ASDU `bool` is read as ON when not zero and written with FC6 as 1 or 0, not as a coil.
+17. **Client command checks.** A command for `di` or `ir` is refused (`area di is read-only`). A
+    command without a valid `timeTag`, without an integer unit id (only an explicit 0
+    broadcasts), with a missing or non-numeric value, or with a value the register type cannot
+    hold is refused. A register with ASDU `bool` is read as ON when not zero and written with FC6
+    as 1 or 0, not as a coil. A write is never repeated after a timeout; `maxRetries` applies to
+    reads. A register bit write follows the byte order, as the read does.
 18. **Server write mapping.** FC6 to a register of a multi-register tag is refused with exception
     02 instead of relaying a half-written value. Register bit tags sharing a register each
     receive their own bit (FC22 only the bits its masks change). A write that reaches a refused
-    address relays nothing at all.
+    address relays nothing at all. The master is answered after the command is inserted, with
+    exception 04 when the insert fails, and a written value that is not a finite number is
+    refused with exception 03. The command keeps the tag's `protocolSourceCommandDuration` and
+    `protocolSourceCommandUseSBO`.
 
 The Node.js server already took part in redundancy, and so does this one, unlike the other Go
 server drivers.

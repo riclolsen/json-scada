@@ -72,8 +72,8 @@ Each instance for this driver can have many client connections defined that must
         enabled: true,
         commandsEnabled: true,
         autoCreateTags: true,
-        endpointURLs: ["modbus-tcp://192.168.0.101:5001?unit-identifier=1",
-                       "modbus-tcp://192.168.0.102:5001?unit-identifier=1"
+        endpointURLs: ["modbus-tcp://192.168.0.101:5001?default-unit-identifier=1",
+                       "modbus-tcp://192.168.0.102:5001?default-unit-identifier=1"
                       ],
         topics: ["MODBUS_PLC1_REG_1|holding-register:4:UINT|LITTLE_ENDIAN",
                  "MODBUS_PLC1_REG_20N|holding-register:20:INT[10]"
@@ -90,7 +90,7 @@ Each instance for this driver can have many client connections defined that must
 - _**enabled**_ [Boolean] - Controls the enabling of the connection. Use false here to disable the connection. **Mandatory parameter**.
 - _**commandsEnabled**_ [Boolean] - Allows to disable commands (messages in control direction) for a connection. Use false here to disable commands. **Mandatory parameter**.
 - _**autoCreateTags**_ [Boolean] - Allows to enable automatic creation of tags. **Mandatory parameter**.
-- _**endpointURLs**_ [Array of Strings] - Array of PLC4X formatted PLC URL addresses. When having redundant devices, configure multiple entries. The driver will try to connect with the first device, when disconnected it will switch to the next device in the list. Supported protocol prefixes: "modbus-tcp", "modbus-rtu", "modbus-ascii", "s7", "s7-light", "ads", "opcua", "knxnet-ip", "eip", "logix", "ab-eth", "slmp", "umas", "plc4x", "simulated". See PLC4X docs for URL parameters. **Mandatory parameter**.
+- _**endpointURLs**_ [Array of Strings] - Array of PLC4X formatted PLC URL addresses. When having redundant devices, configure multiple entries. The driver will try to connect with the first device, when disconnected it will switch to the next device in the list. Supported protocol prefixes: "modbus-tcp", "modbus-rtu", "modbus-ascii", "s7", "s7-light", "ads", "opcua", "knxnet-ip", "eip", "logix", "ab-eth", "slmp", "umas", "plc4x", "simulated". See PLC4X docs for URL parameters. For Modbus the unit id is `default-unit-identifier` (the `unit-identifier` of earlier releases is accepted and translated). **Mandatory parameter**.
 - _**topics**_ [Array of Strings] - Array of PLC tag addresses to be scanned. The format is "TAG_NAME|PLC4X_ADDRESS|ENDIANNESS". A tag name can be provided for automatic creation of tags. See PLC4X docs for the address format. Endianness can be empty (default), LITTLE_ENDIAN, BIG_ENDIAN or REV_ENDIAN (reverse endianness). **Mandatory parameter**.
 - _**giInterval**_ [Double] - General station interrogation period in seconds (when absent or zero, 300s is assumed). **Optional parameter**.
 
@@ -114,6 +114,17 @@ Endianness semantics: PLC4X delivers values interpreted with the protocol defaul
 
 The active node refreshes its MongoDB heartbeat every second on a dedicated scheduler. PLC connections open asynchronously with a five-second retry delay. Standby nodes close their PLC connections and ignore commands; database session failure retires the old connections before reconnecting. Each scan task belongs to one PLC connection and stops when that connection is replaced. Three consecutive failed reads recycle the connection, and timed-out operations are cancelled.
 
+An address the PLC rejects, a failed read and an unreachable PLC mark the tags invalid and keep their last value (after a restart or a failover, the one stored in the database). An address that breaks the decoding of the common read is read on its own, so that the others still update. Each read may take `giInterval` seconds, at least 30 and at most 60.
+
+Commands to integer types write the nearest integer. Untyped Modbus coils and discrete inputs are digital, untyped registers are `INT`.
+
+Auto-created tags get an `invalidDetectTimeout` of 60000 s or 2.5 times `giInterval`, whichever is larger. Tags created by earlier versions have 0, which makes the data processor turn them invalid between reads; fix them once with:
+
+    db.realtimeData.updateMany(
+      { protocolSourceConnectionNumber: { $in: db.protocolConnections.distinct("protocolConnectionNumber", { protocolDriver: "PLC4X" }) },
+        origin: "supervised", invalidDetectTimeout: 0 },
+      { $set: { invalidDetectTimeout: 60000 } })
+
 Invalid topics are logged and skipped individually. Failed or short array reads invalidate the corresponding element tags. NaN and infinite real samples are marked invalid and represented with valid JSON. Auto-created tag IDs remain BSON doubles, including connection numbers above 2147.
 
 Commands expire after ten seconds and execute in order per connection, so a slow device does not block other connections. Out-of-range and non-finite numeric values are cancelled. Synthetic array-element addresses (`ADDRESS[i]` appended to an array topic) are explicitly rejected for commands; configure a scalar PLC4X address for writable points. The command change stream reopens after errors.
@@ -121,6 +132,8 @@ Commands expire after ten seconds and execute in order per connection, so a slow
 MongoDB TLS settings in the config file support `tlsCaPemFile`, `tlsClientPemFile` (combined certificate chain and private key), `tlsClientPfxFile` (PKCS#12), and `tlsClientKeyPassword`. Supported PEM keys are PKCS#8, encrypted PKCS#8 and unencrypted RSA PKCS#1. Convert SEC1 EC and encrypted PKCS#1 keys to PKCS#8 before use. `tlsInsecure` skips certificate and hostname validation; `tlsAllowChainErrors` skips chain validation; `tlsAllowInvalidHostnames` skips hostname validation. Certificate files enable TLS; validation switches alone preserve the URI's TLS setting.
 
 ## Configure tags for update
+
+A tag only updates when its address is also listed in the connection's `topics`.
 
 Each tag to be update on a connection must have a protocol source set configured.
 Only one source connection can update a tag.

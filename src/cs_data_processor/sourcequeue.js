@@ -39,6 +39,11 @@ const { idKey } = require('./rtcoalesce')
 
 const SourceDataQueueCollectionName = 'sourceDataQueue'
 
+// how long a recorded $set may be ahead of the stored document. Writes land
+// in far less; past it the document is taken as it is (e.g. replaced or
+// restored by another program, with a lower updatesCnt)
+const OverlayMaxAgeMs = 60000
+
 // a BSON Double (or other wrapped number) as the plain number a document
 // read from MongoDB carries
 function plain(v) {
@@ -65,6 +70,7 @@ class PointOverlay {
     }
     this.m.set(k, {
       timeTagMs: timeTag instanceof Date ? timeTag.getTime() : 0,
+      at: Date.now(),
       fields,
     })
   }
@@ -73,7 +79,7 @@ class PointOverlay {
   // does not reflect it yet; returns whether it was overlaid
   apply(doc) {
     const e = this.m.get(idKey(doc._id))
-    if (!e) return false
+    if (!e || Date.now() - e.at > OverlayMaxAgeMs) return false
     // updatesCnt: only the processor increments it, once per update, so it
     // tells exactly whether the stored document has the update (time tags of
     // two updates can fall in the same millisecond)

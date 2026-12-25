@@ -483,6 +483,7 @@
     'DNP3',
     'DNP3_SERVER',
     'MQTT-SPARKPLUG-B',
+    'MQTT-UNS',
     'MODBUS',
     'SUNSPEC',
     'BACNET',

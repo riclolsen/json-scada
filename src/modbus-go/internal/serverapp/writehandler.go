@@ -14,6 +14,7 @@ package serverapp
 import (
 	"context"
 	"fmt"
+	"math"
 	"time"
 
 	"modbus-go/internal/mbcore"
@@ -45,6 +46,9 @@ type WriteHandler struct {
 	sink CommandSink
 	pm   *PointMap
 	sec  *serverSec // nil: no security events
+	// blocked tells why a write to a command point must be refused because
+	// the operator blocked it, or ""; nil blocks nothing.
+	blocked func(pointKey any) string
 }
 
 // refusal is a write refused for a reason of its own (commands disabled, a
@@ -230,11 +234,19 @@ func (w *WriteHandler) check(p *Point, remote string) error {
 			"(set allowWritesToSupervised to permit direct writes)", w.cfg.Name, remote, p.Tag)
 		return refusal{modbus.ErrIllegalFunction, p.Tag, "write to a supervised point, not a command"}
 	}
+	if p.IsCommand && w.blocked != nil {
+		if why := w.blocked(p.PointKey); why != "" {
+			jslog.Log(jslog.LevelBasic, "%s: write from %s to %s refused: %s", w.cfg.Name, remote, p.Tag, why)
+			return refusal{modbus.ErrIllegalFunction, p.Tag, why}
+		}
+	}
 	return nil
 }
 
 // run checks every write first, so a refused one leaves the others undone,
-// then stores or relays each.
+// then inserts the commands, in order, and stores the supervised values. A
+// failed insert answers Server Device Failure; the commands already inserted
+// stay queued.
 func (w *WriteHandler) run(ws []write, remote string) error {
 	if len(ws) == 0 {
 		return modbus.ErrIllegalDataAddress
@@ -243,40 +255,54 @@ func (w *WriteHandler) run(ws []write, remote string) error {
 		if err := w.check(x.p, remote); err != nil {
 			return err
 		}
+		if x.p.IsCommand {
+			if v, _ := RouteCommandValue(x.p, x.raw); math.IsNaN(v) || math.IsInf(v, 0) {
+				jslog.Log(jslog.LevelBasic, "%s: write from %s to %s refused: the command value is not finite", w.cfg.Name, remote, x.p.Tag)
+				return refusal{modbus.ErrIllegalDataValue, x.p.Tag, "command value is not finite"}
+			}
+		}
+	}
+	for _, x := range ws {
+		if !x.p.IsCommand {
+			continue
+		}
+		if err := w.relay(x.p, x.raw, remote); err != nil {
+			jslog.Log(jslog.LevelBasic, "%s: command insert failed for %s: %v", w.cfg.Name, x.p.Tag, err)
+			return refusal{modbus.ErrServerDeviceFailure, x.p.Tag, "command insert failed"}
+		}
 	}
 	for _, x := range ws {
 		if x.p.IsCommand {
-			w.relay(x.p, x.raw, remote)
-		} else {
-			w.pm.StoreWritten(x.p, x.raw)
-			if w.sec != nil {
-				w.sec.supervisedWrite(remote, x.p)
-			}
-			jslog.Log(jslog.LevelDetailed, "%s: write from %s stored in supervised %s raw=%s", w.cfg.Name, remote, x.p.Tag, x.raw.String())
+			continue
 		}
+		w.pm.StoreWritten(x.p, x.raw)
+		if w.sec != nil {
+			w.sec.supervisedWrite(remote, x.p)
+		}
+		jslog.Log(jslog.LevelDetailed, "%s: write from %s stored in supervised %s raw=%s", w.cfg.Name, remote, x.p.Tag, x.raw.String())
 	}
 	return nil
 }
 
-// relay inserts the command of a checked write.
-func (w *WriteHandler) relay(p *Point, raw mbcore.Value, remote string) {
+// insertTimeout bounds the insert a master is waiting on.
+const insertTimeout = 5 * time.Second
+
+// relay inserts the command of a checked write. The master is answered only
+// once it is queued; delivery to the field device is not waited for.
+func (w *WriteHandler) relay(p *Point, raw mbcore.Value, remote string) error {
 	value, valueString := RouteCommandValue(p, raw)
+	jslog.Log(jslog.LevelDebug, "%s: routing write from %s as command %s type=%s raw=%s -> value=%s",
+		w.cfg.Name, remote, p.Tag, p.TagType, raw.String(), mbcore.JSNumberString(value))
+	ctx, cancel := context.WithTimeout(context.Background(), insertTimeout)
+	defer cancel()
+	if err := w.sink.Insert(ctx, CommandDoc(w.cfg, p, value, valueString, remote, time.Now())); err != nil {
+		return err
+	}
 	if w.sec != nil {
 		w.sec.relayed(remote, p, value)
 	}
-	jslog.Log(jslog.LevelDebug, "%s: routing write from %s as command %s type=%s raw=%s -> value=%s",
-		w.cfg.Name, remote, p.Tag, p.TagType, raw.String(), mbcore.JSNumberString(value))
-	// Fire and forget: Modbus cannot wait for end-to-end confirmation.
-	doc := CommandDoc(w.cfg, p, value, valueString, remote, time.Now())
-	go func() {
-		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-		defer cancel()
-		if err := w.sink.Insert(ctx, doc); err != nil {
-			jslog.Log(jslog.LevelBasic, "%s: command insert failed for %s: %v", w.cfg.Name, p.Tag, err)
-			return
-		}
-		jslog.Log(jslog.LevelBasic, "%s: relayed write to command %s value=%s from %s", w.cfg.Name, p.Tag, mbcore.JSNumberString(value), remote)
-	}()
+	jslog.Log(jslog.LevelBasic, "%s: relayed write to command %s value=%s from %s", w.cfg.Name, p.Tag, mbcore.JSNumberString(value), remote)
+	return nil
 }
 
 // CommandDoc is the commandsQueue document of a relayed write, in the Node.js
@@ -295,8 +321,8 @@ func CommandDoc(cfg Config, p *Point, value float64, valueString, remote string,
 		{Key: "protocolSourceCommonAddress", Value: ca},
 		{Key: "protocolSourceObjectAddress", Value: p.CmdObjectAddress},
 		{Key: "protocolSourceASDU", Value: p.CmdAsdu},
-		{Key: "protocolSourceCommandDuration", Value: 0.0},
-		{Key: "protocolSourceCommandUseSBO", Value: false},
+		{Key: "protocolSourceCommandDuration", Value: p.CmdDuration},
+		{Key: "protocolSourceCommandUseSBO", Value: p.CmdUseSBO},
 		{Key: "pointKey", Value: p.PointKey},
 		{Key: "tag", Value: p.Tag},
 		{Key: "timeTag", Value: now},

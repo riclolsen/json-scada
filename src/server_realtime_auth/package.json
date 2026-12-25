@@ -4,7 +4,7 @@
   "description": "Realtime data auth server for JSON SCADA.",
   "main": "index.js",
   "dependencies": {
-    "@apollo/server": "^6.0.0",
+    "@apollo/server": "^6.0.1",
     "@as-integrations/express5": "^2.0.0",
     "adm-zip": "^0.6.1",
     "bcryptjs": "^3.0.3",
@@ -14,12 +14,12 @@
     "express-fileupload": "^1.6.0",
     "express-http-proxy": "^2.1.2",
     "graphql": "^17.1.0",
-    "graphql-tools": "^10.0.10",
+    "graphql-tools": "^10.0.11",
     "http-proxy-middleware": "^4.2.2",
     "jsonwebtoken": "^9.0.3",
-    "ldapts": "^9.3.6",
-    "mongodb": "^7.10.0",
-    "mongoose": "^9.13.4",
+    "ldapts": "^9.3.11",
+    "mongodb": "^7.10.1",
+    "mongoose": "^9.13.6",
     "pg": "^8.23.1"
   },
   "scripts": {

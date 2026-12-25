@@ -86,12 +86,13 @@ func Decode(pack *asdu.ASDU, connNumber int) DecodeResult {
 			// timestamp as OK (the original driver tests the unused CP56
 			// placeholder, which is always invalid).
 			iv.HasSourceTimestamp = !t.IsZero()
-			iv.SourceTimestamp = t
+			iv.SourceTimestamp = asdu.ClearTimeInvalid(t)
 			iv.TimestampOk = false
 		case timeCP56:
+			// a time sent with its IV bit set is kept, marked not OK
 			iv.HasSourceTimestamp = !t.IsZero()
-			iv.SourceTimestamp = t
-			iv.TimestampOk = !t.IsZero()
+			iv.SourceTimestamp = asdu.ClearTimeInvalid(t)
+			iv.TimestampOk = !t.IsZero() && !asdu.IsTimeInvalid(t)
 		}
 		res.Values = append(res.Values, iv)
 	}
@@ -123,6 +124,9 @@ func Decode(pack *asdu.ASDU, connNumber int) DecodeResult {
 				return
 			}
 			res.SelectsRefused = append(res.SelectsRefused, sel)
+			ack(ioa)
+			res.Acks[len(res.Acks)-1].Select = true
+			return
 		}
 		ack(ioa)
 	}

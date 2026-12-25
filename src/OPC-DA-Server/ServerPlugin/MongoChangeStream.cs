@@ -111,6 +111,7 @@ namespace ServerPlugin
 
                             var doc = change.FullDocument;
                             if (doc == null) continue;
+                            ApplyUpdatedFields(doc, change.UpdateDescription?.UpdatedFields);
 
                             var newVal  = convertFn(doc.tag, doc);
                             bool isBad  = doc.invalid?.ToBoolean() == true;
@@ -147,6 +148,23 @@ namespace ServerPlugin
                 }
             }
             Log("ChangeStream loop exited.");
+        }
+
+        // The fields an update wrote, over the looked-up document: that one is
+        // the point when the event is read, so two writes a few milliseconds
+        // apart would both show the second value.
+        private static void ApplyUpdatedFields(RtDataItem doc, BsonDocument set)
+        {
+            if (set == null) return;
+            BsonValue v;
+            if (set.TryGetValue("value", out v) && (v.IsNumeric || v.IsBoolean))
+                doc.value = new BsonDouble(v.ToDouble());
+            if (set.TryGetValue("valueString", out v) && v.IsString)
+                doc.valueString = v.AsString;
+            if (set.TryGetValue("invalid", out v) && v.IsBoolean)
+                doc.invalid = v.AsBoolean;
+            if (set.TryGetValue("timeTagAtSource", out v))
+                doc.timeTagAtSource = v.IsValidDateTime ? new BsonDateTime(v.ToUniversalTime()) : null;
         }
 
         // -----------------------------------------------------------------------

@@ -39,6 +39,36 @@ func mkChange(op string, fullDocument bson.D, sourceDataUpdate bson.D) changeEve
 	return changeEvent{raw: bson.Raw(raw), recvAt: time.Now()}
 }
 
+// Changes read with the same (stale) document, as when the writes are still
+// pending: each state of a digital must be written, the return to the first
+// one included.
+func TestDigitalQuickReturnIsWritten(t *testing.T) {
+	processActive.Store(true)
+	p := NewProcessor(Config{Workers: 1, ChangeQueueSize: 8, WriteQueueSize: 64,
+		Instance: 1, RtCoalesce: true})
+	for _, v := range []float64{1, 0} {
+		p.handleChange(mkChange("update", baseDigital(), bson.D{
+			{Key: "valueAtSource", Value: v}, {Key: "valueStringAtSource", Value: ""},
+			{Key: "timeTag", Value: time.Now()},
+		}))
+	}
+	point := doubleRawValue(101) // baseDigital
+	var got []float64
+	for _, pd := range p.rtPend {
+		for b := pd.take(0); len(b) > 0; b = pd.take(0) {
+			for _, u := range b {
+				if idKey(u.id) == idKey(point) {
+					v, _ := setVal(u, "value").(float64)
+					got = append(got, v)
+				}
+			}
+		}
+	}
+	if len(got) != 2 || got[0] != 1 || got[1] != 0 {
+		t.Errorf("states written = %v, want [1 0]", got)
+	}
+}
+
 func drainRt(p *Processor) []*rtUpdate {
 	var out []*rtUpdate
 	for {
@@ -499,6 +529,27 @@ func TestAnalogConversionAndHighLimitAlarm(t *testing.T) {
 	txt, _ := setField(soe[0], "eventText")
 	if !strings.HasPrefix(txt.(string), "61 MW") || !strings.Contains(txt.(string), "\U0001F6A9") {
 		t.Errorf("eventText = %q", txt)
+	}
+}
+
+// A new tag has no alarmRange: a first value inside the limits is not a
+// return to normal and writes no event.
+func TestFirstValueWithinLimitsHasNoSoe(t *testing.T) {
+	p := newTestProcessor(t)
+	fd := bson.D{}
+	for _, e := range baseAnalog() {
+		if e.Key != "alarmRange" {
+			fd = append(fd, e)
+		}
+	}
+	sdu := bson.D{
+		{Key: "valueAtSource", Value: 10.0}, // 10*2 + 1 = 21
+		{Key: "timeTag", Value: time.Now()},
+	}
+	p.handleChange(mkChange("update", fd, sdu))
+
+	if soe := drainSoe(p); len(soe) != 0 {
+		t.Errorf("expected no SOE, got %d", len(soe))
 	}
 }
 

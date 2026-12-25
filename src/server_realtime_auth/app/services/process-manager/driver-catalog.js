@@ -166,6 +166,13 @@ const CATALOG = {
     passConfPath: true,
     defaultStartMode: 'manual',
   },
+  'MQTT-UNS': {
+    key: 'unspublisher',
+    type: 'node',
+    script: '{src}/uns-publisher/index.js',
+    passConfPath: true,
+    defaultStartMode: 'manual',
+  },
   I104M: {
     key: 'i104m',
     type: 'exe',

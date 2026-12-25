@@ -246,6 +246,8 @@ func TestSendCommandSBO(t *testing.T) {
 	d := dm.AddDomain("SUB_A")
 	d.AddControlPoint("SP1", tase2.ControlTypeSetpoint, tase2.DeviceClassSBO).CurrentValue = tase2.NewFloat32Value(0)
 	d.AddControlPoint("SP2", tase2.ControlTypeSetpoint, tase2.DeviceClassSBO).CurrentValue = tase2.NewFloat32Value(0)
+	d.AddControlPoint("SP3", tase2.ControlTypeSetpoint, tase2.DeviceClassSBO).CurrentValue = tase2.NewFloat32Value(0)
+	d.AddControlPoint("SP4", tase2.ControlTypeSetpoint, tase2.DeviceClassSBO).CurrentValue = tase2.NewFloat32Value(0)
 	dm.BuildDiscoverySnapshots()
 	srvEP := tase2.NewEndpoint(tase2.EndpointPassive)
 	srvEP.SetLocalAPTitle("1.1.999.1", 12)
@@ -259,8 +261,13 @@ func TestSendCommandSBO(t *testing.T) {
 	}
 	srv.SetSelectHandler(func(domain, item string, _ *tase2.DataValue) tase2.HandlerResult {
 		record("select " + item)
-		if item == "SP2" {
+		switch item {
+		case "SP2":
 			return tase2.ResultFailure
+		case "SP3": // the command expires while being selected
+			time.Sleep(700 * time.Millisecond)
+		case "SP4": // the node is deactivated while the point is selected
+			deactivations.Add(1)
 		}
 		return tase2.ResultSuccess
 	})
@@ -290,21 +297,47 @@ func TestSendCommandSBO(t *testing.T) {
 
 	tag := rtData{Tag: "SP", Type: "analog", ProtocolSourceCommandUseSBO: true}
 	cmd := commandQueueEntry{Tag: "SP", Value: 12.5, ProtocolSourceASDU: "float", TimeTag: time.Now()}
-	if _, err := sendCommand(client, nil, nil, cmd, tag, "SUB_A", "SP1"); err != nil {
+	isActive.Store(true)
+	defer isActive.Store(false)
+	send := func(item string, epoch uint64) error {
+		_, err := sendCommand(client, nil, nil, cmd, tag, "SUB_A", item, epoch)
+		return err
+	}
+	if err := send("SP1", deactivations.Load()); err != nil {
 		t.Fatalf("SBO command: %v", err)
 	}
 	// A refused select is not followed by the operate.
-	if _, err := sendCommand(client, nil, nil, cmd, tag, "SUB_A", "SP2"); err == nil {
+	if err := send("SP2", deactivations.Load()); err == nil {
 		t.Error("command with a refused select succeeded")
 	}
-	// A command that expired by the time it was selected is not operated.
+	// An expired command is not even selected, SBO or direct.
 	cmd.TimeTag = time.Now().Add(-commandExpiry - time.Second)
-	if _, err := sendCommand(client, nil, nil, cmd, tag, "SUB_A", "SP1"); err == nil {
+	if err := send("SP1", deactivations.Load()); err == nil {
 		t.Error("expired command succeeded")
+	}
+	tag.ProtocolSourceCommandUseSBO = false
+	if err := send("SP1", deactivations.Load()); err == nil {
+		t.Error("expired direct command succeeded")
+	}
+	tag.ProtocolSourceCommandUseSBO = true
+	// One that expires during the select is not operated.
+	cmd.TimeTag = time.Now().Add(-commandExpiry + 500*time.Millisecond)
+	if err := send("SP3", deactivations.Load()); err == nil || err.Error() != "after select: expired" {
+		t.Errorf("command expiring during the select: %v", err)
+	}
+	// Neither is one whose node is deactivated during the select, or one
+	// received before the last deactivation.
+	cmd.TimeTag = time.Now()
+	epoch := deactivations.Load()
+	if err := send("SP4", epoch); !errors.Is(err, errNotOwner) {
+		t.Errorf("deactivation during the select: %v", err)
+	}
+	if err := send("SP1", epoch); !errors.Is(err, errNotOwner) {
+		t.Errorf("command of an earlier activation: %v", err)
 	}
 	mu.Lock()
 	defer mu.Unlock()
-	want := []string{"select SP1", "operate SP1 12.500000", "select SP2", "select SP1"}
+	want := []string{"select SP1", "operate SP1 12.500000", "select SP2", "select SP3", "select SP4"}
 	if len(calls) != len(want) {
 		t.Fatalf("server saw %q, want %q", calls, want)
 	}

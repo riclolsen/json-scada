@@ -1,6 +1,6 @@
 {
   "name": "node-red-driver",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "{json:scada} - Node-RED bidirectional integration driver (NODE-RED). Hosts a WebSocket JSON server for Node-RED flows.",
   "type": "module",
   "main": "dist/main.js",
@@ -20,13 +20,13 @@
   "author": "Ricardo Lastra Olsen",
   "license": "GPL-3.0-or-later",
   "dependencies": {
-    "mongodb": "^7.10.0",
-    "ws": "^8.23.2"
+    "mongodb": "^8.0.0",
+    "ws": "^8.23.4"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",
     "@types/ws": "^8.18.2",
-    "tsx": "^4.23.15",
-    "typescript": "^7.0.2"
+    "tsx": "^4.23.16",
+    "typescript": "^7.1.2"
   }
 }

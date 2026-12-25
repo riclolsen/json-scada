@@ -4,7 +4,7 @@
 
 * Windows 10/11 (Home, Pro, Enterprise or IoT) or Server 2019+ x86-64 bits (installer available).
 
-* Most modern Linux x86-64 bits. Recommend Red Hat 9/10 or equivalent such as Rocky, Alma or Oracle Linux (installer script).
+* Most modern Linux x86-64 bits. Recommend Red Hat 9/10 or equivalent such as Rocky or Alma (installer script).
 
 * Linux ARM 64 bits.
 
@@ -80,7 +80,7 @@ To configure safe remote client access, configure IP address access control, HTT
 
 For more info about configuration please read the protocols documentation.
 
-## RHEL 9/10 and compatible systems (Rocky/Alma/Oracle Linux), scripted installation
+## RHEL 9/10 and compatible systems (Rocky/Alma), scripted installation
 
 Execute commands below for scripted installation. The user name and folder are examples, see [User and folder](#user-and-folder-linux):
 
@@ -88,7 +88,6 @@ Execute commands below for scripted installation. The user name and folder are e
 
     sudo adduser jsonscada
     sudo usermod -aG wheel jsonscada
-    sudo usermod -aG docker jsonscada
     sudo passwd jsonscada
     sudo su - jsonscada
 
@@ -108,7 +107,11 @@ Execute commands below for scripted installation. The user name and folder are e
     # to compile and install Inkscape+SAGE, run the following command: 
     sudo sh ./inkscape-plus-sage.sh
 
+Containers are not needed to run JSON-SCADA itself. The installer sets up Podman on x86-64, plus Docker CE on RHEL 9 x86-64 only. It installs neither on ARM64.
+
 ## Ubuntu 24.04/26.04, scripted installation
+
+**Ubuntu 24.04 kernel:** MongoDB does not start on Linux kernel 6.19 or later. On 24.04, the installer installs the GA kernel (`linux-generic`), removes the HWE kernel metapackages and holds the kernel, so `apt upgrade` does not move to a newer one. If the machine runs kernel 6.19 or later, the installer removes those kernels, asks to reboot and stops. After the reboot, run the installer again.
 
 Execute commands below for scripted installation. The user name and folder are examples, see [User and folder](#user-and-folder-linux):
 
@@ -116,7 +119,6 @@ Execute commands below for scripted installation. The user name and folder are e
 
     sudo adduser jsonscada
     sudo usermod -aG sudo jsonscada
-    sudo usermod -aG docker jsonscada
     sudo passwd jsonscada
     sudo su - jsonscada
 
@@ -125,6 +127,7 @@ Execute commands below for scripted installation. The user name and folder are e
 
     # next, clone the json-scada repo
 
+    sudo apt update
     sudo apt install -y git
     cd /home/jsonscada
     git clone --recurse-submodules https://github.com/riclolsen/json-scada --config core.autocrlf=input
@@ -136,6 +139,14 @@ Execute commands below for scripted installation. The user name and folder are e
     # to compile and install Inkscape+SAGE, run the following command: 
     sudo sh ./inkscape-plus-sage.sh
 
+Both Ubuntu releases install Podman and Docker (`docker.io`). To use Docker without `sudo`, run `sudo usermod -aG docker jsonscada` after the installation and log in again.
+
+## After the installation (Linux)
+
+On the server, open `http://localhost` in a web browser (allow popups to issue commands). The default credentials are user=admin, password=jsonscada. Metabase credentials: username=json@scada.com password=jsonscada123.
+
+By default, HTTP access is allowed only from the local machine. To allow other IP addresses, edit the `allow` list in `/etc/nginx/conf.d/json_scada_http.conf` and reload Nginx.
+
 ## User and folder (Linux)
 
 The installer runs JSON-SCADA in the folder where the repository was cloned, as the user that owns it. Any regular user and any folder can be used, for example `/opt/json-scada`:
@@ -146,7 +157,7 @@ The installer runs JSON-SCADA in the folder where the repository was cloned, as 
     sudo sh ./json-scada-install.sh
 
 * The user cannot be root. The path can have only letters, digits and `. _ - /`.
-* `sudo JS_USERNAME=scada sh ./json-scada-install.sh` selects a user other than the owner; it must be able to write to the whole folder.
+* `sudo JS_USERNAME=scada sh ./json-scada-install.sh` selects a user other than the owner; it must be able to write to the installation folder. The user name can have only letters, digits and `. _ @ -`.
 * Upgrades keep the user and folder of the existing installation. The installer stops if they are different: moving an installation is not supported.
 * One installation per machine: the databases, the web server and the TCP ports are shared.
 * The default passwords do not depend on the user name.
@@ -169,7 +180,7 @@ If `git pull` refuses because `conf/json-scada.json` was changed locally, copy t
 * System configuration files installed by the script (Nginx, MongoDB, PostgreSQL, Grafana, Telegraf, Supervisor) are updated only if they were not changed locally. A changed file is kept and the new version is written next to it as `<file>.jsnew`. Supervisor program files take the new version but keep their `autostart` setting.
 * `conf/`, the Supervisor program files and every replaced system file are first backed up to `backup/upgrade_<date>_<time>/` in the checkout.
 * New MongoDB collections, indexes and validators are added, its feature compatibility version is raised (single-node replica set) and the TimescaleDB extensions are updated.
-* History is deleted after 45 days, by a TimescaleDB policy or, on RHEL ARM64, by the `json-scada-hist-retention.timer` systemd timer. Installations on RHEL 10 or ARM64 made by earlier versions had no retention: the upgrade adds it only when no data is older than 45 days, otherwise nothing is deleted and the command to enable it is printed.
+* History is deleted after 45 days, by a TimescaleDB policy or, where TimescaleDB is the Apache licensed build (RHEL ARM64, or RHEL x86-64 while the installer cannot yet replace that build), by the `json-scada-hist-retention.timer` systemd timer. Installations on RHEL 10 or ARM64 made by earlier versions had no retention: the upgrade adds it only when no data is older than 45 days, otherwise nothing is deleted and the command to enable it is printed.
 * If the PostgreSQL data is in an older major version cluster than the one the script installs, that cluster keeps serving JSON-SCADA unchanged; the script prints the commands to migrate it.
 * Details and warnings are logged to `log/upgrade.log`. Set `JS_ASSUME_YES=1` to run without the confirmation prompt (`sudo JS_ASSUME_YES=1 sh ./json-scada-install.sh`). Checking out an older version and running the installer (downgrade) is not supported.
 
@@ -233,7 +244,8 @@ If certificates are configured for PostgreSQL connections to the server, it must
 
 ### 6. DotNet
 
-* DotNet version 8.0.x (the drivers and the installer also use the 10.0 runtime). Previous versions are not tested or supported.
+* DotNet SDK 8.0.x, to build the .NET drivers for Windows. The Windows installer includes the 8.0 and 10.0 runtimes. Previous versions are not tested or supported.
+* The Linux installers install SDK 8.0 (Ubuntu 24.04 and RHEL) or SDK 10.0 (Ubuntu 26.04).
 * https://dotnet.microsoft.com/download
 
 ### 7. Other recommended software tools
@@ -318,6 +330,11 @@ For a manual installation, do the same with the directory for your distribution
 The installers do it, but for a manual installation adjust the `/home/jsonscada/json-scada` paths and the `user=` line in the `.ini` files
 if you installed elsewhere. Programs that ship with `autostart=false` stay stopped until
 you start them.
+
+The AdminUI creates driver service programs in `conf/supervisor.d`. For supervisor to load them, create this folder, owned by the user that runs JSON-SCADA, and add it to the `[include]` section of `supervisord.conf` (use your user and folder):
+
+    sudo -u jsonscada mkdir -p /home/jsonscada/json-scada/conf/supervisor.d
+    sudo sed -i 's#^files *=.*#& /home/jsonscada/json-scada/conf/supervisor.d/*.ini#' /etc/supervisor/supervisord.conf   # RHEL: /etc/supervisord.conf
 
 Execute the supervisor daemon:
 

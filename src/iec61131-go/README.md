@@ -8,7 +8,7 @@ their variables as supervised tags, take operator commands on setpoints, and can
 to the tags of other drivers.
 
 The execution engine is [nautilus](https://github.com/joyautomation/nautilus) (Apache-2.0),
-embedded as a Go library and pinned to v0.23.2.
+embedded as a Go library and pinned to v0.24.1.
 
 | Item | Value |
 |---|---|

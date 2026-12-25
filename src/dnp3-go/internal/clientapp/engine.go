@@ -311,7 +311,10 @@ func (e *Engine) linkWatchLoop(ctx context.Context) {
 		}
 		for _, conn := range e.conns {
 			if e.observeLink(conn) {
-				go e.invalidatePoints(ctx, conn.ProtocolConnectionNumber, conn.Name)
+				// Through the value queue: written after the values received
+				// before the drop, before those of the next connection, and
+				// retried like them.
+				e.queue.Push(Dnp3Value{ConnNumber: conn.ProtocolConnectionNumber, Invalidate: true})
 			}
 		}
 	}

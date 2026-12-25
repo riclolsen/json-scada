@@ -46,31 +46,56 @@ type MongoCommands struct {
 	Name string // connection name, for log lines
 }
 
-// Watch implements CommandStore with a change stream on inserts.
+// Watch implements CommandStore with a change stream on inserts. The resume
+// token is kept across reconnections, so a command inserted during a MongoDB
+// outage is still delivered (and refused if it expired meanwhile).
 func (m MongoCommands) Watch(ctx context.Context, connNumber float64, onInsert func(doc bson.M)) {
 	pipeline := mongo.Pipeline{bson.D{{Key: "$match", Value: bson.D{
 		{Key: "operationType", Value: "insert"},
 		{Key: "fullDocument.protocolSourceConnectionNumber", Value: connNumber},
 	}}}}
+	var token bson.Raw
 	for ctx.Err() == nil {
-		cs, err := m.Coll.Watch(ctx, pipeline, options.ChangeStream().SetFullDocument(options.UpdateLookup))
-		if err != nil {
-			if ctx.Err() == nil {
-				jslog.Log(jslog.LevelBasic, "%s: command watch failed: %v", m.Name, err)
+		// MaxAwaitTime bounds each empty getMore, so the post-batch token is
+		// saved while idle.
+		opts := options.ChangeStream().SetFullDocument(options.UpdateLookup).SetMaxAwaitTime(time.Second)
+		if len(token) > 0 {
+			opts.SetResumeAfter(token)
+		}
+		cs, err := m.Coll.Watch(ctx, pipeline, opts)
+		if err == nil {
+			save := func() {
+				if t := cs.ResumeToken(); len(t) > 0 {
+					token = t
+				}
 			}
-		} else {
-			for cs.Next(ctx) {
+			save()
+			for ctx.Err() == nil {
+				if !cs.TryNext(ctx) {
+					if cs.Err() != nil || cs.ID() == 0 {
+						break
+					}
+					save()
+					continue
+				}
 				var ev struct {
 					FullDocument bson.M `bson:"fullDocument"`
 				}
-				if err := cs.Decode(&ev); err == nil && ev.FullDocument != nil {
+				// A replayed insert another node already acknowledged is done.
+				if err := cs.Decode(&ev); err == nil && ev.FullDocument != nil && ev.FullDocument["ackTimeTag"] == nil {
 					onInsert(ev.FullDocument)
 				}
+				save()
 			}
-			if err := cs.Err(); err != nil && ctx.Err() == nil {
-				jslog.Log(jslog.LevelBasic, "%s: command stream error: %v", m.Name, err)
-			}
+			err = cs.Err()
 			_ = cs.Close(context.Background())
+		}
+		if err != nil && ctx.Err() == nil {
+			jslog.Log(jslog.LevelBasic, "%s: command watch error: %v", m.Name, err)
+			if resumeTokenLost(err) {
+				jslog.Log(jslog.LevelBasic, "%s: the command stream cannot resume, commands inserted meanwhile are not executed", m.Name)
+				token = nil
+			}
 		}
 		if !sleepCtx(ctx, 5*time.Second) {
 			return
@@ -78,13 +103,41 @@ func (m MongoCommands) Watch(ctx context.Context, connNumber float64, onInsert f
 	}
 }
 
+// resumeTokenLost reports an error after which the change stream cannot resume
+// from its token (ChangeStreamHistoryLost, ChangeStreamFatalError), as opposed
+// to a failure to reach MongoDB.
+func resumeTokenLost(err error) bool {
+	var se mongo.ServerError
+	return errors.As(err, &se) && (se.HasErrorCode(286) || se.HasErrorCode(280) ||
+		se.HasErrorLabel("NonResumableChangeStreamError"))
+}
+
 // Ack implements CommandStore.
 func (m MongoCommands) Ack(ctx context.Context, id any, ok bool, desc string) error {
 	return jscommands.Ack(ctx, m.Coll, id, ok, desc)
 }
 
+// errNotSent stops a command in the gate before it reaches the device.
+type errNotSent struct{ desc string }
+
+func (e errNotSent) Error() string { return e.desc }
+
+// Revoke ends the node's term: commands received in it are not sent, even if
+// the node becomes active again before they are dispatched.
+func (c *Connection) Revoke() { c.owner.Revoke() }
+
+// owns reports whether the node is still active, in the term given.
+func (c *Connection) owns(term context.Context) bool {
+	return term.Err() == nil && (c.Active == nil || c.Active())
+}
+
 // HandleCommand executes one commandsQueue document.
 func (c *Connection) HandleCommand(ctx context.Context, doc bson.M) {
+	c.handleCommand(ctx, doc, c.owner.Term())
+}
+
+// handleCommand executes a command received in the given term.
+func (c *Connection) handleCommand(ctx context.Context, doc bson.M, term context.Context) {
 	if c.log.DebugEnabled() {
 		c.log.Debug(fmt.Sprintf("command received tag=%s addr=%s asdu=%s unit=%s value=%s",
 			fieldStr(doc, "tag"), fieldStr(doc, "protocolSourceObjectAddress"), fieldStr(doc, "protocolSourceASDU"),
@@ -94,12 +147,19 @@ func (c *Connection) HandleCommand(ctx context.Context, doc bson.M) {
 		c.log.Info("command ignored, commands are disabled for this connection")
 		return
 	}
-	if c.Active != nil && !c.Active() {
+	if !c.owns(term) {
 		c.log.Info("command ignored, this node is not the active one")
 		return
 	}
 	// Ignore stale commands, so a restart does not replay them.
-	if ts := jsmongo.GetTime(doc, "timeTag"); !ts.IsZero() && time.Since(ts) > jscommands.DefaultExpiry {
+	ts := jsmongo.GetTime(doc, "timeTag")
+	if ts.IsZero() {
+		c.secCommandRefused(doc, mbsec.KindCmdRejected, "command without a valid timeTag", nil)
+		c.ack(ctx, doc, false, "command without a valid timeTag")
+		return
+	}
+	deadline := drv.CommandDeadline(ts, time.Now())
+	if !time.Now().Before(deadline) {
 		c.secCommandStale(doc, ts)
 		c.ack(ctx, doc, false, "command expired")
 		return
@@ -109,7 +169,20 @@ func (c *Connection) HandleCommand(ctx context.Context, doc bson.M) {
 		c.ack(ctx, doc, false, "connection down")
 		return
 	}
-	ok, desc := c.executeCommand(ctx, cl, doc)
+	// Checked again inside the gate, right before each write: the wait for the
+	// link and a read-modify-write take time.
+	ready := func() error {
+		switch {
+		case !c.owns(term):
+			return errNotSent{"this node is no longer the active one"}
+		case !time.Now().Before(deadline):
+			return errNotSent{"command expired"}
+		case c.currentClient() != cl || !c.Connected():
+			return errNotSent{"connection down"}
+		}
+		return nil
+	}
+	ok, desc := c.executeCommand(ctx, cl, doc, ready)
 	c.ack(ctx, doc, ok, desc)
 }
 
@@ -121,12 +194,16 @@ func fieldStr(doc bson.M, k string) string {
 	return drv.AnyString(v)
 }
 
-func (c *Connection) executeCommand(ctx context.Context, cl *modbus.Client, doc bson.M) (bool, string) {
+func (c *Connection) executeCommand(ctx context.Context, cl *modbus.Client, doc bson.M, ready func() error) (bool, string) {
 	refuse := func(kind, desc string) (bool, string) {
 		c.secCommandRefused(doc, kind, desc, nil)
 		return false, desc
 	}
 	failed := func(err error) (bool, string) {
+		var ns errNotSent
+		if errors.As(err, &ns) {
+			return false, ns.desc
+		}
 		c.secCommandRefused(doc, "", "", err)
 		return false, ErrText(err)
 	}
@@ -142,13 +219,24 @@ func (c *Connection) executeCommand(ctx context.Context, cl *modbus.Client, doc 
 	if err != nil {
 		return refuse(mbsec.KindCmdObjectUnknown, err.Error())
 	}
-	ca, hasCA := doc["protocolSourceCommonAddress"]
-	unit := clampUnitDefault1(jsNumber(ca, hasCA))
-	val, hasVal := doc["value"]
-	if !hasVal || val == nil {
-		val, hasVal = 0.0, true
+	unit, ok := drv.CommandUnit(doc["protocolSourceCommonAddress"])
+	if !ok {
+		return refuse(mbsec.KindCmdObjectUnknown, "invalid unit id (protocolSourceCommonAddress): "+fieldStr(doc, "protocolSourceCommonAddress"))
 	}
-	rawValue := jsNumber(val, hasVal)
+	digital := mbcore.IsBitArea(addr.Area) || addr.HasBit() || asdu.Type == mbcore.TypeBool
+	isString := !digital && asdu.Type == mbcore.TypeString
+	rawValue, ok := drv.CommandNumber(doc["value"])
+	if isString {
+		if _, has := doc["valueString"].(string); !has {
+			return refuse(mbsec.KindCmdRejected, "a string point needs valueString")
+		}
+	} else if !ok {
+		kind := "a numeric"
+		if digital {
+			kind = "an ON/OFF"
+		}
+		return refuse(mbsec.KindCmdRejected, "invalid value for "+kind+" command: "+fieldStr(doc, "value"))
+	}
 	kconv1 := c.lookupKconv(doc, "kconv1", 1)
 	kconv2 := c.lookupKconv(doc, "kconv2", 0)
 
@@ -157,10 +245,6 @@ func (c *Connection) executeCommand(ctx context.Context, cl *modbus.Client, doc 
 	var op func(ctx context.Context) error
 	u8, a16 := uint8(unit), uint16(addr.Offset)
 
-	digital := mbcore.IsBitArea(addr.Area) || addr.HasBit() || asdu.Type == mbcore.TypeBool
-	if digital && math.IsNaN(rawValue) {
-		return refuse(mbsec.KindCmdRejected, "invalid value for an ON/OFF command: "+fieldStr(doc, "value"))
-	}
 	c.secCommand(ctx, doc, rawValue, digital)
 
 	switch {
@@ -188,7 +272,7 @@ func (c *Connection) executeCommand(ctx context.Context, cl *modbus.Client, doc 
 		op = func(ctx context.Context) error { return cl.WriteCoil(ctx, u8, a16, on) }
 	case addr.HasBit():
 		on := rawValue != 0
-		bit := uint(addr.Bit)
+		bit := wireBit(addr.Bit, asdu.Perm)
 		if c.Cfg.UseMaskWrite || broadcast { // a broadcast cannot be read back
 			andMask := ^uint16(1<<bit) & 0xffff
 			orMask := uint16(0)
@@ -221,11 +305,16 @@ func (c *Connection) executeCommand(ctx context.Context, cl *modbus.Client, doc 
 	default:
 		// Inverse engineering scaling: raw = (value - kconv2) / kconv1.
 		v := mbcore.Num(rawValue)
-		if asdu.Type == mbcore.TypeString {
+		if isString {
 			s, _ := doc["valueString"].(string)
 			v = mbcore.Str(s)
-		} else if kconv1 != 0 {
-			v = mbcore.Num((rawValue - kconv2) / kconv1)
+		} else {
+			if kconv1 != 0 {
+				v = mbcore.Num((rawValue - kconv2) / kconv1)
+			}
+			if err := mbcore.CheckWritable(asdu.Type, v.Float()); err != nil {
+				return refuse(mbsec.KindCmdRejected, err.Error())
+			}
 		}
 		wire, err := mbcore.Encode(asdu.Type, v, asdu.Perm, asdu.Str)
 		if err != nil {
@@ -243,6 +332,14 @@ func (c *Connection) executeCommand(ctx context.Context, cl *modbus.Client, doc 
 			pdu = append([]byte{mbcore.FCWriteMultipleRegisters, byte(a16 >> 8), byte(a16), byte(len(regs) >> 8), byte(len(regs)), byte(len(wire))}, wire...)
 			op = func(ctx context.Context) error { return cl.WriteRegisters(ctx, u8, a16, regs) }
 		}
+	}
+
+	write := op
+	op = func(ctx context.Context) error {
+		if err := ready(); err != nil {
+			return err
+		}
+		return write(ctx)
 	}
 
 	c.log.Debug(fmt.Sprintf("dispatching command %s unit=%d", mbcore.DescribeRequest(pdu), unit))
@@ -264,6 +361,15 @@ func (c *Connection) executeCommand(ctx context.Context, cl *modbus.Client, doc 
 		return failed(err)
 	}
 	return true, "OK"
+}
+
+// wireBit is where bit of the decoded register sits on the wire: reads apply
+// the byte order to the register before testing the bit, writes undo it.
+func wireBit(bit int, perm mbcore.Perm) uint {
+	if perm.Width == 2 && perm.P[0] == 1 {
+		return uint(bit ^ 8)
+	}
+	return uint(bit)
 }
 
 // broadcastWait is how long a broadcast write is given on the wire: the RTU

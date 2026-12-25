@@ -17,6 +17,7 @@ import (
 	"fmt"
 	"math"
 	"net"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -74,7 +75,25 @@ type binding struct {
 	// publish. seq is the read sequence of that value: an older read is not
 	// written over it.
 	last *Value
-	seq  uint64
+	// stale: last is not known to be in the database (read on standby, or its
+	// write failed), so the next read is written even if unchanged.
+	stale bool
+	// seeded: last is not from a read of this term (it came from the
+	// database, or the node was deactivated since): a reload replaces it with
+	// the stored value.
+	seeded bool
+	seq    uint64
+}
+
+// storedValue is the value a tag's document holds, nil when no driver wrote
+// one: it is what an invalidation or an unavailable point keeps.
+func storedValue(doc bson.M) *Value {
+	sdu := jsmongo.GetDoc(doc, "sourceDataUpdate")
+	if sdu == nil || sdu["valueAtSource"] == nil {
+		return nil
+	}
+	return &Value{Num: jsmongo.GetDouble(sdu, "valueAtSource", 0), Str: jsmongo.GetString(sdu, "valueStringAtSource", ""),
+		Invalid: drv.Bool(sdu, "invalidAtSource", false)}
 }
 
 // unitState is the discovered device behind one unit id.
@@ -124,13 +143,32 @@ type Connection struct {
 	readSeq atomic.Uint64
 	pubMu   sync.Mutex
 
+	// silent are the units whose discovery timed out: they are probed again
+	// without retries. tagsPending: tags to create once this node is active.
+	// Both belong to the run goroutine.
+	silent      map[int]bool
+	tagsPending bool
+	// writeAccepted: the device answered the command's write (set by tap).
+	writeAccepted atomic.Bool
+
 	endpointIndex int
 	lastGi        time.Time
 	sec           clientSec
+	owner         drv.Owner
 }
 
 // commandQueueSize bounds the commands waiting for execution.
 const commandQueueSize = 256
+
+// queuedCommand is a command and the term it was received in.
+type queuedCommand struct {
+	doc  bson.M
+	term context.Context
+}
+
+// standby reports a connection kept running on a node that is not the active
+// one: it communicates but writes no measurement to the database.
+func (c *Connection) standby() bool { return c.Active != nil && !c.Active() }
 
 // NewConnection prepares a connection; Start runs it.
 func NewConnection(cfg Config, sink clientapp.Sink) *Connection {
@@ -179,8 +217,17 @@ func (c *Connection) SetBindings(docs []bson.M) {
 		}
 		key := drv.AnyString(doc["_id"])
 		b := &binding{ID: doc["_id"], Tag: tag, Unit: int(unit), Addr: addr}
-		if o := old[key]; o != nil && o.Unit == b.Unit && o.Addr.String() == b.Addr.String() {
-			b.last, b.seq = o.last, o.seq
+		o := old[key]
+		if o != nil && (o.Unit != b.Unit || o.Addr.String() != b.Addr.String()) {
+			o = nil
+		}
+		if o != nil {
+			b.last, b.seq, b.stale, b.seeded = o.last, o.seq, o.stale, o.seeded
+		}
+		if b.last == nil || b.seeded {
+			if v := storedValue(doc); v != nil {
+				b.last, b.stale, b.seeded = v, true, true
+			}
 		}
 		bindings = append(bindings, b)
 		byID[key] = b
@@ -217,13 +264,19 @@ func (c *Connection) Start() {
 		defer close(done)
 		var wg sync.WaitGroup
 		if c.Cfg.Link.CommandsEnabled && c.Commands != nil {
-			queue := make(chan bson.M, commandQueueSize)
+			queue := make(chan queuedCommand, commandQueueSize)
 			wg.Add(2)
 			go func() {
 				defer wg.Done()
 				c.Commands.Watch(ctx, c.Cfg.ConnNumber(), func(doc bson.M) {
+					// The term first: a deactivation after this check revokes it.
+					term := c.owner.Term()
+					if !c.owns(term) {
+						c.log.Info("command ignored, this node is not the active one")
+						return
+					}
 					select {
-					case queue <- doc:
+					case queue <- queuedCommand{doc, term}:
 					case <-ctx.Done():
 					}
 				})
@@ -233,6 +286,10 @@ func (c *Connection) Start() {
 				c.runCommands(ctx, queue)
 			}()
 		}
+		// Another node may have written the tags since they were loaded.
+		if err := c.ReloadBindings(ctx); err != nil {
+			jslog.Log(jslog.LevelBasic, "%s: bindings load error: %v", c.Cfg.Name(), err)
+		}
 		c.run(ctx)
 		wg.Wait()
 	}()
@@ -240,18 +297,18 @@ func (c *Connection) Start() {
 
 // runCommands executes queued commands one at a time, in arrival order,
 // until ctx ends; the ones still queued then are acknowledged "connection down".
-func (c *Connection) runCommands(ctx context.Context, queue chan bson.M) {
+func (c *Connection) runCommands(ctx context.Context, queue chan queuedCommand) {
 	for {
 		select {
-		case doc := <-queue:
-			c.HandleCommand(ctx, doc)
+		case q := <-queue:
+			c.handleCommand(ctx, q.doc, q.term)
 			continue
 		case <-ctx.Done():
 		}
 		for {
 			select {
-			case doc := <-queue:
-				c.ack(ctx, doc, false, "connection down")
+			case q := <-queue:
+				c.ack(ctx, q.doc, false, "connection down")
 			default:
 				return
 			}
@@ -345,6 +402,7 @@ func (c *Connection) session(ctx context.Context, cl *modbus.Client) (reason str
 	c.mu.Lock()
 	c.units = map[int]*unitState{}
 	c.mu.Unlock()
+	c.silent, c.tagsPending = map[int]bool{}, false
 	c.lastGi = time.Time{}
 	found, reason := c.discoverUnits(ctx, cl, c.Cfg.UnitIDs)
 	if found == 0 {
@@ -376,6 +434,9 @@ func (c *Connection) publishAllInvalid(ctx context.Context) bool {
 	c.mu.Lock()
 	bindings := c.bindings
 	c.mu.Unlock()
+	if c.standby() {
+		return false // only the active node writes; try again later
+	}
 	if len(bindings) == 0 {
 		return true
 	}
@@ -536,6 +597,9 @@ func (c *Connection) open(ctx context.Context) (*modbus.Client, *mbnet.Bridge, s
 
 // tap traces every answered request at log level 3.
 func (c *Connection) tap(_ context.Context, ex modbus.PDUExchange) {
+	if fc := byte(modbus.FCWriteMultipleRegisters); len(ex.Request) > 0 && len(ex.Response) > 0 && ex.Request[0] == fc && ex.Response[0] == fc {
+		c.writeAccepted.Store(true)
+	}
 	if c.log.DebugEnabled() {
 		c.log.Debug(fmt.Sprintf("unit=%d TX %s | RX %s", ex.UnitID, mbcore.DescribeRequest(ex.Request), mbcore.DescribeResponse(ex.Response)))
 	}
@@ -640,20 +704,78 @@ func linkError(err error) bool {
 	return true
 }
 
+// discoverUnit probes the base addresses for the unit's map and reads its
+// model chain. Each probe takes the link on its own, so that commands go
+// between the probes of a unit that does not answer.
+func (c *Connection) discoverUnit(ctx context.Context, cl *modbus.Client, unit int) (*sunspec.Device, error) {
+	bases := c.Cfg.BaseAddresses
+	if len(bases) == 0 {
+		bases = slices.Clone(sunspec.SunSpecDefaultBaseAddresses)
+	}
+	retries := max(0, int(c.Cfg.Link.MaxRetries))
+	if c.silent[unit] {
+		retries = 0
+	}
+	var failure error
+	answered := false
+	for _, base := range bases {
+		opts := c.Cfg.DiscoverOptions(unit)
+		opts.BaseAddresses = []uint16{base}
+		var err error
+		for left := retries; ; left-- {
+			err = c.exec(ctx, false, false, func(ctx context.Context) error {
+				_, e := sunspec.Detect(ctx, cl, opts)
+				return e
+			})
+			if !isTimeout(err) || ctx.Err() != nil || left <= 0 {
+				break
+			}
+			c.stat(func(s *Stats) { s.Timeouts++ })
+		}
+		if err == nil {
+			var dev *sunspec.Device
+			err = c.exec(ctx, false, true, func(ctx context.Context) error {
+				var e error
+				dev, e = sunspec.Discover(ctx, cl, opts)
+				return e
+			})
+			return dev, err
+		}
+		if ctx.Err() != nil {
+			return nil, ctx.Err()
+		}
+		if errors.Is(err, sunspec.ErrNotSunSpec) {
+			answered = true
+		} else if failure == nil || (isException(err) && !isException(failure)) {
+			failure = err
+		}
+	}
+	if answered || failure == nil {
+		return nil, sunspec.ErrNotSunSpec
+	}
+	return nil, failure
+}
+
+// sameChain reports two discoveries of the same map and model chain.
+func sameChain(a, b *sunspec.DiscoveryResult) bool {
+	return a.BaseAddress == b.BaseAddress && slices.EqualFunc(a.Models, b.Models, func(x, y sunspec.ModelInstance) bool {
+		return x.Header.ID == y.Header.ID && x.Header.Length == y.Header.Length
+	})
+}
+
 // discoverUnits discovers the model chain of each unit. found counts the
-// units with a SunSpec device; reason names why none was found.
+// units with a SunSpec device; reason names why none was found. A failed
+// discovery keeps the map a unit had, unless its model chain had changed.
 func (c *Connection) discoverUnits(ctx context.Context, cl *modbus.Client, units []int) (found int, reason string) {
 	for _, u := range units {
 		if ctx.Err() != nil {
 			return found, "stopped"
 		}
-		var dev *sunspec.Device
 		c.stat(func(s *Stats) { s.Discoveries++ })
-		err := c.exec(ctx, false, true, func(ctx context.Context) error {
-			var e error
-			dev, e = sunspec.Discover(ctx, cl, c.Cfg.DiscoverOptions(u))
-			return e
-		})
+		dev, err := c.discoverUnit(ctx, cl, u)
+		if c.silent != nil {
+			c.silent[u] = isTimeout(err)
+		}
 		if err != nil {
 			if ctx.Err() != nil {
 				return found, "stopped"
@@ -663,9 +785,10 @@ func (c *Connection) discoverUnits(ctx context.Context, cl *modbus.Client, units
 			jslog.Log(jslog.LevelBasic, "%s: discovery failed, %s", c.Cfg.Name(), reason)
 			c.secDiscoveryError(u, err)
 			c.mu.Lock()
-			delete(c.units, u)
+			if us := c.units[u]; us != nil && us.rediscover {
+				delete(c.units, u)
+			}
 			c.mu.Unlock()
-
 			continue
 		}
 		found++
@@ -675,8 +798,15 @@ func (c *Connection) discoverUnits(ctx context.Context, cl *modbus.Client, units
 			jslog.Log(jslog.LevelDetailed, "%s: unit %d: %s", c.Cfg.Name(), u, w)
 		}
 		c.mu.Lock()
-		c.units[u] = &unitState{unit: u, dev: dev}
+		if us := c.units[u]; us != nil && sameChain(us.dev.Discovery, dev.Discovery) {
+			us.rediscover = false // the same map: a waiting command still applies
+		} else {
+			c.units[u] = &unitState{unit: u, dev: dev}
+		}
 		c.mu.Unlock()
+		// Usable at once: the other units may take long to answer.
+		c.connected.Store(true)
+		c.stat(func(s *Stats) { s.Status = "connected" })
 	}
 	c.mu.Lock()
 	nu, nm := int64(len(c.units)), int64(0)
@@ -715,9 +845,26 @@ func (c *Connection) afterDiscovery(ctx context.Context, first bool) {
 	if c.Cfg.Link.PeerIdentification {
 		c.identifyPeer(ctx)
 	}
+	c.createTags(ctx, first)
+}
+
+// createTags creates the tags of the discovered points; first also loads the
+// bindings. A standby node creates none, both nodes would: it does it once
+// it takes over.
+func (c *Connection) createTags(ctx context.Context, first bool) {
 	if !c.Cfg.Link.AutoCreateTags || c.Tags == nil {
 		return
 	}
+	if c.standby() {
+		c.tagsPending = true
+		if first {
+			if err := c.ReloadBindings(ctx); err != nil {
+				jslog.Log(jslog.LevelBasic, "%s: bindings load error: %v", c.Cfg.Name(), err)
+			}
+		}
+		return
+	}
+	c.tagsPending = false
 	units := c.unitList()
 	created := 0
 	for _, us := range units {
@@ -762,6 +909,9 @@ func (c *Connection) pollLoop(ctx context.Context) string {
 		if reason, lost := c.rediscoverUnits(ctx); lost {
 			return reason
 		}
+		if c.tagsPending && !c.standby() {
+			c.createTags(ctx, true)
+		}
 		answered, failed, lastErr, empty := c.pollCycle(ctx)
 		if ctx.Err() != nil {
 			return "stopped"
@@ -771,7 +921,7 @@ func (c *Connection) pollLoop(ctx context.Context) string {
 		}
 		wait := interval - time.Since(start)
 		if empty && wait < time.Second {
-			wait = time.Second // nothing to poll: do not spin
+			wait = time.Second // nothing to read: do not spin
 		}
 		if !sleepCtx(ctx, wait) {
 			return "stopped"
@@ -813,7 +963,7 @@ func (c *Connection) giDue() bool {
 
 // pollCycle reads, per unit, the model instances the tags use. answered
 // counts the units that answered (an exception included), failed the ones
-// that timed out or hit a transport error; empty means nothing to read.
+// that timed out or hit a transport error; empty means no request was made.
 func (c *Connection) pollCycle(ctx context.Context) (answered, failed int, lastErr string, empty bool) {
 	isGi := c.giDue()
 	if isGi {
@@ -831,7 +981,7 @@ func (c *Connection) pollCycle(ctx context.Context) (answered, failed int, lastE
 		units[k] = v
 	}
 	c.mu.Unlock()
-	empty = len(bindings) == 0
+	empty = true
 	byUnit := map[int][]*binding{}
 	var unitIDs []int
 	for _, b := range bindings {
@@ -877,6 +1027,7 @@ func (c *Connection) pollCycle(ctx context.Context) (answered, failed int, lastE
 		var err error
 		var seq uint64
 		if len(insts) > 0 {
+			empty = false
 			c.stat(func(s *Stats) { s.Reads++ })
 			err = c.exec(ctx, false, true, func(ctx context.Context) error {
 				var e error
@@ -973,7 +1124,7 @@ func (c *Connection) publish(u *updater, b *binding, v Value, cot string, isGi b
 	if v == (Value{Invalid: true}) && b.last != nil {
 		v.Num, v.Str = b.last.Num, b.last.Str
 	}
-	changed := seq > b.seq && (b.last == nil || *b.last != v || isGi)
+	changed := seq > b.seq && (b.stale || b.last == nil || *b.last != v || isGi)
 	c.mu.Unlock()
 	if !changed {
 		return
@@ -1009,6 +1160,16 @@ func (c *Connection) flush(ctx context.Context, u *updater) error {
 		ops = append(ops, clientapp.RtOp{ID: e.b.ID, Set: e.set})
 		kept = append(kept, e)
 	}
+	if c.standby() {
+		// Nothing is written. The values are kept, so a later invalidation
+		// carries them, and marked to be written once this node takes over.
+		for _, e := range kept {
+			b, v := c.current(e.b), e.v
+			b.last, b.stale, b.seeded = &v, true, false
+		}
+		c.mu.Unlock()
+		return nil
+	}
 	c.mu.Unlock()
 	if len(ops) == 0 {
 		return nil
@@ -1017,12 +1178,12 @@ func (c *Connection) flush(ctx context.Context, u *updater) error {
 	c.mu.Lock()
 	for _, e := range kept {
 		b := c.current(e.b)
+		v := e.v
 		if err != nil {
-			b.last = nil
+			b.last, b.stale, b.seeded = &v, true, false
 			continue
 		}
-		v := e.v
-		b.last, b.seq = &v, e.seq
+		b.last, b.seq, b.stale, b.seeded = &v, e.seq, false, false
 	}
 	c.mu.Unlock()
 	return err

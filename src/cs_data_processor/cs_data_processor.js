@@ -26,8 +26,18 @@ const Redundancy = require('./redundancy')
 const CommStatus = require('./commstatus')
 const Limits = require('./limits')
 const AlarmList = require('./alarmlist')
+const {
+  sourceQuality,
+  sourceQualityChanged,
+  sourceQualityFields,
+} = require('./sourcequality')
 const Retention = require('./retention')
 const { SoeWriter } = require('./soewriter')
+const {
+  invalidatePoints,
+  queueInvalidPoints,
+  invalidationSql,
+} = require('./invalidation')
 const {
   M: Metrics,
   Stage,
@@ -38,7 +48,7 @@ const sqlFilesPath = '../../sql/'
 const fs = require('fs')
 const { MongoClient, Double, MongoBulkWriteError } = require('mongodb')
 const Queue = require('queue-fifo')
-const { RtPending, addToSetDocs } = require('./rtcoalesce')
+const { RtPending, addToSetDocs, SEPARATE } = require('./rtcoalesce')
 const {
   PointOverlay,
   runSourceQueuePoller,
@@ -208,6 +218,7 @@ const pipeline = [
   let collection = null
   let histCollection = null
   let sqlHistQueue = new Queue() // queue of historical values to insert on postgreSQL
+  const invalidations = [] // invalidated tags to mark on postgreSQL, after the values of sqlRtDataQueue
   let sqlRtDataQueue = new Queue() // queue of realtime values to insert on postgreSQL
   let mongoRtDataQueue = new Queue() // queue of realtime values to insert on MongoDB (RT_COALESCE=false)
   // pending realtimeData updates, one per point (RT_COALESCE, the default)
@@ -511,9 +522,13 @@ const pipeline = [
     `
       if (cntR) Log.log('PGSQL RT updates ' + cntR)
 
-      if (doInsertData) {
+      // invalidations go after the values, in the same file
+      let sqlRt = doInsertData ? sqlTransaction : ''
+      for (const entry of invalidations.splice(0))
+        sqlRt = sqlRt + '\n' + invalidationSql(entry)
+      if (sqlRt !== '') {
         histFlushDidWork = true
-        writeSqlFile('pg_rtdata_', sqlTransaction)
+        writeSqlFile('pg_rtdata_', sqlRt)
       }
     } catch (e) {
       Metrics.inc(Counter.Errors)
@@ -526,6 +541,7 @@ const pipeline = [
   processSqlAndMongoHistUpdates()
 
   let invalidDetectIntervalHandle = null
+  let invalidPointsQueued = false // since this node became active
   let latencyIntervalHandle = null
   let resumeToken = null
   let prevResumeToken = null
@@ -686,35 +702,50 @@ const pipeline = [
           // periodically, mark invalid data when supervised points not updated within specified period (invalidDetectTimeout) for the point
           // check also stopped protocol driver instances
           clearInterval(invalidDetectIntervalHandle)
+          // only on the active node, the one that feeds postgreSQL
           invalidDetectIntervalHandle = setInterval(async function () {
+            if (!Redundancy.ProcessStateIsActive()) {
+              invalidPointsQueued = false
+              return
+            }
             if (clientMongo !== null && MongoStatus.HintMongoIsConnected) {
-              collection
-                .updateMany(
-                  {
-                    $expr: {
-                      $and: [
-                        { $eq: ['$origin', 'supervised'] },
-                        { $ne: ['$substituted', true] },
-                        { $eq: ['$invalid', false] },
-                        {
-                          $lt: [
-                            '$sourceDataUpdate.timeTag',
-                            {
-                              $subtract: [
-                                new Date(),
-                                { $multiply: [1000, '$invalidDetectTimeout'] },
-                              ],
-                            },
-                          ],
-                        },
-                      ],
-                    },
-                  },
-                  { $set: { invalid: true } }
+              const invalidateError = (err) => {
+                Metrics.inc(Counter.Errors)
+                Log.log('Error on Mongodb query! ' + (err?.message || err))
+              }
+              if (!invalidPointsQueued) {
+                invalidPointsQueued = true
+                await queueInvalidPoints(collection, invalidations).catch(
+                  (err) => {
+                    invalidPointsQueued = false
+                    invalidateError(err)
+                  }
                 )
-                .catch(function (err) {
-                  Log.log('Error on Mongodb query!', err)
-                })
+              }
+              await invalidatePoints(
+                collection,
+                {
+                  $expr: {
+                    $and: [
+                      { $eq: ['$origin', 'supervised'] },
+                      { $ne: ['$substituted', true] },
+                      { $eq: ['$invalid', false] },
+                      {
+                        $lt: [
+                          '$sourceDataUpdate.timeTag',
+                          {
+                            $subtract: [
+                              new Date(),
+                              { $multiply: [1000, '$invalidDetectTimeout'] },
+                            ],
+                          },
+                        ],
+                      },
+                    ],
+                  },
+                },
+                invalidations
+              ).catch(invalidateError)
 
               // look for client drivers instance not updating keep alive, if found invalidate all related data points of all its connections
               const results = await db
@@ -786,25 +817,16 @@ const pipeline = [
                         'Data invalidated for connection: ' +
                           connection?.protocolConnectionNumber
                       )
-                      await db
-                        .collection(jsConfig.RealtimeDataCollectionName)
-                        .updateMany(
-                          {
-                            origin: 'supervised',
-                            protocolSourceConnectionNumber:
-                              connection?.protocolConnectionNumber,
-                            invalid: false,
-                          },
-                          {
-                            $set: {
-                              invalid: true,
-                            },
-                          }
-                        )
-                        .catch(function (err) {
-                          Metrics.inc(Counter.Errors)
-                          Log.log('Error on Mongodb query!', err)
-                        })
+                      await invalidatePoints(
+                        db.collection(jsConfig.RealtimeDataCollectionName),
+                        {
+                          origin: 'supervised',
+                          protocolSourceConnectionNumber:
+                            connection?.protocolConnectionNumber,
+                          invalid: false,
+                        },
+                        invalidations
+                      ).catch(invalidateError)
                     }
                 }
             }
@@ -906,6 +928,11 @@ const pipeline = [
                   // if not a Source Data Update (protocol update), return
                   return
 
+                // the stored document can be behind this processor's own
+                // update of the point, still pending or in flight: compare
+                // with what is being written
+                overlay.apply(fullDocument)
+
                 const sourceDataUpdate =
                   change.updateDescription.updatedFields.sourceDataUpdate
                 // restore when removed by the pipeline to keep the event small
@@ -977,10 +1004,20 @@ const pipeline = [
                 let alarmed = fullDocument.alarmed
 
                 // avoid undefined, null or NaN values
-                if (value === null || value === undefined || isNaN(value)) {
+                const valueUsable = !(
+                  value === null ||
+                  value === undefined ||
+                  isNaN(value)
+                )
+                if (!valueUsable) {
                   value = 0.0
                   invalid = true
                 }
+                const srcQuality = sourceQuality(
+                  fullDocument,
+                  sourceDataUpdate,
+                  valueUsable
+                )
 
                 // Qualifier to be shown in valueString
                 let txtQualif = ''
@@ -1086,7 +1123,7 @@ const pipeline = [
 
                     // create a SOE entry for the limits alarm/normalization when analog alarm condition changes
                     if (!fullDocument.alarmDisabled)
-                      if (fullDocument?.alarmRange != alarmRange) {
+                      if (Limits.rangeChanged(fullDocument?.alarmRange, alarmRange)) {
                         if (alarmRange != 0) alarmed = true
                         const eventDate = new Date()
                         const eventText =
@@ -1197,7 +1234,9 @@ const pipeline = [
                     sourceDataUpdate?.timeTagAtSource &&
                       (fullDocument?.timeTagAtSource?.getTime() !== sourceDataUpdate.timeTagAtSource.getTime()) ||
                     fullDocument.timeTag === null ||
-                    invalid !== fullDocument.invalid) &&
+                    invalid !== fullDocument.invalid ||
+                    (!isEventOff &&
+                      sourceQualityChanged(fullDocument, srcQuality))) &&
                   !sourceDataUpdate?.isHistorical
                 ) {
                   let dt = new Date()
@@ -1357,6 +1396,11 @@ const pipeline = [
                       fullDocument?.alarmDisabled === true
                         ? false
                         : alarmed,
+                    ...sourceQualityFields(
+                      fullDocument,
+                      srcQuality,
+                      (v) => new Double(v)
+                    ),
                   }
                   if (alarmTime !== null) update.timeTagAlarm = alarmTime
 
@@ -1391,11 +1435,20 @@ const pipeline = [
                       }
                       delete rtUpdate.timeTagAtSource
                       delete rtUpdate.timeTagAtSourceOk
+                      delete rtUpdate.doublePointState
                     }
+                    // the next value of the point may read its document
+                    // before this update is written
+                    overlay.record(rtUpdate._id, dt, rtUpdate)
+                    if (
+                      fullDocument.type === 'digital' &&
+                      (value !== fullDocument.value ||
+                        valueString !== fullDocument.valueString ||
+                        invalid !== fullDocument.invalid ||
+                        sourceQualityChanged(fullDocument, srcQuality))
+                    )
+                      rtUpdate = { ...rtUpdate, [SEPARATE]: true }
                     queueRtUpdate(rtUpdate, sduTimeMs)
-                    // the next queued value of the point may read its
-                    // document before this update is written
-                    if (queued) overlay.record(rtUpdate._id, dt, rtUpdate)
 
                     Log.log(
                       'UPD ' +
@@ -1483,6 +1536,10 @@ const pipeline = [
                             : fullDocument.type === 'json'
                             ? valueJson
                             : value,
+                        // the state text of that moment, with its qualifiers
+                        ...(fullDocument.type === 'digital'
+                          ? { valueString: valueString }
+                          : {}),
                         invalid: invalid,
                         ...(update.timeTagAtSource !== null
                           ? { timeTagAtSource: update.timeTagAtSource }

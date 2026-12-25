@@ -144,6 +144,7 @@ func BuildConfig(cc *model.ConnCfg, isServer bool) (cs101.Config, error) {
 	if cfg.TimeoutRepeatT2 >= cfg.TimeoutResponseT1 {
 		cfg.TimeoutRepeatT2 = cfg.TimeoutResponseT1 - time.Second
 	}
+	cfg.MaxRetries = LinkRetries(cc)
 	if q := int(cc.MaxQueueSize); q > 0 {
 		cfg.MaxSendQueueSize = q
 	}
@@ -156,6 +157,25 @@ func BuildConfig(cc *model.ConnCfg, isServer bool) (cs101.Config, error) {
 		jslog.Log(jslog.LevelBasic, "%s", cc.Name+" - Note: useSingleCharACK accepted on receive; sending E5 not configurable.")
 	}
 	return cfg, nil
+}
+
+// DefaultLinkRetries is used when the connection has no linkMaxRetries: the
+// link is declared down after 7 unanswered frames (the first + 6 repeats).
+const DefaultLinkRetries = 6
+
+// LinkRetries maps linkMaxRetries to cs101.Config.MaxRetries.
+func LinkRetries(cc *model.ConnCfg) int {
+	if cc.MaxRetries == nil || *cc.MaxRetries < 0 {
+		return DefaultLinkRetries
+	}
+	n := int(*cc.MaxRetries)
+	if n == 0 {
+		return cs101.NoRetries
+	}
+	if n > cs101.MaxRetriesMax {
+		n = cs101.MaxRetriesMax
+	}
+	return n
 }
 
 // BuildParams maps the ASDU size fields with the IEC 101 defaults.

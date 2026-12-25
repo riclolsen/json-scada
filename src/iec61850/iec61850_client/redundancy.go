@@ -50,6 +50,7 @@ func initRedundancy(ctx context.Context, cfg jsconfig.Config, conns []*Iec61850C
 	redundancy.Config = cfg
 	redundancy.DriverName = ProtocolDriverName
 	redundancy.InstanceNumber = instanceNumber
+	redundancy.OnDeactivate = func() { deactivations.Add(1) } // drops pending commands
 	redundancy.OnTick = func(db *mongo.Database) {
 		updateConnectionStats(ctx,
 			db.Collection(jsmongo.ProtocolConnectionsCollectionName), cfg, conns)

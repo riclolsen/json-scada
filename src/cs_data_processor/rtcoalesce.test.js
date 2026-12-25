@@ -4,7 +4,42 @@
 const test = require('node:test')
 const assert = require('node:assert')
 const { ObjectId } = require('mongodb')
-const { RtPending, addToSetDocs, idKey } = require('./rtcoalesce')
+const {
+  RtPending,
+  addToSetDocs,
+  idKey,
+  SEPARATE,
+  MAX_STATES,
+} = require('./rtcoalesce')
+
+test('state changes are written one by one, in order', () => {
+  const pd = new RtPending()
+  const state = (value) => ({ _id: 1, value, [SEPARATE]: true })
+  pd.put(state(0))
+  pd.put(state(1))
+  pd.put({ _id: 1, updatesCnt: 3 }) // same state: merged
+  pd.put(state(0))
+  pd.put({ _id: 2, value: 9 })
+
+  const first = pd.takeAll()
+  assert.deepStrictEqual(first.map((u) => u._id), [1, 2])
+  pd.putBack(first) // the write failed
+  const got = []
+  let merged
+  while (pd.size) {
+    for (const u of pd.takeAll()) {
+      if (u._id !== 1) continue
+      got.push(u.value)
+      if (u.value === 1) merged = u.updatesCnt
+    }
+  }
+  assert.deepStrictEqual(got, [0, 1, 0])
+  assert.strictEqual(merged, 3)
+  for (let i = 0; i < 2 * MAX_STATES; i++) pd.put(state(i))
+  let n = 0
+  while (pd.takeAll().length) n++
+  assert.strictEqual(n, MAX_STATES)
+})
 
 const SOURCE_TIME = Symbol('sourceTime')
 const ENQUEUED_AT = Symbol('enqueuedAt')

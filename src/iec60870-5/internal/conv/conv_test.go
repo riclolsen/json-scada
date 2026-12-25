@@ -73,8 +73,8 @@ func TestBuildInfoObjClampOverflow(t *testing.T) {
 }
 
 func TestBuildInfoObjUnsupported(t *testing.T) {
-	if obj := BuildInfoObj(15, 1, 1, false, 0, Quality{}, nil, 1, 0, false); obj != nil {
-		t.Errorf("expected nil for M_IT_NA_1 destination, got %v", obj)
+	if obj := BuildInfoObj(17, 1, 1, false, 0, Quality{}, nil, 1, 0, false); obj != nil {
+		t.Errorf("expected nil for M_EP_TA_1 destination, got %v", obj)
 	}
 }
 

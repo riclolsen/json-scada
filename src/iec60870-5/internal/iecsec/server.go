@@ -237,6 +237,20 @@ func (s *Server) UnknownCA(c asdu.Connect, pack *asdu.ASDU, what string) {
 	s.noteUnknown(c, pack, -1)
 }
 
+// ClockSync reports a clock synchronisation that stepped the computer clock
+// (applied) or that was refused, with the step asked for.
+func (s *Server) ClockSync(c asdu.Connect, pack *asdu.ASDU, applied bool, step time.Duration, detail string) {
+	if s == nil {
+		return
+	}
+	e := jssecevents.Event{Kind: KindClockRefused, Action: "rejected", Fields: PackFields(pack),
+		Value: step.Round(time.Millisecond).String(), Detail: detail}
+	if applied {
+		e.Kind, e.Action = KindClockSet, "applied"
+	}
+	s.emit(c, e)
+}
+
 // Refused reports a command the station refused, with the reason.
 func (s *Server) Refused(c asdu.Connect, pack *asdu.ASDU, ioa int, tag, why string) {
 	if s == nil {

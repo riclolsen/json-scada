@@ -55,7 +55,7 @@ func TestCounterValueClamps(t *testing.T) {
 			t.Errorf("counterValue(%v) = %d,%v; want %d,%v", c.in, got, clamped, c.want, c.clamped)
 		}
 	}
-	if f := counterFlags(tagQuality(bson.M{}), true); f&dnp3.Discontinuity == 0 {
+	if f := counterFlags(tagQuality(bson.M{}).Flags(true, dnp3.Rollover), true); f&dnp3.Discontinuity == 0 {
 		t.Errorf("a clamped counter carries flags %v, want DISCONTINUITY", f)
 	}
 }

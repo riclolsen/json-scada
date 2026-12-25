@@ -38,6 +38,7 @@ import {
   literal,
   MODEL_FORMAT,
   tagFor,
+  unsTopic,
   validateModel,
   viewNames,
 } from './data-model.js'
@@ -148,6 +149,38 @@ export async function loadDeployed(client: pg.Client, name: string, schema?: str
   const res = await client.query(`SELECT format, name, spec FROM ${ident(found)}.${ident(`${name}_model`)}`)
   if (res.rows[0]?.format !== MODEL_FORMAT || res.rows[0]?.name !== name) return `${found}.${name}_model is not a data model view.`
   return { schema: found, spec: res.rows[0].spec as unknown }
+}
+
+// Unified Namespace topics of the model already used by other deployed models
+// (src/uns-publisher publishes neither asset of a conflict).
+export async function checkUnsTopics(client: pg.Client, model: DataModel): Promise<Issue[]> {
+  if (model.uns?.enabled !== true) return []
+  const own = new Map<string, number>()
+  model.instances.forEach((inst, i) => {
+    const topic = unsTopic(inst)
+    if (topic) own.set(topic, i)
+  })
+  if (!own.size) return []
+  const { rows } = await client.query<{ schema: string; relname: string }>(
+    `SELECT n.nspname AS schema, c.relname FROM pg_catalog.pg_class AS c
+     JOIN pg_catalog.pg_namespace AS n ON n.oid = c.relnamespace
+     WHERE c.relkind = 'v' AND c.relname LIKE '%\\_model' AND NOT (n.nspname = $1 AND c.relname = $2)
+       AND has_schema_privilege(n.oid, 'USAGE') AND has_table_privilege(c.oid, 'SELECT')
+       AND (SELECT count(*) FROM pg_catalog.pg_attribute AS a
+            WHERE a.attrelid = c.oid AND a.attname IN ('format', 'name', 'version', 'spec')) = 4
+     ORDER BY 1, 2`, [model.schema, `${model.name}_model`])
+  const issues: Issue[] = []
+  for (const r of rows) {
+    const { rows: [other] } = await client.query(
+      `SELECT format, name, spec FROM ${ident(r.schema)}.${ident(r.relname)} LIMIT 1`)
+    if (other?.format !== MODEL_FORMAT || other.spec?.uns?.enabled !== true) continue
+    for (const inst of (other.spec as DataModel).instances ?? []) {
+      const topic = unsTopic(inst)
+      const i = topic === null ? undefined : own.get(topic)
+      if (i !== undefined) issues.push({ path: `instances[${i}].unsPath`, message: `topic "${topic}" is already used by asset "${inst.assetId}" of model ${r.schema}.${other.name}: neither would be published` })
+    }
+  }
+  return issues
 }
 
 // Proposes instances for assets whose tags follow the naming of the existing

@@ -91,6 +91,7 @@ Each instance for this driver can have many client connection defined that must 
 - _**sizeOfCOT**_ [Double] - Size of Cause Of Transmission protocol field in bytes (1 or 2). **Mandatory parameter**.
 - _**sizeOfCA**_ [Double] - Size of Command Address protocol field in bytes (1 or 2). **Mandatory parameter**.
 - _**sizeOfIOA**_ [Double] - Size of Information Object Address protocol field in bytes (1, 2, or 3). **Mandatory parameter**.
+- _**linkMaxRetries**_ [Double] - Repeats of an unanswered link frame before the link is declared down (0 to 255). Default: 6. **Optional parameter**.
 
 ## Configure tags for update
 

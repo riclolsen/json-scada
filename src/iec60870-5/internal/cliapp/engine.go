@@ -156,12 +156,13 @@ func (c *Conn) TakeSelected(sel conv.SelectConfirm) *conv.InfoObject {
 
 // pendingCmd is a command sent to the outstation, awaiting confirmation.
 type pendingCmd struct {
-	seq       uint64
-	id        interface{} // commandsQueue _id
-	ca, ioa   int
-	typ       int
-	at        time.Time
-	confirmed bool // positively confirmed, waiting for its termination
+	seq        uint64
+	id         interface{} // commandsQueue _id
+	ca, ioa    int
+	typ        int
+	at         time.Time
+	confirmed  bool // positively confirmed, waiting for its termination
+	selectOnly bool // a select alone, closed by its confirmation
 }
 
 // maxPendingCmds bounds the pending commands kept per connection.
@@ -170,6 +171,16 @@ const maxPendingCmds = 1000
 // AddPending records a command about to be sent, with its commandsQueue _id,
 // and returns a token for RemovePending.
 func (c *Conn) AddPending(id interface{}, ca, ioa, typ int) uint64 {
+	return c.addPending(id, ca, ioa, typ, false)
+}
+
+// AddPendingSelect records a select sent alone (protocolSourceCommandSelectOnly).
+// Only a select confirmation closes it.
+func (c *Conn) AddPendingSelect(id interface{}, ca, ioa, typ int) uint64 {
+	return c.addPending(id, ca, ioa, typ, true)
+}
+
+func (c *Conn) addPending(id interface{}, ca, ioa, typ int, selectOnly bool) uint64 {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	c.prunePending(time.Now())
@@ -177,7 +188,7 @@ func (c *Conn) AddPending(id interface{}, ca, ioa, typ int) uint64 {
 		c.pending = c.pending[1:]
 	}
 	c.pendingSeq++
-	c.pending = append(c.pending, pendingCmd{seq: c.pendingSeq, id: id, ca: ca, ioa: ioa, typ: typ, at: time.Now()})
+	c.pending = append(c.pending, pendingCmd{seq: c.pendingSeq, id: id, ca: ca, ioa: ioa, typ: typ, at: time.Now(), selectOnly: selectOnly})
 	return c.pendingSeq
 }
 
@@ -207,26 +218,42 @@ func (c *Conn) prunePending(now time.Time) {
 // matchAck correlates a confirmation with the oldest sent command of the same
 // common address, object address and type (any type when the confirmation
 // carries none) still open, sent at most AckWindow ago. It returns the _id to
-// record the confirmation on (nil for a termination of a command already
-// confirmed, which only closes it) and false when no command matches.
+// record the confirmation on (a termination is recorded too, as actTerm: the
+// IEC 104 server forwards it to its master) and false when no command matches.
 func (c *Conn) matchAck(a conv.IecCmdAck) (interface{}, bool) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	c.prunePending(time.Now())
-	find := func(confirmed bool) int {
+	findSel := func(confirmed, selectOnly bool) int {
 		for i, p := range c.pending {
-			if p.confirmed == confirmed && p.ca == a.CommonAddress && p.ioa == a.ObjectAddress &&
+			if p.confirmed == confirmed && p.selectOnly == selectOnly && p.ca == a.CommonAddress && p.ioa == a.ObjectAddress &&
 				(a.TypeID == 0 || p.typ == a.TypeID) {
 				return i
 			}
 		}
 		return -1
 	}
+	find := func(confirmed bool) int { return findSel(confirmed, false) }
 	remove := func(i int) { c.pending = append(c.pending[:i], c.pending[i+1:]...) }
+	if a.Select {
+		// a select confirmation closes a select sent alone; a negative one
+		// also closes a select-before-operate command of the client
+		i := findSel(false, true)
+		if i < 0 && !a.Ack {
+			i = find(false)
+		}
+		if i < 0 {
+			return nil, false
+		}
+		id := c.pending[i].id
+		remove(i)
+		return id, true
+	}
 	if a.Term {
 		if i := find(true); i >= 0 {
+			id := c.pending[i].id
 			remove(i)
-			return nil, true
+			return id, true
 		}
 		// termination without a confirmation: it decides
 		if i := find(false); i >= 0 {
@@ -369,9 +396,6 @@ func (e *Engine) EnqueueAcks(acks []conv.IecCmdAck) {
 					c.Cfg.Name, a.CommonAddress, a.ObjectAddress, a.TypeID)
 				continue
 			}
-			if id == nil {
-				continue // termination of a command already confirmed
-			}
 			a.ID = id
 		}
 		select {
@@ -434,14 +458,109 @@ func (e *Engine) InvalidateConnPoints(connNumber int) {
 	}
 	defer client.Disconnect(context.Background())
 	jslog.Log(jslog.LevelBasic, "Invalidating points on connection %d", connNumber)
+	invalidatePoints(db, connNumber, linkLossReadTimeout)
+}
+
+// linkLossReadTimeout bounds how long the historian records may hold back the
+// invalidation of the points of a lost link.
+const linkLossReadTimeout = 10 * time.Second
+
+// invalidatePoints invalidates the points of a lost link and records the loss
+// in the historian. Each step has its own deadline: a slow or failing
+// historian must not leave the points valid.
+func invalidatePoints(db *mongo.Database, connNumber int, readTimeout time.Duration) {
+	now := time.Now()
+	// the points still valid get a record in the MongoDB historian, so a replay
+	// (Time Machine) shows the link loss on them and not only on the connection status.
+	// They are read first: afterwards none is valid.
+	readCtx, readCancel := context.WithTimeout(context.Background(), readTimeout)
+	lost := linkLossHistory(readCtx, db.Collection(jsmongo.RealtimeDataCollectionName), connNumber, now)
+	readCancel()
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
-	_, err = db.Collection(jsmongo.RealtimeDataCollectionName).UpdateMany(ctx,
+	_, err := db.Collection(jsmongo.RealtimeDataCollectionName).UpdateMany(ctx,
 		bson.M{"protocolSourceConnectionNumber": connNumber},
-		bson.M{"$set": bson.M{"invalid": true, "timeTag": time.Now()}})
+		// every point of a lost link is sent as not topical,
+		// also one already invalid for another reason; the next value from the source clears it
+		bson.M{"$set": bson.M{"invalid": true, "notTopicalAtSource": true, "timeTag": now}})
 	if err != nil {
 		jslog.Log(jslog.LevelBasic, "%s", "Error invalidating points: "+err.Error())
+		return
 	}
+	if len(lost) > 0 {
+		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+		defer cancel()
+		if _, err := db.Collection(HistCollectionName).InsertMany(ctx, lost, options.InsertMany().SetOrdered(false)); err != nil {
+			jslog.Log(jslog.LevelBasic, "%s", "Error recording the link loss in the historian: "+err.Error())
+		} else {
+			jslog.Log(jslog.LevelBasic, "Link loss recorded in the historian for %d points of connection %d", len(lost), connNumber)
+		}
+	}
+}
+
+// HistCollectionName is the MongoDB historian (time series) of JSON-SCADA.
+const HistCollectionName = "hist"
+
+// linkLossHistory builds the historian records of a link loss: one per point of the
+// connection that is still valid, with its last value (and state text for a digital),
+// marked invalid. Points left out of the historian (historianPeriod < 0) and json points
+// get none, as in the data processor.
+func linkLossHistory(ctx context.Context, rt *mongo.Collection, connNumber int, now time.Time) []any {
+	cur, err := rt.Find(ctx,
+		bson.M{"protocolSourceConnectionNumber": connNumber, "invalid": bson.M{"$ne": true}},
+		options.Find().SetProjection(bson.M{"tag": 1, "type": 1, "value": 1, "valueString": 1, "historianPeriod": 1}))
+	if err != nil {
+		jslog.Log(jslog.LevelBasic, "%s", "Error reading points for the historian: "+err.Error())
+		return nil
+	}
+	var docs []bson.M
+	if err := cur.All(ctx, &docs); err != nil {
+		jslog.Log(jslog.LevelBasic, "%s", "Error reading points for the historian: "+err.Error())
+		return nil
+	}
+	return linkLossRecords(docs, now)
+}
+
+// linkLossRecords turns realtimeData documents into historian records of a link loss.
+func linkLossRecords(docs []bson.M, now time.Time) []any {
+	out := make([]any, 0, len(docs))
+	for _, d := range docs {
+		tag, _ := d["tag"].(string)
+		if tag == "" || numberOf(d["historianPeriod"]) < 0 {
+			continue
+		}
+		typ, _ := d["type"].(string)
+		rec := bson.M{"tag": tag, "timeTag": now, "invalid": true, "cot": "linkLost"}
+		switch typ {
+		case "json":
+			continue
+		case "string":
+			rec["value"] = d["valueString"]
+		default:
+			rec["value"] = d["value"]
+			if s, ok := d["valueString"].(string); ok && typ == "digital" {
+				rec["valueString"] = s
+			}
+		}
+		out = append(out, rec)
+	}
+	return out
+}
+
+func numberOf(v any) float64 {
+	switch n := v.(type) {
+	case float64:
+		return n
+	case float32:
+		return float64(n)
+	case int32:
+		return float64(n)
+	case int64:
+		return float64(n)
+	case int:
+		return float64(n)
+	}
+	return 0
 }
 
 func formatValue(v float64) string {
@@ -788,10 +907,20 @@ func (e *Engine) insertTags(collection *mongo.Collection, inserts []pendingInser
 const AckWindow = 2 * time.Minute
 
 // writeAck records a correlated command confirmation on its commandsQueue
-// entry (see EnqueueAcks).
+// entry (see EnqueueAcks). A termination is recorded as actTerm (true when
+// positive); one that comes without a confirmation also decides the ack.
 func (e *Engine) writeAck(collectionCmd *mongo.Collection, ia conv.IecCmdAck) error {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
+	if ia.Term {
+		if _, err := collectionCmd.UpdateOne(ctx, bson.M{"_id": ia.ID},
+			bson.M{"$set": bson.M{"actTerm": ia.Ack, "actTermTimeTag": ia.AckTimeTag}}); err != nil {
+			return err
+		}
+		_, err := collectionCmd.UpdateOne(ctx, bson.M{"_id": ia.ID, "ack": bson.M{"$exists": false}},
+			bson.M{"$set": bson.M{"ack": ia.Ack, "ackTimeTag": ia.AckTimeTag}})
+		return err
+	}
 	_, err := collectionCmd.UpdateOne(ctx, bson.M{"_id": ia.ID},
 		bson.M{"$set": bson.M{"ack": ia.Ack, "ackTimeTag": ia.AckTimeTag}})
 	return err
@@ -823,8 +952,17 @@ func (e *Engine) ChaseSelects(c *Conn, res conv.DecodeResult, send func(exec *co
 	for _, sel := range res.Selects {
 		exec := c.TakeSelected(sel)
 		if exec == nil {
-			jslog.Log(jslog.LevelBasic, "%s - Select confirmation of CA %d OA %d TI %d matches no pending select, ignored",
-				c.Cfg.Name, sel.Ca, sel.Ioa, sel.Type)
+			// the confirmation of a select sent alone is its ack (EnqueueAcks
+			// logs it when it matches no select either)
+			e.EnqueueAcks([]conv.IecCmdAck{{
+				Ack:           true,
+				Select:        true,
+				ConnNumber:    int(c.Cfg.ProtocolConnectionNumber),
+				CommonAddress: sel.Ca,
+				ObjectAddress: sel.Ioa,
+				TypeID:        int(sel.Type),
+				AckTimeTag:    time.Now(),
+			}})
 			continue
 		}
 		if err := send(exec, sel.Ca); err != nil {
@@ -938,6 +1076,9 @@ func (e *Engine) processCommand(collection *mongo.Collection, doc bson.M) {
 	asduNum := int(jsmongo.GetU32(doc, "protocolSourceASDU", 0))
 	duration := int(jsmongo.GetDouble(doc, "protocolSourceCommandDuration", 0))
 	useSbo := jsmongo.GetBool(doc, "protocolSourceCommandUseSBO", false)
+	// a select from the IEC 101/104 server's master, sent alone; the
+	// master's execute follows as a separate command without select
+	selectOnly := jsmongo.GetBool(doc, "protocolSourceCommandSelectOnly", false)
 	value := jsmongo.GetDouble(doc, "value", 0)
 	timeTag := jsmongo.GetTime(doc, "timeTag")
 	id := doc["_id"]
@@ -1019,6 +1160,19 @@ func (e *Engine) processCommand(collection *mongo.Collection, doc bson.M) {
 		srv.Sec.Command(rt, doc, value, false, asduNum, commonAddr, objAddr)
 	}
 
+	if selectOnly {
+		sel := conv.BuildInfoObj(asduNum, objAddr, value, true, duration, conv.Quality{}, nil, 1, 0, false)
+		token := srv.AddPendingSelect(id, commonAddr, objAddr, asduNum)
+		if err := srv.SendCmd(sel, commonAddr); err != nil {
+			srv.RemovePending(token)
+			jslog.Log(jslog.LevelBasic, "MongoDB CMD CS - %s - Error sending select: %s", srv.Cfg.Name, err.Error())
+			setResult("cancelReason", "not connected")
+			return
+		}
+		jslog.Log(jslog.LevelBasic, "MongoDB CMD CS - %s - TI %d OA %d Select delivered", srv.Cfg.Name, asduNum, objAddr)
+		setResult("delivered", true)
+		return
+	}
 	if useSbo {
 		if srv.SelectPending() {
 			// one select at a time per connection: its confirmation must

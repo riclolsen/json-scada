@@ -33,6 +33,7 @@ import (
 	"github.com/riclolsen/json-scada/src/go-common/jsmongo"
 	"github.com/riclolsen/json-scada/src/go-common/jsrtdata"
 
+	"github.com/dscsystems/go-iec61850/model"
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
@@ -195,24 +196,41 @@ func updateModel(iv IECValue) mongo.WriteModel {
 
 	filter := jsrtdata.SupervisedFilter(float64(iv.ConnNumber), iv.Address)
 
+	// the quality bits as the relay sent them
+	// (IEC 61850-80-1): invalid is IV, questionable NT (OV when only overflow),
+	// substituted SB, operatorBlocked BL; the Dbpos position goes apart
+	invalidAtSource := !iv.Quality && iv.DPState == nil
+	var notTopical, overflow, blocked, substituted bool
+	if q := iv.SrcQuality; q != nil {
+		invalidAtSource = q.Validity() == model.ValidityInvalid
+		overflow = *q&model.QualityOverflow != 0
+		notTopical = q.Validity() == model.ValidityQuestionable && (*q&model.QualityOldData != 0 || !overflow)
+		substituted = *q&model.QualitySubstituted != 0
+		blocked = *q&model.QualityOperatorBlocked != 0
+	}
+	extra := bson.M{
+		"valueBsonAtSource": parseValueJSON(iv),
+		"transientAtSource": iv.IsTransient,
+		"originator":        ProtocolDriverName + "|" + strconv.Itoa(iv.ConnNumber),
+	}
+	if iv.DPState != nil {
+		extra["doublePointAtSource"] = *iv.DPState
+	}
+
 	update := jsrtdata.SourceDataUpdate{
 		ValueAtSource:               iv.Value,
 		ValueStringAtSource:         iv.ValueString,
 		AsduAtSource:                iv.Asdu,
 		CauseOfTransmissionAtSource: strconv.Itoa(iv.Cot),
 		TimeTagAtSource:             srcTime,
-		TimeTagAtSourceOk:           iv.HasSourceTimestamp,
+		TimeTagAtSourceOk:           iv.HasSourceTimestamp && !iv.SourceTimeUnreliable,
 		TimeTag:                     bson.NewDateTimeFromTime(iv.ServerTimestamp),
-		NotTopicalAtSource:          false,
-		InvalidAtSource:             !iv.Quality,
-		OverflowAtSource:            false,
-		BlockedAtSource:             false,
-		SubstitutedAtSource:         false,
-		Extra: bson.M{
-			"valueBsonAtSource": parseValueJSON(iv),
-			"transientAtSource": iv.IsTransient,
-			"originator":        ProtocolDriverName + "|" + strconv.Itoa(iv.ConnNumber),
-		},
+		NotTopicalAtSource:          notTopical,
+		InvalidAtSource:             invalidAtSource,
+		OverflowAtSource:            overflow,
+		BlockedAtSource:             blocked,
+		SubstitutedAtSource:         substituted,
+		Extra:                       extra,
 	}.SetDoc()
 
 	jslog.Log(jslog.LevelDebug, "MongoDB - ADD %s %v", iv.Address, iv.Value)

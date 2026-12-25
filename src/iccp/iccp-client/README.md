@@ -24,7 +24,10 @@ The ICCP client:
   through the domain's `Next_DSTransfer_Set` (or the first one listed, for
   servers without it), recreates a dataset (`JSSCADA_DS`) on the server
   containing exactly the mapped points of the domain and activates
-  change-based (RBE) reporting plus periodic integrity snapshots. When the
+  change-based (RBE) reporting plus periodic integrity snapshots. Every
+  change is requested (`AllChangesReported`), so a point that changes several
+  times within the 1 s buffer time is reported each time; a server that
+  refuses the option is subscribed without it (latest value only). When the
   dataset cannot be created it falls back to the existing dataset holding
   the most mapped points.
 - **Polls** every mapped point not reported by a DSTS subscription
@@ -34,23 +37,31 @@ The ICCP client:
   ...QTimeTagExtended, etc.): value, quality (invalid / held-suspect /
   non-telemetered source flags) and the source timestamp (GMT seconds, with
   milliseconds for the 802 Ed.2 QTimeTagExtended types) are mapped into the
-  `sourceDataUpdate` document. Points without a time stamp store a null
-  `timeTagAtSource`.
+  `sourceDataUpdate` document. Points without a time stamp, or with one the
+  server flags invalid (TimeStampQuality), store a null `timeTagAtSource` and
+  `timeTagAtSourceOk` false.
 - **Maps** ICCP states to digital values: On (closed) is 1, Off (open) 0;
   the in-between state is 0 flagged invalid and transient, the invalid
   state 0 flagged invalid.
 - **Invalidates** the tags of a connection (keeping their last value) when
   the association fails or drops, and a single point when the server does
-  not return it.
+  not return it. An invalidation that finds the writer's queue full is
+  retried until queued, or replaced by a newer value of the point.
 - **Writes** acquired values to MongoDB using bulk writes with the
-  `sourceDataUpdate` sub-document pattern.
+  `sourceDataUpdate` sub-document pattern. The updates of one point are
+  written in the order received.
 - **Watches** the `commandsQueue` MongoDB collection via change streams
   and forwards commands to the remote ICCP server as `WriteDataValue`
   calls (values are coerced to the type the server declares for the
   control point). A tag with `protocolSourceCommandUseSBO` is first
   selected on the same association (a read of `<point>_SBO`); the operate
-  follows only a successful select, and not when the command has expired
-  (10 s) by then. A write succeeds only on a single explicit success result;
+  follows only a successful select. Right before the select and the write,
+  the command must not have expired (10 s) and the node must still be the
+  one that was active when it arrived; a command of a node that was
+  deactivated meanwhile is left in the queue, unsent. A numeric value that
+  the tag's ASDU type or the control point's type cannot hold (not finite,
+  out of range, negative for unsigned, fractional for integer) cancels the
+  command instead of being wrapped or truncated. A write succeeds only on a single explicit success result;
   an empty, multiple or unrecognized response is reported as indeterminate
   and the command is cancelled.
 - **Supports** redundancy/high-availability via the standard JSON-SCADA

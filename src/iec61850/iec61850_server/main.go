@@ -29,6 +29,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/riclolsen/json-scada/src/go-common/jscommands"
 	"github.com/riclolsen/json-scada/src/go-common/jsconfig"
 	"github.com/riclolsen/json-scada/src/go-common/jslog"
 	"github.com/riclolsen/json-scada/src/go-common/jsmodel"
@@ -79,6 +80,8 @@ func main() {
 	if err != nil {
 		jslog.Fatal("Error creating the MMS server - %v", err)
 	}
+	rtData := db.Collection(jsmongo.RealtimeDataCollectionName)
+	gw.blocked = func(pointKey any) string { return jscommands.BlockedReasonOfPoint(ctx, rtData, pointKey) }
 	installControlHandlers(gw)
 
 	go statsLoop(ctx, cfg, gw)

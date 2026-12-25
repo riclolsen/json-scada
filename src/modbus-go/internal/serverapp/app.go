@@ -30,7 +30,7 @@ import (
 var App = drv.AppDefs{
 	Name:      "MODBUS_SERVER",
 	EnvPrefix: "JS_MODBUSSRV_",
-	Version:   "0.4.0",
+	Version:   "0.4.3",
 	Msg:       "{json:scada} - Modbus Server Driver (Go)",
 }
 

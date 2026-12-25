@@ -1,6 +1,6 @@
 {
   "name": "mqtt-sparkplug",
-  "version": "0.4.1",
+  "version": "0.4.2",
   "description": "",
   "main": "index.js",
   "scripts": {
@@ -11,8 +11,8 @@
   "dependencies": {
     "jsonpath-plus": "^11.3.0",
     "long": "^5.3.2",
-    "mongodb": "^7.10.0",
-    "mqtt": "^5.17.0",
+    "mongodb": "^8.0.0",
+    "mqtt": "^5.18.1",
     "pako": "^3.0.3",
     "queue-fifo": "^0.2.6",
     "relaxed-json": "^1.0.3",

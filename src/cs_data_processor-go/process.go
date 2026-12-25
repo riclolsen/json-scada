@@ -63,6 +63,9 @@ type rtUpdate struct {
 	enqueuedAt hrTime
 	sourceTime time.Time
 	hasSource  bool
+	// separate marks a state change of a digital point: it is written after
+	// the pending update of the point, not merged into it
+	separate bool
 }
 
 // histEntry is one historical sample, for both PostgreSQL and MongoDB.
@@ -82,6 +85,7 @@ type Processor struct {
 	rtPend    []*rtPending     // instead of rtChs with RT_COALESCE
 	histCh    chan histEntry
 	sqlRtCh   chan string
+	invalidCh chan invalidation // points to mark invalid in PostgreSQL
 	soeCh     chan bson.D
 	alarmCh   chan alarmOp
 	alarmDone <-chan struct{} // unblocks producers on shutdown
@@ -110,16 +114,17 @@ func NewProcessor(cfg Config) *Processor {
 		}
 	}
 	return &Processor{
-		cfg:      cfg,
-		changeCh: make(chan changeEvent, cfg.ChangeQueueSize),
-		rtCh:     rtChs[0],
-		rtChs:    rtChs,
-		rtPend:   rtPend,
-		histCh:   make(chan histEntry, cfg.WriteQueueSize),
-		sqlRtCh:  make(chan string, cfg.WriteQueueSize),
-		soeCh:    make(chan bson.D, cfg.WriteQueueSize),
-		alarmCh:  make(chan alarmOp, cfg.WriteQueueSize),
-		seed:     maphash.MakeSeed(),
+		cfg:       cfg,
+		changeCh:  make(chan changeEvent, cfg.ChangeQueueSize),
+		rtCh:      rtChs[0],
+		rtChs:     rtChs,
+		rtPend:    rtPend,
+		histCh:    make(chan histEntry, cfg.WriteQueueSize),
+		sqlRtCh:   make(chan string, cfg.WriteQueueSize),
+		invalidCh: make(chan invalidation, 64),
+		soeCh:     make(chan bson.D, cfg.WriteQueueSize),
+		alarmCh:   make(chan alarmOp, cfg.WriteQueueSize),
+		seed:      maphash.MakeSeed(),
 	}
 }
 
@@ -309,6 +314,10 @@ func (p *Processor) handleChange(ev changeEvent) {
 		M.Stage(StageSourceToRecv).Observe(ev.recvAt.Sub(sourceTimeTag).Microseconds())
 	}
 
+	// the stored document can be behind this processor's own update of the
+	// point, still pending or in flight: compare with what is being written
+	fd = rawDoc{raw: p.overlay.apply(fd.raw)}
+
 	isSOE := false
 	alarmRange := 0.0
 	rangeEscalated := false     // to a more severe limit level
@@ -378,10 +387,12 @@ func (p *Processor) handleChange(ev changeEvent) {
 	unit := fd.str("unit")
 
 	// avoid undefined, null or NaN values
-	if !valueOk || math.IsNaN(value) {
+	valueUsable := valueOk && !math.IsNaN(value)
+	if !valueUsable {
 		value = 0.0
 		invalid = true
 	}
+	srcQuality := sourceQualityOf(fd, sdu, valueUsable)
 
 	// qualifier shown appended to valueString
 	var qb strings.Builder
@@ -488,7 +499,6 @@ func (p *Processor) handleChange(ev changeEvent) {
 
 		// check for limits (all the configured levels, see limits.go)
 		if hasLimits(fd) && !alarmDisabled {
-			prevRange, prevRangeOk := fd.num("alarmRange")
 			r := alarmRangeOf(fd, value, hysteresis)
 			alarmRange = float64(r.rng)
 			rangeEscalated = r.escalated
@@ -497,10 +507,7 @@ func (p *Processor) handleChange(ev changeEvent) {
 			}
 
 			// SOE entry when the analog alarm condition changes.
-			// A missing/null alarmRange compares unequal to any number,
-			// exactly like the loose != of the JavaScript version.
-			rangeChanged := !prevRangeOk || prevRange != alarmRange
-			if !alarmDisabled && rangeChanged {
+			if !alarmDisabled && rangeChanged(fd, r.rng) {
 				if alarmRange != 0 {
 					alarmed = true
 				}
@@ -617,7 +624,8 @@ func (p *Processor) handleChange(ev changeEvent) {
 		(docType == "json" && valueJSON != fd.str("valueJson")) ||
 		sourceTimeTagAtSourceChanged(fd, sdu) ||
 		fd.isNull("timeTag") ||
-		invalidChanged(invalid, fd)
+		invalidChanged(invalid, fd) ||
+		(!isEventOff && srcQuality.changed(fd))
 
 	isHistorical := sdu.truthy("isHistorical")
 
@@ -772,6 +780,7 @@ func (p *Processor) handleChange(ev changeEvent) {
 			bson.E{Key: "alarmRange", Value: alarmRange},
 			bson.E{Key: "alarmed", Value: alarmedOut},
 		)
+		set = append(set, srcQuality.fields(fd)...)
 		if hasAlarmTime {
 			set = append(set, bson.E{Key: "timeTagAlarm", Value: alarmTime})
 		}
@@ -795,22 +804,24 @@ func (p *Processor) handleChange(ev changeEvent) {
 						e.Value = fdValue
 					case "valueString":
 						e.Value = tripText
-					case "timeTagAtSource", "timeTagAtSourceOk":
+					case "timeTagAtSource", "timeTagAtSourceOk", "doublePointState":
 						continue
 					}
 					kept = append(kept, e)
 				}
 				set = kept
 			}
+			// recorded before the writer owns (and may merge into) set
+			p.overlay.record(fd.idValue(), dt, set)
 			p.emitRt(&rtUpdate{
 				id:         fd.idValue(),
 				set:        set,
 				sourceTime: sourceTimeTag,
 				hasSource:  hasSourceTimeTag,
+				separate: docType == "digital" && (valueChanged ||
+					valueString != fd.str("valueString") ||
+					invalidChanged(invalid, fd) || srcQuality.changed(fd)),
 			})
-			if ev.queued {
-				p.overlay.record(fd.idValue(), dt, set)
-			}
 			if logLevel() >= LogLevelDetailed {
 				Log(LogLevelDetailed, "UPD %s %s %s DELAY %dms", fd.idString(), tag,
 					jsNumberToString(value), msSince(sourceTimeTag, hasSourceTimeTag))
@@ -877,6 +888,10 @@ func (p *Processor) handleChange(ev changeEvent) {
 				obj = append(obj, bson.E{Key: "value", Value: valueJSON})
 			default:
 				obj = append(obj, bson.E{Key: "value", Value: jsBSONNumber(value)})
+			}
+			if docType == "digital" {
+				// the state text of that moment, with its qualifiers
+				obj = append(obj, bson.E{Key: "valueString", Value: valueString})
 			}
 			obj = append(obj, bson.E{Key: "invalid", Value: invalid})
 			if updTimeTagAtSource != nil {

@@ -1,17 +1,17 @@
 {
   "name": "opc-ua-server",
-  "version": "0.6.0",
+  "version": "0.6.3",
   "description": "",
   "main": "index.js",
   "scripts": {
-    "test": "node test-history.js && node test-secevents.js"
+    "test": "node test-history.js && node test-secevents.js && node test-command-value.js"
   },
   "author": "",
   "license": "ISC",
   "dependencies": {
-    "mongodb": "^7.10.0",
-    "node-opcua": "^2.196.0",
-    "node-opcua-aggregates": "^2.196.0",
+    "mongodb": "^8.0.0",
+    "node-opcua": "^2.198.5",
+    "node-opcua-aggregates": "^2.198.5",
     "pg": "^8.23.1"
   }
 }

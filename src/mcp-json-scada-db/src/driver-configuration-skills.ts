@@ -196,6 +196,13 @@ const SETUP: Record<ProtocolDriverName, DriverSetup> = {
       'Use topics for the outbound group1 filter. Check the inbound tag ID convention and autoCreateTags before testing an update flow.',
     ],
   },
+  'MQTT-UNS': {
+    focus: 'publishing equipment models to an MQTT Unified Namespace',
+    checks: [
+      'Set endpointURLs, the enterprise root in publishTopicRoot and unique broker credentials. Use mqtts URLs or useSecurity with chainValidation for off-host brokers, and restrict the publisher with broker ACLs.',
+      'Models are published only with uns.enabled and assets only with an unsPath (data model tools). Read the retained <enterprise>/_publishers/<id>/info message for skipped assets and the state of PostgreSQL.',
+    ],
+  },
   N8N: {
     focus: 'n8n webhook delivery and authenticated inbound updates',
     checks: [
