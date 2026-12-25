@@ -9,6 +9,6 @@
   "author": "",
   "license": "ISC",
   "dependencies": {
-    "mongodb": "^7.10.0"
+    "mongodb": "^8.0.0"
   }
 }

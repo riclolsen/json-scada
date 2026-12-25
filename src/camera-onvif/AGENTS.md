@@ -10,7 +10,7 @@ Node.js protocol driver for ONVIF-compatible IP cameras and plain RTSP sources. 
 
 ## Local Contracts
 
-- **Language:** Node.js 20.19.0 or newer
+- **Language:** Node.js 22.24.0 or newer
 - **Main entry:** `index.js`
 - **Structure:**
   - `index.js` — main application logic (Mongo reconnect loop, camera lifecycle with retry and stall watchdog, command handling with acks, snapshot fetch with basic/digest auth)

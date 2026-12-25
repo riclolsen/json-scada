@@ -194,13 +194,14 @@ function StartListener(ctx) {
         }
       } else {
         addressing = {
+          // Number(): an empty string means 0, new Double('') throws
           protocolSourceCommonAddress: new Double(
-            point.protocolSourceCommonAddress
+            Number(point.protocolSourceCommonAddress)
           ),
           protocolSourceObjectAddress: new Double(
-            point.protocolSourceObjectAddress
+            Number(point.protocolSourceObjectAddress)
           ),
-          protocolSourceASDU: new Double(point.protocolSourceASDU),
+          protocolSourceASDU: new Double(Number(point.protocolSourceASDU)),
         }
       }
 

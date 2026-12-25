@@ -20,7 +20,7 @@ the load generator through the requested rates and records what the data process
 - Docker, with permission to run containers on the host network (Linux); also with `--mongo-url`,
   where a throwaway `--tools-image` container runs `mongosh` to seed the schema
 - Go (builds the selected clients and load generators and, by default, the Go data processor into `work/bin`)
-- Node.js 20+; run `npm install` here once
+- Node.js 22.24+; run `npm install` here once
 - For `--processor node`: `npm install` in `src/cs_data_processor`
 - Free local ports: 27117 (mongod), 2406 (IEC 104), 2407 (load generator control), 8091 (processor metrics), 4842 (OPC UA), and consecutive ports starting at 20000 for the DNP3 outstations. All can be changed.
 

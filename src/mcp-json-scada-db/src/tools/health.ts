@@ -196,7 +196,7 @@ async function mongoHealth(mgr: ConnectionManager) {
     const oplog = mgr.client!.db('local').collection('oplog.rs')
     const first: any = await oplog.find({}, { projection: { ts: 1 } }).sort({ $natural: 1 }).limit(1).next()
     const last: any = await oplog.find({}, { projection: { ts: 1 } }).sort({ $natural: -1 }).limit(1).next()
-    if (first && last) out['oplogWindowHours'] = Math.round(((last.ts.getHighBits() - first.ts.getHighBits()) / 3600) * 10) / 10
+    if (first && last) out['oplogWindowHours'] = Math.round(((last.ts.t - first.ts.t) / 3600) * 10) / 10
   } catch (e) {
     out['replicaSet'] = { error: (e as Error).message }
   }

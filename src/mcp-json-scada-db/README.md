@@ -2,7 +2,7 @@
 
 This is a Model Context Protocol (MCP) server that provides access to a {json:scada} MongoDB database. It allows AI models to query real-time data, historical records, system logs, and send commands to control points within the SCADA system.
 
-Requires Node.js 20.19.0 or newer.
+Requires Node.js 22.24.0 or newer.
 
 ## Features
 

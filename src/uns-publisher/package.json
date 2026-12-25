@@ -10,7 +10,7 @@
   "author": "Ricardo L. Olsen",
   "license": "GPL-3.0",
   "dependencies": {
-    "mongodb": "^7.10.0",
+    "mongodb": "^8.0.0",
     "mqtt": "^5.17.0",
     "pg": "^8.23.1"
   }

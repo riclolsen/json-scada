@@ -146,7 +146,7 @@ The provided nginx configuration templates ([conf-templates/nginx_http.conf](../
 
 ## Run
 
-Requires Node.js 20.19.0 or newer and `ffmpeg` (see `JS_ONVIF_FFMPEG_PATH` below).
+Requires Node.js 22.24.0 or newer and `ffmpeg` (see `JS_ONVIF_FFMPEG_PATH` below).
 
     cd src/camera-onvif
     npm install

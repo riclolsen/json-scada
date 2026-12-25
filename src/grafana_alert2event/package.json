@@ -9,11 +9,11 @@
   "author": "Ricardo Lastra Olsen",
   "license": "GPL-3.0-or-later",
   "engines": {
-    "node": ">=20.19.0"
+    "node": ">=22.24.0"
   },
   "dependencies": {
     "express": "^5.3.0",
-    "mongodb": "^7.10.0",
+    "mongodb": "^8.0.0",
     "queue-fifo": "^0.2.6"
   }
 }
