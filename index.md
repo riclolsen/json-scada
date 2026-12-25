@@ -113,9 +113,21 @@ Turn raw tag history into models that engineers and BI tools understand. Adminis
 - **Describe equipment once.** JSON data models and reusable equipment templates map tags to named attributes such as voltage, state or flow.
 - **Review before deploying.** The MCP server validates and compiles a model, previews the SQL and sample rows, and records deployments for audit.
 - **Manage views safely.** The AdminUI deploys each model in one transaction. Over MCP, views are created, replaced and dropped only through the `create_postgresql_view`, `update_postgresql_view` and `delete_postgresql_view` tools.
-- **Publish to a Unified Namespace.** Assets can also go to an MQTT broker in near real time, with ISA-95 topics, units, quality and source times.
 
-[Data modelling skill](.agents/skills/json-scada-data-modelling/SKILL.md) · [MCP server tools](src/mcp-json-scada-db/README.md) · [Unified Namespace publisher](src/uns-publisher/README.md)
+[Data modelling skill](.agents/skills/json-scada-data-modelling/SKILL.md) · [MCP server tools](src/mcp-json-scada-db/README.md)
+
+</details>
+
+<details>
+<summary><strong>UNS Publisher</strong> — Share equipment models over MQTT</summary>
+
+The publisher sends the assets of deployed equipment models to an MQTT broker as a Unified Namespace, so that MES, analytics and other consumers can read plant data by equipment rather than by tag. It only publishes, so it cannot be used to change the process.
+
+- **Organize by plant structure.** ISA-95 topics carry plain JSON with units, quality and source times, sent when values or quality change.
+- **Ride through broker outages.** Changes are stored on disk, within configurable limits, and replayed in order with their original times after reconnecting.
+- **Set up in AdminUI.** Configure the broker under **Engineering > Equipment Models > Unified Namespace**, then turn on publishing in each model.
+
+[Unified Namespace publisher](src/uns-publisher/README.md)
 
 </details>
 
