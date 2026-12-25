@@ -151,6 +151,8 @@ Requirements and recommendations:
 
 Notes for version 0.79:
 
+* New MQTT Unified Namespace publisher (MQTT-UNS protocol): sends the equipment model assets to an MQTT broker with ISA-95 topics, JSON messages with quality and source time, deadbands, storage during broker outages, TLS and redundancy. It is configured in the Equipment Models page.
+* The Node.js and Go data processors now also mark points that stopped updating as invalid in the PostgreSQL realtime table.
 * Protocol gateways: the IEC 60870-5-101/104, DNP3 and IEC 61850 servers now send the quality as the source gave it (invalid, not topical, substituted, blocked) and the intermediate and faulty states of double points. The data processors keep it in realtimeData.
 * The IEC 60870-5-101/104 servers now confirm a command with the answer of the device when the source driver is IEC 60870-5, DNP3 or IEC 61850, pass the select to IEC 60870-5-101/104 devices and send the command termination. The new option localSelectConfirm keeps the select local. Update the IEC 60870-5 clients and servers together.
 * All protocol servers (IEC 60870-5-101/104, DNP3, IEC 61850, Modbus, ICCP and OPC-UA) now refuse a command blocked by the operator or by an annotation, as the HMI already did.
@@ -162,10 +164,24 @@ Notes for version 0.79:
 * Fixed Time Machine and history: points that did not change for more than 12 hours are now found, points are no longer shown as failed only because they did not change in the last hour, and digital points show their state text. The IEC 60870-5 clients record a link loss in the MongoDB history.
 * Fixed the AdminUI resetting the baud rate of IEC 60870-5-101 connections to 9600.
 * An IEC 61850 command to an object that cannot be accessed is now cancelled with a reason.
+* Both data processors no longer lose rapid state changes of a digital point. The ICCP, OPC-UA, MQTT Sparkplug B, Node-RED, n8n and OPC DA servers now send the values each change wrote.
+* The IEC 60870-5-101/104 servers refuse a command with a time tag marked invalid or when the source connection cannot be read. A slow historian no longer keeps the IEC 60870-5 clients' points valid after a link loss.
+* Fixed the IEC 61850 drivers: a command could be operated twice after an insert retry, a disconnection during a command could crash the client, segmented reports could be partly lost, and a source time from a failed or unsynchronised IED clock was marked good.
+* Fixed the ICCP drivers: the client asks for all changes of a point to be reported, sends commands only while still the active node and retries refused invalidations. The server sends the source time whenever there is one, flagged invalid unless good.
+* Fixed the DNP3 drivers: the server refuses reserved CROB codes and non-finite setpoints, and the client validates and expires commands, keeps the order of invalidations after a link loss and no longer marks an absent or implausible source time as good.
+* Fixed the Modbus client and server and the SunSpec client: commands need a valid unit id, time tag and value in range, are never retried after a write timeout and are checked for expiry before each write. The server answers only after the command is stored, a standby node writes nothing and register bit writes follow the byte order.
+* The BACnet client no longer reads a device one property at a time for the rest of the session after one unanswered request. New BACnet, Modbus and SunSpec connections get the driver's default timeout.
+* The create_postgresql_view MCP tool now grants Grafana read access to the model views.
+* Linux installers: fixed problems found on AlmaLinux, Rocky Linux and Ubuntu (Metabase Java version, MongoDB SELinux module, PostgreSQL tuning, service autostart), and JSON-SCADA can now be installed with another user and folder. On RHEL 10 x86-64 the full TimescaleDB is installed.
 * IEC 60870-5 drivers updated to v0.8.0 (go-iecp5 v0.8.0).
-* DNP3 drivers updated to v0.11.1.
+* DNP3 drivers updated to v0.11.2.
 * IEC 61850 drivers updated to v0.12.1.
-* Modbus server updated to v0.4.1, ICCP server to v0.1.4 and OPC-UA server to v0.6.1.
+* Modbus client updated to v0.4.2, Modbus server to v0.4.3 and SunSpec client to v0.1.2 (go-modbus v1.35.1).
+* ICCP client updated to v0.1.5 and server to v0.1.6.
+* OPC-UA server updated to v0.6.2, MQTT Sparkplug B to v0.4.2, and Node-RED, n8n and OPC DA server drivers to v0.1.2.
+* OPC UA server updated to node-opcua v2.198.5.
+* OPC UA client library updated with the latest upstream gopcua fixes.
+* Data processors updated to v0.1.12 (Node.js) and v0.1.9-go.2 (Go).
 
 -------------------------------------------------------------------
 
@@ -173,8 +189,6 @@ Notes for version 0.78:
 
 * New BACnet/IP client driver (BACNET protocol): discovery by broadcast, BBMD or address, automatic tag creation, COV subscriptions with polling fallback, prioritized commands with release, redundancy and statistics. It reports security events such as BBMD registration failures, unsolicited replies and priority array writes made by others.
 * New Equipment Models page in the AdminUI (Engineering) to create, edit, validate, preview and deploy equipment data models as PostgreSQL views, from templates or JSON files, with tag search and discovery of similar assets.
-* New MQTT Unified Namespace publisher (MQTT-UNS protocol): sends the equipment model assets to an MQTT broker with ISA-95 topics, JSON messages with quality and source time, deadbands, storage during broker outages, TLS and redundancy. It is configured in the Equipment Models page.
-* The Node.js and Go data processors now also mark points that stopped updating as invalid in the PostgreSQL realtime table.
 * New High Performance HMI (ANSI/ISA-101) skill for AI assistants to design, build and audit displays, with a Level 2 display template. It is also published by the MCP server.
 * Project files now also save and restore SoftPLC programs, equipment data models, CIM-EMS data, settings, Grafana dashboards, apps and display assets. Projects saved by earlier versions can still be imported. Secrets are kept from the destination system, and the equipment and Grafana restore can be switched off.
 * The AdminUI configuration clean-up now also covers equipment views, SoftPLC programs and stored data.
