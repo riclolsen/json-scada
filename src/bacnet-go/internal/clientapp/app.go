@@ -31,7 +31,7 @@ import (
 var App = drv.AppDefs{
 	Name:      "BACNET",
 	EnvPrefix: "JS_BACNET_",
-	Version:   "0.1.0",
+	Version:   "0.1.1",
 	Msg:       "{json:scada} - BACnet/IP Client Driver (Go)",
 }
 

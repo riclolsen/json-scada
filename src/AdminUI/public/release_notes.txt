@@ -175,6 +175,8 @@ Notes for version 0.79:
 * OPC UA server updated to node-opcua v2.198.5.
 * OPC UA client library updated with the latest upstream gopcua fixes.
 * Data processors updated to v0.1.12 (Node.js) and v0.1.9-go.2 (Go).
+* Go modules updated. BACnet client updated to v0.1.1 (go-bacnet v0.27.0) and IEC 61131-3 runtime to v0.1.1 (Nautilus 0.24.1).
+* IEC 61131-3 programs, changes from the new Nautilus engine: EXIT and CONTINUE outside a loop are now errors; in "a, b : T := v" both variables start at v; integers converted to REAL are rounded to 32-bit (use LREAL above 2^24); a function block declared in VAR_GLOBAL is a single instance, is retained and cannot be called by two programs. Check projects before upgrading.
 
 -------------------------------------------------------------------
 

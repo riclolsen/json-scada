@@ -30,7 +30,7 @@ import (
 const (
 	DriverName = "IEC61131"
 	EnvPrefix  = "JS_IEC61131_"
-	Version    = "0.1.0"
+	Version    = "0.1.1"
 	Msg        = "{json:scada} IEC 61131-3 runtime driver"
 )
 

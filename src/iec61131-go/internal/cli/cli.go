@@ -51,7 +51,7 @@ func Dispatch(name string, args []string, stdin io.Reader, stdout, stderr io.Wri
 }
 
 // EngineVersion is the pinned nautilus version.
-const EngineVersion = "v0.23.2"
+const EngineVersion = "v0.24.1"
 
 const usage = `iec61131-runtime [instance] [logLevel] [configFile]     run the driver
 iec61131-runtime check  (--dir D | --project P [--working] | --stdin) [--json] [--config F]
