@@ -789,6 +789,8 @@ Operations asked of a driver: `type` (`test`, `list`, `retrieve`, `deleteSource`
 
 The `DNP3` client signs in for files with `username` and `password` when set; its transfers cannot resume, and a command interrupts them.
 
+On `BACNET` a directory is a device instance holding its File objects; only stream access files are transferred, there is no delete or create, and cutting a longer file needs `commandsEnabled` (see [its README](../src/bacnet-go/README.md#file-transfer)).
+
 The `FTP_SFTP` driver adds `protocol` (`sftp`, `ftps`, `ftps-implicit`, `ftp`), `hostKeyFingerprint`, `recursive`, `legacyAlgorithms` and `timeZone`, and takes the server from the connection fields `ipAddresses`, `username`, `password`, the key and the certificate fields (see [its README](../src/ftp-sftp-go/README.md)). It reports the security events `sftp.hostkey.changed`, `sftp.hostkey.unknown`, `tls.certificate.rejected` and `auth.failed`.
 
 On the server drivers (`IEC61850_SERVER`, `DNP3_SERVER`) the object is `enabled`, `group1`, `allowUpload`, `allowRemoteDelete`, `maxFileSizeMB` (default 16), `quotaMB` (256), `quotaFiles` (500) and `uploadPatterns`. They serve the records published to the connection (`publishedTo`) from a local copy in one folder. Uploads become records with `direction: "received"`, `status: "quarantine"` and `createdBy: "remote client"`; a remote delete only removes the connection from `publishedTo`. On `DNP3_SERVER` a `username` on the connection makes clients sign in with it and `password`.

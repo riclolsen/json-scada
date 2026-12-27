@@ -24,7 +24,8 @@ Go BACnet/IP client (`protocolDriver: "BACNET"`) on
     `units.go` (object types, engineering units), `values.go` (decode and encode), `connection.go`
     (socket, device search), `device.go` (session per device: integrity, COV, polling),
     `publish.go` (ordered writer), `autotag.go`, `commands.go`, `priority.go` (writes by other
-    hosts), `secevents.go`, `app.go` (start-up, redundancy, statistics)
+    hosts), `secevents.go`, `files.go` (File objects for `go-common/jsfiles`), `app.go` (start-up,
+    redundancy, statistics)
   - `src/go-common` via a `replace` directive
 - **Values** are written as whole `sourceDataUpdate` documents in the order they were read
   (`nextSeq` before the request), so an older poll never overwrites a newer notification. The data
@@ -35,6 +36,8 @@ Go BACnet/IP client (`protocolDriver: "BACNET"`) on
 - **Commands** are written once. `client.WithTransactionOptions` retries apply to reads only; an
   unconfirmed write is reported as such. Expiry, active node and session are checked again just
   before the write. `commandsEnabled: false` also blocks writes in the library.
+- **File transfer** adds the atomic file services to the client only when enabled, the write one
+  only with `allowSend`. It reads properties itself: `device.read` belongs to the device goroutine.
 - **Present value writes** go through `device.writeStarts`, or the priority check reports the
   driver's own command as a write by another host.
 - **BBMD events** depend on the text and fields of go-bacnet's `foreign_device` diagnostics, which

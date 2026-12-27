@@ -64,7 +64,7 @@
     </template>
     <template v-else-if="value.enabled">
       <v-textarea :model-value="lines(value.directories)" :label="$t('files.settings.directories')"
-        :hint="$t('files.settings.directoriesHint')" persistent-hint rows="2" auto-grow density="compact"
+        :hint="$t('files.settings.' + (isBacnet ? 'bacnetDirectoriesHint' : 'directoriesHint'))" persistent-hint rows="2" auto-grow density="compact"
         variant="outlined" class="mt-2 mb-2" @update:model-value="set('directories', $event)"></v-textarea>
       <v-textarea :model-value="lines(value.patterns)" :label="$t('files.settings.patterns')"
         :hint="$t('files.settings.patternsHint')" persistent-hint rows="2" auto-grow density="compact"
@@ -101,7 +101,13 @@ const fields = [
   { key: 'maxFileSizeMB', type: 'number', fallback: 64 },
   { key: 'allowedHours', type: 'text', fallback: '' },
 ]
-const switches = ['autoRetrieve', 'deleteSourceAfterStore', 'allowDelete', 'allowSend']
+// BACnet has no service to delete a file
+const isBacnet = computed(() => props.connection?.protocolDriver === 'BACNET')
+const switches = computed(() =>
+  isBacnet.value
+    ? ['autoRetrieve', 'allowSend']
+    : ['autoRetrieve', 'deleteSourceAfterStore', 'allowDelete', 'allowSend']
+)
 
 const protocols = [
   { value: 'sftp', title: 'SFTP (SSH)' },

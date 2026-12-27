@@ -16,6 +16,7 @@ import (
 
 	"bacnet-go/internal/drv"
 
+	"github.com/riclolsen/json-scada/src/go-common/jsfiles"
 	"github.com/riclolsen/json-scada/src/go-common/jslog"
 	"github.com/riclolsen/json-scada/src/go-common/jsmongo"
 	"github.com/riclolsen/json-scada/src/go-common/jsredundancy"
@@ -32,7 +33,7 @@ import (
 var App = drv.AppDefs{
 	Name:      "BACNET",
 	EnvPrefix: "JS_BACNET_",
-	Version:   "0.1.1",
+	Version:   "0.2.0",
 	Msg:       "{json:scada} - BACnet/IP Client Driver (Go)",
 }
 
@@ -183,6 +184,14 @@ func Main(argv []string) int {
 		},
 	}
 	go ctl.Run(ctx)
+
+	files := &jsfiles.Manager{DB: db, Driver: App.Name, Instance: s.Instance, Node: s.Config.NodeName, Active: active}
+	for _, c := range conns {
+		if f := newFileConnection(c); f != nil {
+			files.Add(f)
+		}
+	}
+	go files.Run(ctx)
 	go drv.WatchInstanceEnabled(ctx, db, App, s.Instance, stop)
 
 	t := time.NewTicker(bindingsReloadPeriod)
