@@ -126,6 +126,13 @@ const SETUP: Record<ProtocolDriverName, DriverSetup> = {
       'Use the device instance as the source common address and <object type>:<instance>[/<property>][@priority], such as analog-value:3, as the object address. Agree on commandPriority with the building automation system, and define a null command to release what was written.',
     ],
   },
+  S7: {
+    focus: 'Siemens S7 PLC access by absolute address: rack and slot, data blocks, data types and polling',
+    checks: [
+      'Set ipAddresses, rack and slot (slot 2 for an S7-300, 1 for an S7-1200 or S7-1500, the hardware configuration for an S7-400). On an S7-1200 or S7-1500, PUT/GET access must be permitted in the CPU and the data blocks must not have optimized block access; ask the PLC programmer to change this, and check lastError and tagsRefused in the connection stats.',
+      'Use the absolute address as the object address, such as DB1.DBD4, DB1.DBX10.3, MW20 or I0.0, and always give the data type in protocolSourceASDU (real, int, dint, bool, string[20], dtl): the address does not tell it. The common address is not used. Commands are off on a new connection: enable commandsEnabled only when writing to the PLC is wanted. There are no automatic tags: take the offsets from the data block in TIA Portal and verify a known value.',
+    ],
+  },
   FTP_SFTP: {
     focus: 'file transfer with a device or server over SFTP, FTPS or FTP',
     checks: [

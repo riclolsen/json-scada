@@ -76,7 +76,6 @@ db.protocolConnections.insertOne({
   autoCreateTags: false,
   topics: ['PLC1_FLOW|hr:4:float32_cdab', 'PLC1_STAT|hr:20:uint16[10]'],
 
-  keepProtocolRunningWhileInactive: false,
   peerIdentification: true,
   stats: null
 })
@@ -94,8 +93,10 @@ the wrong type takes the default.
 | `name` | `MODBUS-<number>` | Prefix of every log line of the connection. |
 | `enabled` | `true` | Only enabled connections are loaded. |
 | `commandsEnabled` | `true` | When `false`, commands for the connection are ignored and not acknowledged. |
-| `keepProtocolRunningWhileInactive` | `false` | When `true`, the connection keeps polling on the standby node of a redundant pair. Only the active node writes to `realtimeData` and executes commands. |
 | `peerIdentification` | `true` | Identify the device on every connection into `stats.peerIdentity` and report changes of its identity as security events. See [Peer identification](#peer-identification). |
+
+`keepProtocolRunningWhileInactive` is not a connection key: it is read at start from the
+`protocolDriverInstances` document of the driver.
 
 ### Transport
 

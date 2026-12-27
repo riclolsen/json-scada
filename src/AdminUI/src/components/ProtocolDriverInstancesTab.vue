@@ -487,6 +487,7 @@
     'MODBUS',
     'SUNSPEC',
     'BACNET',
+    'S7',
     'FTP_SFTP',
     'IEC61131',
     'MODBUS_SERVER',

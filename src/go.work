@@ -16,4 +16,5 @@ use (
 	./iec61850/iec61850_client
 	./iec61850/iec61850_server
 	./modbus-go
+	./s7-go
 )

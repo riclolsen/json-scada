@@ -514,6 +514,13 @@ services:
     container_name: jsdemo_bacnetclient
     command: sh -c "sleep 70 && ./bacnet-client 1 1"
 
+  # Siemens S7 client (connection S7DEMO 3501, disabled): set the PLC address, rack and slot.
+  s7client:
+    <<: *go-driver
+    profiles: ["s7"]
+    container_name: jsdemo_s7client
+    command: sh -c "sleep 70 && ./s7-client 1 1"
+
   telegraf_listener:
     image: node:22-alpine
     container_name: jsdemo_telegraf_listener

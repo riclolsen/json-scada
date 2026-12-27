@@ -135,6 +135,11 @@ RUN cd src/bacnet-go && \
     go mod tidy && \
     go build -ldflags="-s -w" -o /app/json-scada/bin/bacnet-client ./cmd/bacnetclient
 
+# Build the Siemens S7 client in Go (service s7client)
+RUN cd src/s7-go && \
+    go mod tidy && \
+    go build -ldflags="-s -w" -o /app/json-scada/bin/s7-client ./cmd/s7client
+
 # Build the FTP/FTPS/SFTP file transfer client in Go (service ftpsftpclient)
 RUN cd src/ftp-sftp-go && \
     go mod tidy && \
@@ -485,6 +490,7 @@ COPY ./platform-ubuntu/mcp_server.ini /etc/supervisor/conf.d/mcp_server.ini
 COPY ./platform-ubuntu/modbusclient.ini /etc/supervisor/conf.d/modbusclient.ini
 COPY ./platform-ubuntu/sunspecclient.ini /etc/supervisor/conf.d/sunspecclient.ini
 COPY ./platform-ubuntu/bacnetclient.ini /etc/supervisor/conf.d/bacnetclient.ini
+COPY ./platform-ubuntu/s7client.ini /etc/supervisor/conf.d/s7client.ini
 COPY ./platform-ubuntu/ftpsftpclient.ini /etc/supervisor/conf.d/ftpsftpclient.ini
 COPY ./platform-ubuntu/modbusserver.ini /etc/supervisor/conf.d/modbusserver.ini
 COPY ./platform-ubuntu/mongofw.ini /etc/supervisor/conf.d/mongofw.ini

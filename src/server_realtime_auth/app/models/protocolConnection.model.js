@@ -242,7 +242,14 @@ const ProtocolConnection = mongoose.model(
     priorityCheckInterval: { type: Double, min: 0, max: 86400 },
     objectTypes: { type: [String], default: undefined },
 
-    // MODBUS - polling and request shaping
+    // S7 (no schema defaults: set for S7 connections only, see updateProtocolConnection)
+    rack: { type: Double, min: 0, max: 7 },
+    slot: { type: Double, min: 0, max: 31 },
+    localTsap: { type: String },
+    remoteTsap: { type: String },
+    maxPduSize: { type: Double, min: 240, max: 960 },
+
+    // MODBUS - polling and request shaping (pollingInterval: also SUNSPEC, BACNET and S7; maxAddressGap: also S7)
     pollingInterval: { type: Double, min: 0, default: 1000.0 },
     maxRetries: { type: Double, min: 0, default: 2.0 },
     interRequestDelayMs: { type: Double, min: 0, default: 0.0 },

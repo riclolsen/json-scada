@@ -173,6 +173,14 @@ export function registerConnectionTools(server: McpServer, api: AdminApiClient) 
         let r: any
         try {
           r = await api.call('updateProtocolConnection', doc)
+          // The server saves a new S7 connection read-only: commands asked for
+          // here take a second save.
+          const asked: any = { ...cleanSettings(settings), ...common }
+          if (protocolDriver === 'S7' && asked.commandsEnabled === true)
+            r = await api.call('updateProtocolConnection', {
+              ...doc,
+              commandsEnabled: true,
+            })
         } catch (e) {
           // do not leave an empty placeholder connection behind
           await api.call('deleteProtocolConnection', { _id }).catch(() => {})

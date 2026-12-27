@@ -70,7 +70,6 @@ db.protocolConnections.insertOne({
   autoCreateCommandTags: true,
   objectTypes: [],                     // empty: the default types
 
-  keepProtocolRunningWhileInactive: false,
   peerIdentification: true,
   stats: null
 })
@@ -103,9 +102,11 @@ takes the default; numbers outside the range are moved to its nearest end.
 | `autoCreateTags` | `false` | Create the tags of the objects found, see [Automatic tag creation](#automatic-tag-creation). The Admin UI turns it on for new connections. |
 | `autoCreateCommandTags` | `true` | With `autoCreateTags`, also create command tags for the objects that take commands. |
 | `objectTypes` | `[]` | Object types that get tags, by name, alias or number. Empty uses the [default types](#automatic-tag-creation). Tags that exist are read whatever this list says. |
-| `keepProtocolRunningWhileInactive` | `false` | Keep acquiring data on a redundant node that is not the active one. |
 | `peerIdentification` | `true` | Read the identity of the devices, see [Peer identification](#peer-identification). |
 | `stats` | | Written by the driver, see [Statistics](#statistics). The identity stored there is compared with the current one at start. |
+
+`keepProtocolRunningWhileInactive` is not a connection key: it is read at start from the
+`protocolDriverInstances` document of the driver.
 
 When every entry of `ipAddresses` or `deviceInstances` is invalid the connection is not started,
 and its `status` is `configuration error`.

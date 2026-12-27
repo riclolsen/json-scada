@@ -76,7 +76,6 @@ db.protocolConnections.insertOne({
   allowOnlySpecificCertificates: false, cipherList: '',
   allowTLSv12: true, allowTLSv13: true,
 
-  keepProtocolRunningWhileInactive: false,
   peerIdentification: true,
   stats: null
 })
@@ -94,8 +93,10 @@ the wrong type takes the default.
 | `name` | `MODBUS_SERVER-<number>` | Prefix of every log line of the connection, and part of the relayed commands' `originatorUserName`. |
 | `enabled` | `true` | Only enabled connections are loaded. |
 | `commandsEnabled` | `true` | When `false`, every write is answered with exception 01 ILLEGAL FUNCTION. |
-| `keepProtocolRunningWhileInactive` | `false` | When `true`, the server also listens on the standby node of a redundant pair. |
 | `peerIdentification` | `true` | Record the identity of every master (address, MAC address, certificate) in `stats.peerIdentity` and report its changes as security events. See [Peer identification](#peer-identification). |
+
+`keepProtocolRunningWhileInactive` is not a connection key: it is read at start from the
+`protocolDriverInstances` document of the driver.
 
 ### Transport
 

@@ -41,6 +41,7 @@ const RestartScheduler = require('../services/restart-scheduler')
 const SystemSettings = require('../services/system-settings')
 const Prune = require('../services/configuration-prune')
 const { iecConnectionSettings } = require('../services/iec-connection-settings')
+const { s7CommandDefault } = require('../services/s7-connection-settings')
 const ProjectArchive = require('../services/project-archive')
 const { grantAdminFileRights } = require('../services/file-setup')
 const { normalizeFileTransfer } = require('../services/file-settings')
@@ -555,6 +556,7 @@ exports.updateProtocolConnection = async (req, res) => {
       'MODBUS',
       'SUNSPEC',
       'BACNET',
+      'S7',
       'MODBUS_SERVER',
       'FTP_SFTP',
     ].includes(req?.body?.protocolDriver)
@@ -892,6 +894,7 @@ exports.updateProtocolConnection = async (req, res) => {
       'MODBUS',
       'SUNSPEC',
       'BACNET',
+      'S7',
     ].includes(req?.body?.protocolDriver)
   ) {
     if (!('giInterval' in req.body)) {
@@ -1221,7 +1224,9 @@ exports.updateProtocolConnection = async (req, res) => {
   // the schema's shared one (10000): a connection that becomes one of these has
   // not chosen it, so it is dropped and the driver's default set below
   if (
-    ['MODBUS', 'SUNSPEC', 'BACNET'].includes(req?.body?.protocolDriver) &&
+    ['MODBUS', 'SUNSPEC', 'BACNET', 'S7'].includes(
+      req?.body?.protocolDriver
+    ) &&
     Number(req.body.timeoutMs) === 10000
   ) {
     const id = scalarId(req.body._id)
@@ -1234,6 +1239,18 @@ exports.updateProtocolConnection = async (req, res) => {
     if (stored && stored.protocolDriver !== req.body.protocolDriver) {
       delete req.body.timeoutMs
     }
+  }
+
+  // S7: commands are off until enabled on a connection that already is S7
+  if (req?.body?.protocolDriver === 'S7') {
+    const id = scalarId(req.body._id)
+    const stored =
+      id === null
+        ? null
+        : await ProtocolConnection.findById(id, { protocolDriver: 1 })
+            .lean()
+            .catch(() => null)
+    s7CommandDefault(req.body, stored?.protocolDriver)
   }
 
   // MODBUS and SUNSPEC (clients) - transport and timing
@@ -1323,8 +1340,8 @@ exports.updateProtocolConnection = async (req, res) => {
     }
   }
 
-  // BACNET specific (the driver's defaults and ranges)
-  if (['BACNET'].includes(req?.body?.protocolDriver)) {
+  // BACNET and S7 specific (the drivers' defaults and ranges)
+  if (['BACNET', 'S7'].includes(req?.body?.protocolDriver)) {
     const text = (k) => {
       req.body[k] = String(req.body[k] ?? '').trim()
     }
@@ -1339,35 +1356,46 @@ exports.updateProtocolConnection = async (req, res) => {
       const a = Array.isArray(v) ? v : v === undefined || v === null ? [] : [v]
       return [...new Set(a.map((e) => String(e).trim()).filter((e) => e !== ''))]
     }
-    // empty: every interface, port 47808 for broadcast discovery
+    // empty: every interface (BACNET: port 47808 for broadcast discovery)
     text('ipAddressLocalBind')
-    text('networkInterface')
-    text('bbmdAddress')
-    // empty: discovery by broadcast (or through the BBMD)
+    // empty for BACNET: discovery by broadcast (or through the BBMD)
     req.body.ipAddresses = list('ipAddresses')
-    // empty: every device found
-    req.body.deviceInstances = list('deviceInstances')
-      .map(Number)
-      .filter((v) => Number.isInteger(v) && v >= 0 && v < 4194303)
-    // empty: the driver's default object types
-    req.body.objectTypes = list('objectTypes')
-    number('bbmdTtl', 60.0, 10, 65535)
     number('timeoutMs', 3000.0, 100, 60000)
-    number('maxRetries', 2.0, 0, 10)
-    number('pollingInterval', 5000.0, 100, 86400000)
     number('giInterval', 300.0, 5, 86400)
-    number('covLifetime', 300.0, 10, 86400)
-    number('commandPriority', 8.0, 0, 16)
-    // 0: do not look for writes by other hosts
-    number('priorityCheckInterval', 60.0, 0, 86400)
-    if (!('useCov' in req.body)) {
-      req.body.useCov = true
-    }
-    if (!('covConfirmed' in req.body)) {
-      req.body.covConfirmed = false
-    }
-    if (!('autoCreateCommandTags' in req.body)) {
-      req.body.autoCreateCommandTags = true
+    if (req.body.protocolDriver === 'S7') {
+      number('rack', 0.0, 0, 7)
+      number('slot', 1.0, 0, 31)
+      // empty: made of the rack and slot
+      text('localTsap')
+      text('remoteTsap')
+      number('pollingInterval', 1000.0, 50, 86400000)
+      number('maxAddressGap', 8.0, 0, 400)
+      number('maxPduSize', 480.0, 240, 960)
+    } else {
+      text('networkInterface')
+      text('bbmdAddress')
+      // empty: every device found
+      req.body.deviceInstances = list('deviceInstances')
+        .map(Number)
+        .filter((v) => Number.isInteger(v) && v >= 0 && v < 4194303)
+      // empty: the driver's default object types
+      req.body.objectTypes = list('objectTypes')
+      number('bbmdTtl', 60.0, 10, 65535)
+      number('maxRetries', 2.0, 0, 10)
+      number('pollingInterval', 5000.0, 100, 86400000)
+      number('covLifetime', 300.0, 10, 86400)
+      number('commandPriority', 8.0, 0, 16)
+      // 0: do not look for writes by other hosts
+      number('priorityCheckInterval', 60.0, 0, 86400)
+      if (!('useCov' in req.body)) {
+        req.body.useCov = true
+      }
+      if (!('covConfirmed' in req.body)) {
+        req.body.covConfirmed = false
+      }
+      if (!('autoCreateCommandTags' in req.body)) {
+        req.body.autoCreateCommandTags = true
+      }
     }
   }
 

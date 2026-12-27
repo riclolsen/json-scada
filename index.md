@@ -79,6 +79,7 @@ All major utility, industrial, and IIoT protocols run as modular, redundancy-awa
 | **Power & Utility** | DNP3 | [Client](src/dnp3-go/cmd/dnp3client/README.md) · [Server](src/dnp3-go/cmd/dnp3server/README.md) | Go, TCP/UDP/TLS/Serial |
 | **Power & Utility** | ICCP / TASE.2 | [Client](src/iccp/iccp-client/README.md) · [Server](src/iccp/iccp-server/README.md) | Go, TCP/TLS |
 | **Industrial & PLC** | Modbus | [Client](src/modbus-go/cmd/modbusclient/README.md) · [Server](src/modbus-go/cmd/modbusserver/README.md) | Go, TCP/TLS/RTU/RTU-over-TCP, all byte orders |
+| **Industrial & PLC** | Siemens S7 | [Client](src/s7-go/README.md) | Go, S7-300/400/1200/1500, absolute addresses, grouped reads, commands |
 | **Solar** | SunSpec | [Client](src/modbus-go/cmd/sunspecclient/README.md) | Go, model discovery & auto-tags |
 | **Building Automation** | BACnet/IP | [Client](src/bacnet-go/README.md) | Go, Who-Is/BBMD discovery, COV, auto-tags, prioritized writes |
 | **File Transfer** | FTP / FTPS / SFTP | [Client](src/ftp-sftp-go/README.md) | Go, device file retrieval and sending, COMTRADE records |

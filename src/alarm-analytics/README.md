@@ -38,7 +38,7 @@ nothing. To let it act, create a policy with `"mode": "enforce"`.
   stay disabled until the service is back or a person releases the point.
 - A point that a person released is left alone for one hour.
 - Drivers that cannot throttle: a digital point is shelved at once, which stops only its alarms. An analog
-  point is only reported. The IEC 60870-5, OPC UA (Go), DNP3, Modbus, SunSpec, BACnet, IEC 61850 and ICCP
+  point is only reported. The IEC 60870-5, OPC UA (Go), DNP3, Modbus, SunSpec, BACnet, S7, IEC 61850 and ICCP
   clients can throttle.
 - When 2% of the points of a connection (and at least 5) are shelved, no more are shelved there, and the
   point `_System.AlarmAnalytics.ChatterBudget` alarms. Throttling goes on. So many points chattering

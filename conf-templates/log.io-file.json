@@ -246,6 +246,16 @@
     },
     {
       "source": "node1",
+      "stream": "s7client",
+      "config": {
+        "path": "/json-scada/log/s7client.out.log",
+        "watcherOptions": {
+          "usePolling": true
+        }
+      }
+    },
+    {
+      "source": "node1",
       "stream": "ftpsftpclient",
       "config": {
         "path": "/json-scada/log/ftpsftpclient.out.log",

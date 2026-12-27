@@ -355,7 +355,7 @@ func TestReadmeDocumentsEveryConfigKey(t *testing.T) {
 	}
 	shared := []string{"connectionMode", "ipAddresses", "ipAddressLocalBind", "portName", "baudRate", "parity",
 		"stopBits", "timeoutMs", "maxRetries", "pollingInterval", "giInterval", "interRequestDelayMs",
-		"autoCreateTags", "commandsEnabled", "peerIdentification", "keepProtocolRunningWhileInactive",
+		"autoCreateTags", "commandsEnabled", "peerIdentification",
 		"localCertFilePath", "privateKeyFilePath", "peerCertFilePath", "chainValidation"}
 	for _, k := range keys {
 		shared = append(shared, k[1])

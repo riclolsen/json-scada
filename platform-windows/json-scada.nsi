@@ -867,6 +867,7 @@ Section "Uninstall"
   ExecWait `"${SC}" stop "JSON_SCADA_modbusclient"`
   ExecWait `"${SC}" stop "JSON_SCADA_sunspecclient"`
   ExecWait `"${SC}" stop "JSON_SCADA_bacnetclient"`
+  ExecWait `"${SC}" stop "JSON_SCADA_s7client"`
   ExecWait `"${SC}" stop "JSON_SCADA_ftpsftpclient"`
   ExecWait `"${SC}" stop "JSON_SCADA_iec61131runtime"`
   ExecWait `"${SC}" stop "JSON_SCADA_alarm_analytics"`
@@ -874,6 +875,7 @@ Section "Uninstall"
   ExecWait `"${SC}" delete "JSON_SCADA_modbusclient"`
   ExecWait `"${SC}" delete "JSON_SCADA_sunspecclient"`
   ExecWait `"${SC}" delete "JSON_SCADA_bacnetclient"`
+  ExecWait `"${SC}" delete "JSON_SCADA_s7client"`
   ExecWait `"${SC}" delete "JSON_SCADA_ftpsftpclient"`
   ExecWait `"${SC}" delete "JSON_SCADA_iec61131runtime"`
   ExecWait `"${SC}" delete "JSON_SCADA_alarm_analytics"`

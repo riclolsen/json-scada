@@ -333,6 +333,7 @@
               'MODBUS',
               'SUNSPEC',
               'BACNET',
+              'S7',
               'MODBUS_SERVER',
               'IEC60870-5-104',
               'IEC60870-5-104_SERVER',
@@ -1136,6 +1137,7 @@
                   'MODBUS',
                   'SUNSPEC',
                   'BACNET',
+                  'S7',
                 ].includes(editedConnection.protocolDriver)
               "
             >
@@ -1184,6 +1186,7 @@
                   'MODBUS',
                   'SUNSPEC',
                   'BACNET',
+                  'S7',
                 ].includes(editedConnection.protocolDriver)
               "
             >
@@ -3725,6 +3728,70 @@
           class="mt-6"
           tile
           variant="outlined"
+          v-if="editedConnection.protocolDriver === 'S7'"
+        >
+          <v-card-title>
+            <span class="text-headline-small">
+              {{ $t('admin.protocolConnections.s7Parameters') }}
+            </span>
+          </v-card-title>
+          <v-card-subtitle class="text-wrap">
+            {{ $t('admin.protocolConnections.s7CommandsHint') }}
+          </v-card-subtitle>
+
+          <v-list flat density="compact" shaped>
+            <v-list-item>
+              <v-row>
+                <v-col>
+                  <v-combobox
+                    :label="$t('admin.protocolConnections.s7Addresses')"
+                    hide-details="auto"
+                    v-model="editedConnection.ipAddresses"
+                    multiple
+                    chips
+                    closable-chips
+                  ></v-combobox>
+                </v-col>
+                <v-col>
+                  <v-list-item-title>
+                    {{ $t('admin.protocolConnections.s7Addresses') }}
+                  </v-list-item-title>
+                  <v-list-item-subtitle>
+                    {{ $t('admin.protocolConnections.s7AddressesHint') }}
+                  </v-list-item-subtitle>
+                </v-col>
+              </v-row>
+            </v-list-item>
+            <v-list-item v-for="f in s7Fields" :key="f.key">
+              <v-row>
+                <v-col>
+                  <v-text-field
+                    :type="f.max === undefined ? 'text' : 'number'"
+                    :min="f.min"
+                    :max="f.max"
+                    :label="$t(`admin.protocolConnections.${f.label}`)"
+                    hide-details="auto"
+                    :model-value="editedConnection[f.key] ?? f.def"
+                    @update:model-value="editedConnection[f.key] = $event"
+                  ></v-text-field>
+                </v-col>
+                <v-col>
+                  <v-list-item-title>
+                    {{ $t(`admin.protocolConnections.${f.label}`) }}
+                  </v-list-item-title>
+                  <v-list-item-subtitle>
+                    {{ $t(`admin.protocolConnections.${f.hint}`) }}
+                  </v-list-item-subtitle>
+                </v-col>
+              </v-row>
+            </v-list-item>
+          </v-list>
+        </v-card>
+
+        <v-card
+          class="mt-6"
+          tile
+          variant="outlined"
           v-if="editedConnection.protocolDriver === 'BACNET'"
         >
           <v-card-title>
@@ -5582,6 +5649,7 @@
     'MODBUS',
     'SUNSPEC',
     'BACNET',
+    'S7',
     'MODBUS_SERVER',
     'FTP_SFTP',
     'IEC61131',
@@ -5603,6 +5671,18 @@
     'CIM-EMS',
     'NODE-RED',
     'N8N',
+  ]
+
+  // S7 connection fields (driver: src/s7-go, defaults: updateProtocolConnection)
+  const s7Fields = [
+    { key: 'rack', label: 's7Rack', hint: 's7RackHint', min: 0, max: 7, def: 0 },
+    { key: 'slot', label: 's7Slot', hint: 's7SlotHint', min: 0, max: 31, def: 1 },
+    { key: 'localTsap', label: 's7LocalTsap', hint: 's7LocalTsapHint', def: '' },
+    { key: 'remoteTsap', label: 's7RemoteTsap', hint: 's7RemoteTsapHint', def: '' },
+    { key: 'ipAddressLocalBind', label: 's7LocalBind', hint: 's7LocalBindHint', def: '' },
+    { key: 'pollingInterval', label: 'pollingInterval', hint: 'pollingIntervalHint', min: 50, max: 86400000, def: 1000 },
+    { key: 'maxAddressGap', label: 'maxAddressGap', hint: 'maxAddressGapHint', min: 0, max: 400, def: 8 },
+    { key: 'maxPduSize', label: 's7MaxPdu', hint: 's7MaxPduHint', min: 240, max: 960, def: 480 },
   ]
 
   // IEC61131 numeric connection fields (driver: src/iec61131-go, defaults: updateProtocolConnection)

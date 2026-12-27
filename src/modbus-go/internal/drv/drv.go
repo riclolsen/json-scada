@@ -149,6 +149,35 @@ func EnsureInstance(ctx context.Context, db *mongo.Database, app AppDefs, s Setu
 	return err == nil, err
 }
 
+// KeepRunning reads keepProtocolRunningWhileInactive from the instance document.
+func KeepRunning(ctx context.Context, db *mongo.Database, app AppDefs, instance int, node string, conns []bson.M) bool {
+	fctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
+	var doc bson.M
+	if err := db.Collection(jsmongo.ProtocolDriverInstancesCollectionName).
+		FindOne(fctx, jsmodel.InstanceFilter(app.Name, instance)).Decode(&doc); err != nil {
+		jslog.Log(jslog.LevelNoLog, "Redundancy - Instance config not read: %v", err)
+	}
+	keep, ignored := keepRunning(doc, node, conns)
+	for _, name := range ignored {
+		jslog.Log(jslog.LevelNoLog, "%s: keepProtocolRunningWhileInactive of the connection is ignored, set it in the protocolDriverInstances document", name)
+	}
+	return keep
+}
+
+// keepRunning is the setting of the instance for a node that may run it, and the names of the connections
+// that ask for it while the instance does not: it is not a connection key.
+func keepRunning(inst bson.M, node string, conns []bson.M) (keep bool, ignored []string) {
+	i := jsmodel.InstanceFromDoc(inst)
+	keep = i.KeepProtocolRunningWhileInactive
+	for _, c := range conns {
+		if !keep && jsmongo.GetBool(c, "keepProtocolRunningWhileInactive", false) {
+			ignored = append(ignored, jsmongo.GetString(c, "name", ""))
+		}
+	}
+	return keep && jsmodel.NodeAllowed(i, node), ignored
+}
+
 // InstanceDisabled reports whether the instance document says enabled: false;
 // the Node.js driver exited in that case.
 func InstanceDisabled(ctx context.Context, db *mongo.Database, app AppDefs, instance int) bool {

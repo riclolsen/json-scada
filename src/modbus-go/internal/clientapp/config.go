@@ -72,8 +72,6 @@ type Config struct {
 	AutoCreateTags bool
 	Topics         []string
 
-	KeepProtocolRunningWhileInactive bool
-
 	// PeerIdentification reads the device identification on every
 	// connection into stats.peerIdentity and reports its changes as security
 	// events; StoredIdentity is the identity stored there, so a change across
@@ -133,8 +131,6 @@ func Normalize(doc bson.M) Config {
 
 		AutoCreateTags: drv.Bool(doc, "autoCreateTags", false),
 		Topics:         drv.StrArr(doc, "topics"),
-
-		KeepProtocolRunningWhileInactive: drv.Bool(doc, "keepProtocolRunningWhileInactive", false),
 
 		PeerIdentification: drv.Bool(doc, "peerIdentification", true),
 		StoredIdentity:     jsmongo.GetDoc(jsmongo.GetDoc(doc, "stats"), "peerIdentity"),

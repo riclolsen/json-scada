@@ -101,6 +101,11 @@ cd ../bacnet-go
 go mod tidy
 go build -ldflags="-s -w" -o ../../bin/bacnet-client ./cmd/bacnetclient
 
+# Siemens S7 client driver (service s7client).
+cd ../s7-go
+go mod tidy
+go build -ldflags="-s -w" -o ../../bin/s7-client ./cmd/s7client
+
 # FTP/FTPS/SFTP file transfer client driver (service ftpsftpclient).
 cd ../ftp-sftp-go
 go mod tidy

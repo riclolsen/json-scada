@@ -76,6 +76,8 @@ func Main(argv []string) int {
 		return 0
 	}
 
+	keep := drv.KeepRunning(ctx, db, App, s.Instance, s.Config.NodeName, docs)
+
 	secWriter := jssecevents.NewWriter(0)
 	wctx, stopWriter := context.WithCancel(context.Background())
 	defer stopWriter()
@@ -119,11 +121,7 @@ func Main(argv []string) int {
 		},
 		OnDeactivate: func() {
 			jslog.Log(jslog.LevelNoLog, "Driver - Becoming INACTIVE, stopping servers.")
-			for _, srv := range servers {
-				if !srv.Cfg.KeepProtocolRunningWhileInactive {
-					srv.Stop()
-				}
-			}
+			deactivate(servers, keep)
 		},
 		OnTick: func(db *mongo.Database) {
 			entries := make([]jsstats.Entry, 0, len(servers))
@@ -140,6 +138,7 @@ func Main(argv []string) int {
 			statsWriter.Write(ctx, db.Collection(jsmongo.ProtocolConnectionsCollectionName), entries)
 		},
 	}
+	startStandby(servers, keep)
 	go ctl.Run(ctx)
 	go drv.WatchInstanceEnabled(ctx, db, App, s.Instance, stop)
 
@@ -156,4 +155,27 @@ func Main(argv []string) int {
 	}
 	jslog.Flush()
 	return 0
+}
+
+// startStandby starts the servers of a node that is not yet active, with
+// keepProtocolRunningWhileInactive: a node that starts as standby gets no
+// deactivation.
+func startStandby[S interface{ Start() }](servers []S, keep bool) {
+	if !keep {
+		return
+	}
+	for _, s := range servers {
+		s.Start()
+	}
+}
+
+// deactivate stops the servers; they go on listening with
+// keepProtocolRunningWhileInactive.
+func deactivate[S interface{ Stop() }](servers []S, keep bool) {
+	if keep {
+		return
+	}
+	for _, s := range servers {
+		s.Stop()
+	}
 }

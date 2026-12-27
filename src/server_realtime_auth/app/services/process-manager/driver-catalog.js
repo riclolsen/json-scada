@@ -217,6 +217,13 @@ const CATALOG = {
     passConfPath: true,
     defaultStartMode: 'manual',
   },
+  S7: {
+    key: 's7client',
+    type: 'exe',
+    exe: '{bin}/s7-client',
+    passConfPath: true,
+    defaultStartMode: 'manual',
+  },
   FTP_SFTP: {
     key: 'ftpsftpclient',
     type: 'exe',

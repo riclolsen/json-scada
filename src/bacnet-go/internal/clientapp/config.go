@@ -110,8 +110,7 @@ func Normalize(doc bson.M) Config {
 		AutoCreateTags:        drv.Bool(doc, "autoCreateTags", false),
 		AutoCreateCommandTags: drv.Bool(doc, "autoCreateCommandTags", true),
 
-		KeepProtocolRunningWhileInactive: drv.Bool(doc, "keepProtocolRunningWhileInactive", false),
-		PeerIdentification:               drv.Bool(doc, "peerIdentification", true),
+		PeerIdentification: drv.Bool(doc, "peerIdentification", true),
 	}
 	if s := drv.Num(doc, "priorityCheckInterval", 60); s > 0 {
 		c.PriorityCheckInterval = time.Duration(clamp(s, 10, 86400)) * time.Second

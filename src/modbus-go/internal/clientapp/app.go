@@ -42,7 +42,6 @@ const BindingsReloadPeriod = 60 * time.Second
 type ManagedConnection interface {
 	Start()
 	Stop()
-	KeepRunning() bool
 	// Revoke drops the commands received while this node was active.
 	Revoke()
 	StatsEntry() jsstats.Entry
@@ -80,9 +79,6 @@ func newManagedConnection(ctx context.Context, d bson.M, rtColl, cmdColl *mongo.
 	conn.LoadBindings(ctx)
 	return conn
 }
-
-// KeepRunning implements ManagedConnection.
-func (c *Connection) KeepRunning() bool { return c.Cfg.KeepProtocolRunningWhileInactive }
 
 // Reload implements ManagedConnection.
 func (c *Connection) Reload(ctx context.Context, rt *mongo.Collection) error {
@@ -143,6 +139,8 @@ func Run(argv []string, app drv.AppDefs, factory Factory) int {
 		return 0
 	}
 
+	keep := drv.KeepRunning(ctx, db, app, s.Instance, s.Config.NodeName, docs)
+
 	var ctl *jsredundancy.Controller
 	active := func() bool { return ctl != nil && ctl.Active() }
 
@@ -193,12 +191,7 @@ func Run(argv []string, app drv.AppDefs, factory Factory) int {
 		},
 		OnDeactivate: func() {
 			jslog.Log(jslog.LevelNoLog, "Driver - Becoming INACTIVE, stopping connections.")
-			for _, c := range conns {
-				c.Revoke()
-				if !c.KeepRunning() {
-					c.Stop()
-				}
-			}
+			deactivate(conns, keep)
 		},
 		OnTick: func(db *mongo.Database) {
 			entries := make([]jsstats.Entry, 0, len(conns))
@@ -210,6 +203,7 @@ func Run(argv []string, app drv.AppDefs, factory Factory) int {
 			statsWriter.Write(ctx, db.Collection(jsmongo.ProtocolConnectionsCollectionName), entries)
 		},
 	}
+	startStandby(conns, keep)
 	go ctl.Run(ctx)
 	go drv.WatchInstanceEnabled(ctx, db, app, s.Instance, stop)
 
@@ -257,4 +251,27 @@ func loadBindings(ctx context.Context, c *Connection, rt *mongo.Collection) erro
 	}
 	c.SetBindings(docs)
 	return nil
+}
+
+// startStandby starts the connections of a node that is not yet active, with
+// keepProtocolRunningWhileInactive: a node that starts as standby gets no
+// deactivation. Until activated they write nothing.
+func startStandby(conns []ManagedConnection, keep bool) {
+	if !keep {
+		return
+	}
+	for _, c := range conns {
+		c.Start()
+	}
+}
+
+// deactivate ends the node's term; the connections go on polling with
+// keepProtocolRunningWhileInactive.
+func deactivate(conns []ManagedConnection, keep bool) {
+	for _, c := range conns {
+		c.Revoke()
+		if !keep {
+			c.Stop()
+		}
+	}
 }

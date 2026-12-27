@@ -138,6 +138,11 @@ cd %SRCPATH%\bacnet-go
 go mod tidy
 go build -ldflags="-s -w" -o %BINPATH%\bacnet-client.exe .\cmd\bacnetclient
 
+rem Siemens S7 client driver (service s7client).
+cd %SRCPATH%\s7-go
+go mod tidy
+go build -ldflags="-s -w" -o %BINPATH%\s7-client.exe .\cmd\s7client
+
 rem FTP/FTPS/SFTP file transfer client driver (service ftpsftpclient).
 cd %SRCPATH%\ftp-sftp-go
 go mod tidy
