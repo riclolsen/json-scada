@@ -16,6 +16,7 @@ Node.js OPC UA server that exposes JSON-SCADA real-time data as OPC UA variables
   - `historian.js` — OPC UA Historical Access: backend abstraction (MongoDB `hist` timeseries / PostgreSQL-TimescaleDB `hist` hypertable), `JsonScadaVariableHistorian` (IVariableHistorian, read-only — cs_data_processor writes history), `convertHistValue` (scalar value conversion shared with `index.js` `convertValueVariant`), `installTagHistory` (full + "lite" install)
   - `app-defs.js` — application definitions
   - `command-value.js` — client write to command `value`/`valueString`, by command tag type
+  - `status-code.js` — OPC UA status of a point from its quality flags (table in the README); `test-status-code.js` is its self-test
   - `load-config.js` — configuration loader
   - `simple-logger.js` — logging utility
   - `secevents.js` — security events and client identification: `SecEventWriter` (the `secEvents` document shape, batching, `_id` before insert, 4096-event queue and `meta.events_dropped`, the same contract as `src/go-common/jssecevents`), `ConnSec` (per connection: node-opcua server event hooks, request/response correlation per channel, `stats.peerIdentity`), ARP MAC lookup, and a hook on node-opcua's `MessageBuilder.prototype.emit` for malformed messages and sequence errors (the builder is private to the channel: it is bound to its channel when it delivers the channel's first OpenSecureChannel, forwarded synchronously as the server's `openSecureChannelRequest` event; never attribute by the header's channel id, which the client chooses)
@@ -41,6 +42,6 @@ Node.js OPC UA server that exposes JSON-SCADA real-time data as OPC UA variables
 ## Verification
 
 - `npm install` — dependencies install cleanly (includes `pg` and `node-opcua-aggregates` for history)
-- `npm test` — runs `test-history.js`, `test-secevents.js` and `test-command-value.js` (no DB required); expect `ALL PASS` from each
+- `npm test` — runs `test-history.js`, `test-secevents.js`, `test-command-value.js` and `test-status-code.js` (no DB required); expect `ALL PASS` from each
 - Test connection with an OPC UA client (e.g., UaExpert)
 - Verify tag browsing and data subscription work; for history, use UaExpert's History Trend View against a historized tag

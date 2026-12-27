@@ -37,11 +37,12 @@ the tag's `value`, alarms, history and everything else to the JSON-SCADA data pr
 10. [Time synchronisation](#time-synchronisation)
 11. [Redundancy](#redundancy)
 12. [Statistics](#statistics)
-13. [Security events and peer identification](#security-events-and-peer-identification)
-14. [Large outstations](#large-outstations)
-15. [Logging and troubleshooting](#logging-and-troubleshooting)
-16. [Behaviours worth knowing](#behaviours-worth-knowing)
-17. [Testing](#testing)
+13. [Suppressed points](#suppressed-points)
+14. [Security events and peer identification](#security-events-and-peer-identification)
+15. [Large outstations](#large-outstations)
+16. [Logging and troubleshooting](#logging-and-troubleshooting)
+17. [Behaviours worth knowing](#behaviours-worth-knowing)
+18. [Testing](#testing)
 
 ## Building
 
@@ -627,12 +628,24 @@ Every 5 seconds the active node writes a `stats` sub-document into each connecti
 | `numLinkFrameTx` | **Requests issued** by the master (tasks run). Nothing counts frames on the way out, so this counts requests. |
 | `numHeaderCrcError`, `numBodyCrcError` | Link frames rejected for a bad header or body checksum. |
 | `peerIdentity` | With `peerIdentification`: what the outstation said about itself on the last connection. See [Security events and peer identification](#security-events-and-peer-identification). |
+| `scanRevision`, `scanOff`, `suppressedPoints`, `busiestPoints` | See [Suppressed points](#suppressed-points). |
 
 The frame and CRC counters come from the decoder shared by the connections on one channel, so
 connections on the same multi-drop endpoint report the same numbers.
 
 The reason a connection would not open is logged with the failure, for example
 `Connection attempt failed: channel: opening COM3: Serial port not found`.
+
+## Suppressed points
+
+The driver limits the traffic of the points listed in the `pointSuppressions` collection, written by the alarm analytics service for chattering points or by an operator who shelves a point. A change passes at once if none was sent in the last interval of the point. Otherwise the newest value is held and written when the interval ends, so the final state always arrives, at most one interval late, with its own source time. The changes in between are counted and discarded.
+
+- Every entry has an end time that the driver applies by itself. If the entries cannot be read, the driver keeps the ones it has until they end.
+- The entries are read when the `scanRevision` field of the driver instance changes, when the node becomes active, and once a minute in case a change was not announced.
+- Values held when the link is lost are discarded: they must not make the points valid again.
+- `stats.scanRevision` is the revision in use, and `stats.scanOff` tells that the driver can set a scan off. `stats.suppressedPoints`, only present when there are suppressed points, has the `pointKey`, the `changes` received, the values `discarded` and the start of the counting (`since`) of each one. `stats.busiestPoints` has up to ten points of the connection with the most `writes` in the last full minute, and their `changes`. Points below 6 writes per minute are not listed.
+
+**Scan off.** A person can set the scan of a point off for a limited time. The driver then writes no value of it, and marks it as invalid, not topical and blocked. The tag and its address stay, so `autoCreateTags` creates no second tag. This survives a restart of the driver and a takeover by the other node. At the end the last value received meanwhile is written. If there was none, the driver asks for an integrity scan.
 
 ## Security events and peer identification
 

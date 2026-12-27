@@ -25,6 +25,7 @@ Read each point's `priority` with `get_point` and draw the matching indicator. I
 | Returned to normal, unacknowledged | Visible, blinking until acknowledged |
 | Bad quality | Value magenta; indicator follows the last alarm state |
 | Alarms disabled / shelved | Gray badge on display load and point access (automatic); indicator hidden |
+| Value substituted | Yellow hand badge while substituted (automatic); alarm limits are not evaluated |
 
 The indicator is a small group (16×16 px) next to the value. Bind visibility on the shape and on its number text with the same color list.
 

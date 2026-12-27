@@ -55,7 +55,7 @@ import (
 
 const (
 	protocolDriverName = "IEC60870-5-104"
-	driverVersion      = "0.8.0"
+	driverVersion      = "0.8.1"
 )
 
 // redundancy arbitrates the active node; command execution gates on it.
@@ -294,7 +294,7 @@ func supervise(c *conn104, e *cliapp.Engine) {
 			c.cntTimeSync++
 		}
 
-		if giInterval > 0 && c.cntGI >= giInterval {
+		if c.engConn.GIAsked() || (giInterval > 0 && c.cntGI >= giInterval) {
 			jslog.Log(jslog.LevelDetailed, "%s", c.cfg.Name+" - Send Interrogation Request")
 			c.cntGI = 0
 			if err := cli.InterrogationCmd(asdu.CauseOfTransmission{Cause: asdu.Activation},
@@ -452,7 +452,7 @@ func main() {
 			ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 			_, _ = collConns.UpdateOne(ctx,
 				bson.M{"protocolConnectionNumber": c.cfg.ProtocolConnectionNumber},
-				bson.M{"$set": bson.M{"stats": c.statsDoc(cfg.NodeName, isConnected)}})
+				bson.M{"$set": bson.M{"stats": engine.AddScanStats(c.statsDoc(cfg.NodeName, isConnected), int(c.cfg.ProtocolConnectionNumber))}})
 			cancel()
 		}
 	}
@@ -463,10 +463,12 @@ func main() {
 	// protocol connection on an inactive node; command execution also gates
 	// on it.
 	redundancy.OnTick = statsFn
+	redundancy.OnInstance = engine.ScanInstance // suppressed points
 	go redundancy.Run(context.Background())
 
 	// data/ack writer and commands change stream
 	go engine.RunMongoWriter()
+	go engine.RunScanGate(context.Background())
 	go engine.RunCommandsStream()
 
 	jslog.Log(jslog.LevelBasic, "Setting up IEC Connections & ASDU handlers...")

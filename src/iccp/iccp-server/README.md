@@ -352,8 +352,8 @@ When a TASE.2 client writes to a control point, the driver:
 | `type: "analog"` with integer ASDU (int16/32/64, uint16/32/64) | DiscreteQTimeTagExtended Indication Point (int + quality + ms time stamp) |
 | `type: "string"`, `"json"`, others | Not exposed via ICCP |
 | `origin: "command"` | Control Point (SBO when `protocolSourceCommandUseSBO`, else direct operate), when some connection with `commandsEnabled` covers its domain; otherwise not exposed. A digital tag is a Control_Command (Integer16 0/1); an analog tag is a setpoint typed by its ASDU: Float32 (real setpoint, the default) or an integer (discrete setpoint, integer ASDUs) |
-| `invalid`, `transient`, `frozen` | Quality validity: invalid, else suspect (transient), else held (frozen), else valid |
-| `substituted`, `origin` | Quality source: entered (substituted or `origin: "manual"`), calculated (`origin: "calculated"`), else telemetered |
+| `invalid`, `transient`, `overflow`, `frozen`, `notTopicalAtSource`, `blockedAtSource` | Quality validity: invalid, else suspect (transient, overflow), else held (frozen, not topical, blocked), else valid. A point with the scan off is invalid. TASE.2 has no blocked or overflow flag |
+| `substituted`, `substitutedAtSource`, `origin` | Quality source: entered (substituted here or at the source, or `origin: "manual"`), calculated (`origin: "calculated"`), else telemetered. The source's flags are ignored for a value substituted here |
 | `timeTagAtSource`, else current time | Point TimeStamp: IEC 60870-6-802 Ed.2 TimeStampExtended {GMTBasedS, Milliseconds}, UTC, millisecond resolution |
 | `timeTagAtSourceOk` | TimeStampQuality flag: invalid unless true and the tag has a `timeTagAtSource` |
 

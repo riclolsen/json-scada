@@ -95,6 +95,12 @@ class PointOverlay {
     for (const k of Object.keys(e.fields)) doc[k] = e.fields[k]
     return true
   }
+
+  // forgets every entry: the collection was replaced, what was written to
+  // the old one says nothing about its documents
+  clear() {
+    this.m.clear()
+  }
 }
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))

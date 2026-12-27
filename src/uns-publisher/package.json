@@ -12,6 +12,7 @@
   "dependencies": {
     "mongodb": "^8.0.0",
     "mqtt": "^5.17.0",
-    "pg": "^8.23.1"
+    "pg": "^8.23.1",
+    "pg-connection-string": "^2.14.1"
   }
 }

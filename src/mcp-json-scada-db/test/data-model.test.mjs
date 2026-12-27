@@ -319,6 +319,19 @@ test('Unified Namespace fields: paths, names, categories', () => {
   assert.deepEqual(check().errors, [])
 })
 
+test('a residual is a derived attribute', () => {
+  const m = {
+    name: 'pair', version: 1,
+    attributes: [{ name: 'a' }, { name: 'b' }, { name: 'diff', expression: 'a - b', residual: true }],
+    instances: [{ assetId: 'T1', bindings: { a: 'A', b: 'B' } }],
+  }
+  assert.deepEqual(validateModel(m).errors, [])
+  const messages = (list) => list.map((e) => `${e.path}: ${e.message}`).join('\n')
+  m.attributes[0].residual = true
+  m.attributes[2].residual = 'yes'
+  assert.match(messages(validateModel(m).errors), /attributes\[0\]\.residual.*derived.*\n.*attributes\[2\]\.residual.*boolean/)
+})
+
 test('default Unified Namespace names drop accents and other characters', () => {
   assert.equal(unsNameOf({ assetId: 'Subestação Óleo #1' }), 'subestacao_oleo_1')
   assert.equal(unsNameOf({ assetId: 'KAW2~TR1' }), 'kaw2_tr1')

@@ -163,6 +163,7 @@ JSON Path Plus
 - To subscribe to regular binary MQTT topics to be saved as files on MongoDB-Gridfs, configure the _topicsAsFiles_ property.
 - To publish tags as regular MQTT topics, configure the _publishTopicRoot_ property.
 - To publish tags as a Sparkplug B device, configure the _groupId_, _edgeNodeId_ and _deviceId_ properties.
+- Each published metric has the properties `good` and `Quality` (192 good, 0 bad, 500 stale: the value is not being updated, as with a lost link or the scan off).
 
 ## Configuring Tags for Update by Sparkplug B Metrics
 

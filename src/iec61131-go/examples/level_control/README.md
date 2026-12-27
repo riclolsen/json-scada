@@ -12,6 +12,7 @@ by commands, and a display.
 | `project.json` | Main task (200 ms), initial and retained values, setpoints, `tags` (names, units, alarms), `methods` |
 | `setup-demo.js` | Creates the IEC61131 driver instance 1 and the connection 61131 `LEVELDEMO` |
 | [`svg/plc_level_control.svg`](../../../../svg/plc_level_control.svg) | Display: process, faceplate, alarms, method buttons, trend |
+| [`level-control-3d`](../../../custom-developments/level-control-3d/README.md) | Custom development: the same process as a 3D plant room with working panel controls and a live explanation of the loop |
 
 ## Install
 

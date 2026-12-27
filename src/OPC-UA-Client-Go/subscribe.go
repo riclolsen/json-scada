@@ -154,6 +154,8 @@ func (it *monItem) allow(now time.Time) (ok, first bool) {
 // Otherwise the preconfigured items are grouped by their tag publishing interval.
 // Large groups are split into subscriptions with the same interval (deviation D40).
 func setupSubscriptions(ctx context.Context, cli *opcua.Client, conn *OPCUAConnection, health *sessionHealth) error {
+	conn.resetScan()
+	go scanWatch(ctx, conn)
 	createGroup := func(interval float64, items []*monItem) error {
 		for chunk := range slices.Chunk(items, itemsPerSubscription) {
 			if err := createSubscription(ctx, cli, conn, health, interval, chunk); err != nil {
@@ -218,8 +220,29 @@ func createSubscription(ctx context.Context, cli *opcua.Client, conn *OPCUAConne
 	health.noteInterval(time.Duration(intervalSeconds * float64(time.Second)))
 	addHeartbeat(ctx, conn, sub, health)
 
+	off := conn.scanOffItems(sub, items)
+	created, failed := monitorItems(ctx, conn, sub, items, off)
+
+	jslog.Log(jslog.LevelNoLog, "%s - %d Monitored items", conn.Name, created)
+	if len(off) > 0 {
+		jslog.Log(jslog.LevelBasic, "%s - %d items not monitored: scan off", conn.Name, len(off))
+	}
+
+	if failed {
+		return fmt.Errorf("%w: some monitored items could not be requested", errSubscriptionSetup)
+	}
+	return nil
+}
+
+// monitorItems creates the monitored items in the subscription, except those
+// in skip. failed tells that a request got no answer.
+func monitorItems(ctx context.Context, conn *OPCUAConnection, sub *opcua.Subscription, items []*monItem, skip map[*monItem]bool) (created int, failed bool) {
 	requests := make([]*ua.MonitoredItemCreateRequest, 0, len(items))
+	requested := make([]*monItem, 0, len(items))
 	for _, it := range items {
+		if skip[it] {
+			continue
+		}
 		nodeID, err := ua.ParseNodeID(it.NodeID)
 		if err != nil {
 			jslog.Log(jslog.LevelNoLog, "%s - Error adding monitored item: bad node id %q - %v",
@@ -240,10 +263,9 @@ func createSubscription(ctx context.Context, cli *opcua.Client, conn *OPCUAConne
 			DeadbandValue: 0,
 		})
 		requests = append(requests, req)
+		requested = append(requested, it)
 	}
 
-	created := 0
-	failed := false
 	rejected := map[string][]string{}
 	var unknown []unknownNode
 	for start := 0; start < len(requests); start += monitorChunk {
@@ -269,17 +291,14 @@ func createSubscription(ctx context.Context, cli *opcua.Client, conn *OPCUAConne
 				continue
 			}
 			created++
+			conn.scanMu.Lock()
+			requested[start+i].itemID = res.MonitoredItemID
+			conn.scanMu.Unlock()
 		}
 	}
 	logRejected(conn, rejected)
 	conn.secUnknownNodes(unknown)
-
-	jslog.Log(jslog.LevelNoLog, "%s - %d Monitored items", conn.Name, created)
-
-	if failed {
-		return fmt.Errorf("%w: some monitored items could not be requested", errSubscriptionSetup)
-	}
-	return nil
+	return created, failed
 }
 
 // addHeartbeat monitors the server's clock in a subscription so a silent

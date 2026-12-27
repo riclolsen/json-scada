@@ -62,7 +62,10 @@ db.protocolDriverInstances.insertOne({
 | `type` | Canonical data type (`digital`→VT_BOOL, `string`→VT_BSTR, `analog`→VT_R8 by default) |
 | `protocolSourceASDU` | OPC canonical type override (`float`, `int32`, `uint16`, `boolean`, etc.) |
 | `value` / `valueString` | Current value |
-| `invalid` | OPC quality (Good / Bad) |
+| `invalid` | OPC quality Bad: `BadOutOfService` when blocked (scan off), `BadLastKnownValue` when not topical |
+| `substituted`, `substitutedAtSource` | OPC quality `GoodLocalOverride` |
+| `overflow`, `transient` | OPC quality `UncertainEuExceeded`, `Uncertain` |
+| `blockedAtSource`, `notTopicalAtSource` on a valid value | OPC quality `UncertainLastUsableValue` |
 | `timeTagAtSource` | Item timestamp |
 | `origin == "command"` | Item is writable (ReadWritable); writes insert into `commandsQueue` |
 | `description` | OPC item property 101 (Description) |

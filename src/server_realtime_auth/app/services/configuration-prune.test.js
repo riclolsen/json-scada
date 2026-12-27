@@ -90,7 +90,7 @@ test('data removal is opt-in and MongoDB targets are independent', async () => {
   assert.deepEqual(await pruneData(db, noPool, alarms, false), { mongoAlarms: { count: 3 } })
   assert.equal(writes.length, 2)
   assert.equal((await pruneData(db, noPool, alarms, true)).mongoAlarms.deleted, 3)
-  assert.deepEqual(writes.slice(2), [['alarmsData', {}]])
+  assert.deepEqual(writes.slice(2), [['alarmsData', {}], ['alarmIncidents', {}]])
 })
 
 test('PostgreSQL preview only counts and failed truncation rolls back both tables', async () => {
@@ -111,4 +111,23 @@ test('PostgreSQL preview only counts and failed truncation rolls back both table
   assert.deepEqual(calls.slice(-3), [
     'TRUNCATE TABLE public.hist, public.realtime_data RESTRICT', 'ROLLBACK', 'release',
   ])
+})
+
+test('the statistics of the sensor health go with the history', async () => {
+  for (const stats of [true, false]) {
+    const calls = []
+    const client = {
+      async query(sql) {
+        calls.push(sql)
+        return { rows: [{ count: '1', stats, refs: stats }] }
+      },
+      release() {},
+    }
+    const getPool = () => ({ connect: async () => client })
+    await pruneData(null, getPool, { pgRealtime: true }, true)
+    assert.ok(!calls.some((s) => s.includes('analytics')))
+    await pruneData(null, getPool, { pgHistory: true }, true)
+    assert.equal(calls.filter((s) => s.startsWith('TRUNCATE TABLE analytics.')).length, stats ? 2 : 0)
+    assert.equal(calls.at(-1), 'COMMIT')
+  }
 })

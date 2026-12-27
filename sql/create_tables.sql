@@ -119,3 +119,7 @@ GRANT all ON realtime_data, hist, grafana_hist TO json_scada;
 -- The project importer compiles equipment views here without database-wide CREATE.
 CREATE SCHEMA IF NOT EXISTS models AUTHORIZATION json_scada;
 GRANT USAGE ON SCHEMA models TO grafana;
+
+-- Hourly statistics of the analog points. The alarm-analytics service creates its tables here.
+CREATE SCHEMA IF NOT EXISTS analytics AUTHORIZATION json_scada;
+GRANT USAGE ON SCHEMA analytics TO grafana;

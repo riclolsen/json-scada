@@ -13,6 +13,7 @@ import (
 	"context"
 	"errors"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"bacnet-go/internal/drv"
@@ -20,6 +21,7 @@ import (
 	"github.com/riclolsen/json-scada/src/go-common/jslog"
 	"github.com/riclolsen/json-scada/src/go-common/jsmongo"
 	"github.com/riclolsen/json-scada/src/go-common/jsrtdata"
+	"github.com/riclolsen/json-scada/src/go-common/jsscan"
 
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
@@ -80,11 +82,19 @@ type publisher struct {
 	last  map[string]*lastValue // by binding key
 	queue []Op
 	wake  chan struct{}
+
+	// gate holds the updates of the suppressed points, by _id (scangate.go).
+	gate jsscan.Gate[string, Op]
+	// rebind is called when the scan of a point is on again.
+	rebind   func()
+	returned atomic.Bool
 }
 
 func newPublisher(cfg Config, sink Sink) *publisher {
-	return &publisher{name: cfg.Name, originator: App.Name + "|" + drv.JSNumberString(cfg.ConnNumber), sink: sink,
-		last: map[string]*lastValue{}, wake: make(chan struct{}, 1)}
+	p := &publisher{name: cfg.Name, originator: App.Name + "|" + drv.JSNumberString(cfg.ConnNumber), sink: sink,
+		last: map[string]*lastValue{}, wake: make(chan struct{}, 1), rebind: func() {}}
+	p.gate.Returned = func(string, bool) { p.returned.Store(true) }
+	return p
 }
 
 // enable turns publishing on or off (a connection kept running on the
@@ -96,6 +106,7 @@ func (p *publisher) enable(on bool) {
 		p.last = map[string]*lastValue{}
 	}
 	if !on {
+		p.dropHeld()
 		p.queue = nil
 	}
 	p.on = on
@@ -123,7 +134,8 @@ func (p *publisher) put(b *binding, v Value, cot string, force bool, seq uint64)
 	if l.set && seq < l.seq {
 		return
 	}
-	if v.noData {
+	lost := v.noData
+	if lost {
 		v = Value{Num: l.v.Num, Str: l.v.Str, Invalid: true}
 	}
 	if l.set && l.v == v && !force {
@@ -142,7 +154,19 @@ func (p *publisher) put(b *binding, v Value, cot string, force bool, seq uint64)
 		SubstitutedAtSource:         v.Substituted,
 		Extra:                       bson.M{"transientAtSource": false, "originator": p.originator},
 	}
-	p.queue = append(p.queue, Op{ID: b.ID, Set: bson.M{"sourceDataUpdate": sdu.BSON()}})
+	op, key := Op{ID: b.ID, Set: bson.M{"sourceDataUpdate": sdu.BSON()}}, drv.AnyString(b.ID)
+	if lost {
+		// at once, and what was held must not make the point valid again
+		p.gate.Drop(func(k string) bool { return k == key })
+	} else if !p.gate.Pass(key, v.Num, op) {
+		return
+	}
+	p.push(op)
+}
+
+// push queues an update (mu held).
+func (p *publisher) push(op Op) {
+	p.queue = append(p.queue, op)
 	if len(p.queue) > queueMax {
 		n := len(p.queue)
 		p.queue = latestOnly(p.queue)
@@ -229,6 +253,8 @@ func (p *publisher) drain(ctx context.Context) bool {
 
 // run writes the queue until ctx ends, then once more within a short time.
 func (p *publisher) run(ctx context.Context) {
+	held := time.NewTicker(jsscan.FlushPeriod)
+	defer held.Stop()
 	for {
 		select {
 		case <-ctx.Done():
@@ -236,6 +262,12 @@ func (p *publisher) run(ctx context.Context) {
 			p.drain(fctx)
 			cancel()
 			return
+		case now := <-held.C:
+			p.flushHeld(now)
+			if p.returned.Swap(false) {
+				p.rebind()
+			}
+			continue
 		case <-p.wake:
 		}
 		wait := batchWait

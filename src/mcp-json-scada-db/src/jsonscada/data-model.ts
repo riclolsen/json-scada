@@ -50,6 +50,10 @@ export interface ModelAttribute {
   // A discrete state stored on change (position, running, mode): aggregates
   // carry in the value from before each bucket and count state changes.
   state?: boolean
+  // A derived attribute that must stay near a constant, as the difference of
+  // two sensors of the same quantity: the alarm-analytics service looks for
+  // drift in it. The views do not change.
+  residual?: boolean
   // Unified Namespace (src/uns-publisher): message that carries the attribute
   // (default "state" for states, else "telemetry"), smallest change published
   // in the attribute's unit, and false to leave the attribute out.
@@ -416,6 +420,8 @@ export function validateModel(input: unknown, options: ValidateOptions = {}): { 
     }
     if (a.required !== undefined && typeof a.required !== 'boolean') err(`${path}.required`, 'must be a boolean')
     if (a.state !== undefined && typeof a.state !== 'boolean') err(`${path}.state`, 'must be a boolean')
+    if (a.residual !== undefined && typeof a.residual !== 'boolean') err(`${path}.residual`, 'must be a boolean')
+    else if (a.residual && a.expression === undefined) err(`${path}.residual`, 'applies only to derived attributes')
     if (a.unit !== undefined && typeof a.unit !== 'string') err(`${path}.unit`, 'must be a string')
     if (a.category !== undefined && !UNS_CATEGORIES.includes(a.category)) err(`${path}.category`, `must be one of ${UNS_CATEGORIES.join(', ')}`)
     if (a.deadband !== undefined && !(typeof a.deadband === 'number' && Number.isFinite(a.deadband) && a.deadband >= 0)) err(`${path}.deadband`, 'must be a number not below 0')

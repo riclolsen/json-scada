@@ -223,7 +223,7 @@ block whose tags and decoding did not change. When writing to `realtimeData` fai
 cycle writes every value, and every invalidation, again.
 
 A block that fails (timeout, exception, transport error) marks its tags invalid
-(`sourceDataUpdate.invalidAtSource: true`) once, and they become valid again with the next good
+(`invalidAtSource: true` in `sourceDataUpdate`, with the last value) once, and they become valid again with the next good
 read. An exception does not drop the connection: the device answered.
 
 ## Connection handling
@@ -353,7 +353,20 @@ While the node is active, every 5 seconds the driver writes the connection's `st
 | `lastError` | Text of the last failure. |
 | `giCount` | Integrity cycles run. |
 | `peerIdentity` | The device's identity, when `peerIdentification` is on. See [Peer identification](#peer-identification). |
+| `scanRevision`, `scanOff`, `suppressedPoints`, `busiestPoints` | See [Suppressed points](#suppressed-points). |
 | `nodeName`, `timeTag` | The node that wrote the stats, and when. |
+
+## Suppressed points
+
+The driver limits the traffic of the points listed in the `pointSuppressions` collection, written by the alarm analytics service for chattering points or by an operator who shelves a point. A change is written at once if none was written in the last interval of the point. Otherwise it waits for the first read after the interval, so the final state always arrives, at most one interval late. The changes in between are counted and discarded.
+
+- Every entry has an end time that the driver applies by itself. If the entries cannot be read, the driver keeps the ones it has until they end.
+- The entries are read when the `scanRevision` field of the driver instance changes, when the node becomes active, and once a minute in case a change was not announced.
+- `stats.scanRevision` is the revision in use, and `stats.scanOff` tells that the driver can set a scan off. `stats.suppressedPoints`, only present when there are suppressed points, has the `pointKey`, the `changes` received, the values `discarded` and the start of the counting (`since`) of each one. `stats.busiestPoints` has up to ten points of the connection with the most `writes` in the last full minute, and their `changes`. Points below 6 writes per minute are not listed.
+
+**Scan off.** A person can set the scan of a point off for a limited time. The driver then writes no value of it, and marks it as invalid, not topical and blocked. The tag and its address stay, so `autoCreateTags` creates no second tag. This survives a restart of the driver and a takeover by the other node. It is left out of the block reads, which are planned again. At the end it is read again.
+
+Normally a block writes all its tags when any of its data changed. In a block with a suppressed point, each other tag is written only when its own data changed.
 
 ## Peer identification
 

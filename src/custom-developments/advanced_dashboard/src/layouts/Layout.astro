@@ -6,18 +6,25 @@ interface Props {
 
 const {
   title,
-  description = 'Real-time SCADA data visualization for {json:scada}.',
+  description = 'Live values, trends, gauges and alarms of the tags you pick.',
 } = Astro.props
 ---
 
 <!doctype html>
-<html lang="en" class="dark">
+<html lang="en">
   <head>
     <meta charset="UTF-8" />
     <meta name="description" content={description} />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="color-scheme" content="dark" />
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta name="color-scheme" content="dark light" />
+    <script is:inline>
+      // Before the first paint, so the page does not flash in the other theme.
+      try {
+        if (localStorage.getItem('dashboardTheme') === '"light"')
+          document.documentElement.classList.add('light')
+      } catch {}
+    </script>
+    <link rel="icon" type="image/svg+xml" href={`${import.meta.env.BASE_URL.replace(/\/$/, '')}/favicon.svg`} />
     <meta name="generator" content={Astro.generator} />
     <title>{title}</title>
   </head>
@@ -29,8 +36,6 @@ const {
 <style is:global>
   html {
     font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
-    background: #0b0e11;
-    color-scheme: dark;
   }
   body {
     margin: 0;

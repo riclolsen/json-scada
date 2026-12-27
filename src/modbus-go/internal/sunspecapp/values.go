@@ -23,6 +23,14 @@ type Value struct {
 	Invalid bool
 }
 
+// number is the value as the scan gate counts its changes.
+func (v Value) number() float64 {
+	if v.Invalid {
+		return math.NaN()
+	}
+	return v.Num
+}
+
 // isStringType reports the SunSpec types published as string tags.
 func isStringType(t string) bool {
 	switch t {

@@ -114,10 +114,7 @@ namespace ServerPlugin
                             ApplyUpdatedFields(doc, change.UpdateDescription?.UpdatedFields);
 
                             var newVal  = convertFn(doc.tag, doc);
-                            bool isBad  = doc.invalid?.ToBoolean() == true;
-                            short qual  = isBad
-                                ? (short)DaQualityBits.Bad
-                                : (short)DaQualityBits.Good;
+                            short qual  = QualityOf(doc);
                             DateTime ts = DateTime.UtcNow;
                             try
                             {
@@ -150,6 +147,28 @@ namespace ServerPlugin
             Log("ChangeStream loop exited.");
         }
 
+        // The OPC DA quality of a point. Of a value substituted by the
+        // operator the source's flags say nothing. A frozen analog stays Good.
+        public static short QualityOf(RtDataItem doc)
+        {
+            bool substituted = doc.substituted?.ToBoolean() == true;
+            bool blocked     = !substituted && doc.blockedAtSource?.ToBoolean() == true;
+            bool notTopical  = !substituted && doc.notTopicalAtSource?.ToBoolean() == true;
+
+            if (doc.invalid?.ToBoolean() == true)
+            {
+                if (blocked)    return (short)DaQualityBits.BadOutOfService; // scan off, blocked
+                if (notTopical) return (short)DaQualityBits.BadLastKnownValue;
+                return (short)DaQualityBits.Bad;
+            }
+            if (substituted || doc.substitutedAtSource?.ToBoolean() == true)
+                return (short)DaQualityBits.GoodLocalOverride;
+            if (doc.overflow?.ToBoolean() == true)  return (short)DaQualityBits.UncertainEuExceeded;
+            if (doc.transient?.ToBoolean() == true) return (short)DaQualityBits.Uncertain;
+            if (blocked || notTopical) return (short)DaQualityBits.UncertainLastUsableValue;
+            return (short)DaQualityBits.Good;
+        }
+
         // The fields an update wrote, over the looked-up document: that one is
         // the point when the event is read, so two writes a few milliseconds
         // apart would both show the second value.
@@ -163,6 +182,18 @@ namespace ServerPlugin
                 doc.valueString = v.AsString;
             if (set.TryGetValue("invalid", out v) && v.IsBoolean)
                 doc.invalid = v.AsBoolean;
+            if (set.TryGetValue("substituted", out v) && v.IsBoolean)
+                doc.substituted = v.AsBoolean;
+            if (set.TryGetValue("overflow", out v) && v.IsBoolean)
+                doc.overflow = v.AsBoolean;
+            if (set.TryGetValue("transient", out v) && v.IsBoolean)
+                doc.transient = v.AsBoolean;
+            if (set.TryGetValue("notTopicalAtSource", out v) && v.IsBoolean)
+                doc.notTopicalAtSource = v.AsBoolean;
+            if (set.TryGetValue("substitutedAtSource", out v) && v.IsBoolean)
+                doc.substitutedAtSource = v.AsBoolean;
+            if (set.TryGetValue("blockedAtSource", out v) && v.IsBoolean)
+                doc.blockedAtSource = v.AsBoolean;
             if (set.TryGetValue("timeTagAtSource", out v))
                 doc.timeTagAtSource = v.IsValidDateTime ? new BsonDateTime(v.ToUniversalTime()) : null;
         }

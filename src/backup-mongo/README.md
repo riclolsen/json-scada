@@ -17,7 +17,7 @@ directory:
 |---|---|
 | `users_insert.js` | `insertOne` for every document in `users` |
 | `realtimeData_insert.js` | `insertOne` for every point in `realtimeData` |
-| `realtimeData_update.js` | `updateOne` by `tag`, setting only the operator-editable fields the point actually has (`hiLimit`/`hihiLimit`/`hihihiLimit`, `loLimit`/`loloLimit`/`lololoLimit`, `hysteresis`, `substituted`, `alarmDisabled`, `annotation`, `notes`, `commandBlocked`) |
+| `realtimeData_update.js` | `updateOne` by `tag`, setting only the operator-editable fields the point actually has (`hiLimit`/`hihiLimit`/`hihihiLimit`, `loLimit`/`loloLimit`/`lololoLimit`, `hysteresis`, `substituted`, `alarmDisabled`, `annotation`, `notes`, `commandBlocked`). The value is not restored: a point saved as `substituted` comes back holding its current value until the substitution is ended |
 | `protocolConnections_insert.js` | `insertOne` for every document in `protocolConnections` |
 | `iec61131Projects_insert.js`, `iec61131ProjectHistory_insert.js` | `insertOne` (Extended JSON, without `_id`) for every IEC61131 soft-PLC project and deploy history entry; written only when the collection is not empty |
 

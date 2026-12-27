@@ -6,6 +6,16 @@
   "inputs": [
     {
       "source": "node1",
+      "stream": "alarm_analytics",
+      "config": {
+        "path": "/json-scada/log/alarm_analytics.out.log",
+        "watcherOptions": {
+          "usePolling": true
+        }
+      }
+    },
+    {
+      "source": "node1",
       "stream": "calculations",
       "config": {
         "path": "/json-scada/log/calculations.out.log",

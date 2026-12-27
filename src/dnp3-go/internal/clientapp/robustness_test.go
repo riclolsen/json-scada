@@ -150,7 +150,7 @@ func TestFrozenAnalogsHaveTheirOwnAddress(t *testing.T) {
 	var _ master.FrozenAnalogHandler = (*soeHandler)(nil)
 
 	q := NewValueQueue()
-	h := newSOEHandler(&Connection{Name: "C", ProtocolConnectionNumber: 1}, q)
+	h := newSOEHandler(&Connection{Name: "C", ProtocolConnectionNumber: 1}, q.Push)
 	h.HandleFrozenAnalog(master.HeaderInfo{}, []dnp3.Indexed[dnp3.Analog]{{Index: 3, Value: dnp3.Analog{Value: 1.5}}})
 	h.HandleAnalog(master.HeaderInfo{}, []dnp3.Indexed[dnp3.Analog]{{Index: 3, Value: dnp3.Analog{Value: 2.5}}})
 

@@ -1,94 +1,110 @@
 import {
   CheckCircledIcon,
   CrossCircledIcon,
-  ExclamationTriangleIcon,
+  EnterFullScreenIcon,
   HamburgerMenuIcon,
+  MoonIcon,
+  PauseIcon,
+  PlayIcon,
   ReloadIcon,
+  SunIcon,
   UpdateIcon,
 } from '@radix-ui/react-icons'
 import type { FeedStatus } from '../hooks/useRealtimePoints'
 import { formatClock } from '../lib/viz'
+import { FIELD, ToolButton } from './ui/icon-button'
 
-const FEED_LABEL: Record<FeedStatus, string> = {
-  idle: 'Idle',
-  connecting: 'Connecting',
-  live: 'Live',
-  stale: 'No data',
-  error: 'Disconnected',
+const FEED: Record<FeedStatus, [string, string, typeof CheckCircledIcon]> = {
+  idle: ['No tags', 'text-ink-3', UpdateIcon],
+  connecting: ['Connecting', 'text-ink-3', UpdateIcon],
+  live: ['Live', 'text-status-good-ink', CheckCircledIcon],
+  paused: ['Paused', 'text-status-warning-ink', PauseIcon],
+  error: ['Not updating', 'text-status-critical-ink', CrossCircledIcon],
 }
 
-const FEED_STYLE: Record<FeedStatus, string> = {
-  idle: 'text-ink-3',
-  connecting: 'text-ink-3',
-  live: 'text-status-good',
-  stale: 'text-status-warning',
-  error: 'text-status-critical',
-}
-
-const FEED_ICON: Record<FeedStatus, typeof CheckCircledIcon> = {
-  idle: UpdateIcon,
-  connecting: UpdateIcon,
-  live: CheckCircledIcon,
-  stale: ExclamationTriangleIcon,
-  error: CrossCircledIcon,
-}
+export const POLL_INTERVALS = [1000, 2000, 5000, 10_000]
 
 interface DashboardHeaderProps {
   status: FeedStatus
   lastUpdate: Date | null
+  intervalMs: number
+  onInterval: (ms: number) => void
+  paused: boolean
+  onPause: (paused: boolean) => void
+  light: boolean
+  onLight: (light: boolean) => void
   onRefresh: () => void
   onToggleSidebar: () => void
 }
 
-export function DashboardHeader({
-  status,
-  lastUpdate,
-  onRefresh,
-  onToggleSidebar,
-}: DashboardHeaderProps) {
-  const Icon = FEED_ICON[status]
+export function DashboardHeader(props: DashboardHeaderProps) {
+  const { status, lastUpdate, intervalMs, paused, light } = props
+  const [label, style, Icon] = FEED[status]
 
   return (
-    <header className="flex flex-wrap items-center gap-x-4 gap-y-3 border-b border-hairline bg-surface-1 px-4 py-3 sm:px-6">
-      <button
-        type="button"
-        onClick={onToggleSidebar}
-        aria-label="Toggle station list"
-        className="grid h-8 w-8 place-items-center rounded-md border border-hairline text-ink-2 transition-colors hover:bg-surface-2 hover:text-ink-1 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-series-1 lg:hidden"
-      >
+    <header className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-hairline bg-surface-1 px-4 py-2.5">
+      <ToolButton onClick={props.onToggleSidebar} aria-label="Pick tags" className="lg:hidden">
         <HamburgerMenuIcon className="h-4 w-4" />
-      </button>
+        Tags
+      </ToolButton>
 
-      <div className="min-w-0 flex-1">
-        <h1 className="truncate text-base font-semibold text-ink-1">
-          Real-time data visualization
-        </h1>
-        <p className="truncate text-xs text-ink-3">
-          {'{json:scada}'} advanced dashboard
-        </p>
-      </div>
+      <h1 className="min-w-0 flex-1 truncate text-base font-semibold text-ink-1">
+        Real-time data visualization
+      </h1>
 
-      <div className="flex items-center gap-4">
+      <div className="flex flex-wrap items-center gap-2">
         <span
-          className={`inline-flex items-center gap-1.5 text-xs font-medium ${FEED_STYLE[status]}`}
+          role="status"
+          className={`inline-flex items-center gap-1.5 text-xs font-medium ${style}`}
         >
           <Icon className="h-3.5 w-3.5" aria-hidden />
-          {FEED_LABEL[status]}
+          {label}
         </span>
-        <span
-          className="hidden text-xs tabular-nums text-ink-3 sm:inline"
-          title="Last successful read"
-        >
+        <span className="mr-1 text-xs tabular-nums text-ink-3" title="Last successful read">
           {formatClock(lastUpdate)}
         </span>
-        <button
-          type="button"
-          onClick={onRefresh}
-          className="inline-flex items-center gap-1.5 rounded-md border border-hairline px-2.5 py-1.5 text-xs font-medium text-ink-2 transition-colors hover:bg-surface-2 hover:text-ink-1 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-series-1"
+        <select
+          aria-label="Refresh interval"
+          title="Refresh interval"
+          value={intervalMs}
+          onChange={(event) => props.onInterval(Number(event.target.value))}
+          className={FIELD}
         >
-          <ReloadIcon className="h-3.5 w-3.5" aria-hidden />
-          Refresh
-        </button>
+          {POLL_INTERVALS.map((ms) => (
+            <option key={ms} value={ms}>
+              every {ms / 1000} s
+            </option>
+          ))}
+        </select>
+        <ToolButton
+          pressed={paused}
+          onClick={() => props.onPause(!paused)}
+          aria-label="Pause"
+          title={paused ? 'Resume the updates' : 'Pause the updates'}
+        >
+          {paused ? <PlayIcon /> : <PauseIcon />}
+        </ToolButton>
+        <ToolButton onClick={props.onRefresh} aria-label="Refresh" title="Read everything again">
+          <ReloadIcon />
+        </ToolButton>
+        <ToolButton
+          onClick={() => props.onLight(!light)}
+          aria-label={light ? 'Dark theme' : 'Light theme'}
+          title={light ? 'Dark theme' : 'Light theme'}
+        >
+          {light ? <MoonIcon /> : <SunIcon />}
+        </ToolButton>
+        <ToolButton
+          onClick={() => {
+            if (document.fullscreenElement) document.exitFullscreen()
+            else document.documentElement.requestFullscreen?.().catch(() => {})
+          }}
+          aria-label="Full screen"
+          title="Full screen"
+          className="hidden sm:inline-flex"
+        >
+          <EnterFullScreenIcon />
+        </ToolButton>
       </div>
     </header>
   )

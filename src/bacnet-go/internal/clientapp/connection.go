@@ -77,6 +77,9 @@ type Connection struct {
 	pub *publisher
 	sec clientSec
 
+	bindMu sync.Mutex // serializes rebind
+	tags   []*binding // all the tags, those with their scan off too
+
 	mu       sync.Mutex
 	bindings map[uint32][]*binding    // by device instance
 	present  map[objectRef][]*binding // those of a whole present value
@@ -103,6 +106,7 @@ func NewConnection(cfg Config, sink Sink) *Connection {
 	c := &Connection{Cfg: cfg, log: drv.ConnLogger{Prefix: cfg.Name}, pub: newPublisher(cfg, sink),
 		bindings: map[uint32][]*binding{}, devices: map[uint32]*device{}, orphans: map[uint32]bool{},
 		rescan: make(chan struct{}, 1)}
+	c.pub.rebind = c.rebind
 	c.sec.repeat.Every = repeatEvery
 	c.seedIdentity(cfg.StoredIdentity)
 	c.stats.Status = "stopped"
@@ -188,10 +192,7 @@ func (c *Connection) deviceList() []*device {
 
 // SetBindings replaces the tag bindings from realtimeData documents.
 func (c *Connection) SetBindings(docs []bson.M) {
-	all := map[uint32][]*binding{}
-	present := map[objectRef][]*binding{}
-	keep := map[string]*binding{}
-	n := 0
+	var tags []*binding
 	for _, doc := range docs {
 		tag := jsmongo.GetString(doc, "tag", "")
 		addr, err := ParseAddress(fieldStr(doc, "protocolSourceObjectAddress"))
@@ -206,13 +207,32 @@ func (c *Connection) SetBindings(docs []bson.M) {
 		}
 		b := &binding{ID: doc["_id"], Tag: tag, Dev: dev, Addr: addr, Asdu: fieldStr(doc, "protocolSourceASDU")}
 		b.key = fmt.Sprintf("%s|%d|%s", drv.AnyString(b.ID), dev, addr.Key())
-		all[dev] = append(all[dev], b)
+		tags = append(tags, b)
+	}
+	c.bindMu.Lock()
+	c.tags = tags
+	c.bindMu.Unlock()
+	c.rebind()
+}
+
+// rebind reads and subscribes the tags whose scan is not off.
+func (c *Connection) rebind() {
+	c.bindMu.Lock()
+	defer c.bindMu.Unlock()
+	all := map[uint32][]*binding{}
+	present := map[objectRef][]*binding{}
+	keep := map[string]*binding{}
+	now := time.Now()
+	for _, b := range c.tags {
+		if c.pub.gate.Off(now, drv.AnyString(b.ID)) {
+			continue
+		}
+		all[b.Dev] = append(all[b.Dev], b)
 		keep[b.key] = b
-		if addr.PresentValue() {
-			r := objectRef{dev, addr.Object}
+		if b.Addr.PresentValue() {
+			r := objectRef{b.Dev, b.Addr.Object}
 			present[r] = append(present[r], b)
 		}
-		n++
 	}
 	c.mu.Lock()
 	changed := len(c.bindings) != len(all)
@@ -234,7 +254,7 @@ func (c *Connection) SetBindings(docs []bson.M) {
 	c.mu.Unlock()
 	c.pub.forget(keep)
 	if changed {
-		jslog.Log(jslog.LevelBasic, "%s: %d tags of %d devices", c.Cfg.Name, n, len(all))
+		jslog.Log(jslog.LevelBasic, "%s: %d tags of %d devices", c.Cfg.Name, len(keep), len(all))
 	}
 }
 

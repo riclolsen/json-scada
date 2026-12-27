@@ -124,6 +124,7 @@ func startTestServer(t *testing.T) (*opcua.Client, *ua.NodeID, *server.NodeNameS
 // testConn is a connection with autoCreateTags on and nothing preloaded.
 func testConn() *OPCUAConnection {
 	return &OPCUAConnection{
+		scanChanged:                     make(chan struct{}, 1),
 		ProtocolConnectionNumber:        81,
 		Name:                            "PLC1",
 		CommandsEnabled:                 true,

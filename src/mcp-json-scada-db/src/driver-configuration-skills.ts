@@ -203,6 +203,13 @@ const SETUP: Record<ProtocolDriverName, DriverSetup> = {
       'Models are published only with uns.enabled and assets only with an unsPath (data model tools). Read the retained <enterprise>/_publishers/<id>/info message for skipped assets and the state of PostgreSQL.',
     ],
   },
+  'ALARM-ANALYTICS': {
+    focus: 'the alarm analytics service, which limits the traffic and the alarms of chattering points',
+    checks: [
+      'It has no protocol connection. It needs the PostgreSQL historian (PG* variables of its service) and one enabled instance per site.',
+      'Without a policy in alarmPolicies it only observes and writes to suppressionLog. Review what it would have done before setting a policy to enforce, and list critical points in protectedTags.',
+    ],
+  },
   N8N: {
     focus: 'n8n webhook delivery and authenticated inbound updates',
     checks: [

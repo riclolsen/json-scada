@@ -29,6 +29,9 @@ Go BACnet/IP client (`protocolDriver: "BACNET"`) on
 - **Values** are written as whole `sourceDataUpdate` documents in the order they were read
   (`nextSeq` before the request), so an older poll never overwrites a newer notification. The data
   processor applies `kconv1`/`kconv2`.
+- **Suppressed points:** `scangate.go`, over `go-common/jsscan`. `publisher.put` offers the updates to
+  the gate with `p.mu` held, so it comes before the locks of the gate. Tags with their scan off stay
+  in `tags` but not in `bindings` (`rebind`)
 - **Commands** are written once. `client.WithTransactionOptions` retries apply to reads only; an
   unconfirmed write is reported as such. Expiry, active node and session are checked again just
   before the write. `commandsEnabled: false` also blocks writes in the library.

@@ -32,6 +32,7 @@ What it does:
 - [Security and certificates](#security-and-certificates)
 - [Tags](#tags)
 - [Commands](#commands)
+- [Suppressed points](#suppressed-points)
 - [Security events and server identification](#security-events-and-server-identification)
 - [Redundancy](#redundancy)
 - [Reconnection and recovery](#reconnection-and-recovery)
@@ -246,7 +247,7 @@ The identity is chosen in this order: user name, then user certificate, then ano
 
 | Field | Meaning |
 |---|---|
-| `stats` | `{ nodeName, timeTag, isConnected, peerIdentity }`, refreshed every 5 s while this node is active: a heartbeat other tools can watch, whether the session is up, and, with `peerIdentification`, the server's identity (see [Server identification](#server-identification)). |
+| `stats` | `{ nodeName, timeTag, isConnected, peerIdentity, scanRevision, scanOff, suppressedPoints, busiestPoints }`, refreshed every 5 s while this node is active: a heartbeat other tools can watch, whether the session is up, and, with `peerIdentification`, the server's identity (see [Server identification](#server-identification)). |
 | `giInterval` | Accepted, ignored. |
 
 ### Several connections
@@ -590,6 +591,19 @@ argument whose type is not declared or not one of those, the element is sent as 
 (whole numbers), Double or String. `resultDescription` is `OK`, or `OK:` followed by the method's
 output arguments.
 
+## Suppressed points
+
+The driver limits the traffic of the points listed in the `pointSuppressions` collection, written by the alarm analytics service for chattering points or by an operator who shelves a point. A change passes at once if none was sent in the last interval of the point. Otherwise the newest value is held and written when the interval ends, so the final state always arrives, at most one interval late, with its own source time. The changes in between are counted and discarded.
+
+- Every entry has an end time that the driver applies by itself. If the entries cannot be read, the driver keeps the ones it has until they end.
+- The entries are read when the `scanRevision` field of the driver instance changes, when the node becomes active, and once a minute in case a change was not announced.
+- Values held when the link is lost are discarded: they must not make the points valid again.
+- `stats.scanRevision` is the revision in use, and `stats.scanOff` tells that the driver can set a scan off. `stats.suppressedPoints`, only present when there are suppressed points, has the `pointKey`, the `changes` received, the values `discarded` and the start of the counting (`since`) of each one. `stats.busiestPoints` has up to ten points of the connection with the most `writes` in the last full minute, and their `changes`. Points below 6 writes per minute are not listed.
+
+**Scan off.** A person can set the scan of a point off for a limited time. The driver then writes no value of it, and marks it as invalid, not topical and blocked. The tag and its address stay, so `autoCreateTags` creates no second tag. This survives a restart of the driver and a takeover by the other node. The item is removed from the subscription, and at the end it is monitored again, which brings its current value.
+
+The server keeps sampling a throttled point: only the writes are limited.
+
 ## Security events and server identification
 
 The driver writes cyber-security events to the `secEvents` collection (see
@@ -735,7 +749,7 @@ UTC offset. A service definition sends them to a log file.
 | `NAME - N monitored items rejected: BadNodeIDUnknown - e.g. ns=2;s=A, ns=2;s=B and 1195 more` | The server refused those items, one line per status code with a few example addresses. Every address is listed at level 2. Usually tags of nodes that no longer exist. |
 | `NAME - Skipped N per-session/per-subscription server diagnostics nodes.` | Discovery left out the server's session and subscription diagnostics (see [Automatic tag creation](#automatic-tag-creation)). |
 | `NAME - Running...` | Acquiring. |
-| `MongoDB - Bulk written N documents in X ms, updates per second: N` | Data reaching the database. |
+| `MongoDB - Bulk writing N, Total enqueued data N` / `MongoDB - Bulk of N writes done in X ms` | Data reaching the database. Shown at most once per second; level 2 shows every bulk write. |
 | `NAME - Connection lost (...), reconnecting...` | The session was torn down and is being rebuilt. |
 
 ### Common problems
@@ -768,7 +782,7 @@ written. Higher levels cost performance on large systems.
 | Monitored items per `CreateMonitoredItems` request | 1,000 |
 | Received values waiting to be written | Repeat notifications are dropped at 50,000 queued values. The first valid value per monitored item is accepted during the startup burst. |
 | Size of one value update | 3 MB; larger updates are logged and discarded |
-| Database operations per bulk write | up to 6,000, at least every 750 ms while data is pending |
+| Database operations per bulk write | up to 6,000, at least every 750 ms while data is pending; an idle writer starts 2 ms after a value arrives |
 | Command age limit | 10 s |
 | Time to connect, discover and answer a request | `timeoutMs` |
 

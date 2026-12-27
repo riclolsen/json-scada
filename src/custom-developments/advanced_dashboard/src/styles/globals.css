@@ -3,31 +3,100 @@
 
 @layer base {
   /*
-   * The dashboard is a control-room surface and runs dark only, so the shadcn
-   * tokens below are already the dark scale. They are tuned to the same cool
-   * neutrals as the chart tokens in tailwind.config.mjs / src/lib/viz.ts.
+   * Two themes, dark by default (control rooms). The `light` class on <html>
+   * selects the other one: see the script of src/layouts/Layout.astro.
    */
   :root {
-    --background: 210 21% 5%; /* #0b0e11 */
+    color-scheme: dark;
+    --surface-0: #0b0e11;
+    --surface-1: #14181c;
+    --surface-2: #1f252c;
+    --ink-1: #ffffff;
+    --ink-2: #c6cbd1;
+    --ink-3: #8f97a1;
+    --grid: #232930;
+    --axis: #3a434d;
+    --hairline: rgba(255, 255, 255, 0.1);
+    --scroll: #2f3842;
+    /* Categorical order: checked as a set on surface-1, see src/lib/viz.ts. */
+    --series-1: #338ced;
+    --series-2: #e76624;
+    --series-3: #00a888;
+    --series-4: #d28e05;
+    --series-5: #e24d8b;
+    --series-6: #0aac23;
+    --series-7: #9887ef;
+    --series-8: #eb6263;
+    --status-good: #0aac23;
+    --status-warning: #fbb315;
+    --status-critical: #dc3c3d;
+    --status-good-ink: #35c24b;
+    --status-warning-ink: #fbb315;
+    --status-critical-ink: #ff7b78;
+
+    --background: 210 21% 5%;
     --foreground: 0 0% 100%;
-    --card: 210 17% 9%; /* #14181c */
+    --card: 210 17% 9%;
     --card-foreground: 0 0% 100%;
-    --popover: 213 17% 13%; /* #1b2026 */
+    --popover: 213 17% 13%;
     --popover-foreground: 0 0% 100%;
-    --primary: 213 77% 56%; /* #3987e5 */
+    --primary: 211 84% 56%;
     --primary-foreground: 0 0% 100%;
     --secondary: 213 17% 13%;
     --secondary-foreground: 213 11% 80%;
     --muted: 213 17% 13%;
-    --muted-foreground: 214 7% 58%; /* #8b929b */
+    --muted-foreground: 214 7% 58%;
     --accent: 213 17% 13%;
     --accent-foreground: 0 0% 100%;
-    --destructive: 0 61% 52%; /* #d03b3b */
+    --destructive: 0 70% 55%;
     --destructive-foreground: 0 0% 100%;
-    --border: 212 16% 16%; /* #232930 */
+    --border: 212 16% 16%;
     --input: 212 16% 16%;
-    --ring: 213 77% 56%;
+    --ring: 211 84% 56%;
     --radius: 0.5rem;
+  }
+
+  :root.light {
+    color-scheme: light;
+    --surface-0: #eef1f4;
+    --surface-1: #ffffff;
+    --surface-2: #e9edf1;
+    --ink-1: #14181c;
+    --ink-2: #3c444d;
+    --ink-3: #5f6975;
+    --grid: #e6eaee;
+    --axis: #bcc4cd;
+    --hairline: rgba(15, 23, 32, 0.14);
+    --scroll: #c0c8d1;
+    --series-1: #257de0;
+    --series-2: #f47230;
+    --series-3: #00b894;
+    --series-4: #f2a600;
+    --series-5: #ee7fac;
+    --series-6: #008a17;
+    --series-7: #6a4ce2;
+    --series-8: #ec4647;
+    --status-good: #0aac23;
+    --status-warning: #f0a300;
+    --status-critical: #dc3c3d;
+    --status-good-ink: #006c10;
+    --status-warning-ink: #855600;
+    --status-critical-ink: #b42324;
+
+    --background: 210 21% 95%;
+    --foreground: 210 17% 9%;
+    --card: 0 0% 100%;
+    --card-foreground: 210 17% 9%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 210 17% 9%;
+    --secondary: 210 22% 93%;
+    --secondary-foreground: 210 13% 27%;
+    --muted: 210 22% 93%;
+    --muted-foreground: 213 10% 42%;
+    --accent: 210 22% 93%;
+    --accent-foreground: 210 17% 9%;
+    --border: 212 16% 86%;
+    --input: 212 16% 86%;
   }
 }
 
@@ -36,7 +105,21 @@
     @apply border-border;
   }
   body {
-    @apply bg-background text-foreground;
+    background: var(--surface-0);
+    color: var(--ink-1);
+  }
+  :focus-visible {
+    outline: 2px solid var(--series-1);
+    outline-offset: 1px;
+  }
+  dialog::backdrop {
+    background: rgba(0, 0, 0, 0.5);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    * {
+      animation: none !important;
+      transition: none !important;
+    }
   }
   button:not(:disabled),
   [role="button"]:not(:disabled) {
@@ -44,7 +127,7 @@
   }
   /* Scrollbars on the sidebar and panels, so they do not read as OS chrome. */
   * {
-    scrollbar-color: #2a323b transparent;
+    scrollbar-color: var(--scroll) transparent;
     scrollbar-width: thin;
   }
   *::-webkit-scrollbar {
@@ -52,12 +135,12 @@
     height: 10px;
   }
   *::-webkit-scrollbar-thumb {
-    background-color: #2a323b;
+    background-color: var(--scroll);
     border: 3px solid transparent;
     background-clip: content-box;
     border-radius: 999px;
   }
   *::-webkit-scrollbar-thumb:hover {
-    background-color: #3a444f;
+    background-color: var(--ink-3);
   }
 }

@@ -280,7 +280,7 @@ const isCimEngineer = async (req, res, next) => {
 // checks, saves, deletes, deploys and rolls them back; isAdmin may also read,
 // edit, check, save and delete them, but deploying needs iec61131Deploy
 // (isAdmin alone is not enough)
-const iec61131Guard = (allowed, message) => async (req, res, next) => {
+const rightsGuard = (allowed, message) => async (req, res, next) => {
   const tok = checkToken(req)
   if (tok === false) {
     res.status(403).send({ error: 'Require sign-in!' })
@@ -300,18 +300,37 @@ const iec61131Guard = (allowed, message) => async (req, res, next) => {
     sendLookupError(res, err)
   }
 }
-const isIec61131Reader = iec61131Guard(
+const isIec61131Reader = rightsGuard(
   (r) => r.isAdmin || r.iec61131Deploy,
   'Require admin or the iec61131Deploy right!'
 )
-const isIec61131Editor = iec61131Guard(
+const isIec61131Editor = rightsGuard(
   (r) => r.isAdmin || r.iec61131Deploy,
   'Require admin or the iec61131Deploy right!'
 )
-const isIec61131Deployer = iec61131Guard(
+const isIec61131Deployer = rightsGuard(
   (r) => r.iec61131Deploy,
   'Require the iec61131Deploy right!'
 )
+
+// suppress a point (pointSuppressions): the service checks whether the level
+// needs controlScan too
+const isAlarmSuppressor = rightsGuard(
+  (r) => r.disableAlarms,
+  'Require the disableAlarms right!'
+)
+// the alarm policies make the service suppress points by itself
+const isAlarmPolicyEditor = rightsGuard(
+  (r) => r.isAdmin && r.disableAlarms,
+  'Require admin and the disableAlarms right!'
+)
+// release a point: the service checks which rights the entry needs
+const isPointReleaser = rightsGuard(
+  (r) => r.disableAlarms || r.controlScan,
+  'Require the disableAlarms or the controlScan right!'
+)
+
+const isAlarmAcker = rightsGuard((r) => r.ackAlarms, 'Require the ackAlarms right!')
 
 const authJwt = {
   verifyToken,
@@ -327,5 +346,9 @@ const authJwt = {
   isIec61131Reader,
   isIec61131Editor,
   isIec61131Deployer,
+  isAlarmSuppressor,
+  isAlarmPolicyEditor,
+  isPointReleaser,
+  isAlarmAcker,
 }
 module.exports = authJwt

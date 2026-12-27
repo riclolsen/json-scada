@@ -116,6 +116,11 @@ export class ConnectionManager {
     return this.db.collection<IUserAction>(CollectionNames.UserActions)
   }
 
+  /** Collections without a typed getter. */
+  public getCollection(name: string) {
+    return this.db.collection(name)
+  }
+
   public getSoeDataCollection() {
     return this.db.collection<ISoeData>(CollectionNames.SoeData)
   }

@@ -47,6 +47,7 @@ const {
   nextSeq,
   opcUaStatusIsBad,
   opcUaDate,
+  sparkplugQuality,
 } = require('./sparkplug-utils')
 
 // The process is kept alive on unexpected errors (a crash/restart loop could
@@ -658,6 +659,9 @@ async function getDeviceBirthPayload(
           timeTagAtSource: 1,
           timeTagAtSourceOk: 1,
           invalid: 1,
+          notTopicalAtSource: 1,
+          blockedAtSource: 1,
+          substituted: 1,
           isEvent: 1,
           description: 1,
           ungroupedDescription: 1,
@@ -788,6 +792,7 @@ async function getDeviceBirthPayload(
           type: 'boolean',
           value: element.invalid ? false : true,
         },
+        Quality: { type: 'int32', value: sparkplugQuality(element) },
         ...(timestamp === false ?
           {}
         : {
@@ -1013,6 +1018,7 @@ function getMetricPayload(element, jscadaConnection) {
         type: 'boolean',
         value: element.invalid ? false : true,
       },
+      Quality: { type: 'int32', value: sparkplugQuality(element) },
       ...topic,
       ...topicAsTag,
       ...(timestamp === false ?
@@ -2651,21 +2657,27 @@ function InvalidatePathTags(
     Log.log('MongoDB - Invalidate tags from ' + topicPath)
     const db = mongoClient.db(configObj.mongoDatabaseName)
     const rtCollection = db.collection(configObj.RealtimeDataCollectionName)
+    const filter = {
+      protocolSourceConnectionNumber: jscadaConnection.protocolConnectionNumber,
+      // the path itself and below it, never siblings (Node1 vs Node10)
+      protocolSourceObjectAddress: { $regex: pathRegex(topicPath) },
+    }
+    const logError = (e) =>
+      Log.log('MongoDB - Error invalidating tags from ' + topicPath + ' - ' + e)
     rtCollection
       .updateMany(
-        {
-          protocolSourceConnectionNumber:
-            jscadaConnection.protocolConnectionNumber,
-          // the path itself and below it, never siblings (Node1 vs Node10)
-          protocolSourceObjectAddress: { $regex: pathRegex(topicPath) },
-        },
+        { ...filter, substituted: { $ne: true } },
         { $set: { invalid: true } }
       )
-      .catch((e) =>
-        Log.log(
-          'MongoDB - Error invalidating tags from ' + topicPath + ' - ' + e
-        )
+      .catch(logError)
+    // the operator's value of a substituted point stays valid; the loss is kept
+    // in its source data, restored when the substitution ends
+    rtCollection
+      .updateMany(
+        { ...filter, substituted: true, sourceDataUpdate: { $type: 'object' } },
+        { $set: { 'sourceDataUpdate.invalidAtSource': true } }
       )
+      .catch(logError)
   } catch (e) {
     Log.log(
       'MongoDB - Error invalidating tags from ' + topicPath + ' - ' + e.message

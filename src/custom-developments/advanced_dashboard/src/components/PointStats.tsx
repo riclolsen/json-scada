@@ -1,27 +1,44 @@
+import { useMemo } from 'react'
 import { Cross2Icon } from '@radix-ui/react-icons'
 import type { DataPoint } from '../lib/scadaOpcApi'
-import { formatValue, qualityInfo, viz } from '../lib/viz'
-import { QualityPill } from './ui/status'
+import { stepPaths, type Sample } from '../lib/series'
+import {
+  alarmInfo,
+  formatAge,
+  formatReading,
+  isGood,
+  niceScale,
+  pointKind,
+  pointPlace,
+  pointTitle,
+  viz,
+} from '../lib/viz'
+import { cn } from '../lib/utils'
+import { AlarmPill, PointFlags, QualityPill } from './ui/status'
 
 interface PointStatsProps {
   points: DataPoint[]
-  trends: Record<string, number[]>
-  onRemove: (pointName: string) => void
+  /** Samples of the last hour, history and live. */
+  samples: Record<string, Sample[]>
+  /** End of the last hour: the time of the last read. */
+  now: number
+  onOpen: (tag: string) => void
+  onRemove: (tag: string) => void
 }
 
-/**
- * Current value per tag. A single number is the whole story here, so it gets a
- * stat tile rather than a one-bar chart, and it doubles as the table-view twin
- * for the bar chart below it.
- */
-export function PointStats({ points, trends, onRemove }: PointStatsProps) {
+export const SPARK_MS = 3600_000
+
+/** Current value of each tag, with its trend of the last hour. */
+export function PointStats({ points, samples, now, onOpen, onRemove }: PointStatsProps) {
   return (
-    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
+    <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,250px),1fr))] gap-3">
       {points.map((point) => (
-        <StatTile
+        <Tile
           key={point.name}
           point={point}
-          trend={trends[point.name] ?? []}
+          samples={samples[point.name] ?? []}
+          now={now}
+          onOpen={onOpen}
           onRemove={onRemove}
         />
       ))}
@@ -29,113 +46,119 @@ export function PointStats({ points, trends, onRemove }: PointStatsProps) {
   )
 }
 
-interface StatTileProps {
+interface TileProps extends Omit<PointStatsProps, 'points' | 'samples'> {
   point: DataPoint
-  trend: number[]
-  onRemove: (pointName: string) => void
+  samples: Sample[]
 }
 
-function StatTile({ point, trend, onRemove }: StatTileProps) {
-  const suspect = qualityInfo(point.quality).tone !== 'good'
-  const delta =
-    trend.length > 1 ? trend[trend.length - 1] - trend[0] : null
+function Tile({ point, samples, now, onOpen, onRemove }: TileProps) {
+  const good = isGood(point.quality)
+  const alarm = alarmInfo(point)
+  const reading = formatReading(point)
 
   return (
-    <article className="group relative rounded-lg border border-hairline bg-surface-1 p-4">
+    <article
+      className={cn(
+        'group relative flex flex-col rounded-lg border bg-surface-1 transition-colors hover:bg-surface-2/60',
+        alarm?.tone === 'critical' ? 'border-status-critical'
+        : alarm ? 'border-status-warning'
+        : 'border-hairline'
+      )}
+    >
+      {/* The whole tile opens the details; the other button sits above it. */}
+      <button
+        type="button"
+        onClick={() => onOpen(point.name)}
+        className="absolute inset-0 rounded-lg"
+        aria-label={`Details of ${pointTitle(point, point.name)}`}
+      />
       <button
         type="button"
         onClick={() => onRemove(point.name)}
         aria-label={`Remove ${point.name}`}
-        title={`Remove ${point.name}`}
-        className="absolute right-2 top-2 grid h-6 w-6 place-items-center rounded text-ink-3 opacity-0 transition-opacity hover:bg-surface-2 hover:text-status-critical focus-visible:opacity-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-series-1 group-hover:opacity-100"
+        title="Remove"
+        className="absolute right-1.5 top-1.5 z-10 grid h-6 w-6 place-items-center rounded text-ink-3 opacity-0 hover:bg-surface-2 hover:text-ink-1 focus-visible:opacity-100 group-hover:opacity-100 pointer-coarse:opacity-100"
       >
         <Cross2Icon className="h-3.5 w-3.5" />
       </button>
 
-      <h3
-        className="truncate pr-6 text-xs font-medium text-ink-3"
-        title={point.name}
-      >
-        {point.name}
-      </h3>
-
-      <div className="mt-2 flex items-end justify-between gap-3">
-        <p
-          className={`text-3xl font-semibold leading-none ${suspect ? 'text-ink-3' : 'text-ink-1'}`}
-        >
-          {point.valueString || formatValue(point.value)}
+      <div className="px-3.5 pt-3">
+        <h3 className="truncate pr-6 text-sm font-medium text-ink-1" title={point.description}>
+          {pointTitle(point, point.name)}
+        </h3>
+        <p className="truncate text-xs text-ink-3" title={point.name}>
+          {pointPlace(point) || point.name}
         </p>
-        <Sparkline values={trend} muted={suspect} />
+        <p
+          className={cn(
+            'mt-2 truncate font-semibold leading-tight tabular-nums',
+            reading.length > 12 ? 'text-lg' : 'text-[28px]',
+            good ? 'text-ink-1' : 'text-ink-3 line-through decoration-1'
+          )}
+          title={good ? undefined : 'The quality is not good: do not rely on this value'}
+        >
+          {reading}
+          {pointKind(point) === 'analog' && point.unit && (
+            <span className="ml-1.5 text-sm font-normal text-ink-3">{point.unit}</span>
+          )}
+        </p>
       </div>
 
-      <div className="mt-3 flex items-center justify-between gap-2">
+      <Sparkline point={point} samples={samples} now={now} />
+
+      <div className="mt-auto flex flex-wrap items-center gap-x-2 gap-y-1 px-3.5 pb-3">
         <QualityPill quality={point.quality} />
-        {delta !== null && delta !== 0 && (
-          <span
-            className="text-xs tabular-nums text-ink-3"
-            title="Change across the live window"
-          >
-            {delta > 0 ? '▲' : '▼'} {formatValue(Math.abs(delta))}
-          </span>
-        )}
+        <AlarmPill point={point} />
+        <PointFlags point={point} />
+        <span
+          className="ml-auto text-xs tabular-nums text-ink-3"
+          title={`Updated ${point.timestamp?.toLocaleString() ?? 'never'}`}
+        >
+          {formatAge(point.timestamp, now)}
+        </span>
       </div>
     </article>
   )
 }
 
-interface SparklineProps {
-  values: number[]
-  muted: boolean
-}
+const WIDTH = 240
+const HEIGHT = 40
 
-/** Live-window trend. Recessive by design: the number is the headline. */
-function Sparkline({ values, muted }: SparklineProps) {
-  const width = 88
-  const height = 28
+/** Shape of the last hour. The number above is the headline. */
+function Sparkline({ point, samples, now }: { point: DataPoint; samples: Sample[]; now: number }) {
+  const from = now - SPARK_MS
+  const paths = useMemo(() => {
+    const digital = pointKind(point) === 'digital'
+    const values = samples.map((sample) => sample.v)
+    const scale = digital ? { min: 0, max: 1 } : niceScale(values, 2)
+    return stepPaths(
+      samples,
+      from,
+      now,
+      now,
+      (t) => ((t - from) / SPARK_MS) * WIDTH,
+      (v) => HEIGHT - 3 - ((v - scale.min) / (scale.max - scale.min)) * (HEIGHT - 6)
+    )
+  }, [point, samples, now, from])
 
-  if (values.length < 2) {
-    return <div style={{ width, height }} aria-hidden />
-  }
-
-  const min = Math.min(...values)
-  const max = Math.max(...values)
-  const span = max - min || 1
-  const step = width / (values.length - 1)
-  const y = (value: number) =>
-    height - 2 - ((value - min) / span) * (height - 4)
-
-  const path = values
-    .map((value, index) => `${index === 0 ? 'M' : 'L'}${index * step},${y(value)}`)
-    .join(' ')
-
-  const lastX = (values.length - 1) * step
-  const lastY = y(values[values.length - 1])
-
+  if (pointKind(point) === 'text') return <div style={{ height: HEIGHT }} className="my-1.5" />
   return (
     <svg
-      width={width}
-      height={height}
-      viewBox={`0 0 ${width} ${height}`}
-      className="shrink-0 overflow-visible"
+      viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
+      preserveAspectRatio="none"
+      className="my-1.5 block h-10 w-full"
       role="img"
-      aria-label={`Trend over the last ${values.length} readings`}
+      aria-label="Trend of the last hour"
     >
-      <path
-        d={path}
-        fill="none"
-        stroke={muted ? viz.axis : viz.series1Track}
-        strokeWidth={2}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-      {/* 2px surface ring keeps the end marker legible where it meets the line. */}
-      <circle cx={lastX} cy={lastY} r={4} fill={viz.surface1} />
-      <circle
-        cx={lastX}
-        cy={lastY}
-        r={2.5}
-        fill={muted ? viz.ink3 : viz.series1}
-      />
+      <g fill="none" strokeWidth={1.5}>
+        <path d={paths.good} stroke={viz.series1} vectorEffect="non-scaling-stroke" />
+        <path
+          d={paths.bad}
+          stroke={viz.ink3}
+          strokeDasharray="2 3"
+          vectorEffect="non-scaling-stroke"
+        />
+      </g>
     </svg>
   )
 }

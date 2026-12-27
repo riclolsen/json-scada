@@ -14,7 +14,7 @@
  * server_realtime_auth. Contract in docs/schema.md (systemSettings).
  *
  * Instance 1 on the active node only. Also creates the alarmsData and
- * secEvents indexes
+ * secEvents indexes and the realtimeData index of the frozen analogs scan,
  * and turns an old capped soeData into a normal collection.
  */
 
@@ -28,6 +28,21 @@ const FIRST_RUN_DELAY_MS = 60 * 1000 // after the start
 const CHECK_MS = 60 * 60 * 1000 // a node that became active runs within an hour
 const RUN_EVERY_MS = DAY_MS
 
+// realtimeData index of the frozen analogs scan (cs_data_processor.js, whose
+// filter must keep these conditions; also in mongo_seed/b_create-db.js)
+const RealtimeIndexes = [
+  [
+    { frozenDetectTimeout: 1 },
+    {
+      name: 'frozenDetectIndex',
+      partialFilterExpression: {
+        type: 'analog',
+        frozen: false,
+        frozenDetectTimeout: { $gt: 0 },
+      },
+    },
+  ],
+]
 // alarmsData indexes (also in mongo_seed/b_create-db.js)
 const AlarmsIndexes = [
   [{ timeTag: 1 }, { name: 'alarmsTimeTagIndex' }],
@@ -133,6 +148,7 @@ async function cycle(db, jsConfig, now) {
       .findOne({ key: 'global' })
   )
   const soeCut = cutoff(now, settings.soe)
+  await createIndexes(db, jsConfig.RealtimeDataCollectionName, RealtimeIndexes)
   await createIndexes(db, jsConfig.AlarmsDataCollectionName, AlarmsIndexes)
   await createIndexes(db, SEC_EVENTS_COLLECTION, SecEventsIndexes)
   await uncapSoe(db, jsConfig.SoeDataCollectionName, soeCut)

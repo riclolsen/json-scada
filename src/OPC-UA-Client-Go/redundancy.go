@@ -54,6 +54,11 @@ func initRedundancy(ctx context.Context, cfg jsconfig.Config, conns []*OPCUAConn
 	redundancy.DriverName = ProtocolDriverName
 	redundancy.InstanceNumber = instanceNumber
 	redundancy.OnDeactivate = commandOwner.Revoke
+	scanConns = conns
+	for _, conn := range conns {
+		scanLoader.Connections = append(scanLoader.Connections, conn.ProtocolConnectionNumber)
+	}
+	redundancy.OnInstance = scanLoader.Tick
 	redundancy.OnTick = func(db *mongo.Database) {
 		updateConnectionStats(ctx,
 			db.Collection(jsmongo.ProtocolConnectionsCollectionName), cfg, conns)
@@ -68,7 +73,7 @@ func initRedundancy(ctx context.Context, cfg jsconfig.Config, conns []*OPCUAConn
 //
 // parity: the C# driver writes only nodeName and timeTag here, for every
 // connection whose client object exists. isConnected (the session state)
-// is the only addition, for the data processor's communication status tags.
+// and the state of the suppressed points (scangate.go) are the additions.
 func updateConnectionStats(ctx context.Context, collConns *mongo.Collection, cfg jsconfig.Config, conns []*OPCUAConnection) {
 	entries := make([]jsstats.Entry, 0, len(conns))
 	for _, conn := range conns {
@@ -76,9 +81,11 @@ func updateConnectionStats(ctx context.Context, collConns *mongo.Collection, cfg
 		e := jsstats.Entry{
 			ConnectionNumber: conn.ProtocolConnectionNumber,
 			IsConnected:      jsstats.Bool(cli != nil && cli.State() == opcua.Connected),
+			Stats:            bson.M{},
 		}
+		addScanStats(e.Stats, conn.ProtocolConnectionNumber)
 		if id := conn.PeerIdentityDoc(); id != nil {
-			e.Stats = bson.M{"peerIdentity": id}
+			e.Stats["peerIdentity"] = id
 		}
 		entries = append(entries, e)
 	}

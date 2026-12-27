@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>TK-101 · 3D Level Control</title>
+    <meta
+      name="description"
+      content="Realistic 3D plant room of the LIC-101 soft-PLC demo: live tank, valve and pump, with panel switches and scroll-wheel setpoints."
+    />
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <main>
+      <div id="stage">
+      <canvas aria-label="3D plant room of tank TK-101"></canvas>
+      <div id="labels"></div>
+      <header>
+        <h1>TK-101</h1>
+        <span class="subtitle">3D Level Control</span>
+        <span id="status" role="status">Connecting</span>
+        <time></time>
+      </header>
+      <nav aria-label="Camera views">
+        <button data-view="overview">Overview</button>
+        <button data-view="tank">Tank</button>
+        <button data-view="inlet">Inlet</button>
+        <button data-view="outlet">Pump</button>
+        <button data-view="panel">LIC-101 panel</button>
+        <button data-view="station">Pump station</button>
+        <button id="toggle" aria-pressed="true">Labels</button>
+        <button id="explain" aria-pressed="false" aria-controls="how">How it works</button>
+      </nav>
+      <div id="keys" role="group" aria-label="Panel controls"></div>
+      <div id="tip" hidden></div>
+      <div id="log" role="log" aria-live="polite"></div>
+      <div id="confirm" role="group" aria-label="Confirm command" hidden>
+        <div>
+          <strong></strong>
+          <span></span>
+        </div>
+        <button id="cancel">Cancel</button>
+        <button id="execute">Execute</button>
+      </div>
+      </div>
+      <aside id="how" aria-label="How the control loop works" hidden>
+        <h2>How the loop works</h2>
+        <p id="story"></p>
+        <ol>
+          <li style="--c: #5cb8ff">
+            <button data-view="tank">1 · Measure</button>
+            <p><b>LT-101</b> measures the level and sends it to the controller.</p>
+            <div class="sum">Level PV <output id="pv"></output></div>
+          </li>
+          <li style="--c: #ffd166">
+            <button data-view="panel">2 · Compare</button>
+            <p>The error is what is missing to the setpoint.</p>
+            <div class="sum"><span id="error-sum"></span><output id="error"></output></div>
+          </li>
+          <li style="--c: #c792ff">
+            <button data-view="panel">3 · Calculate (PID)</button>
+            <p id="pid-text"></p>
+            <div class="term"><span>P · error now</span><i><s id="p-bar"></s></i><output id="p"></output></div>
+            <div class="term"><span id="i-name"></span><i><s id="i-bar"></s></i><output id="i"></output></div>
+            <div class="term total"><span>OUT · 0 to 100</span><i><s id="out-bar"></s></i><output id="out"></output></div>
+          </li>
+          <li style="--c: #69dd92">
+            <button data-view="inlet">4 · Act</button>
+            <p>Air pushes the diaphragm up against the spring. The plug leaves its seat and water passes.</p>
+            <div class="sum"><span id="act"></span><output id="position"></output></div>
+          </li>
+          <li style="--c: #2ba3e6">
+            <button data-view="outlet">5 · Process reacts</button>
+            <p>The pump draws the demand. The tank stores the difference.</p>
+            <div class="sum"><span id="flow-sum"></span><output id="net"></output></div>
+            <div class="sum">Level <output id="rate"></output></div>
+          </li>
+        </ol>
+        <p class="again">↺ The new level is measured again, every 0.2 s.</p>
+      </aside>
+    </main>
+    <script type="module" src="./main.js"></script>
+  </body>
+</html>

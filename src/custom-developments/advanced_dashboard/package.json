@@ -6,6 +6,7 @@
     "dev": "astro dev",
     "start": "astro dev",
     "build": "astro check && astro build",
+    "test": "node --test src/lib/lib.test.ts",
     "preview": "astro preview",
     "astro": "astro"
   },
@@ -23,8 +24,6 @@
     "lucide-react": "^1.96.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "react-is": "^19.3.1",
-    "recharts": "^3.11.3",
     "swr": "^2.5.1",
     "tailwind-merge": "^3.7.3",
     "tailwindcss": "^4.3.5",

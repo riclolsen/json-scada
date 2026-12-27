@@ -29,7 +29,7 @@ version, tuned for lower change-stream processing latency.
   - `limits.go` — out-of-range alarm levels (`alarmRange` -3..3, hysteresis, escalation); port of `../cs_data_processor/limits.js` — change both together, `limits_test.go` and `limits.test.js` share their cases
   - `sourcequality.go` — quality bits of the source and double point state written to `realtimeData` for the server drivers; port of `../cs_data_processor/sourcequality.js` — change both together, `sourcequality_test.go` and `sourcequality.test.js` share their cases
   - `alarmlist.go` — alarm list (`alarmsData`): deactivate the point's earlier active alarms, then insert the new one, through the single ordered `alarmWriter` goroutine (`alarmCh`); `emitAlarm` blocks when the channel is full (never drop alarms), `writeAlarms` keeps at most one change per point per batch and retries a failed batch unchanged, new alarms are `_id` upserts with `$setOnInsert` so a replay keeps acknowledgements; port of `../cs_data_processor/alarmlist.js` — change both together (same field order and BSON types), `alarmlist_test.go` and `alarmlist.test.js` share their cases; contract in `docs/schema.md` (alarmsData)
-  - `retention.go` — daily retention of `soeData`, `alarmsData`, `secEvents` and the `hist` expiry from systemSettings (instance 1, active node), `alarmsData` and `secEvents` indexes, one-time capped `soeData` conversion; port of `../cs_data_processor/retention.js` — change both together, `retention_test.go` and `retention.test.js` share their cases; contract in `docs/schema.md` (Data retention)
+  - `retention.go` — daily retention of `soeData`, `alarmsData`, `secEvents` and the `hist` expiry from systemSettings (instance 1, active node), `alarmsData` and `secEvents` indexes, `realtimeData` `frozenDetectIndex` (its partial filter must stay implied by the `markFrozenAnalogs` filter), one-time capped `soeData` conversion; port of `../cs_data_processor/retention.js` — change both together, `retention_test.go` and `retention.test.js` share their cases; contract in `docs/schema.md` (Data retention)
   - `invalidation.go` — marks points that timed out or whose driver stopped as invalid in `realtimeData` and queues the same change for PostgreSQL `realtime_data` (active node only; never over a newer row; written after the values in the `pg_rtdata_` file; never dropped). The equipment model views and `../uns-publisher` need it to report bad quality; port of `../cs_data_processor/invalidation.js` — change both together, `invalidation_test.go` and `invalidation.test.js` share their cases
   - `rawdoc.go`, `jsutil.go` — raw BSON access and JavaScript-compatible rendering
   - `rtcoalesce.go` — latest-value coalescing `realtimeData` writer, the default (`RT_COALESCE=false` selects the FIFO writer in `writers.go`): pending updates of a point are merged on arrival, except a digital state change (`rtUpdate.separate`), which waits behind them (at most `rtMaxStates` per point; a batch takes one update per point); a batch failed on a connection error is put back first and retried; `handleChange` applies `pointOverlay` to every change (comparing with the stored document alone would lose a quick return to the previous state); port in `../cs_data_processor/rtcoalesce.js`, change both together (same merge rules, order and `rtCoalesced` counter); `rtcoalesce_test.go` and `rtcoalesce.test.js` share their cases
@@ -60,6 +60,16 @@ version, tuned for lower change-stream processing latency.
   size **or** linger, whichever comes first.
 - Per-point ordering is guaranteed by hashing `fullDocument._id` to a worker
   inbox. Any new dispatch must preserve that.
+- Points with `substituted` true ignore source updates (except `isHistorical`),
+  the frozen scan and stopped-driver invalidation: the operator's value stays
+  valid until `server_realtime_auth` ends the substitution. Same rule in
+  `../cs_data_processor`.
+- A `sourceDataUpdate` with `rangeCheck` hands back an update already
+  processed: it is always written, but the same `timeTagAtSource` makes no new
+  SOE entry. Same rule in `../cs_data_processor`.
+- When the server closes the change stream without an error, `realtimeData` was
+  dropped or renamed: drop the resume token, clear the `pointOverlay` and
+  reopen at once.
 - Communication status tags: only instance 1 on the active node writes them,
   always through `sourceDataUpdate` (never `$set` of value fields), and
   identifies them by the `commStatus` field, never by tag name. Liveness uses

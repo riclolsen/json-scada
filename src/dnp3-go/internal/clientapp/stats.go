@@ -74,6 +74,8 @@ func (e *Engine) writeStats(ctx context.Context, db *mongo.Database) {
 			stats["peerIdentity"] = id
 		}
 
+		e.addScanStats(stats, conn.ProtocolConnectionNumber)
+
 		entries = append(entries, jsstats.Entry{
 			ConnectionNumber: conn.ProtocolConnectionNumber,
 			Stats:            stats,

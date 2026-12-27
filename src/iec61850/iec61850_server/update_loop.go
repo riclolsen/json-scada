@@ -47,6 +47,8 @@ type PointUpdate struct {
 	Substituted bool
 	Overflow    bool
 	Transient   bool
+	NotTopical  bool
+	Blocked     bool
 	Test        bool
 	Src         *SourceQuality // as sent by the source, nil: from the flags above
 
@@ -139,6 +141,8 @@ func updateFromPoint(mp *MappedPoint, p *Point) PointUpdate {
 		Substituted:   p.Substituted,
 		Overflow:      p.Overflow,
 		Transient:     p.Transient,
+		NotTopical:    p.NotTopical,
+		Blocked:       p.Blocked,
 		Src:           p.Src,
 		SourceTime:    p.TimeTagAtSource,
 		HasSourceTime: p.HasTimeTagAtSource,
@@ -248,7 +252,7 @@ func mapQuality(upd PointUpdate) model.Quality {
 	switch {
 	case upd.Invalid:
 		q = q.WithValidity(model.ValidityInvalid)
-	case upd.Overflow || upd.Transient:
+	case upd.Overflow || upd.Transient || upd.NotTopical:
 		q = q.WithValidity(model.ValidityQuestionable)
 		if upd.Overflow {
 			q |= model.QualityOverflow
@@ -258,6 +262,12 @@ func mapQuality(upd PointUpdate) model.Quality {
 		}
 	default:
 		q = q.WithValidity(model.ValidityGood)
+	}
+	if upd.NotTopical {
+		q |= model.QualityOldData
+	}
+	if upd.Blocked {
+		q |= model.QualityOperatorBlocked
 	}
 	if upd.Substituted {
 		q |= model.QualitySubstituted

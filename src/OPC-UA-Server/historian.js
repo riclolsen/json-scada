@@ -259,9 +259,9 @@ function createMongoBackend(connection, jsConfig, getMongoClient, Log, opts) {
   }
 }
 
-// build a pg Pool config from connection.postgresConnectionString or PG* env
-// vars, falling back to the same defaults as server_realtime_auth
-function buildPgPoolConfig(connection, queryTimeoutMs) {
+// pg Pool config: connection.postgresConnectionString when given, else the
+// PG* variables over postgresqlConnectionString of json-scada.json
+function buildPgPoolConfig(connection, jsConfig, queryTimeoutMs) {
   const cs = connection.postgresConnectionString
   const base = {
     query_timeout: queryTimeoutMs,
@@ -272,13 +272,12 @@ function buildPgPoolConfig(connection, queryTimeoutMs) {
   if (typeof cs === 'string' && cs.trim() !== '') {
     return { ...base, connectionString: cs.trim() }
   }
+  const { pgConnectionOptions } = require('./pg-config')
   return {
+    ...pgConnectionOptions(jsConfig?.postgresqlConnectionString, {
+      defaultPassword: 'json_scada',
+    }),
     ...base,
-    host: process.env.PGHOST || '127.0.0.1',
-    port: parseInt(process.env.PGPORT) || 5432,
-    user: process.env.PGUSER || 'json_scada',
-    password: process.env.PGPASSWORD || 'json_scada',
-    database: process.env.PGDATABASE || 'json_scada',
   }
 }
 
@@ -306,7 +305,9 @@ function createPgBackend(connection, jsConfig, Log, opts) {
   let pool = null
   const getPool = () => {
     if (!pool) {
-      pool = new pg.Pool(buildPgPoolConfig(connection, opts.queryTimeoutMs))
+      pool = new pg.Pool(
+        buildPgPoolConfig(connection, jsConfig, opts.queryTimeoutMs)
+      )
       pool.on('error', (err) =>
         Log.log('Historian - pg pool error: ' + (err.message || err), 0)
       )

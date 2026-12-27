@@ -498,6 +498,7 @@
     'TELEGRAF-LISTENER',
     'NODE-RED',
     'N8N',
+    'ALARM-ANALYTICS',
     'ICCP',
     'ICCP_SERVER',
     'I104M',

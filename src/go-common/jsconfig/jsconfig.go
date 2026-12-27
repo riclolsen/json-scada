@@ -57,6 +57,9 @@ type Config struct {
 	TLSAllowInvalidHostnames bool   `json:"tlsAllowInvalidHostnames"`
 	TLSAllowChainErrors      bool   `json:"tlsAllowChainErrors"`
 	TLSInsecure              bool   `json:"tlsInsecure"`
+	// PostgresqlConnectionString is the historian URI, for the programs that
+	// read it (see docs/postgresql_connection.md).
+	PostgresqlConnectionString string `json:"postgresqlConnectionString"`
 }
 
 // Args is the parsed command line.

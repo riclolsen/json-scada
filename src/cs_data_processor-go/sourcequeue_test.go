@@ -180,3 +180,25 @@ func TestQueueItemFromValidation(t *testing.T) {
 		}
 	}
 }
+
+// Nothing written to a dropped collection is laid over the restored one.
+func TestClearedOverlay(t *testing.T) {
+	var o pointOverlay
+	restored, err := bson.Marshal(bson.D{{Key: "_id", Value: 1.0},
+		{Key: "value", Value: 0.0}, {Key: "updatesCnt", Value: 0.0}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	value := func() float64 {
+		return bson.Raw(o.apply(restored)).Lookup("value").Double()
+	}
+	o.record(bson.Raw(restored).Lookup("_id"), time.Now(),
+		bson.D{{Key: "value", Value: 50.0}, {Key: "updatesCnt", Value: 3.0}})
+	if v := value(); v != 50 {
+		t.Fatalf("overlaid value = %v, want 50", v)
+	}
+	o.clear()
+	if v := value(); v != 0 {
+		t.Errorf("value after clear = %v, want 0", v)
+	}
+}

@@ -44,9 +44,46 @@ import (
 // in for the C# ConcurrentQueue<OPC_Value>.
 var dataQueue jsrtdata.Queue[OPCValue]
 
+// dataReady wakes the idle writer. One pending signal is enough: the writer
+// drains the whole queue each time it wakes.
+var dataReady = make(chan struct{}, 1)
+
+// writeGather is how long the woken writer lets the rest of a notification
+// arrive, so that its values share one bulk write.
+const writeGather = 2 * time.Millisecond
+
+// bulkLogEvery limits the bulk write lines of the basic log level; the
+// writes in between are logged at the detailed level.
+const bulkLogEvery = time.Second
+
 // enqueueValue queues one acquired value. Called from the notification
-// pump, so it must never block.
-func enqueueValue(ov OPCValue) { dataQueue.Enqueue(ov) }
+// pump, so it must never block. The values of a suppressed point may be held
+// first (scangate.go).
+func enqueueValue(ov OPCValue) {
+	if scanPass(ov) {
+		queueValue(ov)
+	}
+}
+
+func queueValue(ov OPCValue) {
+	dataQueue.Enqueue(ov)
+	select {
+	case dataReady <- struct{}{}:
+	default: // already signalled
+	}
+}
+
+// waitForValues blocks until values are queued. Returns false when ctx ends.
+func waitForValues(ctx context.Context) bool {
+	for queueLen() == 0 {
+		select {
+		case <-ctx.Done():
+			return false
+		case <-dataReady: // may be left from values already written
+		}
+	}
+	return sleepCtx(ctx, writeGather)
+}
 
 func queueLen() int { return dataQueue.Len() }
 
@@ -104,13 +141,19 @@ func updateCycle(ctx context.Context, collRTD *mongo.Collection, conns []*OPCUAC
 	var writes []mongo.WriteModel
 	// points with a write not yet delivered
 	pending := map[string]bool{}
+	var lastBulkLog time.Time
 
 	flush := func() {
 		if len(writes) == 0 {
 			return
 		}
 		flushStart := time.Now()
-		jslog.Log(jslog.LevelBasic, "MongoDB - Bulk writing %d, Total enqueued data %d", len(writes), queueLen())
+		logLevel := jslog.LevelDetailed
+		if flushStart.Sub(lastBulkLog) >= bulkLogEvery {
+			logLevel = jslog.LevelBasic
+			lastBulkLog = flushStart
+		}
+		jslog.Log(logLevel, "MongoDB - Bulk writing %d, Total enqueued data %d", len(writes), queueLen())
 		deliver(ctx, func(ctx context.Context, models []mongo.WriteModel) error {
 			// deviation D46: ordered, so that the values of a point are
 			// applied as they arrived.
@@ -118,7 +161,7 @@ func updateCycle(ctx context.Context, collRTD *mongo.Collection, conns []*OPCUAC
 				options.BulkWrite().SetOrdered(true).SetBypassDocumentValidation(true))
 			return err
 		}, writes)
-		jslog.Log(jslog.LevelBasic, "MongoDB - Bulk of %d writes done in %d ms",
+		jslog.Log(logLevel, "MongoDB - Bulk of %d writes done in %d ms",
 			len(writes), time.Since(flushStart).Milliseconds())
 		writes = writes[:0]
 		clear(pending)
@@ -197,10 +240,10 @@ func updateCycle(ctx context.Context, collRTD *mongo.Collection, conns []*OPCUAC
 
 		if queueLen() == 0 {
 			writerBusy.Store(false)
-			select {
-			case <-ctx.Done():
+			// deviation D49: woken by the first value, where the C# driver
+			// slept 200 ms between looks at the queue.
+			if !waitForValues(ctx) {
 				return ctx.Err()
-			case <-time.After(200 * time.Millisecond):
 			}
 		}
 	}

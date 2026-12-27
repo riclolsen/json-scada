@@ -202,7 +202,9 @@ Configuration and behaviour match the former Node.js drivers except for the foll
 7. **Serial options.** Mark and space parity become none, and flow control is ignored; both are
    logged at level 1.
 8. **Invalidation.** On link loss the client marks the connection's tags invalid once per outage,
-   not on every failed attempt.
+   not on every failed attempt. The whole `sourceDataUpdate` is written, with the last value: the
+   Node.js driver set only `invalidAtSource` in it, which the data processors do not see, so the
+   tags stayed valid until `invalidDetectTimeout`.
 9. **Link loss detection.** The library reconnects by itself, so the client counts the link as
    lost when a whole poll cycle gets no answer (every block timed out or hit a transport error),
    and reports `connected` only once the device has answered. A cycle stops at the first
@@ -238,6 +240,9 @@ Configuration and behaviour match the former Node.js drivers except for the foll
     exception 04 when the insert fails, and a written value that is not a finite number is
     refused with exception 03. The command keeps the tag's `protocolSourceCommandDuration` and
     `protocolSourceCommandUseSBO`.
+
+19. **Suppressed points.** The clients limit the traffic of the points in `pointSuppressions`, or
+    leave those with their scan off out of the reads (see "Suppressed points" in their READMEs).
 
 The Node.js server already took part in redundancy, and so does this one, unlike the other Go
 server drivers.

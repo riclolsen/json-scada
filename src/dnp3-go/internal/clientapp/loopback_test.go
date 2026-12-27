@@ -99,7 +99,7 @@ func TestLoopbackIntegrityPoll(t *testing.T) {
 	m := master.New(master.Config{
 		LocalAddr: 1, RemoteAddr: 10,
 		ResponseTimeout: 3 * time.Second,
-	}, newSOEHandler(conn, queue))
+	}, newSOEHandler(conn, queue.Push))
 	go func() { _ = m.Run(ctx, mch) }()
 
 	waitFor(t, "the master to connect", m.Connected)
@@ -239,7 +239,7 @@ func TestLoopbackEventTimestamp(t *testing.T) {
 	m := master.New(master.Config{
 		LocalAddr: 1, RemoteAddr: 10,
 		ResponseTimeout: 3 * time.Second,
-	}, newSOEHandler(conn, queue))
+	}, newSOEHandler(conn, queue.Push))
 	go func() { _ = m.Run(ctx, mch) }()
 
 	waitFor(t, "the master to connect", m.Connected)
@@ -328,6 +328,7 @@ func drainAll(q *ValueQueue) []Dnp3Value {
 	defer q.mu.Unlock()
 	batch := q.values
 	q.values = nil
+	clear(q.coalesceAt)
 	return batch
 }
 
@@ -351,7 +352,7 @@ func TestStartupIntegrityAfterMissedUnsolicitedAnnouncement(t *testing.T) {
 	m := master.New(master.Config{
 		LocalAddr: 1, RemoteAddr: 10, IntegrityOnStartup: true,
 		UnsolClassMask: dnp3.Class123, ResponseTimeout: responseTimeout,
-	}, newSOEHandler(conn, queue))
+	}, newSOEHandler(conn, queue.Push))
 	go func() { _ = m.Run(ctx, mch) }()
 
 	waitFor(t, "startup integrity and unsolicited enable", func() bool {

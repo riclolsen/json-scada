@@ -177,6 +177,7 @@ function normalizePoint(element, cfg, gridOnly = false) {
   if (prop.alarmed === true) flags |= Flags.ALARMED
   if (prop.alarmDisabled === true) flags |= Flags.ALARM_DISABLED
   if (prop.origin === 'manual') flags |= Flags.MANUAL
+  if (prop.substituted === true) flags |= Flags.SUBSTITUTED
 
   // value display
   let valueStr = body
@@ -205,6 +206,7 @@ function normalizePoint(element, cfg, gridOnly = false) {
     (prop.frozen === true ? 'U' : '') +
     (prop.commandOfSupervised !== 0 ? 'K' : '') +
     (prop.origin === 'manual' ? 'M' : '') +
+    (prop.substituted === true ? 'S' : '') +
     (prop.timeTagAtSourceOk === 'false' ? 'T' : '') +
     (quality !== OpcStatusCodes.Good ? 'F' : '')
 
@@ -248,6 +250,8 @@ function normalizePoint(element, cfg, gridOnly = false) {
     alarmDisabled: !!prop.alarmDisabled,
     frozen: prop.frozen === true,
     manual: prop.origin === 'manual',
+    substituted: prop.substituted === true, // value imposed by the operator
+    commandBlocked: prop.commandBlocked === true,
     isEvent: !!prop.isEvent,
     supervisedOfCommand: prop.supervisedOfCommand || 0,
     // out-of-range alarm limits: Infinity / -Infinity when not set
@@ -448,16 +452,49 @@ function alarmFormatter(cfg) {
   }
 }
 
+// rows of the alarm grids, from the alarms answered by the server
+export function alarmRows(alarms, cfg) {
+  const fmt = alarmFormatter(cfg)
+  return alarms.map((a) => ({
+    ...a,
+    rowId: a._id,
+    station: a.group1 || '',
+    descr: a.description || '',
+    displayValue: a.valueString || (a.value ?? ''),
+    text: a.alarmText || a.valueString || '',
+    priority: typeof a.priority === 'number' ? a.priority : 9,
+    acked: a.ack !== 0,
+    rangeLabel: a.type === 'analog' ? alarmRangeLabel(a.alarmRange) : '',
+    date: new Date(a.timeTag),
+    get timeStr() { return fmt(this.timeTag) },
+    get sourceTimeStr() { return this.timeTagAtSource ? fmt(this.timeTagAtSource) : '' },
+    get ackTimeStr() { return this.timeTagAck ? fmt(this.timeTagAck) : '' },
+    get normalTimeStr() { return this.timeTagNormal ? fmt(this.timeTagNormal) : '' },
+  }))
+}
+
 // Reads the alarm list (server_realtime_auth auth/listAlarms).
 // params: { mode: 'realtime' | 'historical', timeBegin, timeEnd (Date),
 // group1: [station], text, unackedOnly, limit }.
 // Returns { alarms: [row], limited } with rows ready for the grid.
 export async function readAlarms(params, cfg, timeoutMs = 10000) {
+  const json = await postAlarms('listAlarms', params, timeoutMs)
+  return { limited: !!json.limited, alarms: alarmRows(json.alarms, cfg) }
+}
+
+// Reads the open alarms with the incident of each, and the incidents
+// (server_realtime_auth auth/listAlarmIncidents).
+export async function readAlarmIncidents(cfg, timeoutMs = 10000) {
+  const json = await postAlarms('listAlarmIncidents', {}, timeoutMs)
+  return { ...json, alarms: alarmRows(json.alarms, cfg) }
+}
+
+async function postAlarms(route, params, timeoutMs) {
   const controller = new AbortController()
   const timer = setTimeout(() => controller.abort(), timeoutMs)
   let json
   try {
-    const resp = await fetch('/Invoke/auth/listAlarms', {
+    const resp = await fetch('/Invoke/auth/' + route, {
       method: 'POST',
       signal: controller.signal,
       headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
@@ -476,26 +513,7 @@ export async function readAlarms(params, cfg, timeoutMs = 10000) {
     throw new Error(json.message || 'access denied')
   }
   if (json?.error || !Array.isArray(json?.alarms)) throw new Error(json?.error || 'invalid answer')
-  const fmt = alarmFormatter(cfg)
-  return {
-    limited: !!json.limited,
-    alarms: json.alarms.map((a) => ({
-      ...a,
-      rowId: a._id,
-      station: a.group1 || '',
-      descr: a.description || '',
-      displayValue: a.valueString || (a.value ?? ''),
-      text: a.alarmText || a.valueString || '',
-      priority: typeof a.priority === 'number' ? a.priority : 9,
-      acked: a.ack !== 0,
-      rangeLabel: a.type === 'analog' ? alarmRangeLabel(a.alarmRange) : '',
-      date: new Date(a.timeTag),
-      get timeStr() { return fmt(this.timeTag) },
-      get sourceTimeStr() { return this.timeTagAtSource ? fmt(this.timeTagAtSource) : '' },
-      get ackTimeStr() { return this.timeTagAck ? fmt(this.timeTagAck) : '' },
-      get normalTimeStr() { return this.timeTagNormal ? fmt(this.timeTagNormal) : '' },
-    })),
-  }
+  return json
 }
 
 // --- command execution -------------------------------------------------------

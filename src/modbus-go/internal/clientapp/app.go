@@ -19,6 +19,7 @@ import (
 	"github.com/riclolsen/json-scada/src/go-common/jslog"
 	"github.com/riclolsen/json-scada/src/go-common/jsmongo"
 	"github.com/riclolsen/json-scada/src/go-common/jsredundancy"
+	"github.com/riclolsen/json-scada/src/go-common/jsscan"
 	"github.com/riclolsen/json-scada/src/go-common/jssecevents"
 	"github.com/riclolsen/json-scada/src/go-common/jsstats"
 
@@ -45,6 +46,8 @@ type ManagedConnection interface {
 	// Revoke drops the commands received while this node was active.
 	Revoke()
 	StatsEntry() jsstats.Entry
+	// Scan is the gate of the suppressed points.
+	Scan() *ScanGate
 	Reload(context.Context, *mongo.Collection) error
 }
 
@@ -69,9 +72,12 @@ func newManagedConnection(ctx context.Context, d bson.M, rtColl, cmdColl *mongo.
 			jslog.Log(jslog.LevelNoLog, "%s: auto-tag error: %v", cfg.Name, err)
 		}
 	}
-	if err := loadBindings(ctx, conn, rtColl); err != nil {
-		jslog.Log(jslog.LevelNoLog, "%s: bindings load error: %v", cfg.Name, err)
+	conn.LoadBindings = func(ctx context.Context) {
+		if err := loadBindings(ctx, conn, rtColl); err != nil {
+			jslog.Log(jslog.LevelNoLog, "%s: bindings load error: %v", cfg.Name, err)
+		}
 	}
+	conn.LoadBindings(ctx)
 	return conn
 }
 
@@ -146,6 +152,7 @@ func Run(argv []string, app drv.AppDefs, factory Factory) int {
 	go secWriter.Run(wctx, s.Config)
 
 	var conns []ManagedConnection
+	var numbers []int
 	seen := map[float64]bool{}
 	for _, d := range docs {
 		cfg := Normalize(d)
@@ -156,6 +163,7 @@ func Run(argv []string, app drv.AppDefs, factory Factory) int {
 		origin := jssecevents.Origin{ProtocolDriver: app.Name, ProtocolDriverInstanceNumber: s.Instance, ProtocolConnectionNumber: int(cfg.ProtocolConnectionNumber), ConnectionName: jsmongo.GetString(d, "name", app.Name+"-"+drv.AnyString(cfg.ProtocolConnectionNumber)), NodeName: s.Config.NodeName}
 		conn := factory(ctx, d, rtColl, cmdColl, secWriter, origin, active)
 		conns = append(conns, conn)
+		numbers = append(numbers, int(cfg.ProtocolConnectionNumber))
 		jslog.Log(jslog.LevelNoLog, "Loaded connection %s %q mode=%s", drv.AnyString(cfg.ProtocolConnectionNumber), cfg.Name, cfg.ConnectionMode)
 	}
 
@@ -166,7 +174,13 @@ func Run(argv []string, app drv.AppDefs, factory Factory) int {
 			jslog.Log(jslog.LevelNoLog, "Stats write error: %v", err)
 		},
 	}
+	loader := jsscan.Loader{Connections: numbers, Apply: func(now time.Time, docs []bson.M) {
+		for _, c := range conns {
+			c.Scan().Apply(now, docs)
+		}
+	}}
 	ctl = &jsredundancy.Controller{
+		OnInstance:            loader.Tick,
 		Config:                s.Config,
 		DriverName:            app.Name,
 		InstanceNumber:        s.Instance,
@@ -189,7 +203,9 @@ func Run(argv []string, app drv.AppDefs, factory Factory) int {
 		OnTick: func(db *mongo.Database) {
 			entries := make([]jsstats.Entry, 0, len(conns))
 			for _, c := range conns {
-				entries = append(entries, c.StatsEntry())
+				e := c.StatsEntry()
+				c.Scan().AddStats(e.Stats, &loader)
+				entries = append(entries, e)
 			}
 			statsWriter.Write(ctx, db.Collection(jsmongo.ProtocolConnectionsCollectionName), entries)
 		},

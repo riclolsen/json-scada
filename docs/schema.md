@@ -5,6 +5,9 @@ The JSON-SCADA MongoDB database is comprised of the following collections.
 * _realtimeData_ - This is the table that contains point information, tag names, point attributes and realtime values.
 * _protocolDriverInstances_ - Configuration of protocol drivers instances. See specific protocol for documentation.
 * _protocolConnections_ - Configuration of protocol connections. See specific protocol for documentation.
+* _pointSuppressions_, _suppressionLog_ and _alarmPolicies_ - Points with their traffic or alarms suppressed, the log of it and the policies of the chatter control. See [Suppressed points](#suppressed-points).
+* _alarmIncidents_ - The alarms of one event together, with the probable cause. See [_alarmIncidents_ collection](#alarmincidents-collection).
+* _sensorFindings_ - Analog points with more noise than usual, spikes, a wrong clock or drift. See [_sensorFindings_ collection](#sensorfindings-collection).
 * _commandsQueue_ - Queue for commands.
 * _soeData_ - Sequence of Events data. Normal collection; events older than the SOE retention are removed once a day. See [_soeData_ collection](#soedata-collection).
 * _alarmsData_ - Alarm list: one document per alarm occurrence, acknowledged by the operators. See [_alarmsData_ collection](#alarmsdata-collection).
@@ -23,7 +26,7 @@ Collections, validation and indexes are created by [mongo_seed/b_create-db.js](.
 
 | Collection | Type / retention | Validation | Indexes |
 |---|---|---|---|
-| realtimeData | normal | none | `tag` (unique, `tagIndex`); `protocolSourceConnectionNumber + protocolSourceCommonAddress + protocolSourceObjectAddress`; `group1 + group2`; `invalid + alarmed` |
+| realtimeData | normal | none | `tag` (unique, `tagIndex`); `protocolSourceConnectionNumber + protocolSourceCommonAddress + protocolSourceObjectAddress`; `group1 + group2`; `invalid + alarmed`; `frozenDetectTimeout`, only unfrozen `analog` tags with a timeout above zero (`frozenDetectIndex`, frozen values scan) |
 | protocolDriverInstances | normal | `$jsonSchema`, `validationLevel: strict`, `validationAction: error` | `protocolDriver + protocolDriverInstanceNumber` (unique) |
 | protocolConnections | normal | `$jsonSchema`, strict / error | `protocolConnectionNumber` (unique) |
 | processInstances | normal | `$jsonSchema`, strict / error | `processName + processInstanceNumber` (unique) |
@@ -43,6 +46,11 @@ Collections, validation and indexes are created by [mongo_seed/b_create-db.js](.
 | iec61131Projects | normal | none | `name` (unique, `iec61131ProjectsNameIndex`) |
 | iec61131ProjectHistory | normal | none | `projectName + version` (`iec61131ProjectHistoryIndex`) |
 | iec61131Retain | normal | none | none (`_id` is the connection number) |
+| pointSuppressions | normal | none | none (`_id` is the point key) |
+| alarmPolicies | normal | none | none |
+| suppressionLog | normal, TTL 90 days on `timeTag` (`suppressionLogTTLIndex`) | none | `pointKey + timeTag` (`suppressionLogPointIndex`) |
+| alarmIncidents | normal, `alarmsRetentionDays` (60), ended incidents only | none | `status + timeBegin` (`alarmIncidentsStatusIndex`); `timeBegin` (`alarmIncidentsTimeIndex`) |
+| sensorFindings | normal, TTL 90 days on `resolvedAt` (`sensorFindingsTTLIndex`) | none | none |
 | systemSettings | normal | none | none created by the seed (created on demand by _server_realtime_auth_) |
 | replicationPointRevisions, replicationUdpReceipts, replicationSourcePoints, backfillData | normal (`replicationUdpReceipts` has a TTL index; `backfillData` is a time series collection) | none | created by _mongowr_ / _mongofw_ at startup, not by the seed |
 
@@ -282,7 +290,7 @@ Do not rename existing tags to fit the conventions. Tag names are referenced by 
 * _**_lololoLimit_**_ [Double] - Low-low-low limit for out-of-range alarm (level 3, _alarmRange_ -3). Use null, -Infinity or a big negative value to avoid alarm. Only meaningful for _type=analog_. **Mandatory parameter**.
 * _**_hysteresis_**_ [Double] - Hysteresis (maximum absolute value variation that will not produce out-of-range alarms) for limits verification. Only meaningful for _type=analog_. **Mandatory parameter**.
   The data processor checks each configured limit level independently (a null or missing limit is not checked; the limits should not decrease from _lololoLimit_ to _hihihiLimit_). A level is entered when the value passes its limit by more than the hysteresis and left when it comes back by more than the hysteresis, so a value inside a hysteresis band keeps the previous range. Every range change creates an SOE event (text ending with the level: HI, HIHI, HIHIHI, LO, LOLO, LOLOLO; 🆗 when normalized); a change to a more severe level, or to the other side, is a new alarm (beep, new _timeTagAlarm_) even when the previous one is not acknowledged.
-* _**_substituted_**_ [Boolean] - When true, indicates that the value is substituted locally by the operator. **Mandatory parameter**.
+* _**_substituted_**_ [Boolean] - When true, indicates that the value is substituted locally by the operator (digital and analog points of origin _supervised_ or _calculated_). While true, the data processors ignore updates of _sourceDataUpdate_ for the point (except historical ones): the value, quality, alarms and history do not follow the source, and drivers record a link loss only in _sourceDataUpdate.invalidAtSource_. Set and end it through the point dialog, `/Invoke/` or GraphQL, which also restore the source value; clearing the field directly leaves the old value until the next source update. **Mandatory parameter**.
 * _**_alarmDisabled_**_ [Boolean] - When true, indicates that alarms are disabled for the point. **Mandatory parameter**.
 * _**_annotation_**_ [String] - Blocking annotation text (reason command for blocking). **Mandatory parameter**.
 * _**_commandBlocked_**_ [Boolean] - When true, the command is disabled by the operator. **Mandatory parameter**. _server_realtime_auth_ (`/Invoke/` and GraphQL) and the protocol server drivers (for the commands of their masters and clients) refuse a command while the command point, or the supervised point it acts on (_supervisedOfCommand_), has _commandBlocked_ true or a non-empty blocking _annotation_; only points with _origin_ `command` accept commands.
@@ -554,6 +562,195 @@ The IEC61850, IEC61850_SERVER, SUNSPEC, BACNET, MODBUS, MODBUS_SERVER, IEC60870-
 * DNP3 client: the device attributes of IEEE 1815 set 0 (group 0) the outstation reports: `vendor`, `model`, `hardwareVersion`, `softwareVersion`, `serialNumber`, `dnp3Subset`, `deviceName`, `deviceId`, `location`, `configId`, `configVersion`, `configSignature`, `attributes` (every one read: `variation`, `name`, `value`, at most 64), `method` (`attributes`; `unsupported` for an outstation without attributes, asked again on every connection; `error`, with `error`), `address`, `ip`, `mac`, `macSource`, `tls`, `linkAddress`, `connectedAt`, `collectedAt`, `keys`. The MAC, link address and certificate are compared by go-dnp3, its peer history seeded from this document.
 * DNP3 server: `clients` (the master connected now: `address`, `ip`, `mac`, `macSource`, `tls`, `linkAddress`, `connectedAt`) and `known` (up to 64 master IPs: `ip`, `linkAddress`, `mac`, `macSource`, `tlsSha256`, `tlsSubject`, `lastSeen`). Masters cannot be asked for an identification.
 
+## Suppressed points
+
+Points whose traffic is limited in the protocol driver, and whose alarms may be disabled, because they chatter (service [alarm-analytics](../src/alarm-analytics/README.md)) or because an operator shelved them or stopped their scan (`auth/suppressPoint` of _server_realtime_auth_). Nothing is stored in _realtimeData_ except `alarmDisabled`, and for a stopped scan the quality.
+
+### _pointSuppressions_ collection
+
+One document per suppressed point, deleted at the release.
+
+```json
+{
+  "_id": 2742,
+  "tag": "KAW2AUX1-bDOOR",
+  "description": "KAW2~Auxiliary~Door",
+  "type": "digital",
+  "group1": "KAW2",
+  "protocolSourceConnectionNumber": 61,
+  "protocolSourceCommonAddress": 1,
+  "protocolSourceObjectAddress": 2742,
+  "level": 2,
+  "scanMode": "throttled",
+  "intervalSeconds": 60,
+  "setAlarmDisabled": true,
+  "operatorSet": false,
+  "by": "auto",
+  "reason": "chattering",
+  "policy": "aux-digitals",
+  "changes": 412,
+  "since": { "$date": "2026-12-25T17:31:03.702Z" },
+  "until": { "$date": "2026-12-25T18:01:03.702Z" },
+  "needsReview": false
+}
+```
+
+* _**__id_**_ [Double] - Point key.
+* _**_tag_**_, _**_description_**_, _**_type_**_, _**_group1_**_, _**_protocolSource..._**_ - Copied from the point, so that the driver finds it without reading _realtimeData_.
+* _**_level_**_ [Double] - 1: traffic limited. 2: shelved, the alarms are disabled too. 3: scan off, only by a person, for up to 90 days. A shelved point whose scan is stopped keeps its alarms disabled.
+* _**_scanMode_**_ [String] - `"throttled"`: the driver sends at most one value per interval, always the newest. `"off"` (level 3): it sends none. The driver writes the last value once more with `invalidAtSource`, `notTopicalAtSource` and `blockedAtSource`, so the point becomes invalid. It keeps the address, so _autoCreateTags_ creates no second tag. At the end the point gets its current value.
+* _**_intervalSeconds_**_ [Double] - The interval, at most a third of `invalidDetectTimeout`. Not used with the scan off.
+* _**_setAlarmDisabled_**_ [Boolean] - `alarmDisabled` was set for this entry and is cleared at the release. It is false when the alarms were already disabled.
+* _**_operatorSet_**_ [Boolean] - An operator changed `alarmDisabled` meanwhile: neither the service nor the release touches it again.
+* _**_by_**_ [String] - `"auto"` (the service) or the user name.
+* _**_reason_**_, _**_policy_**_ [String] - Why, and the policy that decided.
+* _**_changes_**_ [Double] - Changes in the detection window when it was suppressed.
+* _**_since_**_, _**_until_**_ [Date] - Start and end. The driver drops the entry at _until_ by itself. The service renews the automatic ones.
+* _**_needsReview_**_ [Boolean] - Shelved automatically for more than 24 hours.
+* _**_applying_**_ [Boolean] - Only until `alarmDisabled` is set. One transaction sets it and removes this field, and only while the entry still has `setAlarmDisabled` and no `releasing`.
+* _**_releasing_**_ [Object] - Only during a release: `id` (also the `_id` of the alarm it raises), `at`, `by`, `reason`. A release older than 30 s was interrupted and is taken over.
+
+**Driver side.** After a change the writer increments `scanRevision` [Double] in the _protocolDriverInstances_ document of the driver. A driver that supports it (package `src/go-common/jsscan`) sees this in the read it already does every few seconds, and then reads its entries. It also reads them once a minute, in case the writer stopped before the increment. It publishes in `protocolConnections.stats`:
+
+* _**_stats.scanRevision_**_ [Double] - The revision applied. The field tells that the driver can limit traffic.
+* _**_stats.scanOff_**_ [Boolean] - True when the driver can stop the scan of a point.
+* _**_stats.suppressedPoints_**_ [Array of Object] - `pointKey`, `changes` (received), `discarded` and `since` (start of the count) of each suppressed point. Only present when there are some.
+* _**_stats.busiestPoints_**_ [Array of Object] - Up to 10 points written most often in the last minute, from 6 writes on: `writes` and `changes` per minute, and either `pointKey` or `protocolSourceCommonAddress` and `protocolSourceObjectAddress` (IEC 61850 and ICCP: only the latter). Many writes with few changes are values repeated without need. `auth/listBusiestPoints` joins them with the tags.
+
+### _suppressionLog_ collection
+
+One document per action: _pointKey_, _tag_, _group1_, _protocolSourceConnectionNumber_, _level_, _reason_, _policy_, _by_, _timeTag_ and:
+
+* _**_action_**_ [String] - `throttle`, `shelve`, `scanoff`, `release`, `report` (a protected point chatters, or a limit was reached: nothing was done) or `review` (shelved for more than a day).
+* _**_observed_**_ [Boolean] - The policy only observes: nothing was applied.
+* _**_since_**_, _**_until_**_, _**_changes_**_, _**_discarded_**_, _**_alarmRaised_**_ - Where they apply. _alarmRaised_: the point was in alarm at its release and the alarm was raised.
+
+### _alarmPolicies_ collection
+
+Policies of the automatic control, and the document with `"_id": "settings"` for the site settings. Fields and examples in the [alarm-analytics README](../src/alarm-analytics/README.md#policies). Edited in the AdminUI (Suppressed Points, Policies).
+
+### Service instance
+
+The service has a _protocolDriverInstances_ document with _protocolDriver_ `ALARM-ANALYTICS`, and so an `Alive` tag as the drivers. Its `stats` are _nodeName_, _timeTag_, _historianLagSeconds_, _throttled_, _shelved_, _scanOff_, _manual_, _needsReview_ and _error_, and for the incidents _incidents_ (not ended), _incidentsBehindSeconds_ (age of the alarms being processed when there are too many), _incidentsError_, _topologyError_, _pointsInModels_ and _pointsInCIM_ (points placed by the equipment models and by the CIM network). For the sensor health they are _healthHour_ (last hour with statistics), _healthPoints_, _findings_ (open or accepted), _findingsHidden_ (above the limit of 500), _healthError_ and _referenceError_ (a reference of the drift that could not be read). The digital tag `_System.AlarmAnalytics.ChatterBudget` (key -100) alarms when a connection has too many chattering points.
+
+## _alarmIncidents_ collection
+
+The alarms of one event, such as a trip, together with its probable causes. Written by the [alarm-analytics](../src/alarm-analytics/README.md) service, which reads _alarmsData_ every 2 seconds and never changes it. An incident needs alarms of at least 5 points of the same area within seconds, one of them a protection operation or a breaker change, or of 15 points without these. In a station with many alarms it needs more. An alarm is in one incident at most, and most alarms are in none.
+
+```json
+{
+  "_id": { "$oid": "69fd1b2c5afe8a451246eb23" },
+  "status": "closed",
+  "kind": "event",
+  "title": "KAW2 / TR1",
+  "connection": "",
+  "group1List": ["KAW2"],
+  "stations": [{ "group1": "KAW2", "protection": 4, "breakers": 7, "limits": 96, "others": 43 }],
+  "timeBegin": { "$date": "2026-12-25T17:31:03.412Z" },
+  "timeLast": { "$date": "2026-12-25T17:31:41.020Z" },
+  "alarmCount": 150,
+  "alarmIds": [{ "$oid": "69fd1b2c5afe8a451246eb23" }],
+  "highestPriority": 0,
+  "causes": [
+    {
+      "pointKey": 2511,
+      "tag": "KAW2TR1-PDIF-OP",
+      "description": "KAW2~TR1~Differential trip 87T",
+      "group1": "KAW2",
+      "confidence": "high",
+      "explains": 131,
+      "reasons": [{ "code": "protectionOperated", "n": 0, "of": 0 }, { "code": "first", "n": 38, "of": 0 }]
+    }
+  ],
+  "protectionPoints": [2511],
+  "breakerPoints": [2530],
+  "mayHoldOthers": false,
+  "mergedInto": null,
+  "engineVersion": "0.2.0"
+}
+```
+
+* _**__id_**_ [ObjectId] - The `_id` of its first alarm.
+* _**_status_**_ [String] - `open`: new alarms can join. `closed`: only late ones. `ended`: no alarm is active or unacknowledged. `merged`: its alarms went to the incident _mergedInto_.
+* _**_kind_**_ [String] - `event`, or `reconnection`: changes found when the connection named in _connection_ returned. Their order says nothing about a cause.
+* _**_title_**_ [String] - Place of the main cause.
+* _**_group1List_**_ [Array of String], _**_stations_**_ [Array of Object] - Stations with alarms, and the alarms of each by kind.
+* _**_timeBegin_**_, _**_timeLast_**_ [Date] - Earliest event time, and arrival of the last alarm.
+* _**_alarmIds_**_ [Array of ObjectId], _**_alarmCount_**_ [Double] - Its alarms in _alarmsData_.
+* _**_highestPriority_**_ [Double] - Lowest priority number among its alarms.
+* _**_causes_**_ [Array of Object] - Up to three candidates, best first. _confidence_ is `high`, `medium` or `low`. The _reasons_ are codes that the user interface translates: `protectionOperated`, `breakerChange`, `protectionStarted`, `limitAlarm`, `stateChange`, `first` (_n_ = ms before the next one, 0 for a tie), `after` (_n_ = ms after the first) and `above` (it feeds or contains the equipment of _n_ of the _of_ other alarms).
+* _**_protectionPoints_**_, _**_breakerPoints_**_ [Array of Double] - Its points of these kinds.
+* _**_mayHoldOthers_**_ [Boolean] - There were many alarms before the event, so unrelated ones can be in it.
+* _**_removed_**_ [Array of ObjectId] - Alarms that an operator took out. The service does not add them again.
+
+_server_realtime_auth_ changes only _alarmIds_, _alarmCount_ and _removed_, when an operator takes an alarm out.
+
+## _sensorFindings_ collection
+
+Analog points that got worse than they usually are. Written once an hour by the [alarm-analytics](../src/alarm-analytics/README.md#sensor-health) service from its hourly statistics in PostgreSQL. A finding changes neither the quality nor the alarms of a point.
+
+```json
+{
+  "_id": "noise|KAW2TR1--YTT",
+  "kind": "noise",
+  "pointKey": 2345,
+  "tag": "KAW2TR1--YTT",
+  "description": "KAW2~TR1~Oil temperature",
+  "group1List": ["KAW2"],
+  "protocolSourceConnectionNumber": 81,
+  "points": 1,
+  "value": 1.9,
+  "usual": 0.3,
+  "since": "2026-12-20T04:00:00.000Z",
+  "lastSeen": "2026-12-25T13:00:00.000Z",
+  "status": "accepted",
+  "ignoredUntil": null,
+  "resolvedAt": null,
+  "by": "operator",
+  "note": "sensor will be replaced",
+  "byTime": "2026-12-21T08:12:00.000Z"
+}
+```
+
+* _**__id_**_ [String] - Kind and tag. For a clock, kind, connection number and common address: one document for the whole device. For a drift, kind, source and item of its reference.
+* _**_kind_**_ [String] - `noise`, `spikes`, `clock` or `drift`.
+* _**_pointKey_**_, _**_tag_**_, _**_description_**_ - The point, or the first one of the device.
+* _**_group1List_**_ [Array of String], _**_points_**_ [Double] - Stations and number of the points with the fault. The first station is that of _tag_.
+* _**_value_**_, _**_usual_**_ [Double] - `noise`: median distance of a value from the line between its neighbours, in the unit of the point. `spikes`: number in a day. `clock`: receive time less source time in seconds, positive when the clock of the device is behind (_usual_ is 0). `drift`: median difference to the reference in the last 3 days, and before the drift, in the unit of _reference_.
+* _**_reference_**_ [Object] - Only of a drift: _source_ and _item_ of its rows in `analytics.reference_stats`, _name_ (connection of the CIM-EMS driver, or asset, attribute and equipment model) and _unit_.
+* _**_since_**_, _**_lastSeen_**_ [Date] - Start of the fault, and end of the last hour with it. A drift is judged once a day, at 00:00 UTC.
+* _**_status_**_ [String] - `open`. `accepted`: a person knows it. `ignored`: not shown as active until _ignoredUntil_, or never when it is null. `resolved`: the fault has been gone for a day, or a drift for two or three days; the document is removed 90 days after _resolvedAt_, and a new fault opens it again.
+* _**_by_**_, _**_note_**_, _**_byTime_**_ - Who decided, why and when.
+
+_server_realtime_auth_ changes only _status_, _ignoredUntil_, _by_, _note_ and _byTime_. The service never changes _ignoredUntil_, _by_, _note_ and _byTime_ of a finding that is not resolved, except to open an ignored one again after its end.
+
+### _analytics.signal_stats_ (PostgreSQL)
+
+One row per supervised analog point and hour, kept for 60 days, longer than `hist`. The schema `analytics` comes from `sql/create_tables.sql` or, for a database made before, from `sql/analytics.sql`; the service creates its tables. The user `grafana` can read this table.
+
+| Column | Meaning |
+|---|---|
+| `tag`, `hour` | Primary key |
+| `samples`, `min`, `max`, `avg` | Of the good values |
+| `noise` | Median distance of a value from the line between its neighbours |
+| `step` | Median change, without repeated values |
+| `spikes` | Single values far from both neighbours |
+| `timed` | Values with a source time |
+| `clock_offset`, `clock_spread` | Median of the receive time less the source time, and width of its middle 80%, in seconds |
+
+There is no row for an hour in which the point was suppressed, or without values. `analytics.signal_hours` tells which hours are complete.
+
+### _analytics.reference_stats_ (PostgreSQL)
+
+Differences between measurements and their references, one row per hour, kept for 60 days. The user `grafana` can read this table.
+
+| Column | Meaning |
+|---|---|
+| `source`, `item`, `hour` | Primary key. `cim\|<connection number>` and a tag, or `model\|<schema>.<model>.<attribute>` and an asset |
+| `value` | Measured less estimated (kV, MW or Mvar), or median of the attribute in the hour |
+| `tolerance` | Difference that does not matter |
+| `part`, `quantity` | Element and quantity (`V`, `P`, `Q`) of a CIM measurement, else empty |
+
 ## Data retention
 
 Instance 1 of _cs_data_processor_ (or _cs_data_processor-go_), on the active node, runs the retention once a day (first run 1 minute after start, then it checks every hour whether 24 h have passed since the last successful run). The retentions are whole days read from the _systemSettings_ document `{ "key": "global" }` (`soeRetentionDays`, `alarmsRetentionDays`, `secEventsRetentionDays`, `histRetentionDays`; 60 when absent or invalid, at most 36500):
@@ -563,7 +760,7 @@ Instance 1 of _cs_data_processor_ (or _cs_data_processor-go_), on the active nod
 * _secEvents_ - security events with `timeTag` older than the retention are deleted.
 * _hist_ - the time series `expireAfterSeconds` is set to the retention (MongoDB expires the buckets).
 
-The same run creates the _alarmsData_ and _secEvents_ indexes and converts a capped _soeData_ into a normal collection.
+The same run creates the _alarmsData_ and _secEvents_ indexes and the _realtimeData_ `frozenDetectIndex`, and converts a capped _soeData_ into a normal collection.
 
 ## _processInstances_ collection
 
@@ -695,7 +892,7 @@ RBAC roles (model `app/models/role.model.js`); seed in `mongo_seed/roles.json`. 
 * _**_sendCommands_**_ [Boolean] - May send commands.
 * _**_enterAnnotations_**_, _**_enterNotes_**_, _**_enterManuals_**_, _**_enterLimits_**_ [Boolean] - May edit annotations, notes, manual values and alarm limits.
 * _**_substituteValues_**_ [Boolean] - May substitute values.
-* _**_ackEvents_**_, _**_ackAlarms_**_, _**_disableAlarms_**_ [Boolean] - May acknowledge events, acknowledge alarms, disable alarms.
+* _**_ackEvents_**_, _**_ackAlarms_**_, _**_disableAlarms_**_ [Boolean] - May acknowledge events, acknowledge alarms, disable alarms. Without _disableAlarms_ a user (an admin too) can not change `alarmDisabled`, shelve, throttle or stop the scan of a point, or change the alarm policies.
 * _**_group1List_**_ [Array of String] - _group1_ values the role can see. Empty = all.
 * _**_group1CommandList_**_ [Array of String] - _group1_ values the role can command. Empty = all the stations the user can see: a user restricted by _group1List_ can only command those stations (when both lists are given, a station must be in both). Special `$$` commands (no point) are allowed to a user restricted by either list only when _group1CommandList_ contains `$$`.
 * _**_displayList_**_ [Array of String] - Display files (e.g. `kaw2.svg`) the role can open; enforced for the `.svg` files under `/svg` and for the display editing routes of a non-admin _editDisplays_ role. Empty = all; admins open any display.
@@ -703,6 +900,7 @@ RBAC roles (model `app/models/role.model.js`); seed in `mongo_seed/roles.json`. 
 * _**_iec61131Deploy_**_ [Boolean] - Full rights on IEC61131 soft-PLC projects: read, edit, check, save, delete, deploy and roll back (`auth/iec61131/*`). _isAdmin_ alone can do all but deploy and roll back; the deploy right is not implied by _isAdmin_. Default false; the seeded `admin` role grants it.
 * _**_viewSecEvents_**_ [Boolean] - May open the Security Events viewer (_secEvents_). Not implied by _isAdmin_. Default false; the seeded `admin` and `security` roles grant it.
 * _**_editDisplays_**_ [Boolean] - May list, open and save the SVG displays (SVG Editor, `auth/listDisplays`, `auth/openDisplay`, `auth/saveDisplay`); limited to the _displayList_ when it is not empty. _isAdmin_ also allows it. Default false; the seeded `admin` role grants it.
+* _**_controlScan_**_ [Boolean] - May limit the traffic of a point in its driver, or stop its scan (`auth/suppressPoint`, levels 1 and 3, which need _disableAlarms_ too). Shelving (level 2) needs only _disableAlarms_. Not implied by _isAdmin_. Default false; the seeded `admin` role grants it.
 * _**_maxSessionDays_**_ [Double] - Session (JWT) lifetime in days. Default 3.
 
 ## _userActions_ collection

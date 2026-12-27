@@ -31,6 +31,8 @@ const AdmZip = require('adm-zip')
 const Ldap = require('../services/ldap')
 const { checkToken } = require('../middlewares/authJwt')
 const { clientAddress } = require('../services/client-address')
+const { requestRangeCheck } = require('../services/source-resend')
+const { operatorChangesAlarms } = require('../services/point-suppression')
 const { stripSessionToken } = require('../../proxy-utils')
 const crypto = require('node:crypto')
 const UserRights = require('../services/user-rights')
@@ -111,6 +113,7 @@ const ROLE_UPDATE_FIELDS = [
   'iec61131Deploy',
   'viewSecEvents',
   'editDisplays',
+  'controlScan',
   'group1List',
   'group1CommandList',
   'displayList',
@@ -271,6 +274,10 @@ function isValidTagName(name) {
   )
 }
 
+// alarmDisabled as mongoose casts it
+const alarmsOff = (v) => [true, 'true', 1, '1', 'yes'].includes(v)
+const disableAlarmsError = 'Require the disableAlarms right to disable or enable alarms!'
+
 exports.createTag = async (req, res) => {
   Log.log('createTag')
   try {
@@ -285,6 +292,10 @@ exports.createTag = async (req, res) => {
       !isValidTagName(req.body.tag)
     ) {
       res.status(200).send({ error: tagNameError })
+      return
+    }
+    if (alarmsOff(req.body?.alarmDisabled) && !req.rights?.disableAlarms) {
+      res.status(200).send({ error: disableAlarmsError })
       return
     }
     if (req.body?._id && req.body?._id != 0) {
@@ -347,25 +358,6 @@ function changesAlarmCheck(stored, body) {
         : limitValue(body[k]) !== limitValue(stored[k]))
   )
 }
-// the data processor recomputes the alarm range of the tag (as for limits
-// changed by an operator); merged on the server so a driver write is kept
-function requestRangeCheck(_id) {
-  Tag.collection
-    .updateOne({ _id: _id }, [
-      {
-        $set: {
-          sourceDataUpdate: {
-            $mergeObjects: [
-              { $ifNull: ['$sourceDataUpdate', {}] },
-              { rangeCheck: new Date().getTime() },
-            ],
-          },
-        },
-      },
-    ])
-    .catch((e) => Log.log('Update for range check error: ' + e.message))
-}
-
 exports.updateTag = async (req, res) => {
   try {
     registerUserAction(req, 'updateTag')
@@ -405,10 +397,25 @@ exports.updateTag = async (req, res) => {
       if (IsNumberVal(req.body.protocolSourceASDU))
         req.body.protocolSourceASDU = parseFloat(req.body.protocolSourceASDU)
 
+      if ('alarmDisabled' in req.body) {
+        // the whole tag is sent back by editors: only a change needs the right
+        const now = await Tag.findOne({ _id }, { alarmDisabled: 1 }).lean()
+        const off = alarmsOff(req.body.alarmDisabled)
+        if (now && !!now.alarmDisabled !== off) {
+          if (!req.rights?.disableAlarms) {
+            res.status(200).send({ error: disableAlarmsError })
+            return
+          }
+          await operatorChangesAlarms(db.mongoose.connection.db, now._id, off)
+        }
+      }
       const before = await Tag.findOneAndUpdate({ _id: _id }, req.body).lean()
       res.status(200).send({ error: false })
       if (before?.type === 'analog' && changesAlarmCheck(before, req.body))
-        requestRangeCheck(before._id)
+        // as for limits changed by an operator
+        requestRangeCheck(Tag.collection, before._id).catch((e) =>
+          Log.log('Update for range check error: ' + e.message)
+        )
     } else res.status(200).send({ error: 'No _id in update request.' })
   } catch (err) {
     Log.log(err)

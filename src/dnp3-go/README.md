@@ -119,6 +119,7 @@ Intentional differences. Everything not listed here is meant to behave identical
 | D41 | A command without a valid `timeTag` is cancelled `invalid_timetag`. The 10 s expiry also bounds its dispatch: past it nothing more is sent, not even the OPERATE after a slow SELECT, and a command not confirmed by then is recorded as `FAILURE_COMMAND_EXPIRED` (a request already sent may still have operated). |
 | D42 | A lost link is invalidated in the order of the values: after those received before the drop, before those of the next connection, retried while MongoDB fails, and only on `origin: "supervised"` tags. |
 | D43 | After a failed write the client does not replay what MongoDB did apply: each value carries `sourceDataUpdate.driverSequence`, read back for points with more than one value to write. A source time that is absent or implausible is stored with `timeTagAtSourceOk` false. A server destination whose object address is missing or not a whole number is ignored, as one outside 0–65535 is (D34). |
+| D44 | The client limits the traffic of the points in `pointSuppressions`, or writes nothing of those with their scan off (see "Suppressed points" in its README). The C++ driver writes every value. |
 
 
 

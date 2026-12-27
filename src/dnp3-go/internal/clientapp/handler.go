@@ -33,16 +33,16 @@ import (
 	"github.com/dscsystems/go-dnp3/master"
 )
 
-// soeHandler enqueues everything it receives. Handler methods run on the
+// soeHandler passes on everything it receives. Handler methods run on the
 // session goroutine, so they only convert and push; nothing here blocks.
 type soeHandler struct {
 	master.NopHandler
-	conn  *Connection
-	queue *ValueQueue
+	conn    *Connection
+	receive func(Dnp3Value)
 }
 
-func newSOEHandler(conn *Connection, queue *ValueQueue) *soeHandler {
-	return &soeHandler{conn: conn, queue: queue}
+func newSOEHandler(conn *Connection, receive func(Dnp3Value)) *soeHandler {
+	return &soeHandler{conn: conn, receive: receive}
 }
 
 func (h *soeHandler) BeginFragment(info master.ResponseInfo) {
@@ -88,7 +88,7 @@ func (h *soeHandler) push(info master.HeaderInfo, baseGroup int, index uint32, v
 		jslog.Log(jslog.LevelDetailed, "%s - Data Recv: addr=%d group=%d val=%s time=%d qual=%d",
 			h.conn.Name, out.Address, out.Group, out.ValueString, out.SourceTimestamp, int(ts.Quality))
 	}
-	h.queue.Push(out)
+	h.receive(out)
 }
 
 func (h *soeHandler) logHeader(what string, info master.HeaderInfo, n int) {

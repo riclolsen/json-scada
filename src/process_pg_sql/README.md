@@ -48,9 +48,12 @@ Run a single instance of each queue per SQL folder.
 
 ## Database connection
 
-Uses the standard libpq environment variables, with the defaults of the former scripts:
+Connects to `postgresqlConnectionString` of `conf/json-scada.json` (the file in
+`JS_CONFIG_FILE`, else `../../conf/json-scada.json` from this folder; it may be
+missing). The standard libpq environment variables override its parts. See
+[PostgreSQL connection settings](../../docs/postgresql_connection.md).
 
-| Variable | Default |
+| Variable | Default when neither it nor the URI says |
 |---|---|
 | `PGHOST` (or `PGHOSTADDR`) | `127.0.0.1` |
 | `PGPORT` | `5432` |
@@ -63,7 +66,7 @@ Uses the standard libpq environment variables, with the defaults of the former s
 For TLS with certificates, or any option not covered above, set
 `JS_PGSQL_CONNECTION_STRING` (for example
 `postgresql://json_scada@dbhost:5432/json_scada?sslmode=verify-full&sslrootcert=/path/ca.crt&sslcert=/path/client.crt&sslkey=/path/client.key`).
-It replaces all the `PG*` settings above.
+It replaces the URI of the config file and all the `PG*` settings above.
 
 ## Other environment variables
 

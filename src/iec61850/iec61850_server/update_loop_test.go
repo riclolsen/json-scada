@@ -27,6 +27,10 @@ func TestMapQuality(t *testing.T) {
 			model.QualityOverflow | model.QualityOscillatory},
 		{"substituted", PointUpdate{Substituted: true}, model.ValidityGood, model.QualitySubstituted},
 		{"test", PointUpdate{Test: true}, model.ValidityGood, model.QualityTest},
+		{"not topical", PointUpdate{NotTopical: true}, model.ValidityQuestionable, model.QualityOldData},
+		{"blocked", PointUpdate{Blocked: true}, model.ValidityGood, model.QualityOperatorBlocked},
+		{"scan off", PointUpdate{Invalid: true, NotTopical: true, Blocked: true}, model.ValidityInvalid,
+			model.QualityOldData | model.QualityOperatorBlocked},
 		// Invalid wins over the questionable causes, as in the C#.
 		{"invalid wins", PointUpdate{Invalid: true, Overflow: true}, model.ValidityInvalid, 0},
 	}

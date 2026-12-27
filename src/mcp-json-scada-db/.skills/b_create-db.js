@@ -711,6 +711,14 @@ db.realtimeData.createIndex({
   invalid: 1,
   alarmed: 1,
 })
+// frozen analogs scan of cs_data_processor (index also in retention.go/.js)
+db.realtimeData.createIndex(
+  { frozenDetectTimeout: 1 },
+  {
+    name: 'frozenDetectIndex',
+    partialFilterExpression: { type: 'analog', frozen: false, frozenDetectTimeout: { $gt: 0 } },
+  }
+)
 
 // soeData (sequence of events) and alarmsData (alarm list) are normal collections;
 // the data processor (instance 1) removes the documents older than the retention
@@ -755,3 +763,16 @@ db.iec61131ProjectHistory.createIndex(
   { name: 'iec61131ProjectHistoryIndex' }
 )
 db.createCollection('iec61131Retain')
+db.createCollection('pointSuppressions')
+db.createCollection('alarmPolicies')
+db.createCollection('suppressionLog')
+db.suppressionLog.createIndex({ timeTag: 1 }, { name: 'suppressionLogTTLIndex', expireAfterSeconds: 7776000 })
+db.suppressionLog.createIndex({ pointKey: 1, timeTag: -1 }, { name: 'suppressionLogPointIndex' })
+db.createCollection('alarmIncidents')
+db.alarmIncidents.createIndex({ status: 1, timeBegin: -1 }, { name: 'alarmIncidentsStatusIndex' })
+db.alarmIncidents.createIndex({ timeBegin: -1 }, { name: 'alarmIncidentsTimeIndex' })
+db.createCollection('sensorFindings')
+db.sensorFindings.createIndex(
+  { resolvedAt: 1 },
+  { name: 'sensorFindingsTTLIndex', expireAfterSeconds: 7776000 }
+)

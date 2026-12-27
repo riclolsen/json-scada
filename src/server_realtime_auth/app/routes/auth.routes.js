@@ -5,6 +5,9 @@ const processController = require('../controllers/processManagement.controller')
 const cimEmsController = require('../controllers/cimEms.controller')
 const alarmsController = require('../controllers/alarms.controller')
 const secEventsController = require('../controllers/secEvents.controller')
+const findingsController = require('../controllers/findings.controller')
+const incidentsController = require('../controllers/incidents.controller')
+const suppressionController = require('../controllers/suppression.controller')
 const iec61131Controller = require('../controllers/iec61131.controller')
 const equipmentModelsController = require('../controllers/equipmentModels.controller')
 
@@ -160,6 +163,34 @@ module.exports = function (app, accessPoint) {
     ['rollbackProject', authJwt.isIec61131Deployer, iec61131Controller.rollbackProject],
   ])
     app.post(accessPoint + 'auth/iec61131/' + route, [guard], handler)
+  // alarm incidents (alarm-analytics)
+  for (const [route, guard] of [
+    ['listAlarmIncidents', authJwt.isUser],
+    ['getAlarmIncident', authJwt.isUser],
+    ['ackAlarmList', authJwt.isAlarmAcker],
+    ['removeAlarmFromIncident', authJwt.isAlarmAcker],
+  ])
+    app.post(accessPoint + 'auth/' + route, [guard], incidentsController[route])
+  // suppressed points and alarm policies (alarm-analytics)
+  for (const [route, guard] of [
+    ['listSuppressedPoints', authJwt.isUser],
+    ['listBusiestPoints', authJwt.isUser],
+    ['listSuppressionLog', authJwt.isUser],
+    ['suppressPoint', authJwt.isAlarmSuppressor],
+    ['releasePoint', authJwt.isPointReleaser],
+    ['listAlarmPolicies', authJwt.isAdmin],
+    ['saveAlarmPolicy', authJwt.isAlarmPolicyEditor],
+    ['deleteAlarmPolicy', authJwt.isAlarmPolicyEditor],
+    ['saveAlarmPolicySettings', authJwt.isAlarmPolicyEditor],
+  ])
+    app.post(accessPoint + 'auth/' + route, [guard], suppressionController[route])
+  // sensor findings (alarm-analytics)
+  for (const [route, guard] of [
+    ['listSensorFindings', authJwt.isUser],
+    ['getSensorTrend', authJwt.isUser],
+    ['setSensorFinding', authJwt.isAlarmAcker],
+  ])
+    app.post(accessPoint + 'auth/' + route, [guard], findingsController[route])
   // security events (secEvents); a role with viewSecEvents
   app.post(
     accessPoint + 'auth/listSecEvents',

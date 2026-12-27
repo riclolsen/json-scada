@@ -108,3 +108,12 @@ test('OPC UA status and timestamps', () => {
     '2026-01-02T03:04:05.000Z'
   )
 })
+
+test('Sparkplug Quality of a point', () => {
+  assert.strictEqual(U.sparkplugQuality({}), 192)
+  assert.strictEqual(U.sparkplugQuality({ invalid: true }), 0)
+  assert.strictEqual(U.sparkplugQuality({ invalid: true, blockedAtSource: true }), 500)
+  assert.strictEqual(U.sparkplugQuality({ invalid: true, notTopicalAtSource: true }), 500)
+  assert.strictEqual(U.sparkplugQuality({ invalid: true, substituted: true, blockedAtSource: true }), 0)
+  assert.strictEqual(U.sparkplugQuality({ substituted: true }), 192)
+})

@@ -121,6 +121,10 @@ type rtData struct {
 	Transient                      bool        `bson:"transient"`
 	Frozen                         bool        `bson:"frozen"`
 	Substituted                    bool        `bson:"substituted"`
+	Overflow                       bool        `bson:"overflow"`
+	NotTopicalAtSource             bool        `bson:"notTopicalAtSource"`
+	SubstitutedAtSource            bool        `bson:"substitutedAtSource"`
+	BlockedAtSource                bool        `bson:"blockedAtSource"`
 	IsEvent                        bool        `bson:"isEvent"`
 	Description                    string      `bson:"description"`
 	UngroupedDescription           string      `bson:"ungroupedDescription"`

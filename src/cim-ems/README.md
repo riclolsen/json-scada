@@ -186,6 +186,17 @@ Generates (or reads) switching events, applies the snapshot policy and topology 
 hash, bus and island counts and load flow status after each event. `bindings.csv` is the review format of
 `cim_ems.bindings`: proposals come with `approved=false` and a confidence; only approved bindings are used.
 
+## Drift of the measurements
+
+The [alarm-analytics](../alarm-analytics/README.md#drift) service finds measurements that drift from their
+estimated values, from the residual report of each estimate. `tools/drift_history.py` makes such reports for
+weeks of the Svedala demo, with simulated loads, meter errors and drifts, to test it. It needs no database:
+
+```
+python tools/drift_history.py reports.jsonl --list
+python tools/drift_history.py reports.jsonl --days 50 --seed 3 --drift "TAG=SIZE@DAY"
+```
+
 ## Model revisions
 
 ```

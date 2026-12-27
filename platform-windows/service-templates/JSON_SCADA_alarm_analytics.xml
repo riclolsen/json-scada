@@ -1,0 +1,21 @@
+<service>
+  <!-- Limits the traffic and the alarms of chattering points (src\alarm-analytics). By default it only observes. -->
+  <!-- PostgreSQL connection: postgresqlConnectionString of conf\json-scada.json. To override: <env name="PGHOST" value="127.0.0.1"/> and PGPORT, PGDATABASE, PGUSER, PGPASSWORD -->
+  <id>JSON_SCADA_alarm_analytics</id>
+  <name>JSON_SCADA_alarm_analytics</name>
+  <description>JSON-SCADA alarm_analytics</description>
+  <executable>{root}\bin\alarm-analytics.exe</executable>
+  <arguments>1 1 "{root}\conf\json-scada.json"</arguments>
+  <workingdirectory>{root}\bin</workingdirectory>
+  <startmode>Manual</startmode>
+  <logpath>{root}\log</logpath>
+  <logname>alarm_analytics</logname>
+  <log mode="roll-by-size">
+    <sizeThreshold>10240</sizeThreshold>
+    <keepFiles>1</keepFiles>
+  </log>
+  <onfailure action="restart" delay="2 sec"/>
+  <resetfailure>1 hour</resetfailure>
+  <stoptimeout>15 sec</stoptimeout>
+  <stopparentprocessfirst>true</stopparentprocessfirst>
+</service>

@@ -6,6 +6,6 @@ The _process_pg_hist_ and _process_pg_rtdata_ services must be running to load t
 
 In case of lost connection to the database server, SQL files will accumulate here for later upload.
 
-Environment variables (`PGHOST`, `PGPORT`, `PGDATABASE`, `PGUSER`, `PGPASSWORD`, `PGSSLMODE`) or a _.pgpass_ file should be set up to allow the access to the database server. See the loader README for the defaults and for certificate-based connections.
+The database server is `postgresqlConnectionString` of `conf/json-scada.json`; `PG*` environment variables override it, and the password can be kept in a _.pgpass_ file. See [PostgreSQL connection settings](../docs/postgresql_connection.md). `psql` does not read `json-scada.json`.
 
 This folder also holds the database creation and maintenance scripts (`create_tables.sql`, `delete_old.*`, `grafanaappdb.sql`, `metabaseappdb.sql`).

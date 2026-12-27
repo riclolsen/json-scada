@@ -27,6 +27,8 @@ const routes = [
   { path: '/tabular-viewer', component: () => import('../components/TabularViewerPage.vue') },
   { path: '/alarms-viewer', component: () => import('../components/AlarmsViewerPage.vue') },
   { path: '/events-viewer', component: () => import('../components/EventsViewerPage.vue') },
+  { path: '/suppressed-points', component: () => import('../components/SuppressedPointsPage.vue') },
+  { path: '/sensor-health', component: () => import('../components/SensorHealthPage.vue') },
   { path: '/sec-events-viewer', component: () => import('../components/SecEventsViewerPage.vue') },
   { path: '/trend-viewer', component: () => import('../components/TrendViewerPage.vue') },
   // former paths of the native viewers (kept for bookmarks and saved links)

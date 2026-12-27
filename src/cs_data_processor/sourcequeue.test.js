@@ -181,3 +181,13 @@ test('alarm backpressure pauses a batch and checkpoints only handled events', as
   assert.strictEqual(await result, false)
   assert.deepStrictEqual(handled, [1])
 })
+
+test('a cleared overlay does not touch the documents of a restored collection', () => {
+  const o = new PointOverlay()
+  const at = new Date()
+  o.record(1, at, { _id: 1, value: 50, updatesCnt: 3 })
+  const restored = () => ({ _id: 1, value: 0, updatesCnt: 0, timeTag: null })
+  assert.equal(o.apply(restored()), true)
+  o.clear()
+  assert.equal(o.apply(restored()), false)
+})

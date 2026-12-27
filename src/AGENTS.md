@@ -18,6 +18,7 @@ All source code for the JSON-SCADA platform: protocol drivers, web UI, data proc
 - Go projects follow: base package with `go.mod`/`go.sum`, single `main.go` or split by concern
 - All components use `README.md` for documentation
 - Node.js and scripted components default to `../../conf/json-scada.json` (override with `JS_CONFIG_FILE`); compiled drivers run from `bin/` and use `../conf/json-scada.json`
+- PostgreSQL connections follow [one rule](../docs/postgresql_connection.md): a component's own connection string, else `PG*` variables over `postgresqlConnectionString` of `json-scada.json`, else defaults. Keep the `pg-config.js` copies identical and the Go and TypeScript versions equivalent; never log the URI. Config parsers must ignore unknown fields
 - Build artifacts go to `../bin/` or `./bin/`
 - Prefer `str_replace` over `write_file` for targeted edits in existing files
 - Load `svg-scada` skill when editing SVG SCADA files
@@ -60,6 +61,7 @@ All source code for the JSON-SCADA platform: protocol drivers, web UI, data proc
 - [cs_custom_processor](cs_custom_processor/AGENTS.md) — Customizable change stream data processor (TypeScript)
 - [cs_data_processor](cs_data_processor/AGENTS.md) — Change stream data processor (Node.js)
 - [cs_data_processor-go](cs_data_processor-go/AGENTS.md) — Change stream data processor (Go, drop-in alternative)
+- [alarm-analytics](alarm-analytics/AGENTS.md) — Alarm analytics service: chatter control in the drivers, alarm incidents and sensor health, with their simulator (Go)
 - [benchmark](benchmark/AGENTS.md) — Automated realtime data path throughput/latency benchmark on MongoDB in Docker (Node.js; development tool)
 - [process_pg_sql](process_pg_sql/AGENTS.md) — Loads the SQL files queued in `sql/` into PostgreSQL (Node.js; `process_pg_hist`/`process_pg_rtdata` services)
 - [OPC-UA-Client-Go](OPC-UA-Client-Go/AGENTS.md) — OPC UA client driver (Go; the only OPC UA client, no .NET runtime)

@@ -492,6 +492,7 @@
     iec61131Deploy: false,
     viewSecEvents: false,
     editDisplays: false,
+    controlScan: false,
     maxSessionDays: 3,
   }
   const roleFields = Object.keys(defaultRoleConfig)

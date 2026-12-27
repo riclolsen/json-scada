@@ -36,7 +36,7 @@ func (s *countSink) invalidated() bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for _, op := range s.ops {
-		if op.Set["sourceDataUpdate.invalidAtSource"] == true {
+		if sdu, _ := op.Set["sourceDataUpdate"].(bson.M); sdu["invalidAtSource"] == true && sdu["valueAtSource"] == 7.0 {
 			return true
 		}
 	}
@@ -69,7 +69,8 @@ func TestSilentDeviceIsLinkDown(t *testing.T) {
 				"ipAddresses": bson.A{ln.Addr().String(), "127.0.0.1:1"},
 				"timeoutMs":   100.0, "maxRetries": 0.0, "pollingInterval": 50.0,
 			}), sink)
-			c.SetBindings([]bson.M{{"_id": 1.0, "tag": "A", "protocolSourceObjectAddress": "hr:0"}})
+			c.SetBindings([]bson.M{{"_id": 1.0, "tag": "A", "protocolSourceObjectAddress": "hr:0",
+				"sourceDataUpdate": bson.D{{Key: "valueAtSource", Value: 7.0}, {Key: "invalidAtSource", Value: false}}}})
 			c.Start()
 			defer c.Stop()
 			failedOver := false

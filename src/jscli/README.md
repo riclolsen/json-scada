@@ -66,7 +66,7 @@ DEMO_POINT,Inspection scheduled,120,false
 jscli -u operator set-tag --input updates.csv -o applied.json
 ```
 
-The property columns are `annotation`, `notes`, `loLimit`, `loloLimit`, `lololoLimit`, `hiLimit`, `hihiLimit`, `hihihiLimit`, `hysteresis`, `alarmDisabled`, and `newValue` for substitution. Numeric and Boolean columns can contain plain CSV text. Leave cells blank to omit a property. To clear an annotation or note in a file, use an empty JSON string in a JSON input or in a table with `--input-json-cells`. The CLI validates every record before sending updates. It applies updates in order and stops on the first server error. Earlier updates may already have taken effect.
+The property columns are `annotation`, `notes`, `loLimit`, `loloLimit`, `lololoLimit`, `hiLimit`, `hihiLimit`, `hihihiLimit`, `hysteresis`, `alarmDisabled`, `newValue`, and `substituted`. `newValue` substitutes the value (`substituted` defaults to true with it); `substituted` false ends a substitution and the source value returns. Numeric and Boolean columns can contain plain CSV text. Leave cells blank to omit a property. To clear an annotation or note in a file, use an empty JSON string in a JSON input or in a table with `--input-json-cells`. The CLI validates every record before sending updates. It applies updates in order and stops on the first server error. Earlier updates may already have taken effect.
 
 ## Run a custom GraphQL query
 

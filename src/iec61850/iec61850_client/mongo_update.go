@@ -43,8 +43,12 @@ import (
 var dataQueue jsrtdata.Queue[IECValue]
 
 // enqueueValue queues one acquired value. Called from report callbacks, so
-// it must not block.
-func enqueueValue(iv IECValue) { dataQueue.Enqueue(iv) }
+// it must not block. The value of a suppressed point may stay in the gate.
+func enqueueValue(iv IECValue) {
+	if scanGate.Pass(scanPoint{iv.ConnNumber, iv.Address}, iv.Value, iv) {
+		dataQueue.Enqueue(iv)
+	}
+}
 
 func queueLen() int { return dataQueue.Len() }
 

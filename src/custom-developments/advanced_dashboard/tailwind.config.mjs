@@ -10,29 +10,29 @@ export default {
         sm: 'calc(var(--radius) - 4px)',
       },
       colors: {
-        // Dashboard tokens. Mirrors `viz` and `status` in src/lib/viz.ts, which
-        // is where the charts read the same values from — keep both in sync.
+        // Dashboard tokens: CSS variables of src/styles/globals.css, one set for
+        // the dark theme and one for the light theme. Charts read the same ones
+        // through src/lib/viz.ts.
         surface: {
-          0: '#0b0e11',
-          1: '#14181c',
-          2: '#1b2026',
+          0: 'var(--surface-0)',
+          1: 'var(--surface-1)',
+          2: 'var(--surface-2)',
         },
         ink: {
-          1: '#ffffff',
-          2: '#c6cbd1',
-          3: '#8b929b',
+          1: 'var(--ink-1)',
+          2: 'var(--ink-2)',
+          3: 'var(--ink-3)',
         },
-        grid: '#232930',
-        axis: '#333b44',
-        hairline: 'rgba(255, 255, 255, 0.09)',
-        series: {
-          1: '#3987e5',
-        },
+        hairline: 'var(--hairline)',
+        accent1: 'var(--series-1)',
+        // Marks use the plain step, text the -ink step (readable on both themes).
         status: {
-          good: '#0ca30c',
-          warning: '#fab219',
-          serious: '#ec835a',
-          critical: '#d03b3b',
+          good: 'var(--status-good)',
+          warning: 'var(--status-warning)',
+          critical: 'var(--status-critical)',
+          'good-ink': 'var(--status-good-ink)',
+          'warning-ink': 'var(--status-warning-ink)',
+          'critical-ink': 'var(--status-critical-ink)',
         },
 
         // shadcn/ui tokens, driven by the CSS variables in src/styles/globals.css.

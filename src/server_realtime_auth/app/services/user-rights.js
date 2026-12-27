@@ -64,6 +64,7 @@ function combineRights(roles) {
     iec61131Deploy: false,
     viewSecEvents: false,
     editDisplays: false,
+    controlScan: false,
     group1List: [],
     group1CommandList: [],
     displayList: [],
@@ -86,6 +87,7 @@ function combineRights(roles) {
     'iec61131Deploy',
     'viewSecEvents',
     'editDisplays',
+    'controlScan',
   ]
 
   const list = roles || []

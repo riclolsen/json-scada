@@ -30,6 +30,8 @@ type Binding struct {
 	Kconv1 float64
 	Kconv2 float64
 	Span   int // registers or bits occupied
+
+	key string // ID as text
 }
 
 // Slice places a binding inside a block: RelStart is in registers for register
@@ -54,6 +56,9 @@ type Block struct {
 	// poll state, owned by the poll goroutine
 	lastRaw          []byte
 	invalidPublished bool
+	// owed are the slices whose last value is not written yet, because their
+	// points are suppressed; nil when there are none
+	owed map[int]bool
 }
 
 // Limits bound the planner.
@@ -98,6 +103,7 @@ func BuildBinding(r RawBinding, d mbcore.AsduDefaults, useModicon bool) (*Bindin
 		Kconv1: toNum(r.Kconv1, r.HasKconv1, 1),
 		Kconv2: toNum(r.Kconv2, r.HasKconv2, 0),
 		Span:   span,
+		key:    drv.AnyString(r.ID),
 	}, nil
 }
 

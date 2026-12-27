@@ -429,7 +429,7 @@ js_pg_prepare() {
     fi
 }
 
-# existing database: TimescaleDB extensions to the installed version
+# existing database: TimescaleDB extensions to the installed version, new schemas
 js_pg_upgrade() {
     JS_I=0
     while [ "$JS_I" -lt 30 ] && ! js_psql -tAc 'SELECT 1' >/dev/null 2>&1; do JS_I=$((JS_I + 1)); sleep 2; done
@@ -446,6 +446,10 @@ js_pg_upgrade() {
             js_warn "ALTER EXTENSION $JS_E UPDATE failed: $JS_OUT"
         fi
     done
+    # stdin: the postgres user may have no access to the folder
+    if ! JS_OUT=$(js_psql -q -v ON_ERROR_STOP=1 -d json_scada <"$JS_ROOT/sql/analytics.sql" 2>&1); then
+        js_warn "sql/analytics.sql failed (no sensor health without it): $JS_OUT"
+    fi
 }
 
 # js_ts_replace_apache MAJOR (RHEL) : replace the PGDG TimescaleDB package (Apache licensed) by

@@ -55,7 +55,7 @@ import (
 
 const (
 	protocolDriverName = "IEC60870-5-103"
-	driverVersion      = "0.8.0"
+	driverVersion      = "0.8.1"
 )
 
 // redundancy arbitrates the active node; command execution gates on it.
@@ -301,11 +301,12 @@ func supervise(c *conn103, e *cliapp.Engine) {
 				jslog.Log(jslog.LevelBasic, "%s", c.cfg.Name+" - Link layer busy or not ready")
 			}
 		}
-		if giInterval > 0 && c.cntGI >= giInterval {
+		if c.engConn.GIAsked() || (giInterval > 0 && c.cntGI >= giInterval) {
 			jslog.Log(jslog.LevelDetailed, "%s - General Interrogation device %d", c.cfg.Name, int(devAddr))
 			c.cntGI = 0
 			c.scanNumber++
 			if err := cli.GeneralInterrogation(devAddr, c.scanNumber); err != nil {
+				c.engConn.AskGI() // again in the next cycle
 				jslog.Log(jslog.LevelBasic, "%s", c.cfg.Name+" - Link layer busy or not ready")
 			}
 		}
@@ -397,7 +398,7 @@ func main() {
 			ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 			_, _ = collConns.UpdateOne(ctx,
 				bson.M{"protocolConnectionNumber": c.cfg.ProtocolConnectionNumber},
-				bson.M{"$set": bson.M{"stats": cliapp.LinkStats(c.engConn, cfg.NodeName, state, linkActive)}})
+				bson.M{"$set": bson.M{"stats": engine.AddScanStats(cliapp.LinkStats(c.engConn, cfg.NodeName, state, linkActive), int(c.cfg.ProtocolConnectionNumber))}})
 			cancel()
 		}
 	}
@@ -408,9 +409,11 @@ func main() {
 	// protocol connection on an inactive node; command execution also gates
 	// on it.
 	redundancy.OnTick = statsFn
+	redundancy.OnInstance = engine.ScanInstance // suppressed points
 	go redundancy.Run(context.Background())
 
 	go engine.RunMongoWriter()
+	go engine.RunScanGate(context.Background())
 	go engine.RunCommandsStream()
 
 	jslog.Log(jslog.LevelBasic, "Setting up IEC Connections & ASDU handlers...")

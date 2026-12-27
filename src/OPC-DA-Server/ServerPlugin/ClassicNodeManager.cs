@@ -563,6 +563,12 @@ namespace ServerPlugin
                 .Include(x => x.timeTagAtSource)
                 .Include(x => x.timeTagAtSourceOk)
                 .Include(x => x.invalid)
+                .Include(x => x.substituted)
+                .Include(x => x.overflow)
+                .Include(x => x.transient)
+                .Include(x => x.notTopicalAtSource)
+                .Include(x => x.substitutedAtSource)
+                .Include(x => x.blockedAtSource)
                 .Include(x => x.origin)
                 .Include(x => x.description)
                 .Include(x => x.ungroupedDescription)
@@ -620,7 +626,6 @@ namespace ServerPlugin
             tagMeta_[tag.tag]    = tag;
 
             // Set initial value and quality
-            bool bad = tag.invalid?.ToBoolean() == true;
             DateTime ts = DateTime.UtcNow;
             try
             {
@@ -631,7 +636,7 @@ namespace ServerPlugin
 
             lock (setValueLock_)
                 SetItemValue(handle, initVal,
-                    bad ? DaQuality.Bad.Code : DaQuality.Good.Code, ts);
+                    MongoChangeStream.QualityOf(tag), ts);
 
             Log($"  Registered: [{itemId}] val={initVal} type={tag.type} " +
                 $"access={access}", 3);
@@ -766,7 +771,7 @@ namespace ServerPlugin
             lock (setValueLock_)
                 SetItemValue(handle, newVal, quality, ts);
             Log($"Update: {tag} = {newVal}" +
-                (quality == (short)DaQualityBits.Bad ? " [BAD]" : ""), 3);
+                ((quality & 0x00C0) == 0 ? " [BAD]" : ""), 3);
         }
 
         // -----------------------------------------------------------------------

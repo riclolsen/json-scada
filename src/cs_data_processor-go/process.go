@@ -318,6 +318,14 @@ func (p *Processor) handleChange(ev changeEvent) {
 	// point, still pending or in flight: compare with what is being written
 	fd = rawDoc{raw: p.overlay.apply(fd.raw)}
 
+	// value substituted by the operator: the source value waits in
+	// sourceDataUpdate until the substitution ends. Late (historical) samples
+	// do not touch the current value.
+	if b, ok := fd.boolStrict("substituted"); ok && b && !sdu.truthy("isHistorical") {
+		M.Inc(CntNotChanged, 1)
+		return
+	}
+
 	isSOE := false
 	alarmRange := 0.0
 	rangeEscalated := false     // to a more severe limit level
@@ -328,7 +336,9 @@ func (p *Processor) handleChange(ev changeEvent) {
 	// analog marked as isEvent does
 	if tts, ok := sdu.timeOf("timeTagAtSource"); ok {
 		if docType == "digital" || (docType == "analog" && fd.truthy("isEvent")) {
-			if tts.UTC().Year() > 1899 {
+			// a range check hands back an update already processed
+			if tts.UTC().Year() > 1899 &&
+				!(sdu.truthy("rangeCheck") && !sourceTimeTagAtSourceChanged(fd, sdu)) {
 				isSOE = true
 			}
 		}

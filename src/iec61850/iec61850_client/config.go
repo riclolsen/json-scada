@@ -138,6 +138,8 @@ type Iec61850Connection struct {
 	// retryRCBs are the report blocks skipped on this association, to try
 	// again every rcbRetryInterval: reference -> buffered.
 	retryRCBs map[string]bool
+	// asked are the addresses to read once (scangate.go).
+	asked map[string]bool
 }
 
 // SetLastReportID records a buffered report's EntryID for resync.

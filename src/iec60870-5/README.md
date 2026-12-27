@@ -142,7 +142,7 @@ Every driver reports unexpected or suspicious conditions to the `secEvents`
 collection (see `docs/schema.md`, listed by the Security Events viewer of the
 Admin UI), from two sources:
 
-- `source: "library"`: go-iecp5's `secevent` channel (v0.8.0). The library
+- `source: "library"`: go-iecp5's `secevent` channel (v0.8.1). The library
   checks every frame and ASDU: unexpected connections, TLS handshakes and
   certificates, sequence numbers (I-frame N(S)/N(R) duplicates, gaps and
   regressions, the 101/103 FCB repeat), malformed APCI/ASDU/FT1.2 frames and
@@ -279,6 +279,8 @@ Deliberately different from the C# drivers:
   drivers discarded every value beyond the buffer, logged only at detailed
   level.
 
+- The clients limit the traffic of the points in `pointSuppressions`, or set their scan off, which
+  the C# drivers do not know (see "Suppressed points" in the README of each client).
 - Every connection publishes `stats.isConnected` for the data processor's
   communication status tags: the 101/103 clients with the link-layer state
   (next to `linkLayerState`), the 104 client with the session state, the
@@ -319,7 +321,8 @@ Deliberately different from the C# drivers:
 - The quality is sent as the source gave it (IV, NT, SB, BL, and the 00/11
   states of a double point); a point invalid for another reason (link lost, no
   update in time) is sent as not topical, and a value substituted by the
-  operator as substituted.
+  operator as substituted. A point with the scan off is sent IV, NT and BL.
+  Counters carry only IV.
 - `clockSyncMode` on a server tells what a clock synchronisation from the
   master does: `ignore` (default), `reject` or `set`. `JS_CLOCKSYNC_DRYRUN=1`
   leaves the clock alone in tests. With `set`, a synchronisation with the test

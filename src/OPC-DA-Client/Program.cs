@@ -306,8 +306,10 @@ namespace OPCDAClientDriver
                                     // update as invalid
                                     Log("Invalidating points on connection " + srv.protocolConnectionNumber);
                                     var filter =
-                                        new BsonDocument(new BsonDocument("protocolSourceConnectionNumber",
-                                            srv.protocolConnectionNumber));
+                                        new BsonDocument{
+                                            {"protocolSourceConnectionNumber", srv.protocolConnectionNumber},
+                                            {"substituted", new BsonDocument("$ne", true)},
+                                        };
                                     var update =
                                         new BsonDocument("$set", new BsonDocument{
                                                 {"invalid",  true},
@@ -315,6 +317,15 @@ namespace OPCDAClientDriver
                                                 {"timeTag", BsonValue.Create(DateTime.Now) },
                                             });
                                     var res = collRtData.UpdateManyAsync(filter, update);
+                                    // the operator's value of a substituted point stays valid; the loss is kept
+                                    // in its source data, restored when the substitution ends
+                                    var resSubst = collRtData.UpdateManyAsync(
+                                        new BsonDocument{
+                                            {"protocolSourceConnectionNumber", srv.protocolConnectionNumber},
+                                            {"substituted", true},
+                                            {"sourceDataUpdate", new BsonDocument("$type", "object")},
+                                        },
+                                        new BsonDocument("$set", new BsonDocument("sourceDataUpdate.invalidAtSource", true)));
                                     //groupState.Active = false;
                                     //group.ModifyState((int)TsCDaStateMask.Active, groupState);
                                     //group.Dispose();

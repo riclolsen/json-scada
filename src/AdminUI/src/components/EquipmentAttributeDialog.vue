@@ -36,6 +36,7 @@
             <div class="d-flex flex-wrap ga-1 mt-3">
               <v-chip v-for="n in names" :key="n" size="small" class="mono" @click="insert(n)">{{ n }}</v-chip>
             </div>
+            <v-checkbox v-model="form.residual" density="compact" hide-details :label="$t('equipment.residualHint')"></v-checkbox>
           </v-col>
           <template v-else>
             <v-col cols="12" sm="4">
@@ -127,6 +128,7 @@
       publish: a.publish !== false,
       required: a.required !== false,
       state: a.state === true,
+      residual: a.residual === true,
     }
   }, { immediate: true })
 
@@ -140,12 +142,12 @@
   const insert = (n) => (form.value.expression = (form.value.expression.trimEnd() + ' ' + n).trimStart())
 
   function apply() {
-    const { expression, scale, offset, maxAgeSeconds, required, state, ...common } = form.value
+    const { expression, scale, offset, maxAgeSeconds, required, state, residual, ...common } = form.value
     const number = (v) => (v === '' || v === null ? undefined : Number(v))
     common.deadband = number(common.deadband)
     common.publish = common.publish ? undefined : false
     emit('apply', compact(derived.value
-      ? { ...common, expression: expression.trim() }
+      ? { ...common, expression: expression.trim(), residual: residual || undefined }
       : {
           ...common,
           scale: number(scale),

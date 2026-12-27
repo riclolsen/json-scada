@@ -44,6 +44,7 @@ import (
 	"github.com/riclolsen/json-scada/src/go-common/jsconfig"
 	"github.com/riclolsen/json-scada/src/go-common/jslog"
 	"github.com/riclolsen/json-scada/src/go-common/jsmongo"
+	"github.com/riclolsen/json-scada/src/go-common/jsscan"
 )
 
 // DataBufferLimit is the acquisition buffer limit (same as the C# drivers).
@@ -82,6 +83,8 @@ type Conn struct {
 	// termination), oldest first, for the correlation of confirmations
 	pending    []pendingCmd
 	pendingSeq uint64
+
+	giAsked atomic.Bool // AskGI
 
 	inserted   map[[2]int]bool // {CA, IOA} pairs known in realtimeData (autoCreateTags)
 	lastNewKey float64
@@ -307,11 +310,14 @@ type Engine struct {
 	sourceQueue    bool
 	mongoWriters   int // parallel realtimeData bulk writes, sharded by point (SetMongoWriters)
 	pointsLoadedAt time.Time
+
+	scanGate   jsscan.Gate[scanPoint, conv.IecValue] // suppressed points (scangate.go)
+	scanLoader jsscan.Loader
 }
 
 // New creates the engine.
 func New(cfg jsconfig.Config, driverName string, instanceNumber int, active func() bool) *Engine {
-	return &Engine{
+	e := &Engine{
 		Cfg:            cfg,
 		DriverName:     driverName,
 		InstanceNumber: instanceNumber,
@@ -319,6 +325,8 @@ func New(cfg jsconfig.Config, driverName string, instanceNumber int, active func
 		dataQ:          make(chan conv.IecValue, DataBufferLimit),
 		ackQ:           make(chan conv.IecCmdAck, 1000),
 	}
+	e.scanGate.Returned = e.scanReturned
+	return e
 }
 
 // LinkStats is the stats document of a 101/103 connection: the link layer
@@ -346,27 +354,34 @@ func (e *Engine) FindConn(connNumber int) *Conn {
 // the general interrogation of a large outstation, is not lost. Only when
 // the buffer stays full for DataBufferWait (MongoDB stalled) are values
 // discarded, at once from then on, until the writer frees room again.
+// Values of suppressed points may be held first (scangate.go).
 func (e *Engine) EnqueueValues(vals []conv.IecValue) {
 	for _, v := range vals {
+		if e.scanPass(v) {
+			e.enqueueValue(v)
+		}
+	}
+}
+
+func (e *Engine) enqueueValue(v conv.IecValue) {
+	select {
+	case e.dataQ <- v:
+		e.dataRoom()
+		return
+	default:
+	}
+	if !e.dataStalled.Load() {
+		t := time.NewTimer(DataBufferWait)
 		select {
 		case e.dataQ <- v:
-			e.dataRoom()
-			continue
-		default:
+			t.Stop()
+			return
+		case <-t.C:
+			e.dataStalled.Store(true)
+			jslog.Log(jslog.LevelBasic, "Data buffer full for %v (MongoDB not keeping up): discarding values", DataBufferWait)
 		}
-		if !e.dataStalled.Load() {
-			t := time.NewTimer(DataBufferWait)
-			select {
-			case e.dataQ <- v:
-				t.Stop()
-				continue
-			case <-t.C:
-				e.dataStalled.Store(true)
-				jslog.Log(jslog.LevelBasic, "Data buffer full for %v (MongoDB not keeping up): discarding values", DataBufferWait)
-			}
-		}
-		e.dataDiscarded.Add(1)
 	}
+	e.dataDiscarded.Add(1)
 }
 
 // dataRoom ends a stall once a value fits in the buffer again.
@@ -446,6 +461,7 @@ func (e *Engine) PreloadInsertedAddresses(db *mongo.Database) {
 // InvalidateConnPoints marks all points of a connection invalid
 // (called on connection loss, port of the C# ConnectionHandler CLOSED case).
 func (e *Engine) InvalidateConnPoints(connNumber int) {
+	e.dropHeld(connNumber)
 	if !e.isActive() {
 		// a standby node closes its links on purpose: the active node
 		// owns the points
@@ -478,14 +494,22 @@ func invalidatePoints(db *mongo.Database, connNumber int, readTimeout time.Durat
 	readCancel()
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
-	_, err := db.Collection(jsmongo.RealtimeDataCollectionName).UpdateMany(ctx,
-		bson.M{"protocolSourceConnectionNumber": connNumber},
+	rtData := db.Collection(jsmongo.RealtimeDataCollectionName)
+	_, err := rtData.UpdateMany(ctx,
+		bson.M{"protocolSourceConnectionNumber": connNumber, "substituted": bson.M{"$ne": true}},
 		// every point of a lost link is sent as not topical,
 		// also one already invalid for another reason; the next value from the source clears it
 		bson.M{"$set": bson.M{"invalid": true, "notTopicalAtSource": true, "timeTag": now}})
 	if err != nil {
 		jslog.Log(jslog.LevelBasic, "%s", "Error invalidating points: "+err.Error())
 		return
+	}
+	// the operator's value of a substituted point stays valid; the loss is kept
+	// in its source data, restored when the substitution ends
+	if _, err := rtData.UpdateMany(ctx,
+		bson.M{"protocolSourceConnectionNumber": connNumber, "substituted": true, "sourceDataUpdate": bson.M{"$type": "object"}},
+		bson.M{"$set": bson.M{"sourceDataUpdate.invalidAtSource": true, "sourceDataUpdate.notTopicalAtSource": true}}); err != nil {
+		jslog.Log(jslog.LevelBasic, "%s", "Error invalidating the source of substituted points: "+err.Error())
 	}
 	if len(lost) > 0 {
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)

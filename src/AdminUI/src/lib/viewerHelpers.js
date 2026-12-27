@@ -167,7 +167,7 @@ export function formatAlarmTime(value, locale, options) {
 export function decodeQuality(flags, msg) {
   let sq = ''
   if (flags & Flags.FAILED) sq += msg.failed + ' '
-  if (flags & 0x10) sq += msg.substituted + ' '
+  if (flags & Flags.SUBSTITUTED) sq += msg.substituted + ' '
   if ((flags & 0x0c) === 0x04) sq += msg.calculated + ' '
   else if ((flags & 0x0c) === 0x0c) sq += msg.manual + ' '
   else if ((flags & 0x0c) === 0x08) sq += msg.neverUpdated + ' '

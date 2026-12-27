@@ -264,6 +264,50 @@ func TestZeroTimeoutGetsDefault(t *testing.T) {
 	}
 }
 
+func TestWaitForValuesWakesOnEnqueue(t *testing.T) {
+	drainQueue()
+	defer drainQueue()
+
+	// A signal left from values already written must not end the wait.
+	select {
+	case dataReady <- struct{}{}:
+	default:
+	}
+	done := make(chan bool, 1)
+	go func() { done <- waitForValues(context.Background()) }()
+	select {
+	case <-done:
+		t.Fatal("the wait ended with an empty queue")
+	case <-time.After(50 * time.Millisecond):
+	}
+
+	enqueueValue(OPCValue{Address: "x"})
+	select {
+	case ok := <-done:
+		if !ok {
+			t.Error("a queued value must be reported")
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("a queued value did not wake the writer")
+	}
+
+	// Values queued before the wait begins are not missed.
+	select {
+	case <-dataReady:
+	default:
+	}
+	if !waitForValues(context.Background()) {
+		t.Error("values already queued must be reported")
+	}
+
+	drainQueue()
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	if waitForValues(ctx) {
+		t.Error("the wait must end with its context")
+	}
+}
+
 func TestWaitWriterIdle(t *testing.T) {
 	ctx := context.Background()
 	drainQueue()

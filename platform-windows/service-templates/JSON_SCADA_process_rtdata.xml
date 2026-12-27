@@ -1,6 +1,6 @@
 <service>
   <!-- Loader of the SQL files queued by cs_data_processor in {root}\sql into PostgreSQL (src\process_pg_sql). -->
-  <!-- PostgreSQL historian (write) connection: <env name="PGHOST" value="127.0.0.1"/> and PGPORT, PGDATABASE, PGUSER, PGPASSWORD -->
+  <!-- PostgreSQL historian (write) connection: postgresqlConnectionString of conf\json-scada.json. To override: <env name="PGHOST" value="127.0.0.1"/> and PGPORT, PGDATABASE, PGUSER, PGPASSWORD -->
   <id>JSON_SCADA_process_rtdata</id>
   <name>JSON_SCADA_process_rtdata</name>
   <description>JSON-SCADA process_rtdata</description>

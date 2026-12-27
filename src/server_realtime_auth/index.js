@@ -160,6 +160,14 @@ const { authJwt } = require('./app/middlewares')
 const UserRights = require('./app/services/user-rights')
 const { clientAddress } = require('./app/services/client-address')
 const { propertyProblem, finiteNumber } = require('./app/services/point-properties')
+const { requestRangeCheck } = require('./app/services/source-resend')
+const { operatorChangesAlarms } = require('./app/services/point-suppression')
+const {
+  SUBSTITUTION_FIELDS,
+  planSubstitution,
+  applySubstitution,
+  loggedProperties,
+} = require('./app/services/substitution')
 const { findSortedLimited } = require('./app/services/sorted-limit')
 const { lastSamplesAt } = require('./app/services/history-snapshot')
 const {
@@ -262,7 +270,8 @@ const FilteredReadFields = Object.fromEntries(
     'ungroupedDescription', 'hiLimit', 'hihiLimit', 'hihihiLimit', 'loLimit',
     'loloLimit', 'lololoLimit', 'hysteresis',
     'stateTextTrue', 'stateTextFalse', 'unit', 'annotation', 'notes',
-    'commandOfSupervised', 'supervisedOfCommand', 'origin', 'priority'].map(
+    'commandOfSupervised', 'supervisedOfCommand', 'origin', 'priority',
+    'substituted', 'commandBlocked'].map(
     (f) => [f, 1]
   )
 )
@@ -270,7 +279,7 @@ const FilteredReadFields = Object.fromEntries(
 const PropertyWriteFields = Object.fromEntries(
   ['_id', 'tag', 'type', 'group1', 'value', 'description', 'unit', 'priority',
     'annotation', 'notes', 'alarmDisabled', ...LimitFields, 'hysteresis',
-    'eventTextTrue', 'eventTextFalse'].map((f) => [f, 1])
+    'eventTextTrue', 'eventTextFalse', ...SUBSTITUTION_FIELDS].map((f) => [f, 1])
 )
 
 const jsConfig = LoadConfig()
@@ -1632,13 +1641,20 @@ function maskConnectionString(cs) {
                             notes: node.Value._Properties.notes,
                           }
 
-                      let valueNew = {}
-                      if ('substituted' in props && 'newValue' in props)
-                        if (userRights?.substituteValues)
-                          if (prevData?.value !== finiteNumber(props.newValue))
-                            valueNew = {
-                              value: new Double(finiteNumber(props.newValue)),
-                            }
+                      // manual value entry, substitution or its end; as the
+                      // other properties, ignored without the right
+                      let substitution = planSubstitution(
+                        prevData,
+                        props.substituted,
+                        finiteNumber(props.newValue)
+                      )
+                      if (substitution.action === 'refused') {
+                        Log.log('Property write refused: ' + substitution.reason)
+                        OpcResp.Body.Results.push(opc.StatusCode.BadNotWritable)
+                        continue
+                      }
+                      if (!(substitution.rights || []).some((k) => userRights?.[k]))
+                        substitution = { action: 'none' }
 
                       let set = {
                         $set: {
@@ -1647,14 +1663,25 @@ function maskConnectionString(cs) {
                           ...limitsNew,
                           ...hysteresisNew,
                           ...notesNew,
-                          ...valueNew,
                         },
                       }
 
+                      if ('alarmDisabled' in alarmDisableNew)
+                        await operatorChangesAlarms(
+                          db,
+                          prevData._id,
+                          alarmDisableNew.alarmDisabled
+                        )
                       let result = await db
                         .collection(COLL_REALTIME)
                         .updateOne(findPoint, set)
                       if (result.acknowledged) {
+                        await applySubstitution(
+                          db.collection(COLL_REALTIME),
+                          prevData._id,
+                          substitution,
+                          logBgError
+                        )
                         // updateOne ok
                         OpcResp.Body.Results.push(opc.StatusCode.Good)
                         Log.log('update ok id: ' + node.NodeId.Id)
@@ -1662,36 +1689,31 @@ function maskConnectionString(cs) {
                           username: username,
                           pointKey: node.NodeId.Id,
                           action: 'Update Properties',
-                          properties: set['$set'],
+                          properties: {
+                            ...set['$set'],
+                            ...loggedProperties(substitution),
+                          },
                           timeTag: new Date(),
                         })
 
                         // if changed limits force an updated to recheck range
-                        if (prevData.type === 'analog') {
+                        // (the end of a substitution does it already)
+                        if (
+                          prevData.type === 'analog' &&
+                          substitution.action !== 'release'
+                        ) {
                           if (
                             'alarmDisabled' in alarmDisableNew ||
                             Object.keys(limitsNew).length > 0 ||
                             'hysteresis' in hysteresisNew
                           ) {
                             Log.log('Update for range check: ' + node.NodeId.Id)
-                            // merge on the server: a copy read earlier could overwrite
-                            // what a driver wrote in the meantime
-                            db.collection(COLL_REALTIME)
-                              .updateOne({ _id: prevData._id }, [
-                                {
-                                  $set: {
-                                    sourceDataUpdate: {
-                                      $mergeObjects: [
-                                        { $ifNull: ['$sourceDataUpdate', {}] },
-                                        { rangeCheck: new Date().getTime() },
-                                      ],
-                                    },
-                                  },
-                                },
-                              ])
-                              .catch((e) =>
-                                Log.log('Update for range check error: ' + e.message)
-                              )
+                            requestRangeCheck(
+                              db.collection(COLL_REALTIME),
+                              prevData._id
+                            ).catch((e) =>
+                              Log.log('Update for range check error: ' + e.message)
+                            )
                           }
                         }
 
@@ -1716,26 +1738,15 @@ function maskConnectionString(cs) {
                           }).catch(logBgError)
                         }
 
-                        // insert event for changed value
-                        if ('value' in valueNew) {
+                        // insert event for a manual, substituted or restored value
+                        if (substitution.action !== 'none') {
                           let eventDate = new Date()
-                          let eventText = ''
-                          if (prevData?.type === 'digital')
-                            eventText =
-                              valueNew.value == 0
-                                ? prevData?.eventTextFalse
-                                : prevData?.eventTextTrue
-                          else
-                            eventText =
-                              Number(valueNew.value).toFixed(2) +
-                              ' ' +
-                              prevData?.unit
                           db.collection(COLL_SOE).insertOne({
                             tag: prevData.tag,
                             pointKey: prevData._id,
                             group1: prevData?.group1,
                             description: prevData?.description,
-                            eventText: eventText,
+                            eventText: substitution.eventText,
                             invalid: false,
                             priority: prevData?.priority,
                             timeTag: eventDate,
@@ -1941,6 +1952,8 @@ function maskConnectionString(cs) {
                   notes: 1,
                   transit: 1,
                   origin: 1,
+                  substituted: 1,
+                  commandBlocked: 1,
                   group1: 1,
                   beepType: 1,
                   beepGroup1List: 1,
@@ -2160,6 +2173,8 @@ function maskConnectionString(cs) {
                         annotation: pointInfo.annotation,
                         notes: pointInfo.notes,
                         origin: pointInfo.origin,
+                        substituted: pointInfo.substituted === true,
+                        commandBlocked: pointInfo.commandBlocked === true,
                         type: pointInfo.type,
                       }
                       if (info) {
@@ -2191,6 +2206,8 @@ function maskConnectionString(cs) {
                           commandOfSupervised: pointInfo.commandOfSupervised,
                           supervisedOfCommand: pointInfo.supervisedOfCommand,
                           origin: pointInfo.origin,
+                          substituted: pointInfo.substituted === true,
+                          commandBlocked: pointInfo.commandBlocked === true,
                           beepType: pointInfo?.beepType,
                           beepGroup1List: pointInfo?.beepGroup1List,
                           type: pointInfo.type,
@@ -2311,6 +2328,8 @@ function maskConnectionString(cs) {
                       commandOfSupervised: node.commandOfSupervised,
                       supervisedOfCommand: node.supervisedOfCommand,
                       origin: node.origin,
+                      substituted: node.substituted === true,
+                      commandBlocked: node.commandBlocked === true,
                       timeTagAlarm: node.timeTagAlarm,
                       priority: node.priority,
                       origin: node.origin,

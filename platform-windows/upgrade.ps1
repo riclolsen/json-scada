@@ -22,8 +22,8 @@
       the WinSW services are switched to their <logname>.out.log names
     * starts the databases, falls back to mongod-prev.exe when the new mongod cannot open the data,
       raises the MongoDB feature compatibility version (single member replica sets only),
-      runs mongo_seed\b_create-db.js (new collections, indexes, validators) and
-      ALTER EXTENSION timescaledb UPDATE
+      runs mongo_seed\b_create-db.js (new collections, indexes, validators),
+      ALTER EXTENSION timescaledb UPDATE and sql\analytics.sql
     * restarts the services that were running before the upgrade and stops the rest
 
   The log goes to <InstallDir>\log\upgrade.log.
@@ -359,9 +359,15 @@ function Update-Postgres([bool]$SameMajor) {
     if (-not $svc -or (Get-ServiceStartMode 'JSON_SCADA_postgresql') -eq 'Disabled') { Write-Log 'JSON_SCADA_postgresql not in use, skipping'; return }
     try { Start-Service 'JSON_SCADA_postgresql' -ErrorAction Stop } catch { Write-Warn "JSON_SCADA_postgresql did not start: $($_.Exception.Message)"; return }
     if (-not (Wait-TcpPort '127.0.0.1' 5432 90)) { Write-Warn 'PostgreSQL is not accepting connections on 127.0.0.1:5432'; return }
-    if (-not $SameMajor) { return }
     $psql = Join-Path $PW 'postgresql-runtime\bin\psql.exe'
     if (-not (Test-Path $psql)) { return }
+    if ($SameMajor) { Update-Timescale $psql }
+    $sql = Join-Path $InstallDir 'sql\analytics.sql'
+    $out = & $psql -X -q -w -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d json_scada -f $sql 2>&1 | Out-String
+    if ($LASTEXITCODE -ne 0) { Write-Warn "sql\analytics.sql failed (no sensor health without it): $($out.Trim())" }
+}
+
+function Update-Timescale([string]$psql) {
     # must be the first command of the session (-X: no psqlrc); -w: never prompt for a password
     $out = & $psql -X -w -h 127.0.0.1 -U postgres -d json_scada -c 'ALTER EXTENSION timescaledb UPDATE;' 2>&1 | Out-String
     if ($LASTEXITCODE -eq 0) { Write-Log "TimescaleDB extension: $($out.Trim())" }

@@ -390,11 +390,6 @@ services:
       - JS_METABASE_SERVER=http://metabase:3000
       - NODERED_SERVER=http://nodered:1880/nodered/
       - JS_N8N_SERVER=http://n8n:5678/
-      - PGPORT=5432
-      - PGHOST=jsdemo_timescaledb
-      - PGDATABASE=json_scada
-      - PGUSER=json_scada
-      - PGPASSWORD=
     volumes:
       - ../src/server_realtime_auth:/server_realtime_auth
       - ../src/AdminUI:/AdminUI

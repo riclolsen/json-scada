@@ -433,6 +433,50 @@ func TestPublishOrderAndInvalid(t *testing.T) {
 	}
 }
 
+// A throttled value arrives with a later read, and a point whose scan is on
+// again is written even if unchanged: it was marked as not scanned.
+func TestScanGate(t *testing.T) {
+	db := newFakeDB()
+	c := NewConnection(Normalize(bson.M{"protocolConnectionNumber": 3.0, "name": "S"}), db)
+	c.SetBindings([]bson.M{{"_id": 1.0, "tag": "t", "protocolSourceCommonAddress": 1.0, "protocolSourceObjectAddress": "103/W"}})
+	read := func(v float64) any {
+		c.scanTick()
+		u := newUpdater(3)
+		for _, b := range c.bindings {
+			c.publish(u, b, Value{Num: v}, "3", false, c.nextSeq())
+		}
+		if err := c.flush(context.Background(), u); err != nil {
+			t.Fatal(err)
+		}
+		return db.sets[1.0]["valueAtSource"]
+	}
+	entry := func(mode string, seconds float64) []bson.M {
+		return []bson.M{{"_id": 1.0, "protocolSourceConnectionNumber": 3.0, "scanMode": mode, "intervalSeconds": seconds,
+			"until": time.Now().Add(time.Hour)}}
+	}
+	c.Scan().Apply(time.Now(), entry("throttled", 0.2))
+	if v := read(1); v != 1.0 {
+		t.Fatalf("first value %v", v)
+	}
+	if v := read(2); v != 1.0 {
+		t.Fatalf("written %v within the interval", v)
+	}
+	time.Sleep(210 * time.Millisecond)
+	if v := read(2); v != 2.0 {
+		t.Fatalf("the final value was not written: %v", v)
+	}
+	c.Scan().Apply(time.Now(), entry("off", 0))
+	delete(db.sets, 1.0)
+	read(2)
+	if !c.publishAllInvalid(context.Background()) || db.sets[1.0] != nil {
+		t.Fatalf("written with the scan off: %v", db.sets[1.0])
+	}
+	c.Scan().Apply(time.Now(), nil)
+	if v := read(2); v != 2.0 {
+		t.Fatalf("after the return: %v", v)
+	}
+}
+
 // takenStore refuses the tag names of other connections like the unique index.
 type takenStore struct {
 	*fakeDB

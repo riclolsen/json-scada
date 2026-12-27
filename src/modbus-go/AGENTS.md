@@ -94,6 +94,11 @@ over the same go-modbus transports.
   expose, and the Modbus client's response and command checks.
   Kinds, sources and the stats shape are documented in the driver READMEs and `docs/schema.md`
   (secEvents, Peer identification); a new kind goes into the `mbsec` catalogue and both.
+- **Suppressed points:** `clientapp/scangate.go` (`ScanGate` over `go-common/jsscan`, one per
+  connection, shared with the SunSpec client). Nothing is held: `Pass` says whether a value read now
+  is written, and the driver offers it again after a later read (`Block.owed`, an unchanged
+  `binding.last`). Tags with their scan off stay in `tags` and `byID` (commands need them) but not in
+  `bindings`; every use of the bindings calls `Changed` first
 - **Connection stats:** `stats.isConnected` (via `jsstats.Entry.IsConnected`) — SunSpec client:
   at least one unit discovered; Modbus client:
   `Stats().Status == "connected"`, set once the device answers (a silent peer is a lost link);

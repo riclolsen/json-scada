@@ -49,6 +49,7 @@ import {
 import { srcDir } from '../jsonscada/drivers.js'
 import { explainQuery, fetchRows, withReadOnly } from './postgres-views.js'
 import { jsonResult, textResult } from './util.js'
+import type { PgConnection } from '../jsonscada/pg-config.js'
 
 const MODEL_HELP =
   `A JSON-SCADA data model ("${MODEL_FORMAT}"): { "name", "schema" (default "models"), "version",`
@@ -56,7 +57,7 @@ const MODEL_HELP =
   + ` "aggregates" (bucket views, any of ${Object.keys(BUCKETS).join(', ')}),`
   + ' "properties": [{ "name", "type": number|text|boolean }],'
   + ' "attributes": [{ "name", "unit", "scale", "offset", "maxAgeSeconds", "required", "state" (discrete value stored on change) } for tag-bound values'
-  + ' or { "name", "unit", "expression" } for derived values (+ - * / ^, parentheses, abs sqrt ln exp power sign floor ceil least greatest,'
+  + ' or { "name", "unit", "expression", "residual" (must stay constant, as the difference of two sensors: drift is looked for) } for derived values (+ - * / ^, parentheses, abs sqrt ln exp power sign floor ceil least greatest,'
   + ' over bound attributes, numeric properties and earlier derived attributes)],'
   + ' "instances": [{ "assetId", "parent", "description", "properties": {...}, "bindings": { "<attribute>": "<tag>" } }] }.'
   + ' Lowercase identifiers. Optional Unified Namespace publishing over MQTT (driver MQTT-UNS): model "uns": { "enabled": true },'
@@ -73,7 +74,7 @@ const libraryDir = () => path.resolve(srcDir(), '..', '.agents', 'skills', 'json
 
 const timestamp = z.string().refine((v) => !Number.isNaN(Date.parse(v)), 'Use an ISO 8601 timestamp')
 
-export function registerDataModelTools(server: McpServer, connectionString: string) {
+export function registerDataModelTools(server: McpServer, connection: PgConnection) {
   server.registerTool('validate_data_model', {
     title: 'Validate data model',
     description: 'Check a JSON-SCADA data model (equipment type with tag-bound and derived attributes and its instances). '
@@ -95,7 +96,7 @@ export function registerDataModelTools(server: McpServer, connectionString: stri
       warnings,
     }
     if (!checkDatabase) return jsonResult(summary)
-    const db = await withReadOnly(connectionString, 30, 'Tag check failed', async (client) => {
+    const db = await withReadOnly(connection, 30, 'Tag check failed', async (client) => {
       const topics = await checkUnsTopics(client, m)
       const { issues, points } = await checkTags(client, m)
       return { issues: [...topics, ...issues], points }
@@ -116,7 +117,7 @@ export function registerDataModelTools(server: McpServer, connectionString: stri
   }, async ({ model }) => {
     const { model: m, errors, warnings } = validateModel(model)
     if (!m) return invalidResult(errors, warnings)
-    const plan = await withReadOnly(connectionString, 30, 'Data model compilation failed', (client) => planDeployment(client, m))
+    const plan = await withReadOnly(connection, 30, 'Data model compilation failed', (client) => planDeployment(client, m))
     if ('content' in plan) return plan
     const { restoreGrants: _, ...result } = plan // already in adminSql
     return jsonResult({ ...result, warnings })
@@ -142,7 +143,7 @@ export function registerDataModelTools(server: McpServer, connectionString: stri
   }, async ({ model, view, bucket, assetId, from, to, maxRows, explain }) => {
     const { model: valid, errors, warnings } = validateModel(model)
     if (!valid) return invalidResult(errors, warnings)
-    return withReadOnly(connectionString, 30, 'Data model preview failed', async (client) => {
+    return withReadOnly(connection, 30, 'Data model preview failed', async (client) => {
       const { name, window, query } = previewQuery(valid, { view, bucket, assetId, from, to }, await hasTimescaleDb(client))
       return jsonResult(explain
         ? { view: name, window, plan: await explainQuery(client, query) }
@@ -160,7 +161,7 @@ export function registerDataModelTools(server: McpServer, connectionString: stri
     }),
     annotations: { readOnlyHint: true, openWorldHint: true },
   }, async ({ schema, name }) =>
-    withReadOnly(connectionString, 30, 'Listing data models failed', async (client) => {
+    withReadOnly(connection, 30, 'Listing data models failed', async (client) => {
       const { rows } = await client.query<{ schema: string; relname: string }>(
         `SELECT n.nspname AS schema, c.relname FROM pg_catalog.pg_class AS c
          JOIN pg_catalog.pg_namespace AS n ON n.oid = c.relnamespace
@@ -210,7 +211,7 @@ export function registerDataModelTools(server: McpServer, connectionString: stri
     }),
     annotations: { readOnlyHint: true, openWorldHint: true },
   }, async ({ name, schema, candidates, maxCandidates }) =>
-    withReadOnly(connectionString, 60, 'Data model check failed', async (client) => {
+    withReadOnly(connection, 60, 'Data model check failed', async (client) => {
       const found = await loadDeployed(client, name, schema)
       if (typeof found === 'string') return textResult(found, true)
       const { model: m, errors } = validateModel(found.spec)

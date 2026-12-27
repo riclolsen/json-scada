@@ -142,6 +142,11 @@ type Controller struct {
 	// per-connection statistics.
 	OnTick func(db *mongo.Database)
 
+	// OnInstance is called on every cycle with the instance document just
+	// read and whether this node is active, before OnTick. Drivers use it to
+	// follow a field of the document without a read of their own.
+	OnInstance func(db *mongo.Database, inst bson.M, active bool)
+
 	// StatusSuffix appends driver-specific text to the "this node is active"
 	// line — the OPC-UA client reports its notification and lost-update
 	// counters there.
@@ -240,6 +245,10 @@ func (c *Controller) loop(ctx context.Context, db *mongo.Database) {
 			if stalls.observe(inst.ActiveNodeKeepAliveTimeTag) {
 				c.setActive(true, "Redundancy - ACTIVATING this Node!")
 			}
+		}
+
+		if c.OnInstance != nil {
+			c.OnInstance(db, doc, c.active.Load())
 		}
 
 		if c.active.Load() {

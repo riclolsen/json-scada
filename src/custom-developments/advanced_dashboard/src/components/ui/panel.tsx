@@ -37,7 +37,7 @@ export function PanelHeader({ title, description, children }: PanelHeaderProps) 
           <p className="mt-1 text-xs text-ink-3">{description}</p>
         )}
       </div>
-      {children && <div className="flex items-center gap-2">{children}</div>}
+      {children && <div className="flex min-w-0 flex-wrap items-center gap-2">{children}</div>}
     </header>
   )
 }

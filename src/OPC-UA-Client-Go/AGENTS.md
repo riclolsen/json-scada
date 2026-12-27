@@ -44,6 +44,7 @@ C# driver (`src/OPC-UA-Client`, removed from the repository): same `protocolDriv
   - `diagnostics.go` — per-session/per-subscription server diagnostics, never tagged or monitored
   - `uaconv.go` — value conversion (← `ConvertOpcValue`)
   - `mongo_update.go` — acquired-value queue and bulk writer (← `MongoUpdate.cs`)
+  - `scangate.go` — the gate of the suppressed points (`go-common/jsscan`), inside `enqueueValue`, and the monitored items of the points with their scan off (`syncScan`)
   - `mongo_write.go` — ordered delivery with replay guard, invalidation of a point without a value
   - `tags_creation.go` — automatic tag documents (← `TagsCreation.cs`)
   - `mongo_commands.go` — command change stream and dispatch (← `MongoCommands.cs`)
@@ -62,12 +63,12 @@ C# driver (`src/OPC-UA-Client`, removed from the repository): same `protocolDriv
   `platform-ubuntu`), the `JSON_SCADA_opcuaclient` WinSW service (`platform-windows`), and the
   single `OPC-UA` entry (no variants) in
   `src/server_realtime_auth/app/services/process-manager/driver-catalog.js`
-- **Connection stats:** `updateConnectionStats` (`redundancy.go`) writes `stats.isConnected` = session state `opcua.Connected` for every connection, and `stats.peerIdentity` when the connection has one; the C# parity heartbeat (`nodeName`, `timeTag`) is otherwise unchanged
+- **Connection stats:** `updateConnectionStats` (`redundancy.go`) writes `stats.isConnected` = session state `opcua.Connected` for every connection, `stats.peerIdentity` when the connection has one, and the fields of the suppressed points (D50); the C# parity heartbeat (`nodeName`, `timeTag`) is otherwise unchanged
 
 ## Work Guidance
 
 - Behaviour of the former C# driver is the specification; its quirks are reproduced on purpose
-  and marked `parity:` in comments. Intentional differences are numbered (D1 to D48) and listed in
+  and marked `parity:` in comments. Intentional differences are numbered (D1 to D50) and listed in
   `DEVIATIONS.md`, each marked `deviation Dn` at its code site — add to that list
   rather than silently diverging.
 - Keep `README.md` true. It states behaviour to users (defaults, `cancelReason` values, the topic
@@ -80,6 +81,8 @@ C# driver (`src/OPC-UA-Client`, removed from the repository): same `protocolDriv
   the whole subdocument: the data processor ignores dotted-field updates of it.
 - Every path to `Write`/`Call` checks `commandValue` and `stillOwned(term)` (D43, D44). Never read
   a command value with a default.
+- The idle writer blocks on `dataReady` (D49): queue values only through `enqueueValue`, and do not
+  reintroduce a polling sleep, it adds directly to the latency of every value.
 - Only the active node writes `realtimeData` (D9). Writes go through `deliver`: acknowledged,
   ordered, numbered with `stampSequence` (D46).
 - All numbers written to MongoDB must be Go `float64` so they land as BSON doubles.

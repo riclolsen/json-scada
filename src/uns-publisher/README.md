@@ -110,7 +110,7 @@ node index.js [instance] [logLevel] [configFile]
 | `JS_MQTTUNS_INSTANCE`, `JS_MQTTUNS_LOGLEVEL` | Used when the arguments are absent |
 | `JS_MQTTUNS_SPOOL_DIR` | Offline storage folder. Default `log/uns-spool` |
 | `JS_MQTTUNS_PG_CONNECTION_STRING` | PostgreSQL connection string |
-| `PGHOST`, `PGPORT`, `PGDATABASE`, `PGUSER`, `PGPASSWORD`, `PGPASSFILE` | Used without a connection string |
+| `PGHOST`, `PGPORT`, `PGDATABASE`, `PGUSER`, `PGPASSWORD`, `PGPASSFILE` | Override parts of `postgresqlConnectionString` of the config file ([details](../../docs/postgresql_connection.md)); ignored with a connection string above |
 
 The service user must be able to write to the storage folder. In Docker, mount a volume on `/app/json-scada/log/uns-spool` to keep stored messages when the container is replaced.
 

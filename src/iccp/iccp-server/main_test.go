@@ -295,6 +295,12 @@ func TestTagQuality(t *testing.T) {
 		{rtData{Substituted: true}, tase2.QualityValid, tase2.SourceEntered},
 		{rtData{Origin: "manual"}, tase2.QualityValid, tase2.SourceEntered},
 		{rtData{Origin: "calculated"}, tase2.QualityValid, tase2.SourceCalculated},
+		{rtData{Overflow: true}, tase2.QualitySuspect, tase2.SourceTelemetered},
+		{rtData{NotTopicalAtSource: true}, tase2.QualityHeld, tase2.SourceTelemetered},
+		{rtData{BlockedAtSource: true}, tase2.QualityHeld, tase2.SourceTelemetered},
+		{rtData{Invalid: true, BlockedAtSource: true}, tase2.QualityInvalid, tase2.SourceTelemetered},
+		{rtData{SubstitutedAtSource: true}, tase2.QualityValid, tase2.SourceEntered},
+		{rtData{Substituted: true, BlockedAtSource: true}, tase2.QualityValid, tase2.SourceEntered},
 	}
 	for i, c := range cases {
 		q := tagQuality(c.tag)

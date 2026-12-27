@@ -406,10 +406,18 @@ func (e *Engine) invalidatePoints(ctx context.Context, rtd *mongo.Collection, co
 	defer cancel()
 
 	_, err := rtd.UpdateMany(tctx,
-		bson.M{"protocolSourceConnectionNumber": connNumber, "origin": "supervised"},
+		bson.M{"protocolSourceConnectionNumber": connNumber, "origin": "supervised", "substituted": bson.M{"$ne": true}},
 		bson.M{"$set": bson.M{"invalid": true, "timeTag": jsmongo.Now()}})
 	if err != nil {
 		return fmt.Errorf("invalidating the points of connection %d: %w", connNumber, err)
+	}
+	// the operator's value of a substituted point stays valid; the loss is kept
+	// in its source data, restored when the substitution ends
+	_, err = rtd.UpdateMany(tctx,
+		bson.M{"protocolSourceConnectionNumber": connNumber, "origin": "supervised", "substituted": true, "sourceDataUpdate": bson.M{"$type": "object"}},
+		bson.M{"$set": bson.M{"sourceDataUpdate.invalidAtSource": true}})
+	if err != nil {
+		return fmt.Errorf("invalidating the substituted points of connection %d: %w", connNumber, err)
 	}
 	return nil
 }

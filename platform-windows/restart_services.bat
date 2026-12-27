@@ -37,6 +37,7 @@ net stop JSON_SCADA_modbusclient
 net stop JSON_SCADA_sunspecclient
 net stop JSON_SCADA_bacnetclient
 net stop JSON_SCADA_iec61131runtime
+net stop JSON_SCADA_alarm_analytics
 net stop JSON_SCADA_modbusserver
 
 REM STOP OTHER PROCESSES
@@ -104,6 +105,7 @@ rem net start JSON_SCADA_modbusclient
 rem net start JSON_SCADA_sunspecclient
 rem net start JSON_SCADA_bacnetclient
 rem net start JSON_SCADA_iec61131runtime
+rem net start JSON_SCADA_alarm_analytics
 rem net start JSON_SCADA_modbusserver
 
 net start JSON_SCADA_php

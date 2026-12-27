@@ -19,7 +19,7 @@
 // iec104loadgen is an IEC 60870-5-104 outstation for throughput benchmarks
 // (src/benchmark). It serves -analog measured floats (M_ME_NC_1, IOA 1..N)
 // and -digital single points (IOA N+1..N+M; M_SP_NA_1 in interrogation,
-// M_SP_TB_1 with a UTC time tag when spontaneous) on one common address,
+// M_SP_TB_1 with a local time tag when spontaneous) on one common address,
 // answers general interrogation with all of them, and sends
 // spontaneous changes of randomly chosen points at a rate set through its
 // HTTP control endpoint:
@@ -28,6 +28,12 @@
 //	GET /stats                       JSON: connected, giDone, rate, sent, seq
 //	GET /values[?since=<seq>]        JSON: last value sent per IOA; with since,
 //	                                 only the points changed after that seq
+//	POST /initial                    JSON object of value by IOA, not sent: for
+//	                                 the interrogation
+//	POST /play                       play a script, one JSON object per line:
+//	                                 ms (when, from the start), ioa, v, src
+//	                                 (event time in ms from the start, digital
+//	                                 only), invalid. See play.go
 //
 // Sending waits for room in the session's send buffer, so a master that
 // cannot keep up lowers the rate actually sent (see "sent" in /stats).
@@ -61,6 +67,7 @@ type gen struct {
 	ca      asdu.CommonAddr
 	analog  int
 	digital int
+	random  int // points 1..random take part in the random changes
 
 	mu     sync.Mutex
 	values []float64 // index ioa-1; analog values as float32, digital 0/1
@@ -70,6 +77,8 @@ type gen struct {
 
 	rate    atomic.Int64 // values per second
 	sent    atomic.Int64 // spontaneous values sent
+	playing atomic.Bool
+	played  atomic.Int64 // events of the script sent
 	giDone  atomic.Bool
 	giCount atomic.Int64
 }
@@ -88,8 +97,9 @@ func digitalType(cot asdu.Cause) asdu.TypeID {
 	return asdu.M_SP_NA_1
 }
 
-// infoObj builds the information object of ioa with value v. Time tags are
-// UTC: IEC 104 time tags carry no zone and the driver reads them as UTC.
+// infoObj builds the information object of ioa with value v. IEC 104 time
+// tags carry no zone: the server sends them in local time (see main), as the
+// driver reads them.
 func (g *gen) infoObj(ioa int, v float64, cot asdu.Cause) *conv.InfoObject {
 	if g.isDigital(ioa) {
 		if digitalType(cot) == asdu.M_SP_TB_1 {
@@ -181,7 +191,7 @@ func (g *gen) spontaneous() {
 		ioas = ioas[:0]
 		g.mu.Lock()
 		for i := 0; i < n; i++ {
-			ioa := 1 + rand.IntN(g.points())
+			ioa := 1 + rand.IntN(g.random)
 			g.seq++
 			g.chgSeq[ioa-1] = g.seq
 			if g.isDigital(ioa) {
@@ -248,9 +258,14 @@ func main() {
 	analog := flag.Int("analog", 8000, "measured float points (IOA 1..analog)")
 	digital := flag.Int("digital", 2000, "single points (IOA analog+1..)")
 	rate := flag.Int("rate", 0, "initial spontaneous values per second")
+	analogOnly := flag.Bool("rate-analog-only", false, "random changes only of the analog points; the digital ones change by script")
 	flag.Parse()
 
 	g := &gen{ca: asdu.CommonAddr(*ca), analog: *analog, digital: *digital}
+	g.random = g.points()
+	if *analogOnly && g.analog > 0 {
+		g.random = g.analog
+	}
 	g.values = make([]float64, g.points())
 	g.chgSeq = make([]int64, g.points())
 	for i := 0; i < g.analog; i++ {
@@ -259,6 +274,7 @@ func main() {
 	g.rate.Store(int64(*rate))
 
 	srv := cs104.NewServer(&handler{g: g})
+	srv.SetInfoObjTimeZone(time.Local)
 	srv.SetOnConnectionHandler(func(c asdu.Connect) {
 		g.mu.Lock()
 		g.conn = c
@@ -295,8 +311,11 @@ func main() {
 			"connected": connected, "giDone": g.giDone.Load(), "giCount": g.giCount.Load(),
 			"rate": g.rate.Load(), "sent": g.sent.Load(), "seq": seq,
 			"analog": g.analog, "digital": g.digital,
+			"playing": g.playing.Load(), "played": g.played.Load(),
 		})
 	})
+	mux.HandleFunc("/play", g.handlePlay)
+	mux.HandleFunc("/initial", g.handleInitial)
 	mux.HandleFunc("/values", func(w http.ResponseWriter, r *http.Request) {
 		since := int64(-1)
 		if q := r.URL.Query().Get("since"); q != "" {

@@ -140,6 +140,11 @@ RUN cd src/iec61131-go && \
     go mod tidy && \
     go build -ldflags="-s -w" -o /app/json-scada/bin/iec61131-runtime ./cmd/iec61131runtime
 
+# Build the alarm analytics service in Go (service alarm_analytics)
+RUN cd src/alarm-analytics && \
+    go mod tidy && \
+    go build -ldflags="-s -w" -o /app/json-scada/bin/alarm-analytics ./cmd/alarm-analytics
+
 # Copy ICCP client and server to bin
 RUN ARCH=${TARGETARCH:-$(dpkg --print-architecture)} && \
     cd src/iccp/iccp-server && \
@@ -204,7 +209,7 @@ RUN cd src/cs_data_processor && npm install \
 # built on an x86-64 host) astro can hang for good after Vite finishes, so each
 # build runs with one libuv thread and is retried once after a 10-minute timeout.
 RUN export UV_THREADPOOL_SIZE=1 ASTRO_TELEMETRY_DISABLED=1 \
-    && for app in basic_bargraph advanced_dashboard transformer_with_command substation-3d-kor1; do \
+    && for app in advanced_dashboard transformer_with_command substation-3d-kor1 level-control-3d; do \
          cd /app/json-scada/src/custom-developments/$app \
          && npm install \
          && { timeout -k 30 600 npm run build || timeout -k 30 600 npm run build; } \
@@ -443,6 +448,7 @@ COPY ./platform-ubuntu/telegraf-input-mqtt.conf /etc/telegraf/telegraf.d/telegra
 COPY ./platform-ubuntu/telegraf-input-mongodb.conf /etc/telegraf/telegraf.d/telegraf-input-mongodb.conf
 COPY ./platform-ubuntu/telegraf-output-json-scada.conf /etc/telegraf/telegraf.d/telegraf-output-json-scada.conf
 
+COPY ./platform-ubuntu/alarm_analytics.ini /etc/supervisor/conf.d/alarm_analytics.ini
 COPY ./platform-ubuntu/calculations.ini /etc/supervisor/conf.d/calculations.ini
 COPY ./platform-ubuntu/cim_ems.ini /etc/supervisor/conf.d/cim_ems.ini
 COPY ./platform-ubuntu/cim_ems_demo_field.ini /etc/supervisor/conf.d/cim_ems_demo_field.ini
@@ -462,6 +468,12 @@ COPY ./platform-ubuntu/iec61850server.ini /etc/supervisor/conf.d/iec61850server.
 COPY ./platform-ubuntu/onvif.ini /etc/supervisor/conf.d/onvif.ini
 COPY ./platform-ubuntu/metabase.ini /etc/supervisor/conf.d/metabase.ini
 COPY ./platform-ubuntu/grafana_server.ini /etc/supervisor/conf.d/grafana_server.ini
+# The database settings of Grafana and Metabase are image variables (see the
+# final stage): a supervisor environment= line would win over docker run --env.
+RUN cd /etc/supervisor/conf.d \
+    && sed -i 's/,GF_DATABASE_[A-Z_]*="[^"]*"//g' grafana_server.ini \
+    && sed -i 's/MB_DB_[A-Z_]*=[^,]*,//g' metabase.ini \
+    && ! grep -E 'GF_DATABASE_|MB_DB_' grafana_server.ini metabase.ini
 COPY ./platform-ubuntu/dnp3_client.ini /etc/supervisor/conf.d/dnp3_client.ini
 COPY ./platform-ubuntu/dnp3_server.ini /etc/supervisor/conf.d/dnp3_server.ini
 COPY ./platform-ubuntu/mcp_server.ini /etc/supervisor/conf.d/mcp_server.ini
@@ -510,6 +522,9 @@ COPY ./demo-docker/mongo_seed/files/ /docker-entrypoint-initdb.d/mongo/
 COPY ./mongo_seed/ /docker-entrypoint-initdb.d/mongo/
 COPY ./demo-docker/conf/ /app/json-scada/conf/
 COPY ./conf-templates/json-scada.json /app/json-scada/conf/json-scada.json
+# The all-in-one stack connects to its own PostgreSQL as the superuser.
+RUN sed -i 's#postgresql://json_scada@#postgresql://postgres@#' /app/json-scada/conf/json-scada.json \
+    && grep -q 'postgresql://postgres@127.0.0.1' /app/json-scada/conf/json-scada.json
 # Node-RED settings and user directory for the nodered_runtime program. userDir
 # holds flows/credentials, so it lives under conf/ (a volume) and must be
 # writable by the service user - the chown of conf/ further below covers it.
@@ -543,7 +558,7 @@ if [ -f /app/db_initialized ]; then\n\
   exit 0\n\
 fi\n\
 # Wait for PostgreSQL to be ready\n\
-until psql -h localhost -U "$POSTGRES_USER" -w -d template1 -c "select 1" > /dev/null 2>&1; do\n\
+until psql -h localhost -U postgres -w -d template1 -c "select 1" > /dev/null 2>&1; do\n\
   echo "Waiting for PostgreSQL..."\n\
   sleep 2\n\
 done\n\
@@ -603,7 +618,12 @@ LABEL org.opencontainers.image.version="24.04"
 # Keep Grafana from downloading the omitted plugins at startup.
 ENV GF_PLUGINS_PREINSTALL_DISABLED=true
 ENV DEBIAN_FRONTEND=noninteractive TZ=UTC NODE_OPTIONS=--max-old-space-size=10000
-ENV MONGO_INITDB_DATABASE=json_scada PGDATABASE=json_scada PGUSER=postgres PGHOST=localhost PGPORT=5432
+# Application databases of Grafana and Metabase (docs/postgresql_connection.md)
+ENV GF_DATABASE_TYPE=postgres GF_DATABASE_NAME=grafanaappdb GF_DATABASE_HOST=127.0.0.1:5432 GF_DATABASE_USER=postgres
+ENV MB_DB_TYPE=postgres MB_DB_DBNAME=metabaseappdb MB_DB_HOST=localhost MB_DB_PORT=5432 MB_DB_USER=postgres MB_DB_PASS=""
+# No PG* variables here: they would override postgresqlConnectionString of
+# json-scada.json (docs/postgresql_connection.md).
+ENV MONGO_INITDB_DATABASE=json_scada
 
 # ==============================================================================
 # EXPOSE PORTS

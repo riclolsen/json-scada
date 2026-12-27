@@ -33,6 +33,7 @@ MongoDB semantics, no native library dependency.
   - `tags_creation.go` — automatic tag documents (← `TagsCreation.cs`)
   - `mongo_commands.go` — command change stream and dispatch (← `MongoCommands.cs`)
   - `redundancy.go` — active/standby arbitration (← `Redundancy.cs`)
+  - `scangate.go` — the gate of the suppressed points (`go-common/jsscan`), inside `enqueueValue`; entries with their scan off are not polled, and `askRead` reads a point once when its scan is on again
   - `tlsconf.go` — TLS configuration
   - `secevents.go` — security events and IED identification (driver-side detections, `stats.peerIdentity`)
   - `secevents_map.go` — go-iec61850 `secevent.Event` → `secEvents` document; identical in `../iec61850_server`, change both together

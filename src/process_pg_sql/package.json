@@ -13,6 +13,7 @@
     "node": ">=20"
   },
   "dependencies": {
-    "pg": "^8.23.1"
+    "pg": "^8.23.1",
+    "pg-connection-string": "^2.14.1"
   }
 }

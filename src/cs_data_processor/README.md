@@ -146,7 +146,7 @@ Instance 1, while active, runs once a day (`retention.js`) and **deletes data**:
 
 The days come from the `systemSettings` document `{ "key": "global" }` (whole days, default 60;
 change them in Admin > System > Data retention). It also creates the `alarmsData` and `secEvents`
-indexes and, once, converts a capped `soeData` collection of an upgraded database to a normal one by
+indexes, the `realtimeData` `frozenDetectIndex` (used by the frozen analogs scan) and, once, converts a capped `soeData` collection of an upgraded database to a normal one by
 rename, copy and drop. Unit tests: `npm test`.
 
 ## Process Instance Collection

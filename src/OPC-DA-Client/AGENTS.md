@@ -24,6 +24,7 @@
 - **Config:** `json-scada.json` plus environment variables; the driver is Windows-only (`net8.0-windows`) and runs as a Windows service, not under Supervisor
 - **Build:** `dotnet build`
 - **Commands (`rtCommand`/`rtCommandNoAck`):** `protocolSourceCommonAddress` is a `BsonValue` (string branch name from `server_realtime_auth`, or double for numeric addressing); a strict `BsonDouble` serializer throws on strings and kills the command change stream. Commands older than 10 s (`TotalSeconds` vs UTC now) or without `timeTag` are marked `cancelReason: "expired"`
+- **Substituted points:** they stay valid when the connection is lost; the loss is recorded in `sourceDataUpdate.invalidAtSource`
 - **Connection stats:** `Redundancy.cs` writes `stats.isConnected` = DA server session `IsConnected` for every connection (false while there is no session object)
 
 ## Work Guidance

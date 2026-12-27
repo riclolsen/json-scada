@@ -217,6 +217,10 @@ func main() {
 				{Key: "transient", Value: 1},
 				{Key: "frozen", Value: 1},
 				{Key: "substituted", Value: 1},
+				{Key: "overflow", Value: 1},
+				{Key: "notTopicalAtSource", Value: 1},
+				{Key: "substitutedAtSource", Value: 1},
+				{Key: "blockedAtSource", Value: 1},
 				{Key: "description", Value: 1},
 				{Key: "ungroupedDescription", Value: 1},
 				{Key: "group1", Value: 1},
@@ -993,7 +997,8 @@ func queuePointChange(dm *tase2.DataModel, ip *tase2.IndicationPoint, tag rtData
 	pendingChangesMu.Lock()
 	defer pendingChangesMu.Unlock()
 	if tag.Type == "digital" {
-		state := pointState{tag.Value, tag.Invalid, tag.Transient, tag.Frozen, tag.Substituted, tag.Origin}
+		state := pointState{tag.Value, tag.Invalid, tag.Transient, tag.Frozen, tag.Substituted,
+			tag.Overflow, tag.NotTopicalAtSource, tag.BlockedAtSource, tag.SubstitutedAtSource, tag.Origin}
 		if last, ok := stateSent[ip]; !ok || last != state {
 			stateSent[ip] = state
 			delete(pendingChanges, ip) // older than this one
@@ -1061,21 +1066,23 @@ func convertToDataValue(tag rtData) *tase2.DataValue {
 }
 
 // tagQuality maps the realtimeData quality flags to an ICCP quality.
-// Validity: invalid > transient (suspect) > frozen (held) > valid. Source:
-// substituted or manual tags are entered, calculated tags calculated, the
-// rest telemetered.
+// Validity: invalid > transient or overflow (suspect) > frozen, not topical
+// or blocked (held) > valid. Source: tags substituted (here or at the source)
+// or manual are entered, calculated tags calculated, the rest telemetered.
+// Of a value substituted here the source's flags say nothing. ICCP has no
+// blocked or overflow bit of its own.
 func tagQuality(tag rtData) *tase2.Quality {
 	q := &tase2.Quality{Validity: tase2.QualityValid, Source: tase2.SourceTelemetered}
 	switch {
 	case tag.Invalid:
 		q.Validity = tase2.QualityInvalid
-	case tag.Transient:
+	case tag.Transient || tag.Overflow:
 		q.Validity = tase2.QualitySuspect
-	case tag.Frozen:
+	case tag.Frozen || (!tag.Substituted && (tag.NotTopicalAtSource || tag.BlockedAtSource)):
 		q.Validity = tase2.QualityHeld
 	}
 	switch {
-	case tag.Substituted || tag.Origin == "manual":
+	case tag.Substituted || tag.SubstitutedAtSource || tag.Origin == "manual":
 		q.Source = tase2.SourceEntered
 	case tag.Origin == "calculated":
 		q.Source = tase2.SourceCalculated
@@ -1181,6 +1188,7 @@ func sanitizePointName(name string) string {
 type pointState struct {
 	value                                   float64
 	invalid, transient, frozen, substituted bool
+	overflow, notTopical, blocked, sbAtSrc  bool
 	origin                                  string
 }
 

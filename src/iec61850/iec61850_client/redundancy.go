@@ -51,6 +51,8 @@ func initRedundancy(ctx context.Context, cfg jsconfig.Config, conns []*Iec61850C
 	redundancy.DriverName = ProtocolDriverName
 	redundancy.InstanceNumber = instanceNumber
 	redundancy.OnDeactivate = func() { deactivations.Add(1) } // drops pending commands
+	initScan(conns)
+	redundancy.OnInstance = scanInstance
 	redundancy.OnTick = func(db *mongo.Database) {
 		updateConnectionStats(ctx,
 			db.Collection(jsmongo.ProtocolConnectionsCollectionName), cfg, conns)
@@ -70,7 +72,7 @@ func updateConnectionStats(ctx context.Context, collConns *mongo.Collection, cfg
 			entries = append(entries, jsstats.Entry{
 				ConnectionNumber: conn.ProtocolConnectionNumber,
 				IsConnected:      jsstats.Bool(false),
-				Stats:            peerIdentityStats(conn),
+				Stats:            addScanStats(peerIdentityStats(conn), conn.ProtocolConnectionNumber),
 			})
 			continue
 		}
@@ -81,7 +83,7 @@ func updateConnectionStats(ctx context.Context, collConns *mongo.Collection, cfg
 		entries = append(entries, jsstats.Entry{
 			ConnectionNumber: conn.ProtocolConnectionNumber,
 			Extra:            bson.M{"lastReportIds": ids},
-			Stats:            peerIdentityStats(conn),
+			Stats:            addScanStats(peerIdentityStats(conn), conn.ProtocolConnectionNumber),
 			IsConnected:      jsstats.Bool(cli.State() == mms.StateConnected),
 		})
 	}

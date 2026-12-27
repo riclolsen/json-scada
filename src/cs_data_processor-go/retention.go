@@ -12,7 +12,7 @@ package main
 // Contract in docs/schema.md (systemSettings).
 //
 // Instance 1 on the active node only. Also creates the alarmsData and
-// secEvents indexes
+// secEvents indexes and the realtimeData index of the frozen analogs scan,
 // and turns an old capped soeData into a normal collection.
 
 import (
@@ -40,31 +40,43 @@ const (
 type indexSpec struct {
 	keys bson.D
 	name string // empty: default name
+	// partial index filter, nil for all documents
+	partial bson.D
+}
+
+// realtimeData index of the frozen analogs scan (markFrozenAnalogs, whose
+// filter must keep these conditions; also in mongo_seed/b_create-db.js)
+var realtimeIndexes = []indexSpec{
+	{keys: bson.D{{Key: "frozenDetectTimeout", Value: 1}}, name: "frozenDetectIndex", partial: bson.D{
+		{Key: "type", Value: "analog"},
+		{Key: "frozen", Value: false},
+		{Key: "frozenDetectTimeout", Value: bson.D{{Key: "$gt", Value: 0}}},
+	}},
 }
 
 // alarmsData indexes (also in mongo_seed/b_create-db.js)
 var alarmsIndexes = []indexSpec{
-	{bson.D{{Key: "timeTag", Value: 1}}, "alarmsTimeTagIndex"},
-	{bson.D{{Key: "pointKey", Value: 1}, {Key: "active", Value: 1}}, "alarmsPointActiveIndex"},
-	{bson.D{{Key: "ack", Value: 1}, {Key: "timeTag", Value: -1}}, "alarmsAckIndex"},
-	{bson.D{{Key: "active", Value: 1}, {Key: "timeTag", Value: -1}}, "alarmsActiveIndex"},
-	{bson.D{{Key: "group1", Value: 1}}, "alarmsGroup1Index"},
+	{keys: bson.D{{Key: "timeTag", Value: 1}}, name: "alarmsTimeTagIndex"},
+	{keys: bson.D{{Key: "pointKey", Value: 1}, {Key: "active", Value: 1}}, name: "alarmsPointActiveIndex"},
+	{keys: bson.D{{Key: "ack", Value: 1}, {Key: "timeTag", Value: -1}}, name: "alarmsAckIndex"},
+	{keys: bson.D{{Key: "active", Value: 1}, {Key: "timeTag", Value: -1}}, name: "alarmsActiveIndex"},
+	{keys: bson.D{{Key: "group1", Value: 1}}, name: "alarmsGroup1Index"},
 }
 
 // secEvents indexes (also in mongo_seed/b_create-db.js)
 var secEventsIndexes = []indexSpec{
-	{bson.D{{Key: "timeTag", Value: -1}}, "secEventsTimeTagIndex"},
-	{bson.D{{Key: "severityLevel", Value: 1}, {Key: "timeTag", Value: -1}}, "secEventsSeverityIndex"},
-	{bson.D{{Key: "kind", Value: 1}, {Key: "timeTag", Value: -1}}, "secEventsKindIndex"},
-	{bson.D{{Key: "protocolConnectionNumber", Value: 1}, {Key: "timeTag", Value: -1}}, "secEventsConnectionIndex"},
+	{keys: bson.D{{Key: "timeTag", Value: -1}}, name: "secEventsTimeTagIndex"},
+	{keys: bson.D{{Key: "severityLevel", Value: 1}, {Key: "timeTag", Value: -1}}, name: "secEventsSeverityIndex"},
+	{keys: bson.D{{Key: "kind", Value: 1}, {Key: "timeTag", Value: -1}}, name: "secEventsKindIndex"},
+	{keys: bson.D{{Key: "protocolConnectionNumber", Value: 1}, {Key: "timeTag", Value: -1}}, name: "secEventsConnectionIndex"},
 }
 
 // soeData indexes (also in mongo_seed/b_create-db.js)
 var soeIndexes = []indexSpec{
-	{bson.D{{Key: "timeTag", Value: 1}}, ""},
-	{bson.D{{Key: "timeTagAtSource", Value: 1}}, ""},
-	{bson.D{{Key: "group1", Value: 1}}, ""},
-	{bson.D{{Key: "ack", Value: 1}}, ""},
+	{keys: bson.D{{Key: "timeTag", Value: 1}}, name: ""},
+	{keys: bson.D{{Key: "timeTagAtSource", Value: 1}}, name: ""},
+	{keys: bson.D{{Key: "group1", Value: 1}}, name: ""},
+	{keys: bson.D{{Key: "ack", Value: 1}}, name: ""},
 }
 
 // retentionDays is a retention in whole days: a missing or invalid value is
@@ -176,10 +188,14 @@ func collectionOptions(ctx context.Context, db *mongo.Database, name string) (bs
 
 func createIndexes(ctx context.Context, db *mongo.Database, coll string, specs []indexSpec) {
 	for _, s := range specs {
-		m := mongo.IndexModel{Keys: s.keys}
+		opts := options.Index()
 		if s.name != "" {
-			m.Options = options.Index().SetName(s.name)
+			opts.SetName(s.name)
 		}
+		if s.partial != nil {
+			opts.SetPartialFilterExpression(s.partial)
+		}
+		m := mongo.IndexModel{Keys: s.keys, Options: opts}
 		if _, err := db.Collection(coll).Indexes().CreateOne(ctx, m); err != nil {
 			Log(LogLevelMin, "Retention - index of %s: %v", coll, err)
 		}
@@ -264,6 +280,7 @@ func retentionCycle(ctx context.Context, db *mongo.Database, now time.Time) erro
 	settings := retentionSettings(rawDoc{raw: raw})
 	soeCut := retentionCutoff(now, settings.soe)
 
+	createIndexes(ctx, db, RealtimeDataCollectionName, realtimeIndexes)
 	createIndexes(ctx, db, AlarmsDataCollectionName, alarmsIndexes)
 	createIndexes(ctx, db, SecEventsCollectionName, secEventsIndexes)
 	if err := uncapSoe(ctx, db, soeCut); err != nil {

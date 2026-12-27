@@ -35,11 +35,12 @@ const RIGHTS = {
   substituteValues: 'may substitute point values',
   ackEvents: 'may acknowledge/remove events',
   ackAlarms: 'may acknowledge alarms and silence the beep',
-  disableAlarms: 'may inhibit point alarms',
+  disableAlarms: 'may inhibit point alarms, shelve and suppress points, edit alarm policies',
   cimEngineering: 'may import/activate CIM models and edit measurement bindings (CIM-EMS)',
   iec61131Deploy: 'full rights on IEC61131 soft-PLC projects: edit, save, deploy, roll back (admin alone cannot deploy)',
   viewSecEvents: 'may open the Security Events viewer (secEvents)',
   editDisplays: 'may list, open and save the SVG displays (SVG editor; admins always may; limited to displayList when set)',
+  controlScan: 'may limit the traffic of a point in its protocol driver (also needs disableAlarms)',
 }
 
 const roleRights = z.object({
@@ -58,6 +59,7 @@ const roleRights = z.object({
   iec61131Deploy: z.boolean().optional(),
   viewSecEvents: z.boolean().optional(),
   editDisplays: z.boolean().optional(),
+  controlScan: z.boolean().optional(),
   group1List: z.array(z.string()).optional().describe('Visible group1 (stations); empty = all'),
   group1CommandList: z.array(z.string()).optional().describe('group1 allowed for commands; empty = all'),
   displayList: z.array(z.string()).optional().describe('Allowed displays; empty = all'),

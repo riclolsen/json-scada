@@ -1,5 +1,6 @@
 """Expand the image once, offline, before handing PID 1 to the requested command."""
 from concurrent.futures import ThreadPoolExecutor
+import json
 import os
 from pathlib import Path
 import re
@@ -39,9 +40,23 @@ def prepare():
     READY.touch()
 
 
+def add_postgresql_uri():
+    """Give a configuration file kept from an older image the historian URI."""
+    conf = Path("/app/json-scada/conf/json-scada.json")
+    try:
+        config = json.loads(conf.read_text())
+        if "postgresqlConnectionString" not in config:
+            config["postgresqlConnectionString"] = "postgresql://postgres@127.0.0.1:5432/json_scada"
+            conf.write_text(json.dumps(config, indent=2) + "\n")
+    except (OSError, ValueError, TypeError) as error:
+        print(f"Could not check {conf}: {error}", file=sys.stderr)
+
+
 # Swarm runs individual programs as mongodb or jsonscada without initializing
 # the all-in-one stack. Their files are present in the image from the start.
 if os.geteuid() == 0 and not READY.exists() and sys.argv[1] != "id":
     prepare()
+if os.geteuid() == 0 and sys.argv[1].endswith("supervisord"):
+    add_postgresql_uri()
 
 os.execvp(sys.argv[1], sys.argv[1:])

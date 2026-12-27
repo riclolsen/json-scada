@@ -44,6 +44,7 @@ const {
   convertHistValue,
 } = require('./historian')
 const { variantToCommandValue } = require('./command-value')
+const { statusCodeOf } = require('./status-code')
 const { SecEventWriter, ConnSec, COLLECTION: SecEventsCollection } = require('./secevents')
 let HintMongoIsConnected = true
 
@@ -724,6 +725,12 @@ process.on('unhandledRejection', (reason) =>
                     timeTagAtSource: 1,
                     timeTagAtSourceOk: 1,
                     invalid: 1,
+                    substituted: 1,
+                    overflow: 1,
+                    transient: 1,
+                    notTopicalAtSource: 1,
+                    substitutedAtSource: 1,
+                    blockedAtSource: 1,
                     isEvent: 1,
                     description: 1,
                     ungroupedDescription: 1,
@@ -1052,7 +1059,7 @@ process.on('unhandledRejection', (reason) =>
                         ...(v.arrayType ? { arrayType: v.arrayType } : {}),
                         value: v.value,
                       },
-                      element.invalid ? StatusCodes.Bad : StatusCodes.Good,
+                      statusCodeOf(element),
                       sourceTimestampOf(element)
                     )
                   }
@@ -1210,9 +1217,7 @@ process.on('unhandledRejection', (reason) =>
                             ...(v.arrayType ? { arrayType: v.arrayType } : {}),
                             value: v.value,
                           },
-                          change.fullDocument.invalid
-                            ? StatusCodes.Bad
-                            : StatusCodes.Good,
+                          statusCodeOf(change.fullDocument),
                           sourceTimestampOf(change.fullDocument)
                         )
 

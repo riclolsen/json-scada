@@ -21,6 +21,7 @@ import { z } from 'zod'
 import type { ConnectionManager } from '../jsonscada/connection-manager.js'
 import { recordUserAction } from './user-actions.js'
 import { errorResult, jsonResult, textResult } from './util.js'
+import type { PgConnection } from '../jsonscada/pg-config.js'
 
 const identifier = z.string().min(1).refine(
   (value) => !value.includes('\0') && Buffer.byteLength(value, 'utf8') <= 63,
@@ -56,7 +57,7 @@ type QueryInput = z.output<typeof queryInput>
 // statement enforces one SQL statement and the read-only transaction refuses
 // writes, row locks and sequence changes.
 export async function withReadOnly<R>(
-  connectionString: string,
+  connection: PgConnection,
   timeoutSeconds: number,
   failure: string,
   run: (client: pg.Client) => Promise<R>
@@ -65,7 +66,7 @@ export async function withReadOnly<R>(
   let connected = false
   try {
     client = new pg.Client({
-      connectionString,
+      ...connection,
       connectionTimeoutMillis: 5000,
       idle_in_transaction_session_timeout: 30000,
     })
@@ -111,10 +112,10 @@ export async function explainQuery(client: pg.Client, query: string) {
 }
 
 function readQuery(
-  connectionString: string,
+  connection: PgConnection,
   { query, maxRows, explain, timeoutSeconds }: QueryInput
 ) {
-  return withReadOnly(connectionString, timeoutSeconds, 'PostgreSQL query failed', async (client) =>
+  return withReadOnly(connection, timeoutSeconds, 'PostgreSQL query failed', async (client) =>
     explain
       ? jsonResult({ plan: await explainQuery(client, query) })
       : jsonResult(await fetchRows(client, query, maxRows)))
@@ -122,7 +123,7 @@ function readQuery(
 type Operation = 'create' | 'update' | 'delete'
 
 async function changeView(
-  connectionString: string,
+  connection: PgConnection,
   mgr: ConnectionManager,
   operation: Operation,
   { schema, name }: ViewInput,
@@ -133,7 +134,7 @@ async function changeView(
   let connected = false
   try {
     client = new pg.Client({
-      connectionString,
+      ...connection,
       connectionTimeoutMillis: 5000,
       statement_timeout: 30000,
       idle_in_transaction_session_timeout: 30000,
@@ -197,32 +198,32 @@ async function changeView(
   }
 }
 
-export function registerPostgresViewTools(server: McpServer, connectionString: string, mgr: ConnectionManager) {
+export function registerPostgresViewTools(server: McpServer, connection: PgConnection, mgr: ConnectionManager) {
   server.registerTool('query_postgresql', {
     title: 'Query PostgreSQL (read-only)',
     description: 'Run one read-only query against the configured PostgreSQL database (JSON-SCADA historian: public.hist, public.realtime_data, views) inside a rolled-back READ ONLY transaction with a statement timeout. Use it to discover tags, inspect catalogs, preview view queries on bounded time windows, or check plans with explain. Always bound history by tag and time_tag.',
     inputSchema: queryInput,
     annotations: { readOnlyHint: true, openWorldHint: true },
-  }, async (input) => readQuery(connectionString, input))
+  }, async (input) => readQuery(connection, input))
 
   server.registerTool('create_postgresql_view', {
     title: 'Create PostgreSQL view',
     description: 'Create a view in the configured PostgreSQL database. Fails if the name is already in use. In schema "models" the grafana role, when present, is granted SELECT (except on <name>_model specification views).',
     inputSchema: definitionInput,
     annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: true },
-  }, async (input) => changeView(connectionString, mgr, 'create', input, input.query))
+  }, async (input) => changeView(connection, mgr, 'create', input, input.query))
 
   server.registerTool('update_postgresql_view', {
     title: 'Update PostgreSQL view',
     description: 'Replace the defining query of an existing view. Keep existing column names, order and types. New columns may be appended.',
     inputSchema: definitionInput,
     annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: true },
-  }, async (input) => changeView(connectionString, mgr, 'update', input, input.query))
+  }, async (input) => changeView(connection, mgr, 'update', input, input.query))
 
   server.registerTool('delete_postgresql_view', {
     title: 'Delete PostgreSQL view',
     description: 'Drop a view from the configured PostgreSQL database. Fails if other objects depend on it.',
     inputSchema: viewInput,
     annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: true },
-  }, async (input) => changeView(connectionString, mgr, 'delete', input))
+  }, async (input) => changeView(connection, mgr, 'delete', input))
 }

@@ -27,6 +27,7 @@ PROPERTY_FLAGS = {
     "hysteresis": ("hysteresis", float),
     "alarm-disabled": ("alarmDisabled", bool),
     "substitute-value": ("newValue", float),
+    "substituted": ("substituted", bool),
 }
 PROPERTY_TYPES = {field: kind for field, kind in PROPERTY_FLAGS.values()}
 PROPERTY_TYPE_NAMES = {bool: "true or false", float: "a finite number", str: "text"}
@@ -110,7 +111,7 @@ def add_shortcuts(commands, add_input_options, add_output_options):
     add("whoami", "show the signed-in account and permissions",
         Operation("me", "username rights { isAdmin changePassword sendCommands enterAnnotations enterNotes "
                   "enterManuals enterLimits substituteValues ackEvents ackAlarms disableAlarms cimEngineering "
-                  "iec61131Deploy viewSecEvents editDisplays group1List group1CommandList displayList maxSessionDays }"))
+                  "iec61131Deploy viewSecEvents editDisplays controlScan group1List group1CommandList displayList maxSessionDays }"))
     for name, field, fields in (
         ("stations", "groups1", "name count"),
         ("users", "users", "_id username email roles isLDAPUser"),
@@ -244,7 +245,7 @@ def update_variables(source):
     if not props:
         raise CliError("set-tag needs at least one property")
     if "newValue" in props:
-        props["substituted"] = True
+        props.setdefault("substituted", True)
     return {"tagOrId": tag_or_id, "properties": props}
 
 

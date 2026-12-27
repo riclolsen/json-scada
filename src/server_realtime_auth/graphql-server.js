@@ -31,6 +31,14 @@ const { ObjectId, Double } = require('mongodb')
 const { getPgPool } = require('./pg-pool') // historian pool shared with /Invoke/
 const { authJwt } = require('./app/middlewares')
 const { propertyProblem } = require('./app/services/point-properties')
+const { requestRangeCheck } = require('./app/services/source-resend')
+const Incidents = require('./app/services/alarm-incidents')
+const { operatorChangesAlarms } = require('./app/services/point-suppression')
+const {
+  planSubstitution,
+  applySubstitution,
+  loggedProperties,
+} = require('./app/services/substitution')
 const AlarmList = require('./app/services/alarm-list')
 const {
   findCommandPoint,
@@ -337,6 +345,11 @@ const typeDefs = `#graphql
       limit: Int = 5000
     ): [Alarm!]!
 
+    "Alarm incidents that are not finished, newest first, with the numbers of the alarms the user may see. Kept by the alarm-analytics service."
+    alarmIncidents: [AlarmIncident!]!
+    "One incident with its alarms, by event time."
+    alarmIncident(incidentId: ID!): AlarmIncident
+
     "Query sequence of events (SOE) data. Defaults to the last hour when no time range is given."
     soeEvents(filter: SoeFilter, limit: Int = 1000, ascending: Boolean = false): [SoeEvent!]!
 
@@ -397,6 +410,12 @@ const typeDefs = `#graphql
 
     "Acknowledge alarms or silence beep. Requires the ackAlarms right."
     ackAlarms(action: AlarmAckAction!, tagOrId: String): ActionResult!
+
+    "Acknowledge the alarms with these ids and no other (at most 10000). Requires the ackAlarms right."
+    ackAlarmList(alarmIds: [ID!]!, incidentId: ID): ActionResult!
+
+    "Take an alarm out of its incident: it becomes a row of its own. Requires the ackAlarms right."
+    removeAlarmFromIncident(incidentId: ID!, alarmId: ID!): ActionResult!
 
     """
     Update point properties (annotation, notes, limits, alarm disabling, value substitution).
@@ -491,7 +510,7 @@ const typeDefs = `#graphql
     hihihiLimit: Float
     hysteresis: Float
     alarmDisabled: Boolean
-    "Set together with newValue to substitute (manually enter) the point value."
+    "True with newValue: substitute the value of a supervised or calculated point (or enter the value of a manual one). False: end the substitution, the source value comes back."
     substituted: Boolean
     newValue: Float
   }
@@ -525,6 +544,7 @@ const typeDefs = `#graphql
     iec61131Deploy: Boolean
     viewSecEvents: Boolean
     editDisplays: Boolean
+    controlScan: Boolean
     group1List: [String]
     group1CommandList: [String]
     displayList: [String]
@@ -653,6 +673,60 @@ const typeDefs = `#graphql
     timeTagNormal: DateTime
   }
 
+  "Why a cause is proposed."
+  type AlarmIncidentReason {
+    "protectionOperated, breakerChange, protectionStarted, limitAlarm, stateChange, first, after or above."
+    code: String!
+    "first: ms before the next one; after: ms after the first; above: alarms of equipment that it feeds or contains."
+    n: Float
+    "above: other alarms of the incident."
+    of: Float
+  }
+
+  type AlarmIncidentCause {
+    tag: String
+    pointKey: Float
+    description: String
+    group1: String
+    "high, medium or low."
+    confidence: String
+    explains: Float
+    reasons: [AlarmIncidentReason!]
+  }
+
+  type AlarmIncidentCounts {
+    protection: Int
+    breakers: Int
+    limits: Int
+    others: Int
+  }
+
+  "Alarms that follow from one event."
+  type AlarmIncident {
+    incidentId: ID!
+    "open (new alarms still join), closed or ended."
+    status: String
+    "event, or reconnection: changes found after a connection returned."
+    kind: String
+    title: String
+    connection: String
+    group1List: [String!]
+    timeBegin: DateTime
+    timeLast: DateTime
+    alarmCount: Int
+    active: Int
+    unacked: Int
+    counts: AlarmIncidentCounts
+    highestPriority: Float
+    "There were many alarms before the event: unrelated ones can be in it."
+    mayHoldOthers: Boolean
+    "The probable cause is in a station that the user may not see."
+    causeOutside: Boolean
+    causes: [AlarmIncidentCause!]
+    "Only in alarmIncident."
+    alarms: [Alarm!]
+  }
+
   type SoeEvent {
     eventId: ID
     tag: String
@@ -751,6 +825,7 @@ const typeDefs = `#graphql
     iec61131Deploy: Boolean
     viewSecEvents: Boolean
     editDisplays: Boolean
+    controlScan: Boolean
     group1List: [String]
     group1CommandList: [String]
     displayList: [String]
@@ -878,6 +953,16 @@ const typeDefs = `#graphql
 
 function gqlError(message, code) {
   return new GraphQLError(message, { extensions: { code: code || 'INTERNAL_SERVER_ERROR' } })
+}
+
+// a refused request of app/services/alarm-incidents.js
+async function incidentCall(call) {
+  try {
+    return await call
+  } catch (err) {
+    if (err instanceof Incidents.IncidentError) throw gqlError(err.message, 'BAD_USER_INPUT')
+    throw err
+  }
 }
 
 function nativeDb() {
@@ -1256,6 +1341,22 @@ const resolvers = {
       )
       if (r.error) throw gqlError(r.error, 'BAD_USER_INPUT')
       return r.alarms.map((a) => ({ ...a, alarmId: a._id }))
+    },
+
+    alarmIncidents: async (_, __, ctx) => {
+      const mdb = nativeDb()
+      if (!mdb) throw gqlError('Database unavailable!')
+      const r = await Incidents.listIncidents(mdb, {}, AUTH ? ctx.rights : {})
+      return r.incidents.map((i) => ({ ...i, incidentId: i._id }))
+    },
+
+    alarmIncident: async (_, { incidentId }, ctx) => {
+      const mdb = nativeDb()
+      if (!mdb) throw gqlError('Database unavailable!')
+      const { incident, alarms } = await incidentCall(
+        Incidents.getIncident(mdb, { incidentId }, AUTH ? ctx.rights : {})
+      )
+      return { ...incident, incidentId, alarms: alarms.map((a) => ({ ...a, alarmId: a._id })) }
     },
 
     soeEvents: async (_, { filter, limit, ascending }, ctx) => {
@@ -1729,6 +1830,30 @@ const resolvers = {
       return { ok: true, matchedCount: result ? result.matchedCount : 0 }
     },
 
+    ackAlarmList: async (_, args, ctx) => {
+      requireTokenRight(ctx, 'ackAlarms', 'User has no right to ack or silence alarms!')
+      const mdb = nativeDb()
+      if (!mdb) throw gqlError('Database unavailable!')
+      const r = await incidentCall(
+        Incidents.ackAlarmList(mdb, args, ctx.username, AUTH ? ctx.rights : {}, (err) =>
+          Log.log('alarm acknowledgement error: ' + err.message)
+        )
+      )
+      UserActionsQueue.enqueue({ username: ctx.username, ...Incidents.ackAudit(args, r), timeTag: new Date() })
+      return { ok: true, matchedCount: r.acknowledged }
+    },
+
+    removeAlarmFromIncident: async (_, args, ctx) => {
+      requireTokenRight(ctx, 'ackAlarms', 'User has no right to ack or silence alarms!')
+      const mdb = nativeDb()
+      if (!mdb) throw gqlError('Database unavailable!')
+      const r = await incidentCall(
+        Incidents.removeAlarm(mdb, args, ctx.username, AUTH ? ctx.rights : {})
+      )
+      UserActionsQueue.enqueue({ username: ctx.username, ...Incidents.removeAudit(args, r), timeTag: new Date() })
+      return { ok: true, matchedCount: 1 }
+    },
+
     ackAlarms: async (_, { action, tagOrId }, ctx) => {
       requireTokenRight(ctx, 'ackAlarms', 'User has no right to ack or silence alarms!')
       const mdb = nativeDb()
@@ -1898,54 +2023,55 @@ const resolvers = {
           if (prevData[lim] !== properties[lim]) set[lim] = new Double(properties[lim])
         }
       }
-      if (
-        'substituted' in properties &&
-        properties.substituted !== null &&
-        'newValue' in properties &&
-        properties.newValue !== null
-      ) {
+      const substitution = planSubstitution(
+        prevData,
+        given.substituted,
+        given.newValue
+      )
+      if (substitution.action === 'refused')
+        throw gqlError(substitution.reason, 'BAD_USER_INPUT')
+      // any one of the rights is enough
+      if (substitution.rights && !substitution.rights.some((k) => ctx.rights?.[k]))
         requireTokenRight(ctx, 'substituteValues', 'User has no right to substitute values!')
-        if (prevData.value !== properties.newValue) set.value = new Double(properties.newValue)
+
+      if (Object.keys(set).length === 0 && substitution.action === 'none')
+        return { ok: true, matchedCount: 0 }
+
+      let matchedCount = 1
+      if ('alarmDisabled' in set)
+        await operatorChangesAlarms(mdb, prevData._id, set.alarmDisabled)
+      if (Object.keys(set).length > 0) {
+        const result = await mdb.collection(COLL_REALTIME).updateOne(findPoint, { $set: set })
+        if (!result.acknowledged) throw gqlError('Could not update point!')
+        matchedCount = result.matchedCount
       }
-
-      if (Object.keys(set).length === 0) return { ok: true, matchedCount: 0 }
-
-      const result = await mdb.collection(COLL_REALTIME).updateOne(findPoint, { $set: set })
-      if (!result.acknowledged) throw gqlError('Could not update point!')
+      await applySubstitution(
+        mdb.collection(COLL_REALTIME),
+        prevData._id,
+        substitution,
+        logBgError
+      )
 
       UserActionsQueue.enqueue({
         username: ctx.username,
         pointKey: prevData._id,
         tag: prevData.tag,
         action: 'Update Properties',
-        properties: set,
+        properties: { ...set, ...loggedProperties(substitution) },
         timeTag: new Date(),
       })
 
       // if changed limits/alarm disabling force an update to recheck range
-      if (prevData.type === 'analog') {
+      // (the end of a substitution does it already)
+      if (prevData.type === 'analog' && substitution.action !== 'release') {
         if (
           'alarmDisabled' in set ||
           Object.keys(set).some((k) => k.endsWith('Limit')) ||
           'hysteresis' in set
         ) {
-          // merge on the server: a copy read earlier could overwrite what a
-          // driver wrote in the meantime
-          mdb
-            .collection(COLL_REALTIME)
-            .updateOne({ _id: prevData._id }, [
-              {
-                $set: {
-                  sourceDataUpdate: {
-                    $mergeObjects: [
-                      { $ifNull: ['$sourceDataUpdate', {}] },
-                      { rangeCheck: new Date().getTime() },
-                    ],
-                  },
-                },
-              },
-            ])
-            .catch(logBgError)
+          requestRangeCheck(mdb.collection(COLL_REALTIME), prevData._id).catch(
+            logBgError
+          )
         }
       }
 
@@ -1967,20 +2093,15 @@ const resolvers = {
         }).catch(logBgError)
       }
 
-      // insert event for changed (substituted) value
-      if ('value' in set) {
+      // insert event for a manual, substituted or restored value
+      if (substitution.action !== 'none') {
         const eventDate = new Date()
-        let eventText = ''
-        if (prevData?.type === 'digital')
-          eventText =
-            set.value == 0 ? prevData?.eventTextFalse : prevData?.eventTextTrue
-        else eventText = set.value.valueOf().toFixed(2) + ' ' + prevData?.unit
         mdb.collection(COLL_SOE).insertOne({
           tag: prevData.tag,
           pointKey: prevData._id,
           group1: prevData?.group1,
           description: prevData?.description,
-          eventText: eventText,
+          eventText: substitution.eventText,
           invalid: false,
           priority: prevData?.priority,
           timeTag: eventDate,
@@ -1990,7 +2111,7 @@ const resolvers = {
         }).catch(logBgError)
       }
 
-      return { ok: true, matchedCount: result.matchedCount }
+      return { ok: true, matchedCount }
     },
   },
 }

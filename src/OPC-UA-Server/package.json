@@ -4,7 +4,7 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "test": "node test-history.js && node test-secevents.js && node test-command-value.js"
+    "test": "node test-history.js && node test-secevents.js && node test-command-value.js && node test-status-code.js"
   },
   "author": "",
   "license": "ISC",
@@ -12,6 +12,7 @@
     "mongodb": "^8.0.0",
     "node-opcua": "^2.198.5",
     "node-opcua-aggregates": "^2.198.5",
-    "pg": "^8.23.1"
+    "pg": "^8.23.1",
+    "pg-connection-string": "^2.14.1"
   }
 }

@@ -232,13 +232,23 @@ func runChangeStream(ctx context.Context, cfg Config, proc *Processor) {
 		} else {
 			Log(LogLevelMin, "Closed ChangeStream!")
 		}
+		// closed by the server without an error: realtimeData was dropped or
+		// renamed (e.g. a restore). No earlier token can be resumed after
+		// that, start again from now without waiting.
+		retryDelay := 5 * time.Second
+		if cs.Err() == nil && connCtx.Err() == nil && cs.ID() == 0 {
+			Log(LogLevelMin, "Collection dropped or renamed, starting a new ChangeStream!")
+			resumeToken, prevResumeToken = nil, nil
+			proc.overlay.clear()
+			retryDelay = 100 * time.Millisecond
+		}
 		M.Inc(CntChangeStreamRetry, 1)
 
 		cs.Close(context.Background())
 		connCancel()
 		Mongo.Clear()
 		client.Disconnect(context.Background())
-		sleepCtx(ctx, 5*time.Second)
+		sleepCtx(ctx, retryDelay)
 	}
 }
 

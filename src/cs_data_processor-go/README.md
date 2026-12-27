@@ -106,7 +106,8 @@ The alarm list and the retention job are implemented in both as well (`alarmlist
   acknowledged inactive `alarmsData` and `secEvents` older than their retention, and sets the `hist`
   expiry. The days come from the `systemSettings` `{ "key": "global" }` document
   (`soeRetentionDays`, `alarmsRetentionDays`, `secEventsRetentionDays`, `histRetentionDays`; default 60).
-  It also creates the `alarmsData` and `secEvents` indexes and converts a capped `soeData`
+  It also creates the `alarmsData` and `secEvents` indexes and the `realtimeData`
+  `frozenDetectIndex` (used by the frozen analogs scan), and converts a capped `soeData`
   collection of an upgraded database once.
 
 Communication status tags are implemented in both (`commstatus.go` here,

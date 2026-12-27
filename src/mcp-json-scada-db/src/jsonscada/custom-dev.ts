@@ -33,11 +33,11 @@ export function customDevDir(): string {
 
 // the example templates shipped with the installation
 export const TEMPLATES: Record<string, string> = {
-  basic_bargraph:
-    'Smallest example: a bar graph of a fixed tag list refreshed every second (getRealTimeData). Start here.',
   advanced_dashboard:
-    'Dashboard with a station/bay tree to pick points (getGroup1List, getRealtimeFilteredData), bar and arc ' +
-    'graphs and historical plots (getHistoricalData); reusable hooks useRealtimePoints / useHistoricalData.',
+    'Start here. Dashboard with a searchable station/bay tree to pick points (getGroup1List, getRealtimeFilteredData), value ' +
+    'tiles, zoomable step trends of history and live values (getHistoricalData), gauges and bars with alarm limits ' +
+    '(getPointsInfo), table and current alarms; reusable hooks useRealtimePoints / useHistoricalData and ' +
+    'component TrendChart.',
   transformer_with_command:
     'Equipment faceplate: transformer drawing with measurement boxes, tap changer raise/lower buttons with ' +
     'command acknowledgement tracking (issueCommand + getCommandAckStatus) and an events grid (getSoeData).',
@@ -190,6 +190,11 @@ On an installed system, run npm with the bundled Node.js (Windows: \`c:\\json-sc
   file); do not call MongoDB, PostgreSQL or the admin API from an app, and never put credentials in browser code.
 - **Polling:** refresh realtime values every 1-5 s with \`setInterval\` (clear it on unmount); read history and events
   less often. Batch tags in one \`getRealTimeData\` call instead of one call per tag.
+- **Point properties:** \`getRealTimeData\` returns no description, unit, limits or state texts; read them once with
+  \`getPointsInfo\`. The historian keeps changes only: draw step lines, and read the value in effect at the start of
+  a period with equal begin and end times in \`getHistoricalData\`.
+- **Failed reads:** the read functions return an empty list both for no data and for a failure; never show that as
+  "no alarms" or keep old values looking live (\`useRealtimePoints\` checks with \`getGroup1List\`).
 - **Quality:** \`DataPoint.quality\` is an OPC status code; show values whose quality is not
   \`OpcStatusCodes.Good\` as invalid (greyed, flagged). A tag missing from the result does not exist or the user may
   not see it.

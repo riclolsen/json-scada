@@ -94,7 +94,7 @@ Parameters for communication with OPC-UA servers.
 - _**privateKeyFilePath**_ [String] - File (\*.PEM) that contains the private key corresponding to the local certificate (equiv. to NodeJS TLS option 'key'). **Optional parameter**.
 - _**historyEnabled**_ [Boolean] - Master switch for OPC UA Historical Access (HistoryRead). Default `false`: history is only exposed when set to `true` explicitly. See [Historical Data Access](#historical-data-access-opc-ua-ha). **Optional parameter**.
 - _**historian**_ [String] - History backend when `historyEnabled` is true: `"mongodb"` (default) reads the MongoDB `hist` timeseries collection; `"postgresql"` reads the PostgreSQL/TimescaleDB `hist` hypertable. **Optional parameter**.
-- _**postgresConnectionString**_ [String] - Optional `postgres://user:pass@host:port/db` for the `postgresql` historian. Empty ⇒ use `PGHOST/PGPORT/PGUSER/PGPASSWORD/PGDATABASE` env vars if set, else the local defaults `127.0.0.1 / json_scada / json_scada : 5432`. Ignored for the mongodb backend. **Optional parameter**.
+- _**postgresConnectionString**_ [String] - Optional `postgres://user:pass@host:port/db` for the `postgresql` historian. Empty ⇒ use `postgresqlConnectionString` of `json-scada.json`, its parts overridden by the `PG*` env vars ([details](../../docs/postgresql_connection.md)). Ignored for the mongodb backend. **Optional parameter**.
 - _**historyMaxReturnDataValues**_ [Number] - Hard cap on values returned per tag per HistoryRead extraction (also published as `HistoryServerCapabilities.MaxReturnDataValues`). A result cut off by the cap is returned with status `GoodMoreData` (without continuation point): request the rest with a narrower time range. Default `20000`. **Optional parameter**.
 - _**historyQueryTimeoutMs**_ [Number] - Backend query timeout in ms. Default `10000`. **Optional parameter**.
 - _**historyTimestampField**_ [String] - Which timestamp the history range filters/orders on: `"timeTag"` (default, server receive time) or `"timeTagAtSource"` (source time; for MongoDB this mode benefits from an extra index `db.hist.createIndex({ tag: 1, timeTagAtSource: 1 })`). **Optional parameter**.
@@ -155,6 +155,25 @@ A session that moves to another secure channel (the client reconnected) takes th
 Each event has `fields` with what the request carried: `service`, `status`, and per kind `attribute`, `method`, `methodId`, `objectId`, `objectType`, `arguments` (a count), `value` (numeric commands), `protocolSourceASDU`, `securityPolicy`, `securityMode`, `expectedSeq`, `sequenceNumber`, `secureChannelId` (the channel the message came in on), `receivedChannelId` (the channel id its header claimed), `requestId`, `bytesRead`.
 
 The driver listens to every request node-opcua decodes, which turns off node-opcua's faster path for plain reads and writes; a server with very many polling clients uses somewhat more CPU.
+
+## Status of the values
+
+The OPC UA status of a variable follows the flags of its point. The first row that applies wins:
+
+| Point | Status |
+|---|---|
+| `invalid` and blocked (scan off, or blocked at the source) | `BadOutOfService` |
+| `invalid` and not topical (link lost, not updated) | `BadNoCommunication` |
+| `invalid` | `Bad` |
+| `substituted` or `substitutedAtSource` | `GoodLocalOverride` |
+| `overflow` | `UncertainEngineeringUnitsExceeded` |
+| `transient` | `Uncertain` |
+| blocked or not topical, but not `invalid` | `UncertainLastUsableValue` |
+| any other | `Good` |
+
+"Blocked" is `blockedAtSource` and "not topical" is `notTopicalAtSource`; both are ignored for a value
+`substituted` by the operator. `frozen` does not change the status. Clients that take `Uncertain` as not good,
+as the JSON-SCADA OPC UA client does, show such a value as invalid.
 
 ## Historical Data Access (OPC UA HA)
 

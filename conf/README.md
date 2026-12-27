@@ -13,6 +13,7 @@ As you can have multiple JSON-SCADA systems in the same computer server, each in
     "nodeName"  : "mainNode",
     "mongoConnectionString": "mongodb://user:password@localhost:27017/json_scada?replicaSet=rs1&authSource=json_scada",
     "mongoDatabaseName": "json_scada",
+    "postgresqlConnectionString": "postgresql://json_scada@localhost:5432/json_scada",
     "tlsCaPemFile": "c:\\json-scada\\conf\\rootCa.pem",
     "tlsClientPemFile": "c:\\json-scada\\conf\\mongodb.pem",
     "tlsClientPfxFile": "c:\\json-scada\\conf\\mongodb.pfx",
@@ -25,6 +26,7 @@ As you can have multiple JSON-SCADA systems in the same computer server, each in
 * **_nodeName_** - Unique name for a computer installation. This name will be used to match the node configuration in the database. This name is used also to control processes on redundant computers. **Mandatory parameter**.
 * **_mongoConnectionString_** - Standard MongoDB URI connection string pointing to the database server. Please include the database name in this URI string (the same db name from the next parameter) and TLS options. See https://docs.mongodb.com/manual/reference/connection-string/. **Mandatory parameter**
 * **_mongoDatabaseName_** - Database name to be accessed in the MongoDB server. **Mandatory parameter**.
+* **_postgresqlConnectionString_** - URI of the PostgreSQL/TimescaleDB historian. `PG*` environment variables override its parts. **Optional parameter**. See [PostgreSQL connection settings](../docs/postgresql_connection.md).
 
 The TLS parameters below are necessary for secure connections, anyway please include the equivalent TLS options directly in the URI connection string. See https://www.mongodb.com/pt-br/docs/manual/reference/connection-string-options/#std-label-connections-connection-options.
 
@@ -38,7 +40,7 @@ If you encounter secure connection problems, please report your findings.
 * **_tlsAllowChainErrors_** - Allows for certificate chain errors. **Optional parameter**.
 * **_tlsInsecure_** - Relax other security checks. **Optional parameter**.
 
-For a local unsecured connection to a database server just the first three parameters are required. **Do not open unsecured MongoDB servers to the outside network!**
+For a local unsecured connection to a database server just the first three parameters are required (plus the historian URI when PostgreSQL is not at the default address). **Do not open unsecured MongoDB servers to the outside network!**
 
 To use MongoDB authorization, specify the database user and password in the connection string. This may be enough for protected networks. To connect to the database server using the MongoDB Compass tool it may be necessary to add "authSource=json_scada_db_name" to the end of the connection string.
 

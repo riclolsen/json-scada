@@ -3,14 +3,16 @@
  * the GraphQL server.
  * {json:scada} - Copyright (c) 2020-2025 - Ricardo L. Olsen
  *
- * Libpq environment variables (PGHOST, PGUSER, PGPASSWORD...) are used when
- * PGHOST or PGHOSTADDR is set; otherwise the local default database.
+ * Connection: PG* environment variables, else postgresqlConnectionString of
+ * json-scada.json, else the local default database (see pg-config.js).
  */
 
 'use strict'
 
 const { Pool } = require('pg')
 const Log = require('./simple-logger')
+const LoadConfig = require('./load-config')
+const { pgConnectionOptions } = require('./pg-config')
 
 let pool = null
 
@@ -23,17 +25,10 @@ const STATEMENT_TIMEOUT_MS = msFromEnv('JS_PG_STATEMENT_TIMEOUT_MS', 30000)
 
 function getPgPool() {
   if (pool) return pool
-  // fields not given here come from the libpq environment variables
   const pgopt = {
-    ...('PGHOST' in process.env || 'PGHOSTADDR' in process.env
-      ? {}
-      : {
-          host: '127.0.0.1',
-          database: 'json_scada',
-          user: 'json_scada',
-          password: 'json_scada',
-          port: 5432,
-        }),
+    ...pgConnectionOptions(LoadConfig().postgresqlConnectionString, {
+      defaultPassword: 'json_scada',
+    }),
     // an unreachable server or a slow query must not hold requests forever
     connectionTimeoutMillis: CONNECT_TIMEOUT_MS,
     statement_timeout: STATEMENT_TIMEOUT_MS,

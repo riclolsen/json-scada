@@ -36,6 +36,7 @@ import (
 	"github.com/riclolsen/json-scada/src/go-common/jsconfig"
 	"github.com/riclolsen/json-scada/src/go-common/jslog"
 	"github.com/riclolsen/json-scada/src/go-common/jsmongo"
+	"github.com/riclolsen/json-scada/src/go-common/jsscan"
 	"github.com/riclolsen/json-scada/src/go-common/jssecevents"
 
 	dnp3 "github.com/dscsystems/go-dnp3"
@@ -77,6 +78,10 @@ type Engine struct {
 
 	queue      *ValueQueue
 	redundancy *jsredundancy.Controller
+
+	// scanGate holds the values of the suppressed points (scangate.go).
+	scanGate   jsscan.Gate[valueKey, Dnp3Value]
+	scanLoader jsscan.Loader
 }
 
 // Run starts the driver and blocks until it is signalled to stop.
@@ -138,12 +143,14 @@ func Run(args jsconfig.Args, cfg jsconfig.Config) {
 	jslog.Log(jslog.LevelDetailed,
 		"Main: All connections configured; waiting for redundancy activation.")
 
+	e.scanGate.Returned = e.scanReturned
 	e.redundancy = &jsredundancy.Controller{
 		Config:         cfg,
 		DriverName:     ProtocolDriverName,
 		InstanceNumber: args.InstanceNumber,
 		OnActivate:     func() { e.startSessions(ctx) },
 		OnDeactivate:   e.deactivate,
+		OnInstance:     e.scanInstance,
 		OnTick:         func(db *mongo.Database) { e.writeStats(ctx, db) },
 		// parity: the C++ driver defaults to active when there is no instance
 		// document, so a single-node system with an incomplete configuration
@@ -158,6 +165,7 @@ func Run(args jsconfig.Args, cfg jsconfig.Config) {
 	go e.redundancy.Run(ctx)
 	jslog.Log(jslog.LevelBasic, "Main: processRedundancy thread started.")
 	go e.linkWatchLoop(ctx)
+	go e.scanGate.Run(ctx, e.sendHeld)
 
 	jslog.Log(jslog.LevelBasic, "Main: Entering main loop...")
 
@@ -249,7 +257,7 @@ func (e *Engine) startSessions(ctx context.Context) {
 			cfg.LinkTimeout = linkTimeout
 		}
 
-		session := master.New(cfg, newSOEHandler(conn, e.queue))
+		session := master.New(cfg, newSOEHandler(conn, e.receive))
 		sctx, cancel := context.WithCancel(ctx)
 		conn.setSession(session, cancel)
 
@@ -281,6 +289,7 @@ func (e *Engine) stopSessions() {
 // instance, are older than its own and must not be written over them.
 func (e *Engine) deactivate() {
 	e.stopSessions()
+	e.scanGate.Drop(func(valueKey) bool { return true })
 	if n := e.queue.Discard(); n > 0 {
 		jslog.Log(jslog.LevelBasic,
 			"Redundancy - %d value(s) not yet written discarded on going to standby", n)
@@ -314,6 +323,7 @@ func (e *Engine) linkWatchLoop(ctx context.Context) {
 				// Through the value queue: written after the values received
 				// before the drop, before those of the next connection, and
 				// retried like them.
+				e.dropHeld(conn.ProtocolConnectionNumber)
 				e.queue.Push(Dnp3Value{ConnNumber: conn.ProtocolConnectionNumber, Invalidate: true})
 			}
 		}

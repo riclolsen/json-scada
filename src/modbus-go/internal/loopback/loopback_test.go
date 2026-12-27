@@ -43,11 +43,7 @@ func (s *rtSink) Apply(_ context.Context, ops []clientapp.RtOp) error {
 		s.last = map[string]bson.M{}
 	}
 	for _, op := range ops {
-		if sdu, ok := op.Set["sourceDataUpdate"].(bson.M); ok {
-			s.last[op.ID.(string)] = sdu
-		} else if inv, ok := op.Set["sourceDataUpdate.invalidAtSource"]; ok {
-			s.last[op.ID.(string)] = bson.M{"invalidAtSource": inv}
-		}
+		s.last[op.ID.(string)] = op.Set["sourceDataUpdate"].(bson.M)
 	}
 	return nil
 }

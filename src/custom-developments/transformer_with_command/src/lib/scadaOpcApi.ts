@@ -403,27 +403,61 @@ export interface OpcRequest {
 }
 
 /**
- * Represents a single data point read result from a tag, containing its name, value,
- * value as a string, quality, timestamp, group1, group2, and description.
+ * Represents a single data point read result from a tag.
+ *
+ * `getRealTimeData` fills the live fields only (value, quality, timestamp, alarm state and flags):
+ * the texts are then empty strings and the unit, limits and state texts are undefined.
+ * `getPointsInfo` and `getRealtimeFilteredData` also fill the descriptive fields.
  *
  * @property {string} name - The name of the tag.
  * @property {number} value - The value of the tag.
- * @property {string} valueString - The value of the tag as a string.
+ * @property {string} valueString - The value of the tag as a string (state text of digitals; analogs may include the unit).
  * @property {(typeof OpcStatusCodes)[keyof typeof OpcStatusCodes]} quality - The quality of the tag value.
- * @property {string} timestamp - The timestamp of the tag value.
- * @property {string} group1 - The group1 of the tag.
- * @property {string} group2 - The group2 of the tag.
- * @property {string} description - The description of the tag.
+ * @property {Date | null} timestamp - When the server last updated the value, null if never.
+ * @property {string} group1 - The group1 (station) of the tag.
+ * @property {string} group2 - The group2 (bay) of the tag.
+ * @property {string} description - The full description of the tag.
+ * @property {string} ungroupedDescription - The description without the station and bay names.
+ * @property {string} type - digital, analog, string or json.
+ * @property {string} origin - supervised, calculated, manual or command.
+ * @property {boolean} alarmed - The point is in alarm.
+ * @property {number} alarmRange - Violated limit of an analog: 1 hi, 2 hihi, 3 hihihi, negative for lo, 0 none.
+ * @property {boolean} frozen - The value of an analog has not changed for longer than expected.
+ * @property {boolean} substituted - The value was entered by an operator.
+ * @property {string} annotation - Blocking annotation text, empty if none.
+ * @property {Date | null} timeTagAlarm - Time of the last alarm (getRealtimeFilteredData only).
+ * @property {number} hiLimit - Alarm limits (hi, hihi, hihihi, lo, lolo, lololo): undefined when not set.
  */
 export interface DataPoint {
   name: string
   value: number
   valueString: string
   quality: (typeof OpcStatusCodes)[keyof typeof OpcStatusCodes]
-  timestamp: Date
+  timestamp: Date | null
   group1: string
   group2: string
   description: string
+  ungroupedDescription?: string
+  type?: string
+  origin?: string
+  unit?: string
+  stateTextTrue?: string
+  stateTextFalse?: string
+  alarmed?: boolean
+  alarmRange?: number
+  alarmDisabled?: boolean
+  frozen?: boolean
+  substituted?: boolean
+  annotation?: string
+  notes?: string
+  priority?: number
+  timeTagAlarm?: Date | null
+  hiLimit?: number
+  hihiLimit?: number
+  hihihiLimit?: number
+  loLimit?: number
+  loloLimit?: number
+  lololoLimit?: number
 }
 
 /**
@@ -478,6 +512,63 @@ export interface CommandResult {
   ok: boolean
   error: string
   commandHandle: string
+}
+
+// A date of a response, null when absent or not a date
+function toDate(value: any): Date | null {
+  if (value === null || value === undefined) return null
+  const date = new Date(value)
+  return Number.isNaN(date.getTime()) ? null : date
+}
+
+// An alarm limit of a response, undefined when not set (null or the largest double)
+function toLimit(value: any): number | undefined {
+  return typeof value === 'number' && Math.abs(value) < 1.7e308
+    ? value
+    : undefined
+}
+
+// One result of a read response as a data point
+function toDataPoint(elem: any): DataPoint {
+  const props = elem._Properties ?? {}
+  const isString = elem.Value.Type === OpcValueTypes.String
+  return {
+    name: elem.NodeId.Id,
+    value:
+      elem.Value.Type === OpcValueTypes.Boolean
+        ? elem.Value.Body
+          ? 1
+          : 0
+        : parseFloat(elem.Value.Body),
+    valueString: isString ? elem.Value.Body : props.valueString,
+    quality: elem.Value.Quality,
+    // filtered reads give the update time as ServerTimestamp, tag reads as SourceTimestamp
+    timestamp: toDate(elem.ServerTimestamp ?? elem.SourceTimestamp),
+    group1: props.group1 ?? '',
+    group2: props.group2 ?? '',
+    description: props.description ?? '',
+    ungroupedDescription: props.ungroupedDescription,
+    type: props.type,
+    origin: props.origin,
+    unit: props.unit,
+    stateTextTrue: props.stateTextTrue,
+    stateTextFalse: props.stateTextFalse,
+    alarmed: props.alarmed,
+    alarmRange: props.alarmRange,
+    alarmDisabled: props.alarmDisabled,
+    frozen: props.frozen,
+    substituted: props.substituted,
+    annotation: props.annotation,
+    notes: props.notes,
+    priority: props.priority,
+    timeTagAlarm: toDate(props.timeTagAlarm),
+    hiLimit: toLimit(props.hiLimit),
+    hihiLimit: toLimit(props.hihiLimit),
+    hihihiLimit: toLimit(props.hihihiLimit),
+    loLimit: toLimit(props.loLimit),
+    loloLimit: toLimit(props.loloLimit),
+    lololoLimit: toLimit(props.lololoLimit),
+  }
 }
 
 /**
@@ -706,30 +797,7 @@ export async function getRealtimeFilteredData(
         return // reject bad result
       }
 
-      const basePoint = {
-        name: elem.NodeId.Id,
-        quality: elem.Value.Quality,
-        valueString: elem._Properties.valueString,
-      }
-
-      switch (elem.Value.Type) {
-        case OpcValueTypes.Boolean:
-          return {
-            ...basePoint,
-            value: elem.Value.Body ? 1 : 0,
-          }
-        case OpcValueTypes.String:
-          return {
-            ...basePoint,
-            value: parseFloat(elem.Value.Body),
-            valueString: elem.Value.Body,
-          }
-        default:
-          return {
-            ...basePoint,
-            value: parseFloat(elem.Value.Body),
-          }
-      }
+      return toDataPoint(elem)
     })
   } catch (error) {
     return []
@@ -737,12 +805,34 @@ export async function getRealtimeFilteredData(
 }
 
 /**
- * Retrieves real-time data from the given list of tag names
+ * Retrieves real-time data from the given list of tag names. Use it to poll values:
+ * descriptions, units, limits and state texts come from getPointsInfo.
  * @param {string[]} variables list of tag names
  * @returns {Promise<DataPoint[]>} a promise that resolves to an array of data points
  */
 export async function getRealTimeData(
   variables: string[]
+): Promise<DataPoint[]> {
+  return readTags(variables, OpcAttributeId.Value)
+}
+
+/**
+ * Retrieves the given tags with their descriptive properties: group1, group2, description, unit,
+ * alarm limits and state texts, besides the live fields. These seldom change: read them once per
+ * selection (or every few minutes) and poll the values with getRealTimeData.
+ * @param {string[]} variables list of tag names
+ * @returns {Promise<DataPoint[]>} a promise that resolves to an array of data points
+ */
+export async function getPointsInfo(
+  variables: string[]
+): Promise<DataPoint[]> {
+  return readTags(variables, OpcAttributeId.Description)
+}
+
+// Read of a tag list; the Description attribute also returns the descriptive properties
+async function readTags(
+  variables: string[],
+  attributeId: (typeof OpcAttributeId)[keyof typeof OpcAttributeId]
 ): Promise<DataPoint[]> {
   const ServiceId = OpcServiceCode.ReadRequest // read data service
   const RequestHandle = Math.floor(Math.random() * 100000000)
@@ -764,7 +854,7 @@ export async function getRealTimeData(
           Id: elem,
           Namespace: OpcNamespaces.Mongodb,
         },
-        AttributeId: OpcAttributeId.Value,
+        AttributeId: attributeId,
       })),
     },
   }
@@ -812,30 +902,7 @@ export async function getRealTimeData(
         return // reject bad result
       }
 
-      const basePoint = {
-        name: elem.NodeId.Id,
-        quality: elem.Value.Quality,
-        valueString: elem._Properties.valueString,
-      }
-
-      switch (elem.Value.Type) {
-        case OpcValueTypes.Boolean:
-          return {
-            ...basePoint,
-            value: elem.Value.Body ? 1 : 0,
-          }
-        case OpcValueTypes.String:
-          return {
-            ...basePoint,
-            value: parseFloat(elem.Value.Body),
-            valueString: elem.Value.Body,
-          }
-        default:
-          return {
-            ...basePoint,
-            value: parseFloat(elem.Value.Body),
-          }
-      }
+      return toDataPoint(elem)
     })
   } catch (error) {
     return []

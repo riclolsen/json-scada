@@ -106,6 +106,11 @@ cd ../iec61131-go
 go mod tidy
 go build -ldflags="-s -w" -o ../../bin/iec61131-runtime ./cmd/iec61131runtime
 
+# Alarm analytics: chatter control (service alarm_analytics).
+cd ../alarm-analytics
+go mod tidy
+go build -ldflags="-s -w" -o ../../bin/alarm-analytics ./cmd/alarm-analytics
+
 cd ../iec60870-5
 go mod tidy
 go build -o ../../bin/iec104client ./cmd/iec104client
@@ -250,16 +255,16 @@ npm run build
 export NODE_OPTIONS=--max-old-space-size=10000
 export ASTRO_TELEMETRY_DISABLED=1
 
-cd ../../../custom-developments/basic_bargraph
+cd ../../../custom-developments/advanced_dashboard
 npm install
 npx astro telemetry disable
 npm run build
 
-cd ../../custom-developments/advanced_dashboard
+cd ../../custom-developments/substation-3d-kor1
 npm install
 npm run build
 
-cd ../../custom-developments/substation-3d-kor1
+cd ../../custom-developments/level-control-3d
 npm install
 npm run build
 

@@ -697,6 +697,7 @@ onMounted(async () => {
     },
     onAlarmBox: (visible) => (alarmBoxShown.value = visible),
     alarmBoxHost: rootEl.value?.$el || null,
+    substitutedText: t('tabularViewer.quality.substituted'),
   })
 
   const { screen, SELTELA, SVGFILE } = route.value.query

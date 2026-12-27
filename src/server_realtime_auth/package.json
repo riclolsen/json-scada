@@ -20,7 +20,8 @@
     "ldapts": "^9.3.11",
     "mongodb": "^7.10.1",
     "mongoose": "^9.13.6",
-    "pg": "^8.23.1"
+    "pg": "^8.23.1",
+    "pg-connection-string": "^2.14.1"
   },
   "scripts": {
     "test": "echo \"Error: no test specified\" && exit 1"

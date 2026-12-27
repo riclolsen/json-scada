@@ -37,7 +37,8 @@ connection's `topics` list** (an empty `topics` list exposes every point).
 3. A **MongoDB change stream** pushes value, quality and timestamp updates into the model; the
    library handles reporting, buffering, integrity scans and general interrogation. Each time the
    stream is opened (at startup and after a MongoDB outage or failover) the current values are read
-   again, so changes made while it was closed are not missed.
+   again, so changes made while it was closed are not missed. The quality `q` carries validity, `overflow`,
+   `oscillatory`, `oldData` (not topical), `operatorBlocked` (blocked, scan off) and source `substituted`.
 4. IEC 61850 **control operations** (SPC/APC) become `commandsQueue` documents, which JSON-SCADA
    routes to the driver that owns the source point. The command tag's `kconv1`/`kconv2` are applied
    to the queued value, as in the lib60870 server drivers:

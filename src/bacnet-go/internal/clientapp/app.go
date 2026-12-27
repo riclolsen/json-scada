@@ -19,6 +19,7 @@ import (
 	"github.com/riclolsen/json-scada/src/go-common/jslog"
 	"github.com/riclolsen/json-scada/src/go-common/jsmongo"
 	"github.com/riclolsen/json-scada/src/go-common/jsredundancy"
+	"github.com/riclolsen/json-scada/src/go-common/jsscan"
 	"github.com/riclolsen/json-scada/src/go-common/jssecevents"
 	"github.com/riclolsen/json-scada/src/go-common/jsstats"
 	"github.com/riclolsen/json-scada/src/go-common/jstags"
@@ -64,8 +65,9 @@ func newManagedConnection(ctx context.Context, doc bson.M, rt, cmds *mongo.Colle
 }
 
 // statsEntry is the connection's statistics update.
-func (c *Connection) statsEntry() jsstats.Entry {
+func (c *Connection) statsEntry(l *jsscan.Loader) jsstats.Entry {
 	st, online := c.StatsDoc()
+	c.addScanStats(st, l)
 	if id := c.PeerIdentity(); id != nil {
 		st["peerIdentity"] = id
 	}
@@ -149,7 +151,17 @@ func Main(argv []string) int {
 		}
 		wg.Wait()
 	}
+	var loader jsscan.Loader
+	for _, c := range conns {
+		loader.Connections = append(loader.Connections, int(c.Cfg.ConnNumber))
+	}
+	loader.Apply = func(now time.Time, docs []bson.M) {
+		for _, c := range conns {
+			c.applySuppressions(now, docs)
+		}
+	}
 	ctl = &jsredundancy.Controller{
+		OnInstance:            loader.Tick,
 		Config:                s.Config,
 		DriverName:            App.Name,
 		InstanceNumber:        s.Instance,
@@ -165,7 +177,7 @@ func Main(argv []string) int {
 		OnTick: func(db *mongo.Database) {
 			entries := make([]jsstats.Entry, 0, len(conns))
 			for _, c := range conns {
-				entries = append(entries, c.statsEntry())
+				entries = append(entries, c.statsEntry(&loader))
 			}
 			statsWriter.Write(ctx, db.Collection(jsmongo.ProtocolConnectionsCollectionName), entries)
 		},

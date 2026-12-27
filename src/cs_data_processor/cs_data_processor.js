@@ -283,6 +283,7 @@ const pipeline = [
               { type: 'analog' },
               { invalid: false },
               { frozen: false },
+              { substituted: { $ne: true } },
               { frozenDetectTimeout: { $gt: 0.0 } },
               { timeTag: { $ne: null } },
               { $expr: { $gt: [{ $abs: '$value' }, 1.0] } },
@@ -580,6 +581,9 @@ const pipeline = [
   function closeAndReconnect(client) {
     if (client !== clientMongo) return
     Metrics.inc(Counter.ChangeStreamRetries)
+    // not resumable: the collection may have been dropped (e.g. a restore),
+    // what was written to it says nothing about the new documents
+    if (resumeToken === null || resumeToken === prevResumeToken) overlay.clear()
     if (resumeToken !== null && resumeToken === prevResumeToken) {
       // if resumeToken is the same, it means the error is not recoverable, so cancel the resumeToken
       prevResumeToken = null
@@ -823,6 +827,7 @@ const pipeline = [
                           origin: 'supervised',
                           protocolSourceConnectionNumber:
                             connection?.protocolConnectionNumber,
+                          substituted: { $ne: true },
                           invalid: false,
                         },
                         invalidations
@@ -935,6 +940,18 @@ const pipeline = [
 
                 const sourceDataUpdate =
                   change.updateDescription.updatedFields.sourceDataUpdate
+
+                // value substituted by the operator: the source value waits in
+                // sourceDataUpdate until the substitution ends. Late (historical)
+                // samples do not touch the current value.
+                if (
+                  fullDocument.substituted === true &&
+                  !sourceDataUpdate?.isHistorical
+                ) {
+                  Metrics.inc(Counter.NotChanged)
+                  return
+                }
+
                 // restore when removed by the pipeline to keep the event small
                 if (!('sourceDataUpdate' in fullDocument))
                   fullDocument.sourceDataUpdate = sourceDataUpdate
@@ -958,7 +975,13 @@ const pipeline = [
                         fullDocument.isEvent)
                     ) {
                       if (
-                        sourceDataUpdate.timeTagAtSource.getFullYear() > 1899
+                        sourceDataUpdate.timeTagAtSource.getFullYear() > 1899 &&
+                        // a range check hands back an update already processed
+                        !(
+                          sourceDataUpdate.rangeCheck &&
+                          fullDocument.timeTagAtSource?.getTime() ===
+                            sourceDataUpdate.timeTagAtSource.getTime()
+                        )
                       ) {
                         isSOE = true
                       }

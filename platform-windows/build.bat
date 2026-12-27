@@ -143,6 +143,11 @@ cd %SRCPATH%\iec61131-go
 go mod tidy
 go build -ldflags="-s -w" -o %BINPATH%\iec61131-runtime.exe .\cmd\iec61131runtime
 
+rem Alarm analytics: chatter control (service alarm_analytics).
+cd %SRCPATH%\alarm-analytics
+go mod tidy
+go build -ldflags="-s -w" -o %BINPATH%\alarm-analytics.exe .\cmd\alarm-analytics
+
 cd %SRCPATH%\iec60870-5
 go mod tidy
 go build -ldflags="-s -w" -o %BINPATH%\iec104client.exe .\cmd\iec104client
@@ -302,16 +307,16 @@ call %NPM% prune --omit=dev
 
 set NODE_OPTIONS=--max-old-space-size=10000
 
-cd %SRCPATH%\custom-developments\basic_bargraph
+cd %SRCPATH%\custom-developments\advanced_dashboard
 call %NPM% install
 call %NPX% astro telemetry disable
 call %NPM% run build
 
-cd %SRCPATH%\custom-developments\advanced_dashboard
+cd %SRCPATH%\custom-developments\substation-3d-kor1
 call %NPM% install
 call %NPM% run build
 
-cd %SRCPATH%\custom-developments\substation-3d-kor1
+cd %SRCPATH%\custom-developments\level-control-3d
 call %NPM% install
 call %NPM% run build
 

@@ -53,6 +53,8 @@ certificate items covered by `security.go` (D1 to D4).
 | D46 | `realtimeData` writes are acknowledged and ordered. After an unknown outcome the batch is made again, `sourceDataUpdate.driverSequence` keeping applied values from being replayed | `mongo_update.go`, `mongo_write.go` |
 | D47 | The command change stream resumes where it stopped, and queued commands survive the reconnection | `mongo_commands.go` |
 | D48 | A method argument list must be a well formed JSON array matching the declared argument count; integers keep all their digits | `mongo_commands.go` |
+| D49 | The writer is woken by the first queued value and gathers for 2 ms, where the C# driver slept 200 ms between looks at the queue. Bulk writes are logged at level 1 at most once per second, the others at level 2 | `mongo_update.go` |
+| D50 | The values of the points in `pointSuppressions` are written at most once per interval, the newest one always; those with their scan off are not monitored; the connection stats report them | `scangate.go` |
 
 ## How it was verified
 

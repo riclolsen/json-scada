@@ -17,15 +17,13 @@
 
 'use strict'
 
-// PostgreSQL connection options, as in src/process_pg_sql: libpq PG* variables,
-// a pgpass file or a connection string in JS_MQTTUNS_PG_CONNECTION_STRING.
+// PostgreSQL connection options: JS_MQTTUNS_PG_CONNECTION_STRING, else PG*
+// variables over postgresqlConnectionString of json-scada.json (pg-config.js).
 
-const fs = require('fs')
-const os = require('os')
-const path = require('path')
 const AppDefs = require('../app-defs')
+const { pgConnectionOptions, pgpassLookup } = require('./pg-config')
 
-function connectionConfig(env = process.env) {
+function connectionConfig(configured, env = process.env) {
   const common = {
     application_name: 'uns-publisher',
     connectionTimeoutMillis: 10000,
@@ -36,51 +34,7 @@ function connectionConfig(env = process.env) {
   }
   const connectionString = env[AppDefs.ENV_PREFIX + 'PG_CONNECTION_STRING']
   if (connectionString) return { ...common, connectionString }
-  const host = env.PGHOST || env.PGHOSTADDR || '127.0.0.1'
-  const port = parseInt(env.PGPORT) || 5432
-  const database = env.PGDATABASE || 'json_scada'
-  const user = env.PGUSER || 'json_scada'
-  return {
-    ...common,
-    host,
-    port,
-    database,
-    user,
-    // only called when the server asks for a password
-    password: async () =>
-      env.PGPASSWORD ?? pgpassLookup(env, [host, String(port), database, user]) ?? '',
-  }
-}
-
-// PGPASSFILE, ~/.pgpass or %APPDATA%\postgresql\pgpass.conf
-function pgpassLookup(env, want) {
-  const file =
-    env.PGPASSFILE ||
-    (process.platform === 'win32' ?
-      path.join(env.APPDATA || '', 'postgresql', 'pgpass.conf')
-    : path.join(os.homedir(), '.pgpass'))
-  let text
-  try {
-    text = fs.readFileSync(file, 'utf8')
-  } catch {
-    return undefined
-  }
-  for (const line of text.split(/\r?\n/)) {
-    if (!line || line.startsWith('#')) continue
-    const fields = ['']
-    for (let i = 0; i < line.length; i++) {
-      if (line[i] === '\\' && i + 1 < line.length)
-        fields[fields.length - 1] += line[++i]
-      else if (line[i] === ':' && fields.length < 5) fields.push('')
-      else fields[fields.length - 1] += line[i]
-    }
-    if (
-      fields.length === 5 &&
-      want.every((v, i) => fields[i] === '*' || fields[i] === v)
-    )
-      return fields[4]
-  }
-  return undefined
+  return { ...pgConnectionOptions(configured, { env }), ...common }
 }
 
 module.exports = { connectionConfig, pgpassLookup }

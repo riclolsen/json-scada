@@ -138,6 +138,30 @@ Inkscape+SAGE:
 
 -------------------------------------------------------------------
 
+Notes for version 0.80:
+
+* OPC UA client updated to v0.3.4: values are written to the database as soon as they arrive instead of waiting up to 200 ms, cutting the typical end-to-end latency by more than half.
+* Data processors updated to v0.1.15 (Node.js) and v0.1.12-go.2 (Go). A new index on the realtime data makes the detection of frozen analog values much lighter on large databases.
+* IEC 60870-5 drivers updated to v0.8.1 (go-iecp5 v0.8.1).
+* Operators with the "substitute values" right can now substitute the value of supervised and calculated tags, not only of manual ones, in the point dialog of the viewers. The value stays, marked as substituted, until the substitution is ended; then the source value returns. Alarm limits and history of the tag are suspended meanwhile.
+* Displays show a small hand next to a substituted object, and a small lock instead of the tag symbol when its command is blocked.
+* Value substitution is also available, and can be ended, through GraphQL, the jscli tool and the MCP server.
+* Fixed the value of manual tags not being saved for users with only the "enter manuals" right.
+* Fixed changed limits, hysteresis or alarm inhibition of an analog tag being applied only at its next source update: the alarm is now evaluated at once.
+* Fixed the Go data processor stopping to process data after the realtime data collection was dropped, as in a database restore, until it was restarted. Both data processors could also ignore the first value of a tag after a restore.
+* New alarm analytics service (alarm_analytics, not started by default): finds points that change state again and again, limits their traffic in the protocol driver and, if they go on, disables their alarms until they are quiet. It only observes until a policy with the mode "enforce" is created. The IEC 60870-5, OPC UA, DNP3, Modbus, SunSpec, BACnet, IEC 61850 and ICCP clients can limit traffic; for the other drivers only the alarms are stopped.
+* New Suppressed Points page, with the log and the policies of the service. Operators can shelve a point for a limited time from the point dialog, and the Alarms Viewer shows how many points are suppressed. New right "limit traffic of points" (controlScan).
+* The point dialog no longer writes the alarm inhibition of a point when it was not changed there.
+* The alarm analytics service now also groups the alarms of one event, such as a trip, into an incident with its probable cause. The new Incidents mode of the Alarms Viewer shows them as cards that can be expanded and acknowledged together. Alarms of priority 0 always keep their own row. The groups are also available through GraphQL and the MCP server.
+* New Sensor Health page: the alarm analytics service compares each analog point once an hour with its own past weeks and lists the points with more noise than usual, spikes or a wrong clock. Findings can be accepted or ignored for some time, with a note. The Linux and Windows installers prepare PostgreSQL on an upgrade; for another existing database, such as a Docker volume, run sql/analytics.sql once as the user postgres.
+* The Sensor Health page also shows drift: a measurement that moves away from the value of the CIM-EMS state estimator, or from a second sensor. For the latter, mark a derived attribute of an equipment model as a difference that must stay constant.
+* The scan of a point can be stopped for up to 90 days in the same drivers, for example while equipment is out of service. The point becomes invalid, sends nothing to the database, and returns with its current value. The Suppressed Points page also lists the points that the drivers write most often.
+* Fixed the Modbus client not marking the points as invalid after a lost connection or a failed read.
+* The PostgreSQL connection is now set in one place, "postgresqlConnectionString" in conf/json-scada.json, used by the web server, SQL loader, UNS publisher, OPC UA server historian, alarm analytics and MCP server. PG* environment variables still override it, and without it the programs connect to the local database as before. Grafana and Metabase keep their own settings. See docs/postgresql_connection.md.
+* The all-in-one Docker images no longer set PG* environment variables; inside the container use "psql -h 127.0.0.1 -U postgres json_scada". The GF_DATABASE_* and MB_DB_* variables of Grafana and Metabase can now be changed with "docker run --env".
+
+-------------------------------------------------------------------
+
 Notes for version 0.79:
 
 * New MQTT Unified Namespace publisher (MQTT-UNS protocol): sends the equipment model assets to an MQTT broker with ISA-95 topics, JSON messages with quality and source time, deadbands, storage during broker outages, TLS and redundancy. It is configured in the Equipment Models page.
@@ -284,6 +308,10 @@ Other changes:
 * Updated JavaScript dependencies across the AdminUI and Node.js services. The OPC UA server now uses node-opcua 2.194.0 and updated MongoDB and PostgreSQL clients.
 * Updated Go dependencies across drivers and services, including the MongoDB driver to 2.11.0, the IEC 61131-3 Nautilus runtime to 0.23.2, and the Modbus and SunSpec serial dependency to go-serial 0.7.0.
 * New read-only 3D view of the KOR1 substation with live SCADA values in Custom Developments. It requires a browser with WebGL 2.
+* New 3D plant room for the PLC level control demo in Custom Developments. It shows live water flow, a cutaway of the valve and pump, and the PID calculation step by step. Panel switches and scroll-wheel setpoints send commands after confirmation. It requires a browser with WebGL 2.
+* Real-time data visualization (the `advanced_dashboard` custom development) was rebuilt: tiles with units, alarm state and the last hour, zoomable trends that join history and live values, gauges and charts with the alarm limits, a sortable table, a list of current alarms, tag search in all stations, saved views, shareable links, CSV export, and a light theme. It says so when the server stops answering or a value is not good.
+* The `scadaOpcApi.ts` library of custom developments now returns the description, unit, alarm state, limits and update time that the server already sent, and has a new `getPointsInfo` function. To use them in your own apps, copy the file again from a template.
+* Removed the `basic_bargraph` custom development template. Use `advanced_dashboard` as the starting point.
 * MongoDB updated to v9.0.9.
 * MongoDB Compass updated to v1.53.4.
 * Grafana updated to v13.4.0.

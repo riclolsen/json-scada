@@ -80,6 +80,11 @@
           <v-icon start size="10">mdi-circle</v-icon>
           {{ $t('admin.protocolConnections.status.' + statusOf(item).key) }}
         </v-chip>
+        <v-chip v-if="scanOffBy[item.protocolConnectionNumber]" size="small" label variant="tonal" color="error"
+          class="ml-1" prepend-icon="mdi-database-off-outline" to="/suppressed-points"
+          :title="$t('suppression.scanOffCount', { n: scanOffBy[item.protocolConnectionNumber] })">
+          {{ scanOffBy[item.protocolConnectionNumber] }}
+        </v-chip>
       </template>
       <template #[`item.name`]="{ item }">
         <div class="conn-name">{{ item.name }}</div>
@@ -5130,6 +5135,7 @@
   import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
   import { useI18n } from 'vue-i18n'
   import { postJson, fetchAllPages, toCsv, downloadText, fileStamp, loadPref, savePref } from '../lib/adminList'
+  import { call as suppressionCall } from '../lib/suppression'
   import AdminSummary from './AdminSummary.vue'
 
   const props = defineProps({
@@ -5193,6 +5199,18 @@
         if (point === 'Status') m.StatusInvalid = !!tg.invalid
       }
       commByName.value = map
+    } catch (err) {
+      console.warn(err)
+    }
+  }
+  // how many points of each connection have their scan off on purpose
+  const scanOffBy = ref({})
+  async function fetchScanOff() {
+    try {
+      const n = {}
+      for (const p of (await suppressionCall('listSuppressedPoints')).points)
+        if (p.scanOff) n[p.connectionNumber] = (n[p.connectionNumber] || 0) + 1
+      scanOffBy.value = n
     } catch (err) {
       console.warn(err)
     }
@@ -5855,7 +5873,7 @@
         json[i].id = i + 1
       }
       protocolConnections.value = json
-      await fetchCommStatus()
+      await Promise.all([fetchCommStatus(), fetchScanOff()])
     } catch (err) {
       console.warn(err)
     } finally {

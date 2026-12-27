@@ -16,8 +16,10 @@ import (
 	"crypto/tls"
 	"errors"
 	"fmt"
+	"maps"
 	"math"
 	"net"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -30,6 +32,7 @@ import (
 
 	"github.com/otfabric/go-modbus"
 	"github.com/riclolsen/json-scada/src/go-common/jslog"
+	"github.com/riclolsen/json-scada/src/go-common/jsmongo"
 
 	"go.mongodb.org/mongo-driver/v2/bson"
 )
@@ -67,8 +70,15 @@ type Connection struct {
 	// Active gates command execution on the redundancy state; nil means active.
 	Active func() bool
 
+	scan *ScanGate // the suppressed points (scangate.go)
+
+	// LoadBindings, when set, reads the tags again at every start.
+	LoadBindings func(ctx context.Context)
+
 	mu       sync.Mutex
+	tags     []*Binding // all the tags; bindings leaves out those with their scan off
 	bindings []*Binding
+	last     map[string]bson.M // last sourceDataUpdate by _id, for the invalidations
 	byID     map[string]*Binding
 	blocks   []*Block
 
@@ -109,7 +119,8 @@ type queuedCommand struct {
 
 // NewConnection prepares a connection; Start runs it.
 func NewConnection(cfg Config, sink Sink) *Connection {
-	c := &Connection{Cfg: cfg, log: drv.ConnLogger{Prefix: cfg.Name}, sink: sink, byID: map[string]*Binding{}}
+	c := &Connection{Cfg: cfg, log: drv.ConnLogger{Prefix: cfg.Name}, sink: sink, byID: map[string]*Binding{}, last: map[string]bson.M{},
+		scan: NewScanGate(cfg.ProtocolConnectionNumber)}
 	c.gate.cond = sync.NewCond(&c.gate.mu)
 	c.sec.repeat.Every = repeatEvery
 	c.seedIdentity(cfg.StoredIdentity)
@@ -157,7 +168,32 @@ func (c *Connection) SetBindings(docs []bson.M) {
 			continue
 		}
 		bindings = append(bindings, b)
-		byID[drv.AnyString(doc["_id"])] = b
+		byID[b.key] = b
+	}
+	c.mu.Lock()
+	c.tags, c.byID = bindings, byID
+	for _, doc := range docs {
+		key := drv.AnyString(doc["_id"])
+		if sdu := jsmongo.GetDoc(doc, "sourceDataUpdate"); sdu != nil && (c.last[key] == nil ||
+			jsmongo.GetTime(sdu, "timeTag").After(jsmongo.GetTime(c.last[key], "timeTag"))) {
+			c.last[key] = sdu
+		}
+	}
+	maps.DeleteFunc(c.last, func(key string, _ bson.M) bool { return byID[key] == nil })
+	c.mu.Unlock()
+	c.plan()
+}
+
+// plan computes the reads of the tags whose scan is not off.
+func (c *Connection) plan() {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	now := time.Now()
+	bindings := make([]*Binding, 0, len(c.tags))
+	for _, b := range c.tags {
+		if !c.scan.Off(now, b.key) {
+			bindings = append(bindings, b)
+		}
 	}
 	blocks := PlanReads(bindings, Limits{
 		MaxReadRegisters: c.Cfg.MaxReadRegisters, MaxReadCoils: c.Cfg.MaxReadCoils, MaxAddressGap: c.Cfg.MaxAddressGap,
@@ -165,9 +201,7 @@ func (c *Connection) SetBindings(docs []bson.M) {
 	for _, b := range blocks {
 		b.sig = blockSig(b)
 	}
-	c.mu.Lock()
-	c.bindings, c.byID, c.blocks = bindings, byID, blocks
-	c.mu.Unlock()
+	c.bindings, c.blocks = bindings, blocks
 	jslog.Log(jslog.LevelBasic, "%s: %d tags in %d read blocks", c.Cfg.Name, len(bindings), len(blocks))
 	if jslog.Level() >= jslog.LevelDetailed {
 		for _, b := range blocks {
@@ -222,6 +256,10 @@ func (c *Connection) Start() {
 				defer wg.Done()
 				c.runCommands(ctx, queue)
 			}()
+		}
+		if c.LoadBindings != nil {
+			// Another node may have written the tags since they were loaded.
+			c.LoadBindings(ctx)
 		}
 		c.run(ctx)
 		wg.Wait()
@@ -366,20 +404,23 @@ func (c *Connection) linkDown(ctx context.Context, invalidated *bool) {
 
 // publishAllInvalid marks every tag invalid; false when the write failed.
 func (c *Connection) publishAllInvalid(ctx context.Context) bool {
-	c.mu.Lock()
-	ids := make([]any, 0, len(c.bindings))
-	for _, b := range c.bindings {
-		ids = append(ids, b.ID)
+	if c.scan.Changed(time.Now()) {
+		c.plan()
 	}
-	c.mu.Unlock()
+	c.scan.Reset(func(string) bool { return true })
 	if c.standby() {
 		return false // only the active node writes; try again later
 	}
-	if len(ids) == 0 {
+	c.mu.Lock()
+	bindings := c.bindings
+	c.mu.Unlock()
+	if len(bindings) == 0 {
 		return true
 	}
 	u := NewUpdater(c.Cfg.ProtocolConnectionNumber)
-	u.QueueInvalid(ids)
+	for _, b := range bindings {
+		c.invalidate(u, b)
+	}
 	wctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
 	defer cancel()
 	if err := u.Flush(wctx, c.sink); err != nil {
@@ -387,6 +428,14 @@ func (c *Connection) publishAllInvalid(ctx context.Context) bool {
 		return false
 	}
 	return true
+}
+
+// invalidate queues a tag as invalid with its last value.
+func (c *Connection) invalidate(u *Updater, b *Binding) {
+	c.mu.Lock()
+	last := c.last[b.key]
+	c.mu.Unlock()
+	u.QueueInvalid(b.ID, last)
 }
 
 // Endpoint describes where the next connection attempt goes.
@@ -714,7 +763,7 @@ func (c *Connection) adoptBlocks(blocks []*Block) {
 	}
 	for _, b := range blocks {
 		if o := old[b.sig]; o != nil && b.sig != "" {
-			b.lastRaw, b.invalidPublished = o.lastRaw, o.invalidPublished
+			b.lastRaw, b.invalidPublished, b.owed = o.lastRaw, o.invalidPublished, o.owed
 		}
 	}
 	c.polled = blocks
@@ -724,6 +773,9 @@ func (c *Connection) adoptBlocks(blocks []*Block) {
 // answered (an exception included), failed the ones that timed out or hit a
 // transport error; empty means there was nothing to read.
 func (c *Connection) pollCycle(ctx context.Context, cl *modbus.Client) (answered, failed int, lastErr string, empty bool) {
+	if c.scan.Changed(time.Now()) {
+		c.plan()
+	}
 	c.mu.Lock()
 	blocks := c.blocks
 	c.mu.Unlock()
@@ -848,20 +900,21 @@ func (c *Connection) readBlock(ctx context.Context, cl *modbus.Client, b *Block,
 		jslog.Log(jslog.LevelDetailed, "%s: read failed unit=%d %s:%d x%d - %s", c.Cfg.Name, b.Unit, b.Area, b.Start, b.Count, msg)
 		c.secReadError(b, err)
 		if !b.invalidPublished {
-			ids := make([]any, len(b.Slices))
-			for i, s := range b.Slices {
-				ids[i] = s.B.ID
+			for _, s := range b.Slices {
+				c.invalidate(u, s.B)
 			}
-			u.QueueInvalid(ids)
+			c.scan.Reset(func(key string) bool {
+				return slices.ContainsFunc(b.Slices, func(s Slice) bool { return s.B.key == key })
+			})
 			b.invalidPublished = true
-			b.lastRaw = nil
+			b.lastRaw, b.owed = nil, nil
 		}
 		if ok {
 			msg = ""
 		}
 		return ok, msg, transport
 	}
-	changed := b.lastRaw == nil || !bytesEqual(raw, b.lastRaw) || isGi
+	changed := b.lastRaw == nil || !bytesEqual(raw, b.lastRaw) || isGi || b.owed != nil
 	if c.log.DebugEnabled() {
 		skip := ""
 		if !changed {
@@ -908,18 +961,22 @@ func (c *Connection) decodeAndQueue(b *Block, raw []byte, u *Updater, isGi bool)
 	if isGi {
 		cot = "20"
 	}
-	for _, s := range b.Slices {
+	// A block with a suppressed point changes often. The points beside it are
+	// then written only when they change themselves, or little would be saved.
+	limited, owed, now := c.limited(b), b.owed, time.Now()
+	b.owed = nil
+	for i, s := range b.Slices {
 		bd := s.B
+		if limited && !isGi && !owed[i] && !b.fresh(s, raw) {
+			continue
+		}
 		var v mbcore.Value
 		invalid := false
 		var js []int
 		var err error
 		switch {
 		case bitArea:
-			bit := 0
-			if idx := s.RelStart >> 3; idx < len(raw) {
-				bit = int(raw[idx]>>(s.RelStart&7)) & 1
-			}
+			bit := bitOf(raw, s.RelStart)
 			if bd.Kconv1 == -1 {
 				v = mbcore.Bool(bit == 0)
 			} else {
@@ -948,7 +1005,14 @@ func (c *Connection) decodeAndQueue(b *Block, raw []byte, u *Updater, isGi bool)
 		}
 		if err != nil {
 			jslog.Log(jslog.LevelDetailed, "%s: decode error tag %s: %v", c.Cfg.Name, bd.Tag, err)
-			u.QueueInvalid([]any{bd.ID})
+			c.invalidate(u, bd)
+			continue
+		}
+		if !c.scan.Pass(now, bd.key, number(v, invalid)) {
+			if b.owed == nil {
+				b.owed = map[int]bool{}
+			}
+			b.owed[i] = true
 			continue
 		}
 		if c.log.DebugEnabled() {
@@ -966,6 +1030,9 @@ func (c *Connection) decodeAndQueue(b *Block, raw []byte, u *Updater, isGi bool)
 			}
 			c.log.Debug(fmt.Sprintf("  %s [%s:%d%s %s] = %s%s", bd.Tag, bd.Area, bd.Offset, bitS, bd.Asdu.Label(), val, inv))
 		}
-		u.Queue(TagUpdate{ID: bd.ID, Value: v, JSON: js, AsduLabel: bd.Asdu.Label(), Invalid: invalid, Cot: cot})
+		sdu := u.Queue(TagUpdate{ID: bd.ID, Value: v, JSON: js, AsduLabel: bd.Asdu.Label(), Invalid: invalid, Cot: cot})
+		c.mu.Lock()
+		c.last[bd.key] = sdu
+		c.mu.Unlock()
 	}
 }

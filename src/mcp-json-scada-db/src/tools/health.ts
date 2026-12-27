@@ -58,6 +58,7 @@ const DRIVER_SERVICE: Record<string, string> = {
   BACNET: 'bacnetclient',
   IEC61131: 'iec61131runtime',
   MODBUS_SERVER: 'modbusserver',
+  'ALARM-ANALYTICS': 'alarm_analytics',
 }
 
 // Log file base name of a driver instance or a process (supervisor program name)

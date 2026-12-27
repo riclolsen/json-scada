@@ -455,12 +455,17 @@ func destInfoObj(p *model.RtDataPoint, dst *model.ProtocolDestination, asduNum i
 // gave (link lost, no update within invalidDetectTimeout) is sent not topical.
 // Substituted is the source's flag or the operator's; of a value substituted
 // by the operator the source's bits say nothing. A point the data processor has
-// not written since these fields exist is sent with invalid as IV.
+// not written since these fields exist is sent with invalid as IV, with the NT
+// and BL a driver set on it (scan off).
 // dpState is the double point's state as sent, -1 when there is none to send.
 func SourceQuality(p *model.RtDataPoint) (conv.Quality, int) {
 	dpState := jsrtdata.DoublePointState(p.DoublePointState, p.Value, p.Substituted)
 	if p.InvalidAtSource == nil || p.Substituted {
-		return conv.Quality{Invalid: p.Invalid, Substituted: p.Substituted, Overflow: p.Overflow}, dpState
+		q := conv.Quality{Invalid: p.Invalid, Substituted: p.Substituted, Overflow: p.Overflow}
+		if !p.Substituted {
+			q.NonTopical, q.Blocked = p.NotTopicalAtSource, p.BlockedAtSource
+		}
+		return q, dpState
 	}
 	q := conv.Quality{
 		Invalid:     *p.InvalidAtSource,

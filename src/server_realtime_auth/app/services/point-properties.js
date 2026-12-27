@@ -51,6 +51,8 @@ function propertyProblem(props) {
     const h = finiteNumber(props.hysteresis)
     if (h === undefined || h < 0) return 'hysteresis must be a number not below zero'
   }
+  if (props.substituted !== undefined && typeof props.substituted !== 'boolean')
+    return 'substituted must be true or false'
   if (props.newValue !== undefined && finiteNumber(props.newValue) === undefined)
     return 'newValue must be a number'
   return null

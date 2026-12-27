@@ -13,6 +13,7 @@ export const ROLE_RIGHTS = [
   { key: 'ackEvents', label: 'ackEvents', icon: 'mdi-check-all' },
   { key: 'ackAlarms', label: 'ackAlarms', icon: 'mdi-bell-check-outline' },
   { key: 'disableAlarms', label: 'disableAlarms', icon: 'mdi-bell-off-outline' },
+  { key: 'controlScan', label: 'controlScan', icon: 'mdi-speedometer-slow' },
   { key: 'cimEngineering', label: 'cimEngineering', icon: 'mdi-transmission-tower' },
   { key: 'iec61131Deploy', label: 'iec61131Deploy', icon: 'mdi-chip' },
   { key: 'viewSecEvents', label: 'viewSecEvents', icon: 'mdi-shield-alert-outline' },

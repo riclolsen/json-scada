@@ -19,6 +19,7 @@
         "cimEngineering": true,
         "iec61131Deploy": true,
         "editDisplays": true,
+        "controlScan": true,
         "group1List": [],
         "displayList": [],
         "maxSessionDays": 3,

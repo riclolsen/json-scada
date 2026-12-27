@@ -68,6 +68,7 @@ func main() {
 
 	initRedundancy(ctx, cfg, conns)
 	go redundancy.Run(ctx)
+	go scanGate.Run(ctx, sendHeld)
 	go mongoUpdateLoop(ctx, cfg, conns)
 	go commandsLoop(ctx, cfg, conns)
 	secNodeName = cfg.NodeName

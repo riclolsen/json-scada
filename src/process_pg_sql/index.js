@@ -20,13 +20,13 @@
 'use strict'
 
 // Usage: node index.js [hist|rtdata|all] [logLevel]
-// Connection: libpq-style PG* environment variables, a pgpass file, or
-// JS_PGSQL_CONNECTION_STRING. See README.md.
+// Connection: PG* environment variables, else postgresqlConnectionString of
+// json-scada.json; a pgpass file; or JS_PGSQL_CONNECTION_STRING. See README.md.
 
 const fs = require('fs')
-const os = require('os')
 const path = require('path')
 const { Client } = require('pg')
+const { pgConnectionOptions } = require('./pg-config')
 
 const AppName = 'process_pg_sql'
 const AppVersion = '1.0.0'
@@ -105,64 +105,39 @@ function findSqlDir() {
   return path.resolve(candidates[0])
 }
 
+// postgresqlConnectionString of json-scada.json; the file is optional here
+function configuredUri() {
+  const file =
+    process.env.JS_CONFIG_FILE ||
+    path.join(__dirname, '..', '..', 'conf', 'json-scada.json')
+  let text
+  try {
+    text = fs.readFileSync(file, 'utf8')
+  } catch (err) {
+    if (err.code !== 'ENOENT' || process.env.JS_CONFIG_FILE)
+      Log.log('Cannot read ' + file + ': ' + err.message)
+    return ''
+  }
+  try {
+    return JSON.parse(text).postgresqlConnectionString
+  } catch (err) {
+    Log.log('Invalid JSON in ' + file + ': ' + err.message)
+    process.exit(1)
+  }
+}
+
+const ConfiguredUri = configuredUri()
+
 // Connection options. Defaults match the former psql scripts (127.0.0.1:5432, json_scada/json_scada).
 function connectionConfig(queueName) {
-  const application_name = AppName + ' ' + queueName
   const common = {
-    application_name,
+    application_name: AppName + ' ' + queueName,
     connectionTimeoutMillis: envInt('CONNECT_TIMEOUT_MS', 10000),
     keepAlive: true,
   }
   const connStr = process.env[ENV_PREFIX + 'CONNECTION_STRING']
   if (connStr) return { ...common, connectionString: connStr }
-  const host = process.env.PGHOST || process.env.PGHOSTADDR || '127.0.0.1'
-  const port = parseInt(process.env.PGPORT) || 5432
-  const database = process.env.PGDATABASE || 'json_scada'
-  const user = process.env.PGUSER || 'json_scada'
-  return {
-    ...common,
-    host,
-    port,
-    database,
-    user,
-    // only called when the server asks for a password
-    password: async () =>
-      process.env.PGPASSWORD ?? pgpassLookup(host, port, database, user) ?? '',
-  }
-}
-
-// Minimal libpq password file lookup (PGPASSFILE, ~/.pgpass or %APPDATA%\postgresql\pgpass.conf).
-function pgpassLookup(host, port, database, user) {
-  const file =
-    process.env.PGPASSFILE ||
-    (process.platform === 'win32' ?
-      path.join(process.env.APPDATA || '', 'postgresql', 'pgpass.conf')
-    : path.join(os.homedir(), '.pgpass'))
-  let text
-  try {
-    text = fs.readFileSync(file, 'utf8')
-  } catch {
-    return undefined
-  }
-  const want = [host, String(port), database, user]
-  for (const line of text.split(/\r?\n/)) {
-    if (!line || line.startsWith('#')) continue
-    const fields = []
-    let cur = ''
-    for (let i = 0; i < line.length; i++) {
-      const ch = line[i]
-      if (ch === '\\' && i + 1 < line.length) cur += line[++i]
-      else if (ch === ':' && fields.length < 4) {
-        fields.push(cur)
-        cur = ''
-      } else cur += ch
-    }
-    fields.push(cur)
-    if (fields.length < 5) continue
-    if (want.every((v, i) => fields[i] === '*' || fields[i] === v))
-      return fields[4]
-  }
-  return undefined
+  return { ...pgConnectionOptions(ConfiguredUri), ...common }
 }
 
 // Errors that mean "try the same file again later": the file stays queued.

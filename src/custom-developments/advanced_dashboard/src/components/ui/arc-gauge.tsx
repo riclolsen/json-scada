@@ -1,118 +1,99 @@
-import { formatTick, viz } from '../../lib/viz'
+import { formatTick, viz, type Limit, type Scale } from '../../lib/viz'
 
 const START_ANGLE = 150
 const SWEEP = 240
 const SIZE = 168
-const STROKE = 9
+const STROKE = 10
+const CENTER = SIZE / 2
+const RADIUS = CENTER - STROKE / 2 - 8
 /** Room under the arc for the endpoint labels. */
-const HEIGHT = SIZE * 0.88
+const HEIGHT = SIZE * 0.86
 
 interface ArcGaugeProps {
   value: number
-  min: number
-  max: number
+  scale: Scale
+  limits: Limit[]
   /** Rendered inside the arc; already formatted by the caller. */
   display: string
-  /** Dim the fill when the reading is not trustworthy. */
+  unit: string
+  /** Grey the fill when the reading is not trustworthy. */
   muted?: boolean
 }
 
-/**
- * Bounded meter with labelled endpoints. The track is a darker step of the
- * series ramp rather than a neutral, so the state reads across the whole arc.
- */
-export function ArcGauge({ value, min, max, display, muted }: ArcGaugeProps) {
-  const span = max - min || 1
-  const fraction = clamp((value - min) / span, 0, 1)
-  const center = SIZE / 2
-  const radius = center - STROKE / 2 - 2
-
-  const trackPath = arc(center, center, radius, START_ANGLE, SWEEP)
-  const valuePath = arc(center, center, radius, START_ANGLE, SWEEP * fraction)
-  const ends = {
-    left: polar(center, center, radius, START_ANGLE),
-    right: polar(center, center, radius, START_ANGLE + SWEEP),
-  }
+/** Bounded meter. The zones beyond the alarm limits are marked outside the arc. */
+export function ArcGauge({ value, scale, limits, display, unit, muted }: ArcGaugeProps) {
+  const { min, max, step } = scale
+  const fraction = (v: number) =>
+    Number.isFinite(v) ? Math.min(1, Math.max(0, (v - min) / (max - min || 1))) : 0
+  // The value arc starts at zero when the scale crosses it.
+  const base = fraction(0)
+  const now = fraction(value)
+  const left = polar(RADIUS, 0)
+  const right = polar(RADIUS, 1)
 
   return (
     <svg
       viewBox={`0 0 ${SIZE} ${HEIGHT}`}
       className="mx-auto w-full max-w-[236px]"
       role="img"
-      aria-label={`${display}, on a scale from ${formatTick(min)} to ${formatTick(max)}`}
+      aria-label={`${display} ${unit}, on a scale from ${formatTick(min, step)} to ${formatTick(max, step)}`}
     >
-      <path
-        d={trackPath}
-        fill="none"
-        stroke={viz.series1Track}
-        strokeWidth={STROKE}
-        strokeLinecap="round"
-        opacity={muted ? 0.4 : 1}
-      />
-      {fraction > 0 && (
+      <path d={arc(RADIUS, 0, 1)} fill="none" stroke={viz.grid} strokeWidth={STROKE} />
+      {Number.isFinite(value) && now !== base && (
         <path
-          d={valuePath}
+          d={arc(RADIUS, Math.min(base, now), Math.max(base, now))}
           fill="none"
           stroke={muted ? viz.ink3 : viz.series1}
           strokeWidth={STROKE}
-          strokeLinecap="round"
         />
       )}
-
+      {limits.map((limit) => (
+        <path
+          key={limit.label}
+          d={
+            limit.high ?
+              arc(RADIUS + STROKE / 2 + 4, fraction(limit.value), 1)
+            : arc(RADIUS + STROKE / 2 + 4, 0, fraction(limit.value))
+          }
+          fill="none"
+          stroke={limit.tone === 'critical' ? viz.critical : viz.warning}
+          strokeWidth={3}
+        >
+          <title>{`${limit.label} ${limit.value}`}</title>
+        </path>
+      ))}
       <text
-        x={center}
-        y={center + 6}
+        x={CENTER}
+        y={CENTER + 4}
         textAnchor="middle"
         fill={muted ? viz.ink3 : viz.ink1}
-        fontSize={22}
+        fontSize={display.length > 8 ? 20 : 26}
         fontWeight={600}
       >
         {display}
       </text>
-
-      {/* Endpoints sit clear of the arc so the scale is never in doubt. */}
-      <text
-        x={ends.left.x}
-        y={ends.left.y + 16}
-        textAnchor="middle"
-        fill={viz.ink3}
-        fontSize={9}
-      >
-        {formatTick(min)}
+      <text x={CENTER} y={CENTER + 22} textAnchor="middle" fill={viz.ink3} fontSize={12}>
+        {unit}
       </text>
-      <text
-        x={ends.right.x}
-        y={ends.right.y + 16}
-        textAnchor="middle"
-        fill={viz.ink3}
-        fontSize={9}
-      >
-        {formatTick(max)}
+      <text x={left.x} y={left.y + 18} textAnchor="middle" fill={viz.ink3} fontSize={10}>
+        {formatTick(min, step)}
+      </text>
+      <text x={right.x} y={right.y + 18} textAnchor="middle" fill={viz.ink3} fontSize={10}>
+        {formatTick(max, step)}
       </text>
     </svg>
   )
 }
 
-function clamp(value: number, low: number, high: number): number {
-  if (!Number.isFinite(value)) return low
-  return Math.min(high, Math.max(low, value))
+/** Arc between two fractions of the scale. */
+function arc(radius: number, from: number, to: number): string {
+  const start = polar(radius, from)
+  const end = polar(radius, to)
+  const large = (to - from) * SWEEP > 180 ? 1 : 0
+  return `M ${start.x} ${start.y} A ${radius} ${radius} 0 ${large} 1 ${end.x} ${end.y}`
 }
 
-function arc(
-  cx: number,
-  cy: number,
-  r: number,
-  startAngle: number,
-  sweep: number
-): string {
-  const endAngle = startAngle + sweep
-  const start = polar(cx, cy, r, startAngle)
-  const end = polar(cx, cy, r, endAngle)
-  const largeArc = sweep > 180 ? 1 : 0
-  return `M ${start.x} ${start.y} A ${r} ${r} 0 ${largeArc} 1 ${end.x} ${end.y}`
-}
-
-function polar(cx: number, cy: number, r: number, angleDeg: number) {
-  const rad = (angleDeg * Math.PI) / 180
-  return { x: cx + r * Math.cos(rad), y: cy + r * Math.sin(rad) }
+function polar(radius: number, fraction: number) {
+  const angle = ((START_ANGLE + SWEEP * fraction) * Math.PI) / 180
+  return { x: CENTER + radius * Math.cos(angle), y: CENTER + radius * Math.sin(angle) }
 }

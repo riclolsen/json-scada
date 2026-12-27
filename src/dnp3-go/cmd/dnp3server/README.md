@@ -425,6 +425,8 @@ The quality flags sent with every point come from the tag:
 | `substituted` | LOCAL_FORCED |
 | `overflow` | OVER_RANGE on analogs and analog output status; ROLLOVER on counters and frozen counters |
 
+DNP3 has no blocked flag: a point with the scan off is sent COMM_LOST and not ONLINE.
+
 ### Time stamps
 
 Each event carries a time, taken from the tag in this order:

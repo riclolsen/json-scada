@@ -51,6 +51,10 @@ type Point struct {
 	Substituted bool
 	Overflow    bool
 	Transient   bool
+	// NotTopical and Blocked as a driver set them on the point (scan off);
+	// false for a substituted point
+	NotTopical bool
+	Blocked    bool
 	// The quality the source sent, kept by the data processor; nil for a point
 	// without it and for a value substituted by the operator
 	Src                *SourceQuality
@@ -113,6 +117,10 @@ func pointFromDoc(doc bson.M) *Point {
 		SrcASDU:             mRaw(doc, "protocolSourceASDU", ""),
 		SrcCommandDuration:  jsmongo.GetDouble(doc, "protocolSourceCommandDuration", 0),
 		SrcCommandUseSBO:    jsmongo.GetBool(doc, "protocolSourceCommandUseSBO", false),
+	}
+	if !p.Substituted {
+		p.NotTopical = jsmongo.GetBool(doc, "notTopicalAtSource", false)
+		p.Blocked = jsmongo.GetBool(doc, "blockedAtSource", false)
 	}
 	if _, has := doc["invalidAtSource"]; has && !p.Substituted {
 		p.Src = &SourceQuality{

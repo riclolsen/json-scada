@@ -30,6 +30,8 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/riclolsen/json-scada/src/go-common/jsscan"
+
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
@@ -61,6 +63,7 @@ type protocolDriverInstance struct {
 	ActiveNodeName                   string        `bson:"activeNodeName"`
 	ActiveNodeKeepAliveTimeTag       time.Time     `bson:"activeNodeKeepAliveTimeTag"`
 	KeepProtocolRunningWhileInactive bool          `bson:"keepProtocolRunningWhileInactive"`
+	ScanRevision                     float64       `bson:"scanRevision"` // see scangate.go
 }
 
 // protocolConnection mirrors the protocolConnections collection document.
@@ -441,6 +444,7 @@ func processRedundancy(collectionInstances *mongo.Collection, id bson.ObjectID, 
 			LogMsg(LogLevelMin, "Redundancy - Error updating keepalive: %v", err)
 		}
 	}
+	scanLoader.Tick(collectionInstances.Database(), bson.M{jsscan.RevisionField: instance.ScanRevision}, isActive.Load())
 }
 
 // contains checks if a string slice contains a value.

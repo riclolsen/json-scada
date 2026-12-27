@@ -22,6 +22,8 @@ func TestSourceQualityForwarded(t *testing.T) {
 	}{
 		{"point without source quality yet: invalid is IV", model.RtDataPoint{Invalid: true}, "IV"},
 		{"good", model.RtDataPoint{InvalidAtSource: bp(false)}, ""},
+		{"scan off before the processor handled it", model.RtDataPoint{Invalid: true, NotTopicalAtSource: true, BlockedAtSource: true}, "IVNTBL"},
+		{"scan off", model.RtDataPoint{Invalid: true, InvalidAtSource: bp(true), NotTopicalAtSource: true, BlockedAtSource: true}, "IVNTBL"},
 		{"IV from source", model.RtDataPoint{Invalid: true, InvalidAtSource: bp(true)}, "IV"},
 		{"NT from source", model.RtDataPoint{Invalid: true, InvalidAtSource: bp(false), NotTopicalAtSource: true}, "NT"},
 		{"SB from source", model.RtDataPoint{InvalidAtSource: bp(false), SubstitutedAtSource: true}, "SB"},

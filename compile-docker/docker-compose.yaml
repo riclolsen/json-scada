@@ -42,6 +42,8 @@ services:
                     go build -ldflags='-s -w' -o /publish_bin/bacnet-client ./cmd/bacnetclient &&
                     cd /src/iec61131-go &&
                     go build -ldflags='-s -w' -o /publish_bin/iec61131-runtime ./cmd/iec61131runtime &&
+                    cd /src/alarm-analytics &&
+                    go build -ldflags='-s -w' -o /publish_bin/alarm-analytics ./cmd/alarm-analytics &&
                     cp /src/iccp/iccp-client/iccp-client-linux-$${ARCH} /publish_bin/iccp-client &&
                     cp /src/iccp/iccp-server/iccp-server-linux-$${ARCH} /publish_bin/iccp-server &&
                     chmod +x /publish_bin/* &&
@@ -99,9 +101,9 @@ services:
                      cd /src/mcp-json-scada-db && npm install && npm run build &&
                      cd /src/AdminUI && npm install && npm run build &&
                      cd /src/svgedit && npm install && npm run build &&
-                     cd /src/custom-developments/basic_bargraph && npm install && npx astro telemetry disable && npm run build &&
-                     cd /src/custom-developments/advanced_dashboard && npm install && npm run build &&
+                     cd /src/custom-developments/advanced_dashboard && npm install && npx astro telemetry disable && npm run build &&
                      cd /src/custom-developments/substation-3d-kor1 && npm install && npm run build &&
+                     cd /src/custom-developments/level-control-3d && npm install && npm run build &&
                      cd /src/custom-developments/transformer_with_command && npm install && npm run build &&
                      chmod -R a+rwX /src/*/node_modules /src/custom-developments/*/node_modules &&
                      echo 'Node.js build finished.'"

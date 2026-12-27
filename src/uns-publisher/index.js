@@ -93,7 +93,10 @@ function activate() {
     onLive: (found) => engine.onLive(found),
     log,
   })
-  const poller = new Poller({ config: connectionConfig(), log })
+  const poller = new Poller({
+    config: connectionConfig(configObj.postgresqlConnectionString),
+    log,
+  })
   const engine = new Engine({
     poller,
     publisher,

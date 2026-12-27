@@ -68,6 +68,7 @@ func (s Stats) BSON() bson.M {
 // binding is one supervised tag.
 type binding struct {
 	ID   any
+	key  string // ID as text
 	Tag  string
 	Unit int
 	Addr Address
@@ -120,7 +121,10 @@ type Connection struct {
 	// were created).
 	LoadBindings func(ctx context.Context) ([]bson.M, error)
 
+	scan *clientapp.ScanGate // the suppressed points
+
 	mu       sync.Mutex
+	tags     []*binding // all the tags; bindings leaves out those with their scan off
 	bindings []*binding
 	byID     map[string]*binding
 	units    map[int]*unitState
@@ -173,7 +177,7 @@ func (c *Connection) standby() bool { return c.Active != nil && !c.Active() }
 // NewConnection prepares a connection; Start runs it.
 func NewConnection(cfg Config, sink clientapp.Sink) *Connection {
 	c := &Connection{Cfg: cfg, log: drv.ConnLogger{Prefix: cfg.Name()}, sink: sink,
-		byID: map[string]*binding{}, units: map[int]*unitState{}}
+		byID: map[string]*binding{}, units: map[int]*unitState{}, scan: clientapp.NewScanGate(cfg.ConnNumber())}
 	c.gate.cond = sync.NewCond(&c.gate.mu)
 	c.sec.repeat.Every = repeatEvery
 	c.seedIdentity(cfg.Link.StoredIdentity)
@@ -216,7 +220,7 @@ func (c *Connection) SetBindings(docs []bson.M) {
 			continue
 		}
 		key := drv.AnyString(doc["_id"])
-		b := &binding{ID: doc["_id"], Tag: tag, Unit: int(unit), Addr: addr}
+		b := &binding{ID: doc["_id"], key: key, Tag: tag, Unit: int(unit), Addr: addr}
 		o := old[key]
 		if o != nil && (o.Unit != b.Unit || o.Addr.String() != b.Addr.String()) {
 			o = nil
@@ -232,8 +236,35 @@ func (c *Connection) SetBindings(docs []bson.M) {
 		bindings = append(bindings, b)
 		byID[key] = b
 	}
-	c.bindings, c.byID = bindings, byID
+	c.tags, c.byID = bindings, byID
+	c.applyScan()
 	jslog.Log(jslog.LevelBasic, "%s: %d tags", c.Cfg.Name(), len(bindings))
+}
+
+// Scan implements clientapp.ManagedConnection.
+func (c *Connection) Scan() *clientapp.ScanGate { return c.scan }
+
+// applyScan leaves out of the reads the tags whose scan is off. c.mu is held.
+func (c *Connection) applyScan() {
+	now := time.Now()
+	c.bindings = make([]*binding, 0, len(c.tags))
+	for _, b := range c.tags {
+		if off := c.scan.Off(now, b.key); !off {
+			c.bindings = append(c.bindings, b)
+		} else {
+			// marked as not scanned meanwhile: written again when it returns
+			b.stale = true
+		}
+	}
+}
+
+// scanTick follows the suppressed points, before every use of the bindings.
+func (c *Connection) scanTick() {
+	if c.scan.Changed(time.Now()) {
+		c.mu.Lock()
+		c.applyScan()
+		c.mu.Unlock()
+	}
 }
 
 // ReloadBindings reads the bindings again through LoadBindings.
@@ -431,6 +462,11 @@ func (c *Connection) linkDown(ctx context.Context, invalidated *bool) {
 // publishAllInvalid marks every tag invalid, keeping its last value; false
 // when the write failed.
 func (c *Connection) publishAllInvalid(ctx context.Context) bool {
+	c.scanTick()
+	// the invalid values and the first valid ones after them are written at once
+	all := func(string) bool { return true }
+	c.scan.Reset(all)
+	defer c.scan.Reset(all)
 	c.mu.Lock()
 	bindings := c.bindings
 	c.mu.Unlock()
@@ -965,6 +1001,7 @@ func (c *Connection) giDue() bool {
 // counts the units that answered (an exception included), failed the ones
 // that timed out or hit a transport error; empty means no request was made.
 func (c *Connection) pollCycle(ctx context.Context) (answered, failed int, lastErr string, empty bool) {
+	c.scanTick()
 	isGi := c.giDue()
 	if isGi {
 		c.lastGi = time.Now()
@@ -1126,7 +1163,8 @@ func (c *Connection) publish(u *updater, b *binding, v Value, cot string, isGi b
 	}
 	changed := seq > b.seq && (b.stale || b.last == nil || *b.last != v || isGi)
 	c.mu.Unlock()
-	if !changed {
+	// a value not written stays different from b.last: the next read offers it again
+	if !changed || !c.scan.Pass(time.Now(), b.key, v.number()) {
 		return
 	}
 	if c.log.DebugEnabled() {

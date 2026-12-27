@@ -19,6 +19,7 @@ Project documentation: installation guides, architecture descriptions, schema do
   - `docker_image.md` — single-container demo and three-node Swarm deployment, including MongoDB bootstrap, SCADA redundancy and failover verification
   - `build_windows.md` — Windows build toolchain and installer build
   - `schema.md` — MongoDB/PostgreSQL schema documentation
+  - `postgresql_connection.md` — shared historian connection setting, precedence, and what does not read it
   - `DEVELOPER_GUIDE.md` — protocol driver development guide
   - `nodered-integration.md` — Node-RED integration guide
   - `n8n-integration.md` — n8n integration guide

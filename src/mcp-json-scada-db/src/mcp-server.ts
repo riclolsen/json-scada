@@ -32,8 +32,12 @@ import { registerInspectTools } from "./tools/inspect.js";
 import { registerHistoryTools } from "./tools/history.js";
 import { registerPostgresViewTools } from "./tools/postgres-views.js";
 import { registerDataModelTools } from "./tools/data-models.js";
+import { pgConnectionOptions, type PgConnection } from "./jsonscada/pg-config.js";
 import { registerAlarmTools } from "./tools/alarms.js";
 import { registerSecurityEventTools } from "./tools/security-events.js";
+import { registerSuppressionTools } from "./tools/suppression.js";
+import { registerFindingTools } from "./tools/findings.js";
+import { registerIncidentTools } from "./tools/incidents.js";
 import { registerStatusTools } from "./tools/status.js";
 import { registerDriverDocTools, registerDriverTools } from "./tools/drivers.js";
 import {
@@ -73,7 +77,6 @@ import { Log } from "./jsonscada/index.js";
 import packageInfo from "../package.json" with { type: "json" };
 
 const ENV_PREFIX = packageInfo.config.envPrefix || "JS_MCPJSDB_";
-const DEFAULT_POSTGRES_URL = "postgresql://json_scada:json_scada@127.0.0.1:5432/json_scada";
 
 // Initialize Connection Manager (no redundancy control: active on every node)
 const mgr = new ConnectionManager();
@@ -95,7 +98,7 @@ let grafana: GrafanaMcpProxy | null = null;
 // Builds a fully configured MCP server instance. A factory is needed because
 // the SDK serves each stdio connection / HTTP request from its own instance.
 // The same factory serves both protocol eras (2026-07-28 and 2025-era clients).
-function buildServer(skills: SkillCatalog, postgresUrl: string): McpServer {
+function buildServer(skills: SkillCatalog, postgres: PgConnection): McpServer {
   const server = new McpServer({
     name: packageInfo.name || "mcp-json-scada-db",
     version: packageInfo.version || "0.0.0",
@@ -106,10 +109,13 @@ function buildServer(skills: SkillCatalog, postgresUrl: string): McpServer {
   registerCollectionsTools(server, mgr);
   registerInspectTools(server, mgr);
   registerHistoryTools(server, mgr);
-  registerPostgresViewTools(server, postgresUrl, mgr);
-  registerDataModelTools(server, postgresUrl);
+  registerPostgresViewTools(server, postgres, mgr);
+  registerDataModelTools(server, postgres);
   registerAlarmTools(server, mgr);
   registerSecurityEventTools(server, mgr);
+  registerSuppressionTools(server, mgr);
+  registerIncidentTools(server, mgr);
+  registerFindingTools(server, mgr);
   registerStatusTools(server, mgr);
   registerDriverDocTools(server);
   registerConnectionReadTools(server, mgr);
@@ -199,6 +205,9 @@ function buildServer(skills: SkillCatalog, postgresUrl: string): McpServer {
 - soeData: Sequence of Events. Fields: pointKey, tag, timeTag, timeTagAtSource, timeTagAtSourceOk, eventText, invalid, priority, ack. Use get_soe_events and json-scada://alarms-and-soe/guide.
 - secEvents: Protocol security observations. Fields: timeTag, kind, category, severityLevel, action, source, protocolConnectionNumber, sessionId, count, firstSeen. Use get_security_events and json-scada://security-events/guide.
 - alarmsData: Alarm list, one document per alarm occurrence. Fields: tag, pointKey, group1, description, priority, alarmText, timeTag, active, ack, timeTagAck, ackUser, timeTagNormal, alarmRange (analog). Use get_alarms and json-scada://alarms-and-soe/guide.
+- pointSuppressions: Points whose traffic (level 1), traffic and alarms (level 2) or whole scan (level 3) are suppressed now; suppressionLog: every action. Use get_suppressed_points. Policies of the automatic chatter control are in alarmPolicies.
+- alarmIncidents: Alarms of one event together, with the probable causes. Fields: status, kind, title, group1List, timeBegin, alarmIds, alarmCount, causes. Use get_incidents.
+- sensorFindings: Analog points with more noise than usual, spikes, a wrong clock or drift. Fields: kind, tag, value, usual, since, status, reference (drift). Use get_sensor_findings.
 - commandsQueue: Queue for commands to be dispatched. Fields: tag, value, timeTag, delivered, ack, originatorUserName.
 - processInstances: Status and config of system processes.
 - protocolDriverInstances: Status and config of protocol drivers.
@@ -251,8 +260,11 @@ async function main() {
 
   try {
     const skills = await loadSkillCatalog();
-    const postgresUrl = process.env[ENV_PREFIX + "POSTGRES_URL"]?.trim() || DEFAULT_POSTGRES_URL;
-    const factory = () => buildServer(skills, postgresUrl);
+    const postgresUrl = process.env[ENV_PREFIX + "POSTGRES_URL"]?.trim();
+    const postgres: PgConnection = postgresUrl
+      ? { connectionString: postgresUrl }
+      : pgConnectionOptions(mgr.jsConfig.postgresqlConnectionString, { defaultPassword: "json_scada" });
+    const factory = () => buildServer(skills, postgres);
     if (transportType === "http") {
       const bind =
         process.env[ENV_PREFIX + "IP_BIND"] ||

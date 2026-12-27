@@ -9,6 +9,7 @@ package clientapp
 import (
 	"context"
 	"fmt"
+	"maps"
 
 	"modbus-go/internal/mbcore"
 
@@ -70,8 +71,9 @@ func (u *Updater) originator() string {
 	return fmt.Sprintf("MODBUS|%s", mbcore.JSNumberString(u.connNumber))
 }
 
-// Queue adds a value. The document is the Node.js driver's, field for field.
-func (u *Updater) Queue(t TagUpdate) {
+// Queue adds a value and returns its sourceDataUpdate, not to be changed. The
+// document is the Node.js driver's, field for field.
+func (u *Updater) Queue(t TagUpdate) bson.M {
 	var valueAtSource float64
 	switch t.Value.Kind {
 	case mbcore.KindString:
@@ -102,18 +104,26 @@ func (u *Updater) Queue(t TagUpdate) {
 			"originator":        u.originator(),
 		},
 	}
-	u.ops = append(u.ops, RtOp{ID: t.ID, Set: bson.M{"sourceDataUpdate": sdu.BSON()}})
+	doc := sdu.BSON()
+	u.ops = append(u.ops, RtOp{ID: t.ID, Set: bson.M{"sourceDataUpdate": doc}})
+	return doc
 }
 
-// QueueInvalid marks tags invalid (link down, a failed block read).
-func (u *Updater) QueueInvalid(ids []any) {
-	for _, id := range ids {
-		u.ops = append(u.ops, RtOp{ID: id, Set: bson.M{
-			"sourceDataUpdate.invalidAtSource": true,
-			"sourceDataUpdate.timeTag":         jsmongo.Now(),
-			"sourceDataUpdate.originator":      u.originator(),
-		}})
+// QueueInvalid marks a tag invalid (link down, a failed block read), keeping the
+// value of its last sourceDataUpdate. The document is written whole: the data
+// processors do not see an update of single fields of it. nil stands for a tag
+// that was never written.
+func (u *Updater) QueueInvalid(id any, last bson.M) {
+	if last == nil {
+		u.Queue(TagUpdate{ID: id, Value: mbcore.Num(0), Invalid: true, Cot: "3"})
+		return
 	}
+	sdu := maps.Clone(last)
+	sdu["invalidAtSource"] = true
+	sdu["causeOfTransmissionAtSource"] = "3"
+	sdu["timeTag"] = jsmongo.Now()
+	sdu["originator"] = u.originator()
+	u.ops = append(u.ops, RtOp{ID: id, Set: bson.M{"sourceDataUpdate": sdu}})
 }
 
 // Pending is the number of queued updates.

@@ -28,6 +28,7 @@ const NAME = (packageInfo.name || 'mcp_jsonscada_db').toUpperCase()
 export interface IConfig {
   mongoConnectionString: string
   mongoDatabaseName: string
+  postgresqlConnectionString?: string
   MongoConnectionOptions?: MongoClientOptions
   LogLevel?: number
   Instance?: number

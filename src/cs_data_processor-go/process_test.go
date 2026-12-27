@@ -856,3 +856,56 @@ func TestDigitalAlarmList(t *testing.T) {
 		t.Errorf("unchanged value: %+v", alms)
 	}
 }
+
+// a value substituted by the operator is not replaced by the source, until
+// the substitution ends
+func TestSubstitutedPointIgnoresSource(t *testing.T) {
+	sdu := bson.D{{Key: "valueAtSource", Value: 1.0}, {Key: "timeTag", Value: time.Now()},
+		{Key: "timeTagAtSource", Value: time.Now()}, {Key: "timeTagAtSourceOk", Value: true}}
+	for _, substituted := range []bool{true, false} {
+		p := newTestProcessor(t)
+		fd := append(baseDigital(), bson.E{Key: "substituted", Value: substituted})
+		p.handleChange(mkChange("update", fd, sdu))
+		n := len(drainRt(p)) + len(drainSoe(p)) + len(drainHist(p)) + len(drainAlarms(p)) + len(drainSQL(p))
+		if substituted != (n == 0) {
+			t.Errorf("substituted %v: %d writes", substituted, n)
+		}
+	}
+}
+
+// A range check hands back the source update already processed: the new limit
+// raises its alarm without repeating the source event.
+func TestRangeCheckDoesNotRepeatEvent(t *testing.T) {
+	at := time.Now().Add(-time.Minute).Truncate(time.Millisecond)
+	for _, c := range []struct {
+		name    string
+		limit   float64
+		sourceT time.Time
+		soe     int
+	}{
+		{"new limit passed", 5, at, 1},
+		{"still inside the limits", 50, at, 0},
+		{"new source time", 50, at.Add(time.Second), 1},
+	} {
+		p := newTestProcessor(t)
+		fd := append(setDoc(baseAnalog(), map[string]any{
+			"isEvent": true, "value": 11.0, "valueString": "11 MW", "hiLimit": c.limit,
+		}), bson.E{Key: "timeTagAtSource", Value: at})
+		p.handleChange(mkChange("update", fd, bson.D{
+			{Key: "valueAtSource", Value: 5.0}, // 5*2 + 1 = 11
+			{Key: "timeTag", Value: at},
+			{Key: "timeTagAtSource", Value: c.sourceT},
+			{Key: "rangeCheck", Value: 1.0},
+		}))
+		if n := len(drainSoe(p)); n != c.soe {
+			t.Errorf("%s: %d SOE entries, want %d", c.name, n, c.soe)
+		}
+		ups := drainRt(p)
+		if len(ups) != 1 {
+			t.Fatalf("%s: %d updates, want 1", c.name, len(ups))
+		}
+		if v, _ := setField(ups[0].set, "alarmed"); v != (c.limit == 5) {
+			t.Errorf("%s: alarmed = %v", c.name, v)
+		}
+	}
+}

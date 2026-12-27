@@ -147,7 +147,18 @@ function opcUaDate(v) {
   return isNaN(d.getTime()) ? null : d
 }
 
+// Sparkplug B Quality property of a point: 192 good, 0 bad, 500 stale (the
+// value is not being updated: link lost, scan off). Of a value substituted by
+// the operator the source's flags say nothing.
+function sparkplugQuality(point) {
+  if (!point.invalid) return 192
+  const notUpdated =
+    !point.substituted && (point.notTopicalAtSource || point.blockedAtSource)
+  return notUpdated ? 500 : 0
+}
+
 module.exports = {
+  sparkplugQuality,
   SparkplugNS,
   topicMatchSub,
   jsonPathTopic,

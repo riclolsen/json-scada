@@ -185,6 +185,7 @@ export const CNTUPDATES_POINTKEY = -2
 // Point quality flag bitmask (built by the viewer from the realtimeData properties)
 export const Flags = {
   ANALOG: 0x20,
+  SUBSTITUTED: 0x10,
   FAILED: 0x80,
   ALARMED: 0x100,
   ANNOTATION: 0x200,

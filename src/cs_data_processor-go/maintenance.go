@@ -112,6 +112,7 @@ func markFrozenAnalogs(ctx context.Context) {
 		bson.D{{Key: "type", Value: "analog"}},
 		bson.D{{Key: "invalid", Value: false}},
 		bson.D{{Key: "frozen", Value: false}},
+		bson.D{{Key: "substituted", Value: bson.D{{Key: "$ne", Value: true}}}},
 		bson.D{{Key: "frozenDetectTimeout", Value: bson.D{{Key: "$gt", Value: 0.0}}}},
 		bson.D{{Key: "timeTag", Value: bson.D{{Key: "$ne", Value: nil}}}},
 		bson.D{{Key: "$expr", Value: bson.D{{Key: "$gt", Value: bson.A{
@@ -244,6 +245,7 @@ func invalidateStoppedDrivers(ctx context.Context, queue func(invalidation)) {
 			if err := invalidatePoints(opCtx, mongoPoints{rt}, bson.D{
 				{Key: "origin", Value: "supervised"},
 				{Key: "protocolSourceConnectionNumber", Value: rawOrNil(connNum)},
+				{Key: "substituted", Value: bson.D{{Key: "$ne", Value: true}}},
 				{Key: "invalid", Value: false},
 			}, queue); err != nil {
 				M.Inc(CntErrors, 1)

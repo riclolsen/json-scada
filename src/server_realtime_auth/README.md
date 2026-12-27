@@ -255,6 +255,10 @@ When the StatusCode for the command is 0 (Good) the command was acknowledged ok.
 
 ### Alarm List Service
 
+`POST /Invoke/auth/listAlarmIncidents` (signed-in user) answers the open alarms, as `listAlarms` in realtime mode, each with its _incidentId_ (null outside incidents), the headers of these incidents with their probable causes, and the state of the alarm-analytics service. `POST /Invoke/auth/getAlarmIncident` (`incidentId`) answers one incident with all its alarms. `POST /Invoke/auth/ackAlarmList` (`alarmIds`, at most 10000, and optionally `incidentId`) acknowledges exactly these alarms, and `POST /Invoke/auth/removeAlarmFromIncident` (`incidentId`, `alarmId`) takes an alarm out of its incident. The last two need the _ackAlarms_ right. A user limited by _group1List_ gets only the alarms and numbers of those stations; when the cause is elsewhere, only _causeOutside_ tells it. GraphQL has the same: _alarmIncidents_, _alarmIncident(incidentId)_, _ackAlarmList_ and _removeAlarmFromIncident_.
+
+`POST /Invoke/auth/listSensorFindings` (signed-in user) answers the analog points with more noise than usual, spikes or a wrong clock, with the state of the alarm-analytics service. `POST /Invoke/auth/getSensorTrend` (`id`) answers the hourly statistics behind a finding as `[milliseconds, value]` rows. `POST /Invoke/auth/setSensorFinding` (`id`, `action`: `accept`, `ignore` or `reopen`, `note`, and for `ignore` optionally `days`) needs the _ackAlarms_ right. A user limited by _group1List_ gets only the findings of these stations.
+
 `POST /Invoke/auth/listAlarms` (signed-in user, token cookie) answers the alarm list of the Alarms Viewer as `{ "error": false, "alarms": [], "limited": false }` (`limited` true when the row limit was reached). Body: `mode` (`"realtime"` or `"historical"`), `timeBegin`, `timeEnd` (ISO dates, historical), `group1` (station list), `priorityMax`, `text`, `unackedOnly`, `limit`, with the same meaning and limits as the GraphQL _alarms_ query. Each alarm carries the _alarmsData_ fields, `_id` as a string. Realtime results require a matching point key and tag in _realtimeData_. Historical results include occurrences for deleted tags.
 
 To acknowledge one alarm, send the WriteRequest alarm acknowledgement (AckOneAlarm) of its point with `{ "_Properties": { "alarm_id": "<_id>" } }` as the written value properties; without `alarm_id` every unacknowledged alarm of the point is acknowledged. The point's _alarmed_ flag is cleared when it has no unacknowledged alarm left.
@@ -296,7 +300,7 @@ The schema is self-documenting: use introspection or point any GraphQL client (A
 - _**issueCommand(tagOrId, value, valueString)**_ - Issue a command (control). Requires the _sendCommands_ right and permission for the point's group1 (station). Returns a _commandHandle_ to track acknowledgment via the _commandStatus_ query. Command tags beginning with "$$" are queued directly without a point lookup. Commands are logged to the SOE list and to the user actions audit trail.
 - _**ackEvents(action, tag, eventId)**_ - Acknowledge or remove SOE events (ACK_ONE_EVENT, ACK_POINT_EVENTS, ACK_ALL_EVENTS, REMOVE_ONE_EVENT, REMOVE_POINT_EVENTS, REMOVE_ALL_EVENTS). Requires the _ackEvents_ right.
 - _**ackAlarms(action, tagOrId)**_ - Acknowledge alarms or silence beep (ACK_ONE_ALARM: every unacknowledged alarm of the point, ACK_ALL_ALARMS, SILENCE_BEEP). Acknowledges the _alarmsData_ entries and clears the point's _alarmed_ summary flag. Requires the _ackAlarms_ right.
-- _**updateTagProperties(tagOrId, properties)**_ - Update point annotation, notes, limits, alarm disabling, or substitute (manually enter) the value. Each property requires its respective user right (_enterAnnotations_, _enterNotes_, _enterLimits_, _disableAlarms_, _substituteValues_). Annotations are at most 2000 characters, notes 10000, the hysteresis is not below zero (the same rules apply to /Invoke/ property writes, where a refused write answers _BadTypeMismatch_ and changes nothing). Changes are audited and generate SOE events where applicable.
+- _**updateTagProperties(tagOrId, properties)**_ - Update point annotation, notes, limits, alarm disabling, or substitute (manually enter) the value: _substituted_ true with _newValue_ holds the value of a supervised or calculated point until _substituted_ false ends it and the source value returns; a manual point just takes the value. Each property requires its respective user right (_enterAnnotations_, _enterNotes_, _enterLimits_, _disableAlarms_, _substituteValues_; for manual points _enterManuals_ is also accepted). Annotations are at most 2000 characters, notes 10000, the hysteresis is not below zero (the same rules apply to /Invoke/ property writes, where a refused write answers _BadTypeMismatch_ and changes nothing). Changes are audited and generate SOE events where applicable.
 
 ### Examples
 
@@ -396,14 +400,15 @@ When enabled, the user roles (Role Based Access Control - RBAC) and rights are c
 - _**sendCommands**_ [Boolean] - right to send commands (controls) via protocol.
 - _**enterAnnotations**_ [Boolean] - right to create blocking annotations.
 - _**enterNotes**_ [Boolean] - right to create documental annotations.
-- _**enterManuals**_ [Boolean] - right to alter manual values.
+- _**enterManuals**_ [Boolean] - right to enter values of points of origin manual.
 - _**enterLimits**_ [Boolean] - right to set limits for analog points.
-- _**substituteValues**_ [Boolean] - right to substitute supervised values.
+- _**substituteValues**_ [Boolean] - right to substitute values of supervised and calculated points (and to enter manual ones).
 - _**ackEvents**_ [Boolean] - right to acknowledge and eliminate events.
 - _**ackAlarms**_ [Boolean] - right to acknowledge and eliminate alarms.
-- _**disableAlarms**_ [Boolean] - right to disable/enable alarms for points.
+- _**disableAlarms**_ [Boolean] - right to disable/enable alarms for points and to suppress them. Needed by every level of `auth/suppressPoint`, to change `alarmDisabled` through any route (also `auth/createTag` and `auth/updateTag`) and, with _isAdmin_, to save or delete alarm policies.
 - _**viewSecEvents**_ [Boolean] - right to open the Security Events viewer (`POST /Invoke/auth/listSecEvents`, the `secEvents` collection). Not implied by _isAdmin_.
 - _**editDisplays**_ [Boolean] - right to list, open and save the SVG displays with the SVG Editor (`/Invoke/auth/listDisplays`, `openDisplay`, `saveDisplay`), only the displays of _displayList_ when it is not empty. Admins always have it.
+- _**controlScan**_ [Boolean] - right to limit the traffic of a point in its protocol driver, or to stop its scan, for some time (`POST /Invoke/auth/suppressPoint`, levels 1 and 3, together with _disableAlarms_). Shelving a point (level 2) needs only _disableAlarms_. Not implied by _isAdmin_.
 - _**group1List**_ [Array of String] - right to access only a limited set of data (from a group1 list). An empty list means no restrictions on groups.
 - _**displayList**_ [Array of String] - right to access only a limited set of displays. An empty list means no restrictions on displays.
 - _**maxSessionDays**_ [Double] - time in days for the maximum session period (after this, the JWT access token expires).
@@ -509,7 +514,7 @@ Notes on how the login name is used:
 
 #### PostgreSQL Historian Environment Variables
 
-For connection to the PostgreSQL historian, it is possible to use the standard _Libpq_ environment variables.
+The historian connection is `postgresqlConnectionString` of `conf/json-scada.json`, and the standard _Libpq_ environment variables override its parts. See [PostgreSQL connection settings](../../docs/postgresql_connection.md).
 
 - https://www.postgresql.org/docs/current/libpq-envars.html
 

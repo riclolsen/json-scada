@@ -69,6 +69,10 @@ const overlayMaxAge = time.Minute
 // pointOverlay holds the overlay entries by point key.
 type pointOverlay struct{ m sync.Map }
 
+// clear forgets every entry: the collection was replaced, what was written to
+// the old one says nothing about its documents.
+func (o *pointOverlay) clear() { o.m.Clear() }
+
 func idKey(v bson.RawValue) string {
 	return string(append([]byte{byte(v.Type)}, v.Value...))
 }

@@ -134,7 +134,7 @@ Typical selections:
 | `issueCommand(tagOrId, value, valueString)` | `sendCommands` + station in `group1CommandList` | returns `commandHandle`; `$$`-prefixed tags queue directly without point lookup |
 | `ackEvents(action, tag, eventId)` | `ackEvents` | actions: `ACK_ONE_EVENT` (needs `eventId`), `ACK_POINT_EVENTS` (needs `tag`), `ACK_ALL_EVENTS`, `REMOVE_ONE_EVENT`, `REMOVE_POINT_EVENTS`, `REMOVE_ALL_EVENTS` |
 | `ackAlarms(action, tagOrId)` | `ackAlarms` | actions: `ACK_ONE_ALARM` (needs `tagOrId`), `ACK_ALL_ALARMS`, `SILENCE_BEEP` |
-| `updateTagProperties(tagOrId, properties)` | per property | `annotation`→`enterAnnotations`, `notes`→`enterNotes`, `loLimit`/`hiLimit`/`hysteresis`→`enterLimits`, `alarmDisabled`→`disableAlarms`, `substituted`+`newValue`→`substituteValues` |
+| `updateTagProperties(tagOrId, properties)` | per property | `annotation`→`enterAnnotations`, `notes`→`enterNotes`, `loLimit`/`hiLimit`/`hysteresis`→`enterLimits`, `alarmDisabled`→`disableAlarms`, `substituted`+`newValue`→`substituteValues` (or `enterManuals` for manual points). `substituted: true` with `newValue` holds the value of a digital or analog supervised/calculated point; `substituted: false` ends it and the source value returns |
 
 `tagOrId` accepts a tag name or a numeric point key as string ("2001").
 

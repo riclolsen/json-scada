@@ -116,6 +116,15 @@ async function pruneData(db, getPool, selection, execute) {
       }
       if (execute) {
         await client.query('TRUNCATE TABLE ' + targets + ' RESTRICT')
+        if (selection.pgHistory === true) {
+          // the sensor health compares with statistics of this history
+          const { rows } = await client.query(
+            "SELECT to_regclass('analytics.signal_hours') IS NOT NULL AS stats, to_regclass('analytics.reference_stats') IS NOT NULL AS refs"
+          )
+          if (rows[0].stats)
+            await client.query('TRUNCATE TABLE analytics.signal_stats, analytics.signal_hours RESTRICT')
+          if (rows[0].refs) await client.query('TRUNCATE TABLE analytics.reference_stats RESTRICT')
+        }
         await client.query('COMMIT')
       }
     } catch (err) {
@@ -130,6 +139,8 @@ async function pruneData(db, getPool, selection, execute) {
     const collection = db.collection(name)
     if (execute) {
       const { deletedCount } = await collection.deleteMany({})
+      // incidents only list alarms
+      if (key === 'mongoAlarms') await db.collection('alarmIncidents').deleteMany({})
       report[key] = { count: deletedCount, deleted: deletedCount }
     } else {
       report[key] = { count: await collection.countDocuments({}) }

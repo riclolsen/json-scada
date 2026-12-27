@@ -26,6 +26,7 @@ import (
 	"errors"
 	"fmt"
 	"net"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -55,6 +56,8 @@ func connectionLoop(ctx context.Context, conn *Iec61850Connection) {
 			jslog.Log(jslog.LevelBasic, "%v", err)
 		}
 		closeConnection(conn)
+		// what was held from this association is old when the next one begins
+		dropHeld(conn.ProtocolConnectionNumber)
 
 		select {
 		case <-ctx.Done():
@@ -201,6 +204,10 @@ func pollLoop(ctx context.Context, conn *Iec61850Connection) error {
 					tick.Stop()
 					return fmt.Errorf("%s Connection error detected!", conn.Name)
 				}
+				if err := readAsked(ctx, conn); err != nil {
+					tick.Stop()
+					return err
+				}
 			}
 		}
 		tick.Stop()
@@ -212,12 +219,17 @@ func pollLoop(ctx context.Context, conn *Iec61850Connection) error {
 // actually outstanding to what the association negotiated, which is the
 // back-pressure the C# driver was getting from its retry-on-error-6 loop.
 func pollSweep(ctx context.Context, conn *Iec61850Connection) error {
-	cli := conn.Client()
-
 	conn.mu.Lock()
-	order := make([]string, len(conn.EntryOrder))
-	copy(order, conn.EntryOrder)
+	order := slices.Clone(conn.EntryOrder)
 	conn.mu.Unlock()
+	return readEntries(ctx, conn, order, false)
+}
+
+// readEntries is pollSweep for the entries of the given keys, the reported
+// ones too when reported is set.
+func readEntries(ctx context.Context, conn *Iec61850Connection, order []string, reported bool) error {
+	cli := conn.Client()
+	now := time.Now()
 
 	// The reads run concurrently up to the association's outstanding limit,
 	// so the sweep needs the per-request budget once per batch, not once
@@ -241,7 +253,10 @@ func pollSweep(ctx context.Context, conn *Iec61850Connection) error {
 
 	for i, key := range order {
 		entry := conn.Entry(key)
-		if entry == nil || conn.EntryHasReport(entry) { // in a report: not polled
+		if entry == nil || (!reported && conn.EntryHasReport(entry)) { // in a report: not polled
+			continue
+		}
+		if len(entry.Parts) == 0 && scanGate.Off(now, scanPoint{conn.ProtocolConnectionNumber, entry.Path}) {
 			continue
 		}
 		if entry.FC == model.CO {

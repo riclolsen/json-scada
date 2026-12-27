@@ -26,12 +26,14 @@ import (
 	"math"
 	"net"
 	"os"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
 	"time"
 
 	"github.com/riclolsen/json-scada/src/go-common/jslog"
+	"github.com/riclolsen/json-scada/src/go-common/jsscan"
 	"github.com/riclolsen/json-scada/src/go-common/jssecevents"
 
 	"github.com/riclolsen/tase2/mms"
@@ -167,8 +169,14 @@ func main() {
 	go commandWatcher(collectionCommands, collectionRtData, connections, secs)
 
 	// Start per-connection ICCP client goroutines
+	runtimes := make([]*connRuntime, 0, len(connections))
 	for _, conn := range connections {
-		go runICCPConnection(conn, secs[conn.ProtocolConnectionNumber], collectionRtData, collectionConnections, cfg, dataChan, maxTPDUSizeParam)
+		runtimes = append(runtimes, newConnRuntime(conn, dataChan))
+	}
+	initScan(runtimes)
+	for _, rt := range runtimes {
+		go rt.runScanGate()
+		go runICCPConnection(rt, secs[rt.conn.ProtocolConnectionNumber], collectionRtData, collectionConnections, cfg, maxTPDUSizeParam)
 	}
 
 	// Start redundancy keepalive loop
@@ -212,18 +220,26 @@ type connRuntime struct {
 
 	mu       sync.Mutex
 	last     map[string]dataUpdate // last queued update, by protocolSourceObjectAddress
-	held     map[string]dataUpdate // invalidations the full channel refused, waiting to be queued
+	held     map[string]dataUpdate // updates the full channel refused, waiting to be queued: invalidations and the last values of suppressed points
 	retrying bool                  // retryHeld is running
+	asked    map[string]bool       // addresses to poll once (scangate.go)
+
+	// gate holds the values of the suppressed points, by
+	// protocolSourceObjectAddress (scangate.go).
+	gate jsscan.Gate[string, dataUpdate]
 }
 
 func newConnRuntime(conn protocolConnection, dataChan chan<- dataUpdate) *connRuntime {
-	return &connRuntime{conn: conn, dataChan: dataChan,
-		last: make(map[string]dataUpdate), held: make(map[string]dataUpdate)}
+	r := &connRuntime{conn: conn, dataChan: dataChan,
+		last: make(map[string]dataUpdate), held: make(map[string]dataUpdate), asked: make(map[string]bool)}
+	r.gate.Returned = r.scanReturned
+	return r
 }
 
 // publish queues an update for MongoDB. Nothing is written while this node is
 // not the active one (the active node owns realtimeData). It returns false
-// when the update was not queued.
+// when the update was not queued. The value of a suppressed point may stay in
+// the gate, which queues it later.
 func (r *connRuntime) publish(upd dataUpdate) bool {
 	if !isActive.Load() {
 		return false
@@ -231,6 +247,9 @@ func (r *connRuntime) publish(upd dataUpdate) bool {
 	upd.protocolSourceConnectionNumber = float64(r.conn.ProtocolConnectionNumber)
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	if !r.gate.Pass(upd.protocolSourceObjectAddress, upd.value, upd) {
+		return true
+	}
 	if r.queue(upd) {
 		return true
 	}
@@ -258,7 +277,15 @@ func (r *connRuntime) queue(upd dataUpdate) bool {
 // invalidationRetry is how often refused invalidations are offered again.
 const invalidationRetry = 100 * time.Millisecond
 
-// retryHeld queues the held invalidations as the channel gets room. They are
+// startRetry runs retryHeld if something waits. r.mu is held.
+func (r *connRuntime) startRetry() {
+	if len(r.held) > 0 && !r.retrying {
+		r.retrying = true
+		go r.retryHeld()
+	}
+}
+
+// retryHeld queues the held updates as the channel gets room. They are
 // dropped if the node is deactivated: the active node owns realtimeData then.
 func (r *connRuntime) retryHeld() {
 	for {
@@ -306,7 +333,8 @@ func (r *connRuntime) seed(tags []rtData) {
 
 // invalidate re-publishes the last value of the given addresses (all known
 // addresses when addrs is nil) flagged invalid. Addresses already invalid or
-// never seen are skipped. An invalidation the full channel refuses is kept and
+// never seen are skipped, and those with their scan off: they are invalid, and
+// blocked. An invalidation the full channel refuses is kept and
 // retried. Returns how many were invalidated.
 func (r *connRuntime) invalidate(addrs []string) int {
 	if !isActive.Load() {
@@ -324,8 +352,13 @@ func (r *connRuntime) invalidate(addrs []string) int {
 		}
 	}
 
+	// a value held from before must not make the point valid again
+	r.gate.Drop(func(a string) bool { return slices.Contains(addrs, a) })
 	n := 0
 	for _, a := range addrs {
+		if r.gate.Off(now, a) {
+			continue
+		}
 		u, ok := r.held[a] // newer than last
 		if !ok {
 			u, ok = r.last[a]
@@ -343,17 +376,17 @@ func (r *connRuntime) invalidate(addrs []string) int {
 		}
 		n++
 	}
-	if len(r.held) > 0 && !r.retrying {
-		r.retrying = true
-		go r.retryHeld()
-	}
+	r.startRetry()
 	return n
 }
 
+// statsPeriod is how often the statistics of a connection are written.
+const statsPeriod = 10 * time.Second
+
 // runICCPConnection manages an ICCP connection lifecycle: connect, poll, subscribe, reconnect.
-func runICCPConnection(conn protocolConnection, sec *connSec, collectionRtData *mongo.Collection, collectionConnections *mongo.Collection, cfg configData, dataChan chan<- dataUpdate, maxTPDUSizeParam int) {
+func runICCPConnection(rt *connRuntime, sec *connSec, collectionRtData *mongo.Collection, collectionConnections *mongo.Collection, cfg configData, maxTPDUSizeParam int) {
+	conn := rt.conn
 	connNumber := conn.ProtocolConnectionNumber
-	rt := newConnRuntime(conn, dataChan)
 	rt.sec = sec
 	endpointIdx := 0
 
@@ -452,7 +485,7 @@ func runICCPConnection(conn protocolConnection, sec *connSec, collectionRtData *
 		LogMsg(LogLevelNormal, "ICCP %s - Connecting to %s:%d (AP: %s)", conn.Name, host, port, remoteAP)
 		if err := ep.Connect(host, port); err != nil {
 			LogMsg(LogLevelMin, "ICCP %s - Connect failed: %v", conn.Name, err)
-			updateConnectionStats(collectionConnections, conn, sec, cfg, false)
+			updateConnectionStats(collectionConnections, rt, sec, cfg, false)
 			if n := rt.invalidate(nil); n > 0 {
 				LogMsg(LogLevelNormal, "ICCP %s - Invalidated %d tag(s)", conn.Name, n)
 			}
@@ -511,10 +544,11 @@ func runICCPConnection(conn protocolConnection, sec *connSec, collectionRtData *
 
 		pollTicker := time.NewTicker(time.Duration(pollInterval) * time.Second)
 		redundancyTicker := time.NewTicker(2 * time.Second)
+		askedTicker := time.NewTicker(time.Second)
 
 		// Stats update ticker (published once now, so the link shows up at once)
-		updateConnectionStats(collectionConnections, conn, sec, cfg, true)
-		statsTicker := time.NewTicker(30 * time.Second)
+		updateConnectionStats(collectionConnections, rt, sec, cfg, true)
+		statsTicker := time.NewTicker(statsPeriod)
 
 		// Main poll loop
 		connected := true
@@ -541,13 +575,22 @@ func runICCPConnection(conn protocolConnection, sec *connSec, collectionRtData *
 				}
 				performPoll(client, rt, mappings, covered)
 
+			case <-askedTicker.C:
+				if isActive.Load() {
+					if asked := rt.takeAsked(mappings); len(asked) > 0 {
+						LogMsg(LogLevelNormal, "ICCP %s - Reading %d point(s): their scan is on again", conn.Name, len(asked))
+						performPoll(client, rt, asked, nil)
+					}
+				}
+
 			case <-statsTicker.C:
-				updateConnectionStats(collectionConnections, conn, sec, cfg, true)
+				updateConnectionStats(collectionConnections, rt, sec, cfg, true)
 			}
 		}
 
 		pollTicker.Stop()
 		redundancyTicker.Stop()
+		askedTicker.Stop()
 		statsTicker.Stop()
 
 		// Cleanup: deactivate transfer sets (best effort), then Close (stops
@@ -561,7 +604,7 @@ func runICCPConnection(conn protocolConnection, sec *connSec, collectionRtData *
 			}
 		}
 		client.Close()
-		updateConnectionStats(collectionConnections, conn, sec, cfg, false)
+		updateConnectionStats(collectionConnections, rt, sec, cfg, false)
 		if n := rt.invalidate(nil); n > 0 {
 			LogMsg(LogLevelNormal, "ICCP %s - Invalidated %d tag(s)", conn.Name, n)
 		}
@@ -614,15 +657,16 @@ const pollChunkSize = 100
 
 // performPoll reads mapped tags and publishes the updates. Points whose
 // "Domain/Item" key is in skip (covered by an active DSTS subscription) are
-// not polled; pass nil to poll everything. A point the server fails to
+// not polled, nor are those with their scan off; pass nil to poll everything. A point the server fails to
 // return is invalidated.
 func performPoll(client *tase2.Client, rt *connRuntime, mappings []tagMapping, skip map[string]bool) {
 	if !isActive.Load() {
 		return
 	}
 	var polled []tagMapping
+	begin := time.Now()
 	for _, m := range mappings {
-		if skip[refKey(m.ref)] {
+		if skip[refKey(m.ref)] || rt.gate.Off(begin, objAddrToString(m.tag.ProtocolSourceObjectAddress)) {
 			continue
 		}
 		polled = append(polled, m)
@@ -1029,7 +1073,8 @@ func iccpTimeStampToTime(t time.Time, hoursShift float64) time.Time {
 // updateConnectionStats updates the stats field on the protocol connection
 // document; stats.peerIdentity is the server's last identity (kept while
 // disconnected).
-func updateConnectionStats(collectionConnections *mongo.Collection, conn protocolConnection, sec *connSec, cfg configData, isConnected bool) {
+func updateConnectionStats(collectionConnections *mongo.Collection, rt *connRuntime, sec *connSec, cfg configData, isConnected bool) {
+	conn := rt.conn
 	filter := bson.D{
 		{Key: "protocolConnectionNumber", Value: conn.ProtocolConnectionNumber},
 	}
@@ -1037,6 +1082,9 @@ func updateConnectionStats(collectionConnections *mongo.Collection, conn protoco
 		{Key: "nodeName", Value: cfg.NodeName},
 		{Key: "timeTag", Value: time.Now()},
 		{Key: "isConnected", Value: isConnected},
+	}
+	for k, v := range rt.scanStats() {
+		stats = append(stats, bson.E{Key: k, Value: v})
 	}
 	if id := sec.PeerIdentityDoc(); id != nil {
 		stats = append(stats, bson.E{Key: "peerIdentity", Value: id})

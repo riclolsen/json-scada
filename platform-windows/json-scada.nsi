@@ -24,8 +24,8 @@ RequestExecutionLevel admin
 
 ;--------------------------------
 
-!define VERSION "v.0.79"
-!define VERSION_ "0.79.0.0"
+!define VERSION "v.0.80"
+!define VERSION_ "0.80.0.0"
 
 ; PostgreSQL major version bundled in postgresql-runtime (PGBIN_1), read from pg_ctl.exe at compile time.
 ; Upgrades over data of another major keep the old runtime (see upgrade.ps1).
@@ -387,6 +387,7 @@ SetRegView 64
 
   SetOutPath $INSTDIR\sql
   File /a "..\sql\create_tables.sql"
+  File /a "..\sql\analytics.sql"
   File /a "..\sql\metabaseappdb.sql"
   File /a "..\sql\grafanaappdb.sql"
   File /a "..\sql\*.md"
@@ -586,12 +587,12 @@ SetRegView 64
 
   SetOutPath $INSTDIR\src\custom-developments
   File /a    "..\src\custom-developments\README.md"
-  SetOutPath $INSTDIR\src\custom-developments\basic_bargraph
-  File /a /r ${ExcludeJsMaps} /x node_modules "..\src\custom-developments\basic_bargraph\*.*"
   SetOutPath $INSTDIR\src\custom-developments\advanced_dashboard
   File /a /r ${ExcludeJsMaps} /x node_modules "..\src\custom-developments\advanced_dashboard\*.*"
   SetOutPath $INSTDIR\src\custom-developments\substation-3d-kor1
   File /a /r ${ExcludeJsMaps} /x node_modules "..\src\custom-developments\substation-3d-kor1\*.*"
+  SetOutPath $INSTDIR\src\custom-developments\level-control-3d
+  File /a /r ${ExcludeJsMaps} /x node_modules "..\src\custom-developments\level-control-3d\*.*"
 
   SetOutPath $INSTDIR\src\custom-developments\transformer_with_command
   File /a /r ${ExcludeJsMaps} /x node_modules "..\src\custom-developments\transformer_with_command\*.*"
@@ -867,11 +868,13 @@ Section "Uninstall"
   ExecWait `"${SC}" stop "JSON_SCADA_sunspecclient"`
   ExecWait `"${SC}" stop "JSON_SCADA_bacnetclient"`
   ExecWait `"${SC}" stop "JSON_SCADA_iec61131runtime"`
+  ExecWait `"${SC}" stop "JSON_SCADA_alarm_analytics"`
   Sleep 50
   ExecWait `"${SC}" delete "JSON_SCADA_modbusclient"`
   ExecWait `"${SC}" delete "JSON_SCADA_sunspecclient"`
   ExecWait `"${SC}" delete "JSON_SCADA_bacnetclient"`
   ExecWait `"${SC}" delete "JSON_SCADA_iec61131runtime"`
+  ExecWait `"${SC}" delete "JSON_SCADA_alarm_analytics"`
   ClearErrors
 
   ExecWait `"${SC}" stop "JSON_SCADA_modbusserver"`

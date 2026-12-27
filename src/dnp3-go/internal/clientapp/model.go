@@ -127,6 +127,9 @@ type Connection struct {
 	cancel  context.CancelFunc
 
 	connected atomic.Bool
+	// integrityAsked is true while an integrity scan is about to be asked for
+	// (scangate.go).
+	integrityAsked atomic.Bool
 	// wasConnected tracks the previous poll of Connected(), so a fall to
 	// disconnected can invalidate the connection's points exactly once.
 	wasConnected bool

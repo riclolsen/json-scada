@@ -72,6 +72,7 @@ func main() {
 	go redundancy.Run(ctx)
 
 	go mongoUpdateLoop(ctx, cfg, conns)
+	go scanGate.Run(ctx, queueValue)
 	go commandsLoop(ctx, cfg, conns)
 	var sessions sync.WaitGroup
 	for _, conn := range conns {

@@ -17,6 +17,7 @@ import * as opc from '../opcClient'
 import { Flags, OpcNamespaceMongodb, OpcStatusCodes, OpcValueTypes } from '../opcCodes'
 import { buildColorTable, traduzCor } from './sageColors'
 import { printf } from './sageFormat'
+import { mdiHandPointingLeft, mdiLock } from '@mdi/js'
 import { initRadarChart, drawRadar, initArcChart, drawArc } from './sageCharts'
 import { PreviewOverlay } from './sagePreview'
 import { PinnedAnnotationsPanel } from './sagePinned'
@@ -31,6 +32,9 @@ const SECURITY_CARD_PATH =
   'L7.873085021972656 11.345515670776367L12.482757568359375 6.48417896270752' +
   'L5.6939697265625 0.38820165634155274L0.4976043701171875 0.31103796005249024' +
   'L0.413787841796875 0.6196927452087402'
+
+const MDI_BADGE_SCALE = 0.6 // 24x24 icons to about the size of the card
+const BADGE_STEP = 15 // from a tag or lock badge to the substitution badge beside it
 
 const RETNOK = '?#?'
 const SVGNS = 'http://www.w3.org/2000/svg'
@@ -73,7 +77,7 @@ function rgbMix(a, b, t) {
 }
 
 export class SageEngine {
-  constructor({ container, cfg, onOpenPoint, onAlarmBeep, onStatus, onScreenLink, onUpdateTime, onAlarmBox, alarmBoxHost }) {
+  constructor({ container, cfg, onOpenPoint, onAlarmBeep, onStatus, onScreenLink, onUpdateTime, onAlarmBox, alarmBoxHost, substitutedText }) {
     this.container = container
     this.cfg = cfg
     this.onOpenPoint = onOpenPoint || (() => {})
@@ -82,6 +86,7 @@ export class SageEngine {
     this.onScreenLink = onScreenLink || (() => {})
     this.onUpdateTime = onUpdateTime || (() => {})
     this.onAlarmBox = onAlarmBox || (() => {}) // reports alarm-box visibility
+    this.substitutedText = substitutedText || '' // tooltip of the substitution badge
     this.colorTable = buildColorTable(cfg)
 
     this.screenQueries = new Map() // recent request shapes only, never point values or DOM
@@ -1254,15 +1259,16 @@ export class SageEngine {
     const i = this.annotEls.indexOf(el)
     if (i >= 0) this.annotEls.splice(i, 1)
     el._annotTag = undefined
-    if (el._annotBadge) {
-      if (el._annotBadge.parentNode) el._annotBadge.parentNode.removeChild(el._annotBadge)
-      el._annotBadge = null
+    for (const name of ['_annotBadge', '_substBadge']) {
+      if (el[name]) el[name].remove()
+      el[name] = null
     }
   }
 
-  // Create the (hidden) annotation badge anchored to the bottom-right of `el`.
-  ensureAnnotBadge(el) {
-    if (el._annotBadge) return el._annotBadge
+  // Create the (hidden) badge `name` anchored to the bottom-right of `el`:
+  // _annotBadge (tag or lock) or _substBadge (pointing hand).
+  ensureBadge(el, name) {
+    if (el[name]) return el[name]
     let bb
     try {
       bb = el._bbox || el.getBBox()
@@ -1277,21 +1283,25 @@ export class SageEngine {
       y = parseFloat(el.getAttributeNS(null, 'y')) || 0
     }
     const xfm = el.getAttributeNS(null, 'transform') || ''
-    const scale = this.cfg.ScreenViewer_SecurityCardScale || 1
     const badge = document.createElementNS(SVGNS, 'path')
-    badge.setAttributeNS(null, 'd', SECURITY_CARD_PATH)
+    badge._anchor = `${xfm} translate(${x} ${y}) scale(${this.cfg.ScreenViewer_SecurityCardScale || 1})`
     badge.setAttributeNS(null, 'stroke-width', '1.1')
     badge.setAttributeNS(null, 'stroke-opacity', '0.9')
     badge.setAttributeNS(null, 'fill-opacity', '0.8')
     badge.setAttributeNS(null, 'cursor', 'pointer')
-    badge.setAttributeNS(null, 'transform', `${xfm} translate(${x} ${y}) scale(${scale})`)
     badge.style.display = 'none'
     const title = document.createElementNS(SVGNS, 'title')
     badge.appendChild(title)
     badge.addEventListener('click', (ev) => this.pointClick(ev, this.resolveKey(el._annotTag), el))
     el.parentNode.appendChild(badge)
-    el._annotBadge = badge
+    el[name] = badge
     return badge
+  }
+
+  hideBadge(badge) {
+    if (!badge) return
+    badge.style.display = 'none'
+    badge.firstElementChild.textContent = ''
   }
 
   // Show the gray alarms-inhibited badges for INHIBITED_SHOW_MS: of every point
@@ -1314,7 +1324,9 @@ export class SageEngine {
 
   // Per-refresh: show a pinned badge on every point that has an annotation
   // (yellow, tooltip = annotation text) or, briefly (revealInhibited), has alarms
-  // inhibited (gray); hide it otherwise. Port of websage.js visibEtiq.
+  // inhibited (gray); hide it otherwise. Port of websage.js visibEtiq. A point
+  // whose command is blocked shows a lock instead of the tag, and a value
+  // substituted by the operator a pointing hand, beside the other badge if any.
   updateAnnotations() {
     const now = Date.now()
     for (const el of this.annotEls) {
@@ -1322,16 +1334,30 @@ export class SageEngine {
       if (!st) continue
       const note = st.annotation || ''
       const inhibited = (st.flags & 0x400) !== 0 && this.inhibitedShown(this.resolveKey(el._annotTag), now)
-      if (note === '' && !inhibited) {
-        if (el._annotBadge) {
-          el._annotBadge.style.display = 'none'
-          el._annotBadge.firstElementChild.textContent = ''
+      // same rule as the server: an annotation blocks the command
+      const locked = st.hasCommand && (st.commandBlocked || note.trim() !== '')
+      const pinned = locked || note !== '' || inhibited
+      if ((st.flags & Flags.SUBSTITUTED) !== 0) {
+        const hand = this.ensureBadge(el, '_substBadge')
+        if (hand) {
+          hand.setAttributeNS(null, 'd', mdiHandPointingLeft)
+          hand.setAttributeNS(null, 'transform',
+            `${hand._anchor} translate(${pinned ? BADGE_STEP : 0} 0) scale(${MDI_BADGE_SCALE})`)
+          hand.setAttributeNS(null, 'fill', this.cfg.ScreenViewer_TagFillColor)
+          hand.setAttributeNS(null, 'stroke', this.cfg.ScreenViewer_TagStrokeColor)
+          hand.firstElementChild.textContent = this.substitutedText
+          hand.style.display = ''
         }
+      } else this.hideBadge(el._substBadge)
+      if (!pinned) {
+        this.hideBadge(el._annotBadge)
         continue
       }
-      const badge = this.ensureAnnotBadge(el)
+      const badge = this.ensureBadge(el, '_annotBadge')
       if (!badge) continue
-      if (note !== '') {
+      badge.setAttributeNS(null, 'd', locked ? mdiLock : SECURITY_CARD_PATH)
+      badge.setAttributeNS(null, 'transform', locked ? `${badge._anchor} scale(${MDI_BADGE_SCALE})` : badge._anchor)
+      if (locked || note !== '') {
         badge.setAttributeNS(null, 'fill', this.cfg.ScreenViewer_TagFillColor)
         badge.setAttributeNS(null, 'stroke', this.cfg.ScreenViewer_TagStrokeColor)
         badge.setAttributeNS(null, 'opacity', '0.8')
@@ -1718,6 +1744,7 @@ export class SageEngine {
       if (p.alarmDisabled) flags |= 0x400
       if (p.annotation) flags |= 0x200
       if (p.manual) flags |= 0x0c
+      if (p.substituted) flags |= Flags.SUBSTITUTED
       if (p.frozen) flags |= 0x1000
       if (p.flags & 0x800) flags |= 0x800
       const prev = this.valueByKey.get(p.key)
@@ -1737,10 +1764,12 @@ export class SageEngine {
       const valueString = typeof p.valueString === 'string' ? p.valueString : undefined
       if (prev && !full) {
         // value-only update: keep static fields, refresh dynamic ones. The
-        // annotation/alarm-inhibited bits only come back on the full (askInfo)
-        // read, so preserve them from the last full pass.
+        // operator's marks (annotation, alarm inhibit, command block,
+        // substitution) come on every read, also when set by another user.
         prev.value = value
-        prev.flags = flags | (prev.flags & (0x200 | 0x400))
+        prev.flags = flags
+        prev.annotation = p.annotation || ''
+        prev.commandBlocked = p.commandBlocked
         prev.jsonRaw = jsonRaw
         prev.json = json
         prev.valueString = valueString
@@ -1762,6 +1791,8 @@ export class SageEngine {
           bay: p.bay,
           station: p.station,
           annotation: p.annotation || '',
+          commandBlocked: p.commandBlocked,
+          hasCommand: !!p.commandKey || p.origin === 'command',
         })
       }
       this.keyByTag.set(p.tag, p.key)

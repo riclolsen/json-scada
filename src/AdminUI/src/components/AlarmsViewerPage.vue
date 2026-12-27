@@ -45,8 +45,14 @@
       </template>
       <template #status>
         <v-spacer></v-spacer>
+        <!-- always visible: what is suppressed does not show as an alarm -->
+        <router-link v-if="suppressedCount" to="/suppressed-points" class="suppressed-link text-body-small mr-3">
+          <v-icon size="small">mdi-bell-sleep-outline</v-icon>
+          {{ $t('suppression.counter', { n: suppressedCount }) }}
+        </router-link>
         <span class="text-body-small mr-2">
-          <b>{{ visibleRows.length }}</b> / {{ modeRows.length }} {{ $t('alarmsViewer.alarms') }}
+          <b>{{ shownCount }}</b> / {{ modeRows.length }} {{ $t('alarmsViewer.alarms') }}
+          <template v-if="showCards"> — {{ $t('alarmsViewer.incidents.count', { n: split.cards.length }) }}</template>
           <template v-if="lastUpdate"> — {{ lastUpdate }}</template>
         </span>
         <span class="text-body-small fan">{{ fanState }}</span>
@@ -100,18 +106,26 @@
       </span>
     </div>
 
-    <!-- Alarm list -->
-    <v-data-table-virtual :headers="headers" :items="visibleRows"
+    <v-alert v-if="incidentWarning" type="warning" density="compact" variant="tonal" class="mb-1">
+      {{ incidentWarning }}
+    </v-alert>
+    <v-alert v-if="actionError" type="error" density="compact" variant="tonal" class="mb-1" closable
+      @click:close="actionError = ''">{{ actionError }}</v-alert>
+
+    <!-- Alarm list. In the Incidents mode: the alarms outside incidents and
+         those of priority 0, above the cards -->
+    <v-data-table-virtual v-if="!showCards || visibleRows.length" :headers="headers" :items="visibleRows"
       :no-data-text="failed ? $t('tabularViewer.serverFail') : $t('tabularViewer.noData')" density="compact"
       fixed-header :height="'100%'" :item-height="rowHeight" item-value="rowId" class="alarms-grid"
-      :style="{ '--row-height': rowHeight + 'px' }" :row-props="rowProps" @click:row="onRowClick">
+      :style="gridStyle" :row-props="rowProps" @click:row="onRowClick">
       <!-- Keep Vuetify's virtual measurements and click handling, but render
            native cells only for the columns the operator has selected. -->
       <template #item="{ item, itemRef, props: row }">
         <tr :ref="itemRef" class="v-data-table__tr v-data-table__tr--clickable"
           :style="row.style" @click="row.onClick">
           <td v-for="col in headers" :key="col.key" :class="col.cellProps?.class">
-            <span v-if="col.key === 'descr'" class="d-block text-truncate" :title="item.descr">{{ item.descr }}</span>
+            <span v-if="col.key === 'descr'" class="d-block text-truncate" :title="item.descr"><b
+                v-if="item.repeats">{{ $t('alarmsViewer.incidents.chattering') }} ×{{ item.repeats }}&ensp;</b>{{ item.descr }}</span>
             <span v-else-if="col.key === 'displayValue'" class="d-inline-block text-truncate"
               :title="String(item.displayValue)" style="max-width: 240px">{{ item.displayValue }}</span>
             <span v-else-if="col.key === 'text'" class="d-inline-block text-truncate"
@@ -129,6 +143,11 @@
       </template>
     </v-data-table-virtual>
 
+    <AlarmIncidentCards v-if="showCards" class="alarms-cards" :cards="split.cards" :throttled="throttled" :cfg="cfg"
+      :row-height="rowHeight + 4" :can-ack="userHasRight('ackAlarms')" :busy="ackingCard" :format-time="formatTime"
+      :color-of-priority="colorOfPriority" :color-of-station="colorOfStation" @ack="ackCard" @info="openInfo"
+      @changed="pollNow" @error="actionError = $event" />
+
     <!-- Point Info + Command dialogs (shared component) -->
     <PointInfoDialog v-if="infoOpen" v-model="infoOpen" :point-key="infoKey" />
 
@@ -143,7 +162,8 @@ import ViewerToolbar from './ViewerToolbar.vue'
 // Alarms Viewer: Normal shows unacknowledged or active alarms. Aggregated
 // shows the latest of these per tag. Historical shows occurrences in a period.
 // A click acknowledges one occurrence in Normal and the whole point in
-// Aggregated. F8 acknowledges all realtime alarms.
+// Aggregated. F8 acknowledges all realtime alarms. Incidents shows a card for
+// each incident of the alarm-analytics service and the other alarms above.
 // Shift/Alt click opens the point.
 import { ref, shallowRef, defineAsyncComponent, reactive, computed, watch, onMounted, onUnmounted } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -160,8 +180,13 @@ import {
   copyRowsToClipboard,
   getUserGroup1List,
   withKey,
+  formatDateTime,
 } from '../lib/viewerHelpers'
 
+import { countSuppressed } from '../lib/suppression'
+import { splitIncidents, ackAlarms } from '../lib/alarmIncidents'
+
+const AlarmIncidentCards = defineAsyncComponent(() => import('./AlarmIncidentCards.vue'))
 const PointInfoDialog = defineAsyncComponent(() => import('./PointInfoDialog.vue'))
 const { t } = useI18n()
 const activeLabel = computed(() => t('alarmsViewer.state.active'))
@@ -174,7 +199,7 @@ const vuetifyTheme = useTheme()
 const cfg = shallowRef(getViewersConfig())
 const rows = shallowRef([])
 const group1List = shallowRef([])
-const modes = computed(() => ['normal', 'aggregated', 'historical'].map((key) => ({
+const modes = computed(() => ['normal', 'incidents', 'aggregated', 'historical'].map((key) => ({
   title: t('alarmsViewer.modes.' + key),
   value: key === 'normal' ? 'realtime' : key,
 })))
@@ -189,11 +214,20 @@ const alarmBeepType = ref(0)
 const lastUpdate = ref('')
 const fanState = ref('(!)')
 const failed = ref(false)
+const suppressedCount = ref(0)
 const histFrom = ref('')
 const histTo = ref('')
 const histText = ref('')
 const histLoading = ref(false)
 const histLimited = ref(false)
+
+// Incidents mode
+const incidents = shallowRef([])
+const throttled = shallowRef(new Set())
+const incidentsLimited = ref(false)
+const incidentService = shallowRef(null)
+const ackingCard = ref('')
+const actionError = ref('')
 
 const infoOpen = ref(false)
 const infoKey = ref(0)
@@ -202,6 +236,7 @@ const nonCriticalSound = ref(null)
 
 let pollTimer = null
 let beepTimer = null
+let suppressedTimer = null
 // set on unmount: async work still running then must not start timers again
 let disposed = false
 let lastSuccess = Date.now()
@@ -285,7 +320,27 @@ function isRowAcked(row) {
 }
 
 const excluded = computed(() => new Set(Object.keys(filterOut).filter((id) => filterOut[id])))
+// Without the service the incidents are not kept: plain list
+const showCards = computed(() => mode.value === 'incidents' && incidentService.value?.running === true)
+const incidentWarning = computed(() => {
+  const s = incidentService.value
+  if (mode.value !== 'incidents' || !s) return ''
+  if (!s.running) return t('alarmsViewer.incidents.' + (s.installed ? 'stopped' : 'missing'))
+  return s.incidentsError || ''
+})
+const split = computed(() => {
+  if (!showCards.value) return null
+  const skip = excluded.value
+  const onlyUnacked = unackedOnly.value
+  return splitIncidents(rows.value, incidents.value, throttled.value, (r) =>
+    !skip.has(r.station) && !skip.has(String(r.priority)) && (!onlyUnacked || !r.acked), incidentsLimited.value)
+})
+const shownCount = computed(() => split.value
+  ? split.value.cards.reduce((n, c) => n + c.shown - c.critical, 0) +
+    split.value.rows.reduce((n, r) => n + (r.repeats || 1), 0)
+  : visibleRows.value.length)
 const visibleRows = computed(() => {
+  if (split.value) return split.value.rows
   const skip = excluded.value
   const onlyUnacked = isRealtime.value && unackedOnly.value
   if (!skip.size && !onlyUnacked) return modeRows.value
@@ -367,6 +422,15 @@ function priorityPillStyle(item) {
 }
 
 const rowHeight = computed(() => Math.round(fontScale.value + 5))
+// the grid takes at most 45% of the page when there are cards under it
+const gridStyle = computed(() => ({
+  '--row-height': rowHeight.value + 'px',
+  ...(showCards.value && split.value.cards.length
+    ? { flex: `0 0 min(45%, ${(visibleRows.value.length + 1) * rowHeight.value + 14}px)` }
+    : {}),
+}))
+const formatTime = (v) =>
+  formatDateTime(v, cfg.value.TabularViewer_LocaleDateTime, cfg.value.TabularViewer_LocaleDateTimeOptions)
 const rootStyle = computed(() => ({
   '--alm-font-size': fontScale.value + 'px',
   '--row-height': rowHeight.value + 'px',
@@ -383,7 +447,7 @@ function sameAlarm(a, b) {
     a.text === b.text && a.active === b.active && a.priority === b.priority &&
     a.acked === b.acked && a.ackUser === b.ackUser && a.timeTag === b.timeTag &&
     a.timeTagAtSource === b.timeTagAtSource && a.timeTagAck === b.timeTagAck &&
-    a.timeTagNormal === b.timeTagNormal
+    a.timeTagNormal === b.timeTagNormal && a.incidentId === b.incidentId && a.kind === b.kind
 }
 
 async function pollTick() {
@@ -391,8 +455,17 @@ async function pollTick() {
   const id = ++requestId
   fanState.value = '.'
   try {
-    const r = await opc.readAlarms({ mode: 'realtime' }, cfg.value)
+    const withIncidents = mode.value === 'incidents'
+    const r = withIncidents
+      ? await opc.readAlarmIncidents(cfg.value)
+      : await opc.readAlarms({ mode: 'realtime' }, cfg.value)
     if (disposed || id !== requestId) return
+    if (withIncidents) {
+      incidents.value = r.incidents
+      throttled.value = new Set(r.throttled)
+      incidentsLimited.value = r.limited
+      incidentService.value = r.service
+    }
     const prev = rows.value
     if (prev.length !== r.alarms.length || !r.alarms.every((row, i) => sameAlarm(row, prev[i])))
       rows.value = r.alarms
@@ -408,6 +481,7 @@ async function pollTick() {
   // failsafe: blank list if the server stalled
   if (Date.now() - lastSuccess > 15000) {
     rows.value = []
+    incidentService.value = null // no cards: the grid tells the failure
     failed.value = true
   }
   clearTimeout(pollTimer) // ack-all may have scheduled a poll while this one ran
@@ -475,7 +549,12 @@ async function histSearch() {
 function onModeChange(nextMode) {
   const wasRealtime = isRealtime.value
   mode.value = nextMode
-  if (wasRealtime === isRealtime.value) return
+  actionError.value = ''
+  if (wasRealtime === isRealtime.value) {
+    // the rows of the other realtime modes do not tell their incident
+    if (nextMode === 'incidents') pollNow()
+    return
+  }
   requestId++
   rows.value = []
   failed.value = false
@@ -492,9 +571,38 @@ function onModeChange(nextMode) {
 }
 
 // --- row interactions --------------------------------------------------------
+function pollNow() {
+  requestId++
+  clearTimeout(pollTimer)
+  pollTick()
+}
+function openInfo(pointKey) {
+  infoKey.value = pointKey
+  infoOpen.value = true
+}
+// Acknowledges the alarms that were on the screen, and silences the beep as
+// the other acknowledgements do. Those that arrived meanwhile stay.
+async function ackShown(ids, incidentId = '') {
+  ackingCard.value = incidentId
+  actionError.value = ''
+  try {
+    await ackAlarms(ids, incidentId)
+    silenceBeep()
+  } catch (e) {
+    actionError.value = e.message
+  } finally {
+    ackingCard.value = ''
+  }
+  if (!disposed && isRealtime.value) pollNow()
+}
+const ackCard = (card) => ackShown(card.ackIds, card._id)
 function onRowClick(event, { item }) {
   const forceInfo = event.altKey || event.shiftKey || mode.value === 'historical'
   const acked = isRowAcked(item)
+  if (!forceInfo && !acked && item.repeats && userHasRight('ackAlarms')) {
+    ackShown(item.ids)
+    return
+  }
   if (!forceInfo && !acked && userHasRight('ackAlarms')) {
     const aggregated = mode.value === 'aggregated'
     opc.writeAck({
@@ -513,8 +621,7 @@ function onRowClick(event, { item }) {
     return
   }
   if (forceInfo || acked) {
-    infoKey.value = item.pointKey
-    infoOpen.value = true
+    openInfo(item.pointKey)
   }
 }
 function ackAll() {
@@ -579,7 +686,7 @@ function loadPrefs() {
   try {
     const p = JSON.parse(getUserSetting(PREFS_KEY) || 'null')
     if (!p || typeof p !== 'object') return
-    if (['realtime', 'aggregated', 'historical'].includes(p.mode)) mode.value = p.mode
+    if (['realtime', 'incidents', 'aggregated', 'historical'].includes(p.mode)) mode.value = p.mode
     if (Array.isArray(p.visibleColumns)) {
       selectedColumns.value = optionalColumns.value.map(({ key }) => key).filter((key) => p.visibleColumns.includes(key))
     } else if (p.showKeyCols === true) {
@@ -632,6 +739,11 @@ function setBeforeUnload(on) {
 }
 
 // --- lifecycle ---------------------------------------------------------------
+async function pollSuppressed() {
+  const n = await countSuppressed()
+  if (n !== null) suppressedCount.value = n // unknown: keep the last one
+}
+
 onMounted(async () => {
   onAccessDenied(() => router.push('/login'))
   const [config, stations] = await Promise.all([loadViewersConfig(), opc.getGroup1List()])
@@ -651,6 +763,8 @@ onMounted(async () => {
   setBeforeUnload(isRealtime.value)
   if (isRealtime.value) pollTick()
   else histSearch()
+  pollSuppressed()
+  suppressedTimer = setInterval(pollSuppressed, 30000)
 })
 
 watch([beepOn, alarmBeep, isRealtime], () => {
@@ -668,6 +782,7 @@ onUnmounted(() => {
   disposed = true
   clearTimeout(pollTimer)
   clearInterval(beepTimer)
+  clearInterval(suppressedTimer)
   window.removeEventListener('keydown', onKeydown)
   window.removeEventListener('beforeunload', beforeUnloadGuard)
 })
@@ -682,6 +797,10 @@ onUnmounted(() => {
   font-size: var(--alm-font-size, 13px);
   user-select: none;
 }
+.suppressed-link {
+  color: inherit;
+  white-space: nowrap;
+}
 .alarms-root > :not(.alarms-grid) {
   flex: 0 0 auto;
 }
@@ -689,6 +808,10 @@ onUnmounted(() => {
   flex: 1 1 0;
   min-height: 0;
   font-size: var(--alm-font-size, 13px);
+}
+.alarms-cards {
+  flex: 1 1 0 !important;
+  min-height: 0;
 }
 .alarms-grid :deep(td) {
   padding: 0 4px !important;
