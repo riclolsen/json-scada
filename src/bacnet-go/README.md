@@ -248,6 +248,24 @@ The command is acknowledged `OK`, or with the failure: `device error: <class>, <
 `no confirmation from the device, the command may have been executed`, or the reason the address
 or value was refused.
 
+## File transfer
+
+With `fileTransfer.enabled` on a connection, the Files page of the Admin UI lists, retrieves and
+sends the content of the File objects of its devices. Settings and storage are described in the
+[database schema](../../docs/schema.md#file-transfer).
+
+- BACnet has no folders: each online device is one, named by its device instance, and holds its
+  File objects under their object names (a `/` becomes `_`). Set `directories` to the device
+  instances for automatic retrieval, or set `recursive: true` in the database to scan them all.
+- Only stream access files are transferred, with `AtomicReadFile` and `AtomicWriteFile`. The block
+  size follows the APDU size of the device.
+- There is no service to create or delete a file: `allowDelete` has no effect, and sending
+  (`allowSend`) replaces the content of the File object with the same name.
+- A content shorter than the present one is first cut by writing `File_Size`. This is a property
+  write, so it also needs `commandsEnabled`; a device that refuses it keeps the file unchanged.
+- The record of a file takes `Modification_Date` as the local time of the driver's host.
+- A transfer does not stop commands.
+
 ## Statistics
 
 | Field | Meaning |

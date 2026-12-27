@@ -33,6 +33,7 @@ import (
 	"github.com/dscsystems/go-dnp3/channel"
 	"github.com/dscsystems/go-dnp3/master"
 	"github.com/dscsystems/go-dnp3/secevent"
+	"github.com/riclolsen/json-scada/src/go-common/jsfiles"
 	"github.com/riclolsen/json-scada/src/go-common/jstags"
 	"go.mongodb.org/mongo-driver/v2/bson"
 )
@@ -109,6 +110,11 @@ type Connection struct {
 	// storedIdentity is stats.peerIdentity as the connection document held
 	// it at startup, the reference for changes across a restart.
 	storedIdentity bson.M
+
+	// Files is the file transfer of the connection; Username and Password
+	// sign in for it, on devices that ask.
+	Files              jsfiles.Settings
+	Username, Password string
 
 	// Runtime state.
 

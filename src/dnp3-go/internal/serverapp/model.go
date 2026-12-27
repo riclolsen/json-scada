@@ -30,6 +30,7 @@ import (
 	"dnp3-go/internal/dnp3sec"
 	"dnp3-go/internal/dnp3util"
 
+	"github.com/riclolsen/json-scada/src/go-common/jsfiles"
 	"github.com/riclolsen/json-scada/src/go-common/jsmongo"
 
 	"github.com/dscsystems/go-dnp3/channel"
@@ -109,6 +110,12 @@ func DestinationsOf(doc bson.M) []Destination {
 
 // Connection is one protocolConnections document plus its outstation session.
 type Connection struct {
+	// Files is the file transfer of the connection, served from shelf
+	// (files.go); Username and Password are what clients sign in with.
+	Files              jsfiles.ServeSettings
+	shelf              *jsfiles.Shelf
+	Username, Password string
+
 	ProtocolConnectionNumber int
 	Name                     string
 	Description              string

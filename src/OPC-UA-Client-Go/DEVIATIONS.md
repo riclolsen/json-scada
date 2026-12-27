@@ -55,6 +55,7 @@ certificate items covered by `security.go` (D1 to D4).
 | D48 | A method argument list must be a well formed JSON array matching the declared argument count; integers keep all their digits | `mongo_commands.go` |
 | D49 | The writer is woken by the first queued value and gathers for 2 ms, where the C# driver slept 200 ms between looks at the queue. Bulk writes are logged at level 1 at most once per second, the others at level 2 | `mongo_update.go` |
 | D50 | The values of the points in `pointSuppressions` are written at most once per interval, the newest one always; those with their scan off are not monitored; the connection stats report them | `scangate.go` |
+| D51 | `FileType` objects of the server can be listed, retrieved, sent and deleted for the Files page, on connections with `fileTransfer.enabled` | `files.go` |
 
 ## How it was verified
 

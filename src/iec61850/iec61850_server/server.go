@@ -122,6 +122,9 @@ func NewGateway(conn *ServerConnection, built *BuiltModel) (*Gateway, error) {
 	if sec != nil {
 		opts = append(opts, server.WithCyberEventSink(sec.disp))
 	}
+	if conn.Shelf != nil {
+		opts = append(opts, server.WithFileStore(mmsShelf{conn.Shelf}))
+	}
 	if lg := libLogger(); lg != nil {
 		opts = append(opts, server.WithLogger(lg))
 	}

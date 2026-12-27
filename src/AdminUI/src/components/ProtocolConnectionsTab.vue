@@ -266,7 +266,7 @@
 
         <v-switch
           v-if="
-            !['TELEGRAF-LISTENER', 'CIM-EMS', 'MQTT-UNS'].includes(
+            !['TELEGRAF-LISTENER', 'CIM-EMS', 'MQTT-UNS', 'FTP_SFTP'].includes(
               editedConnection.protocolDriver
             )
           "
@@ -5059,6 +5059,27 @@
             </v-list-item>
           </v-list>
         </v-card>
+        <FileTransferSettings
+          v-if="
+            [
+              'IEC60870-5-101',
+              'IEC60870-5-101_SERVER',
+              'IEC60870-5-103',
+              'IEC60870-5-104',
+              'IEC60870-5-104_SERVER',
+              'IEC61850',
+              'IEC61850_SERVER',
+              'DNP3',
+              'DNP3_SERVER',
+              'FTP_SFTP',
+              'BACNET',
+              'OPC-UA',
+            ].includes(editedConnection.protocolDriver)
+          "
+          v-model="editedConnection.fileTransfer"
+          :connection="editedConnection"
+          @set-connection="(key, v) => (editedConnection[key] = v)"
+        />
       </v-card-text>
 
       <v-card-actions>
@@ -5137,6 +5158,7 @@
   import { postJson, fetchAllPages, toCsv, downloadText, fileStamp, loadPref, savePref } from '../lib/adminList'
   import { call as suppressionCall } from '../lib/suppression'
   import AdminSummary from './AdminSummary.vue'
+  import FileTransferSettings from './FileTransferSettings.vue'
 
   const props = defineProps({
     // the section is shown (auto refresh runs only then)
@@ -5561,6 +5583,7 @@
     'SUNSPEC',
     'BACNET',
     'MODBUS_SERVER',
+    'FTP_SFTP',
     'IEC61131',
     'MQTT-SPARKPLUG-B',
     'MQTT-UNS',

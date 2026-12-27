@@ -92,6 +92,7 @@ All protocol drivers, web UI, data processors, and tools. Contains its own child
 - [src/dnp3-go/](src/dnp3-go/AGENTS.md) — DNP3 client/server (Go, drop-in replacement; the services run it)
 - [src/modbus-go/](src/modbus-go/AGENTS.md) — SunSpec client and Modbus client/server (Go, drop-in replacement; the services run it)
 - [src/bacnet-go/](src/bacnet-go/AGENTS.md) — BACnet/IP client (Go)
+- [src/ftp-sftp-go/](src/ftp-sftp-go/AGENTS.md) — FTP/FTPS/SFTP file transfer client (Go)
 - [src/iec61131-go/](src/iec61131-go/AGENTS.md) — IEC 61131-3 soft-PLC driver (Go, nautilus engine)
 - [src/mqtt-sparkplug/](src/mqtt-sparkplug/AGENTS.md) — MQTT/Sparkplug B (Node.js)
 - [src/uns-publisher/](src/uns-publisher/AGENTS.md) — MQTT Unified Namespace publisher of the equipment models (Node.js)

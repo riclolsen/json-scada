@@ -413,6 +413,13 @@ func (c *Connection) open() (*client.Client, error) {
 	if c.Cfg.CommandsEnabled {
 		services = append(services, apdu.ServiceWriteProperty)
 	}
+	// sending a file needs allowSend, which is apart from commandsEnabled
+	if c.Cfg.Files.Enabled {
+		services = append(services, apdu.ServiceAtomicReadFile)
+		if c.Cfg.Files.AllowSend {
+			services = append(services, apdu.ServiceAtomicWriteFile)
+		}
+	}
 	opts = append(opts, client.WithAllowedConfirmedServices(services...), client.WithDiagnosticFunc(c.secDiagnostic))
 	if jslog.Level() >= jslog.LevelDebug {
 		opts = append(opts, client.WithLogger(slog.New(jslog.NewTextSlogger().Handler()).With("connection", c.Cfg.Name)))

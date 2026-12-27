@@ -32,6 +32,7 @@ What it does:
 - [Security and certificates](#security-and-certificates)
 - [Tags](#tags)
 - [Commands](#commands)
+- [File transfer](#file-transfer)
 - [Suppressed points](#suppressed-points)
 - [Security events and server identification](#security-events-and-server-identification)
 - [Redundancy](#redundancy)
@@ -590,6 +591,22 @@ ByteString), refusing the call with the conversion error when a value does not f
 argument whose type is not declared or not one of those, the element is sent as Boolean, Int64
 (whole numbers), Double or String. `resultDescription` is `OK`, or `OK:` followed by the method's
 output arguments.
+
+## File transfer
+
+With `fileTransfer.enabled` on a connection, the Files page of the Admin UI works with the
+`FileType` objects of the server. Settings and storage are described in the
+[database schema](../../docs/schema.md#file-transfer).
+
+- `directories` are the node ids of the folders (`FileDirectoryType` or `FolderType`), such as
+  `ns=2;s=Records`. A path is that node id followed by browse names. Without directories, browsing
+  starts at the Objects folder and every node may be asked for.
+- Files are read and written with the `Open`, `Read`, `Write` and `Close` methods, in blocks of up
+  to `MaxByteStringLength` (32 KiB at most).
+- Sending (`allowSend`) replaces a file, or creates it with `CreateFile` when the folder has that
+  method. Deleting (`allowDelete`) calls `Delete` of the folder. A server without the method
+  refuses the operation.
+- The method calls are apart from commands: `commandsEnabled` does not affect them.
 
 ## Suppressed points
 

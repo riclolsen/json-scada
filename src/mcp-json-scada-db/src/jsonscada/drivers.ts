@@ -41,6 +41,7 @@ const drivers =
     MODBUS: { doc: 'modbus-go/cmd/modbusclient/README.md', role: 'client' },
     SUNSPEC: { doc: 'modbus-go/cmd/sunspecclient/README.md', role: 'client' },
     BACNET: { doc: 'bacnet-go/README.md', role: 'client' },
+    FTP_SFTP: { doc: 'ftp-sftp-go/README.md', role: 'client' },
     IEC61131: { doc: 'iec61131-go/README.md', role: 'soft-PLC' },
     MODBUS_SERVER: { doc: 'modbus-go/cmd/modbusserver/README.md', role: 'server' },
     'OPC-UA': { doc: 'OPC-UA-Client-Go/README.md', role: 'client' },

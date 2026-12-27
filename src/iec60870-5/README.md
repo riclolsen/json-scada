@@ -39,6 +39,15 @@ interrogation and time synchronization are issued periodically per
 command value; the device's ASDU 1 acknowledgement (cause 20/21) is written
 back as the command `ack`.
 
+## File transfer
+
+The clients retrieve, send and delete files of IEC 101/104 stations and retrieve
+the disturbance recordings of IEC 103 relays; the servers offer published files
+and may take uploads. It is off unless `fileTransfer.enabled` is set on the
+connection. See "File transfer" in the README of each driver ("Disturbance
+recordings" for 103) and the
+[database schema](../../docs/schema.md#file-transfer).
+
 ## Command line
 
 ```
@@ -68,6 +77,8 @@ internal/
                      command validation/forwarding, DistributeAutoTags
   cs101util/         serial + link config mapping for the 101 drivers
   tlsutil/           *tls.Config from the connection certificate fields (PFX or PEM)
+  files/             file transfer for go-common/jsfiles: 101/104 stations and servers, 103 disturbance
+                     recordings written as COMTRADE
   iecsec/            security events (secEvents) and peer identification (stats.peerIdentity):
                      driver event kinds, filtering and mapping of go-iecp5's secevent channel
   testmongo/         test support: throwaway MongoDB (bundled mongod) for the Mongo-backed tests
@@ -142,7 +153,7 @@ Every driver reports unexpected or suspicious conditions to the `secEvents`
 collection (see `docs/schema.md`, listed by the Security Events viewer of the
 Admin UI), from two sources:
 
-- `source: "library"`: go-iecp5's `secevent` channel (v0.8.1). The library
+- `source: "library"`: go-iecp5's `secevent` channel (v0.9.2). The library
   checks every frame and ASDU: unexpected connections, TLS handshakes and
   certificates, sequence numbers (I-frame N(S)/N(R) duplicates, gaps and
   regressions, the 101/103 FCB repeat), malformed APCI/ASDU/FT1.2 frames and
@@ -224,7 +235,7 @@ connection keeps its previous key.
 | `access.unknown_ca` | A read, command or interrogation to a common address without mapped points. |
 | `access.scan` | More than 20 distinct nonexistent objects requested by one master within a minute. |
 | `access.unknown_type` | A request of a type the server does not serve. |
-| `file.upload` | A file transfer request (the servers serve no files). |
+| `file.upload` | A file transfer request while file transfer is off. When it is on, go-iecp5 reports the uploads. |
 | `cmd.object_unknown` | A command to an object without a mapped point. |
 | `cmd.rejected` | A command refused: commands disabled for the connection, the test bit set, an invalid value, an unexpected select, a qualifier mismatch, a cause other than activation or deactivation, a database error. |
 | `cmd.execute_without_select` | An execute without a valid select on a select-before-operate point. |
@@ -417,6 +428,7 @@ Deliberately different from the C# drivers:
 go test ./internal/conv/      # encode/decode unit tests
 go test ./internal/tlsutil/   # TLS peer verification (generated certificates)
 go test ./internal/iecsec/    # security event filtering, mapping, scan detection, peer identity changes
+go test ./internal/files/     # file transfer: cs104 client <-> server loopback, COMTRADE writer
 go test ./internal/cs101util/ # serial vs TCP port names
 go test ./test/               # cs104 client <-> server protocol loopback (no MongoDB)
 go test ./internal/cliapp/    # client writer latency, batching and tag auto-creation (MongoDB)

@@ -50,6 +50,7 @@ C# driver (`src/OPC-UA-Client`, removed from the repository): same `protocolDriv
   - `mongo_commands.go` — command change stream and dispatch (← `MongoCommands.cs`)
   - `command_guard.go` — command value validation and active-term ownership
   - `commandconv.go` — checked numeric conversion of command values (rounding, range, JSON arrays)
+  - `files.go` — `FileType` objects for `go-common/jsfiles`, by method calls; tested against a session in memory (`files_test.go`)
   - `redundancy.go` — active/standby arbitration (← `Redundancy.cs`), connection stats
   - `secevents.go` — security events (`secEvents`) and the server's identity
     (`stats.peerIdentity`): the library event handler, identification, command and node checks
@@ -68,7 +69,7 @@ C# driver (`src/OPC-UA-Client`, removed from the repository): same `protocolDriv
 ## Work Guidance
 
 - Behaviour of the former C# driver is the specification; its quirks are reproduced on purpose
-  and marked `parity:` in comments. Intentional differences are numbered (D1 to D50) and listed in
+  and marked `parity:` in comments. Intentional differences are numbered (D1 to D51) and listed in
   `DEVIATIONS.md`, each marked `deviation Dn` at its code site — add to that list
   rather than silently diverging.
 - Keep `README.md` true. It states behaviour to users (defaults, `cancelReason` values, the topic

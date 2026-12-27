@@ -20,6 +20,8 @@ Initialization scripts and seed data for MongoDB: replica set initialization, da
 - `roles.json` — RBAC role definitions (`admin`, `user`, and `security` with `viewSecEvents` only); keep `demo-docker/mongo_seed/files/demo_roles.json` and `src/mcp-json-scada-db/.skills/demo_roles.json` in step
 - `users.json` — user accounts for demo
 
+- `b_create-db.js` also creates `fileRecords` and `fileRequests` with their indexes; keep them equal to `server_realtime_auth/app/services/file-setup.js`.
+
 ## Work Guidance
 
 - Seed data should represent a realistic SCADA system for demos

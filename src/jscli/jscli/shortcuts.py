@@ -111,7 +111,7 @@ def add_shortcuts(commands, add_input_options, add_output_options):
     add("whoami", "show the signed-in account and permissions",
         Operation("me", "username rights { isAdmin changePassword sendCommands enterAnnotations enterNotes "
                   "enterManuals enterLimits substituteValues ackEvents ackAlarms disableAlarms cimEngineering "
-                  "iec61131Deploy viewSecEvents editDisplays controlScan group1List group1CommandList displayList maxSessionDays }"))
+                  "iec61131Deploy viewSecEvents editDisplays controlScan retrieveFiles deleteFiles sendFiles group1List group1CommandList displayList maxSessionDays }"))
     for name, field, fields in (
         ("stations", "groups1", "name count"),
         ("users", "users", "_id username email roles isLDAPUser"),

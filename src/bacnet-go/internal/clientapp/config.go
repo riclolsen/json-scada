@@ -25,6 +25,7 @@ import (
 	"github.com/otfabric/go-bacnet"
 	"github.com/otfabric/go-bacnet/bip"
 	"github.com/otfabric/go-bacnet/client"
+	"github.com/riclolsen/json-scada/src/go-common/jsfiles"
 	"github.com/riclolsen/json-scada/src/go-common/jslog"
 	"github.com/riclolsen/json-scada/src/go-common/jsmongo"
 
@@ -73,6 +74,8 @@ type Config struct {
 	KeepProtocolRunningWhileInactive bool
 	PeerIdentification               bool
 	StoredIdentity                   bson.M
+	// Files is the fileTransfer object of the connection (files.go).
+	Files jsfiles.Settings
 }
 
 // StaticAddress is one entry of ipAddresses: a device on BACnet/IP, or one
@@ -117,6 +120,7 @@ func Normalize(doc bson.M) Config {
 	if c.Name == "" {
 		c.Name = App.Name + "-" + drv.JSNumberString(c.ConnNumber)
 	}
+	c.Files = jsfiles.ParseSettings(doc)
 	c.StoredIdentity = jsmongo.GetDoc(jsmongo.GetDoc(doc, "stats"), "peerIdentity")
 	for _, s := range drv.StrArr(doc, "ipAddresses") {
 		if strings.TrimSpace(s) == "" {

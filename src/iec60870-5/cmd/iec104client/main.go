@@ -41,12 +41,14 @@ import (
 
 	"iec60870-5/internal/cliapp"
 	"iec60870-5/internal/conv"
+	"iec60870-5/internal/files"
 	"iec60870-5/internal/iecsec"
 	"iec60870-5/internal/jscfg"
 	"iec60870-5/internal/model"
 	"iec60870-5/internal/mongoutil"
 	"iec60870-5/internal/tlsutil"
 
+	"github.com/riclolsen/json-scada/src/go-common/jsfiles"
 	"github.com/riclolsen/json-scada/src/go-common/jslog"
 	"github.com/riclolsen/json-scada/src/go-common/jsmongo"
 	"github.com/riclolsen/json-scada/src/go-common/jsredundancy"
@@ -65,6 +67,7 @@ var redundancy = &jsredundancy.Controller{}
 type conn104 struct {
 	cfg     model.ConnCfg
 	engConn *cliapp.Conn
+	files   *files.Station // file transfer, nil when off
 	tlsCfg  *tls.Config
 	params  asdu.Params
 	config  cs104.Config
@@ -89,6 +92,14 @@ func (c *conn104) client() *cs104.Client {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	return c.cli
+}
+
+// fileLink returns the session when data can be sent on it, or nil.
+func (c *conn104) fileLink() asdu.Connect {
+	if cli := c.client(); cli != nil && cli.IsActive() {
+		return cli
+	}
+	return nil
 }
 
 // cliHandler adapts the go-iecp5 client callbacks to the shared engine.
@@ -132,6 +143,9 @@ func (h *cliHandler) ASDUHandler(cn asdu.Connect, pack *asdu.ASDU, _ *cs104.Serv
 	connNumber := int(h.c.cfg.ProtocolConnectionNumber)
 	if jslog.Level() >= jslog.LevelDetailed { // formatting the ASDU is not free
 		jslog.Log(jslog.LevelDetailed, "%s - %s", h.c.cfg.Name, pack.String())
+	}
+	if h.c.files.Handle(cn, pack) {
+		return nil
 	}
 	res := conv.Decode(pack, connNumber)
 	h.e.EnqueueValues(res.Values)
@@ -193,6 +207,7 @@ func startClient(c *conn104, e *cliapp.Engine) error {
 	cli.SetConnectionLostHandler(func(cl *cs104.Client) {
 		c.connecting.Store(false)
 		wasConnected := c.connected.Swap(false)
+		c.files.Abort()
 		c.engConn.ConnectionLost()
 		jslog.Log(jslog.LevelBasic, "%s", c.cfg.Name+" - Connection closed")
 		if wasConnected {
@@ -214,6 +229,7 @@ func stopClient(c *conn104) {
 	c.cli = nil
 	c.mu.Unlock()
 	c.connected.Store(false)
+	c.files.Abort()
 	if cli != nil {
 		_ = cli.Close()
 	}
@@ -377,7 +393,7 @@ func main() {
 			jslog.Log(jslog.LevelBasic, "%s", cc.Name+" - Missing ipAddresses list!")
 			os.Exit(-1)
 		}
-		c := &conn104{cfg: cc}
+		c := &conn104{cfg: cc, files: files.NewStation(&cc)}
 		// defaults (C# BsonDefaultValue parity)
 		c.params = asdu.Params{
 			CauseSize:       defInt(int(cc.SizeOfCOT), 2),
@@ -467,6 +483,14 @@ func main() {
 	go redundancy.Run(context.Background())
 
 	// data/ack writer and commands change stream
+	var fileConns []*jsfiles.Connection
+	for _, c := range conns {
+		if c.files != nil {
+			fileConns = append(fileConns, c.files.Connection(int(c.cfg.ProtocolConnectionNumber), c.fileLink))
+		}
+	}
+	go files.Run(context.Background(), cfg, protocolDriverName, instanceNumber, redundancy.Active, fileConns)
+
 	go engine.RunMongoWriter()
 	go engine.RunScanGate(context.Background())
 	go engine.RunCommandsStream()

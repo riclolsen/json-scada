@@ -65,6 +65,9 @@ function combineRights(roles) {
     viewSecEvents: false,
     editDisplays: false,
     controlScan: false,
+    retrieveFiles: false,
+    deleteFiles: false,
+    sendFiles: false,
     group1List: [],
     group1CommandList: [],
     displayList: [],
@@ -88,6 +91,9 @@ function combineRights(roles) {
     'viewSecEvents',
     'editDisplays',
     'controlScan',
+    'retrieveFiles',
+    'deleteFiles',
+    'sendFiles',
   ]
 
   const list = roles || []

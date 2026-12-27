@@ -159,6 +159,17 @@ The optional connection parameter _**autoCreateTags**_ [Boolean, default false] 
 
 Once the tags exist you can rename, group, scale (`kconv1`/`kconv2`) and edit them normally. Set _autoCreateTags_ back to `false` when the address map is stable.
 
+## File transfer
+
+With `fileTransfer.enabled` on a connection, the Files page of the Admin UI lists, retrieves, sends and deletes the files of the station, on request or automatically. Settings and storage are described in the [database schema](../../../../docs/schema.md#file-transfer).
+
+- `directories` are the common addresses whose files are listed. Empty uses _remoteLinkAddress_.
+- IEC 60870-5 names a file by numbers. It appears as `<object address>-<file number>`, for example `1/30001-2` for file 2 (disturbance data) of object 30001 on common address 1. Patterns apply to that name: `*-2` takes disturbance data only.
+- To send a stored file (`allowSend`), give it such a name before it is uploaded to the Files page. An extension is accepted and not transmitted. The station decides whether it takes files; many do not.
+- A station may discard a file once it is acknowledged, so the driver acknowledges it only after it was stored and verified.
+- Some stations have no directory and announce their files instead (F_FR_NA_1). While the directory request gets no answer, the announced files are listed, with the time of the announcement. The first one ever listed is not retrieved automatically, like every file present at the first scan.
+- A file is at most 16 MiB, or `maxFileSizeMB` when smaller. A station that stays silent for 60 s ends the transfer. Commands and data continue meanwhile.
+
 ## Suppressed points
 
 The driver limits the traffic of the points listed in the `pointSuppressions` collection, written by the alarm analytics service for chattering points or by an operator who shelves a point. A change passes at once if none was sent in the last interval of the point. Otherwise the newest value is held and written when the interval ends, so the final state always arrives, at most one interval late, with its own source time. The changes in between are counted and discarded.

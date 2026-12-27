@@ -17,7 +17,7 @@ standalone configuration reference of each binary.
 ## Local Contracts
 
 - **Language:** Go 1.26.4 (`go.mod`), module `iec60870-5`; part of `src/go.work`. `src/go-common` is a `replace` target (`jsconfig`, `jslog`, `jsmongo`, `jssecevents`, ...), so the module builds only inside the repository
-- **Library:** `github.com/riclolsen/go-iecp5` v0.8.1 — **pin the version** and diff its API before a bump; `go.bug.st/serial` for the 101/103 serial links; `software.sslmate.com/src/go-pkcs12` for `.pfx` files
+- **Library:** `github.com/riclolsen/go-iecp5` v0.9.2 — **pin the version** and diff its API before a bump; `go.bug.st/serial` for the 101/103 serial links; `software.sslmate.com/src/go-pkcs12` for `.pfx` files
 - **Binaries:** `iec104client`, `iec104server`, `iec101client`, `iec101server`, `iec103client` (`.exe` on Windows), built by `build.bat` and the platform build scripts into `bin/`; keep the names, the services and the process manager use them
 - **Command line:** `<instance> <logLevel> <configFile>`, parsed strictly by `internal/jscfg`
 - **Packages** (`cmd/*` are thin: configuration, engine, endpoint):
@@ -29,6 +29,7 @@ standalone configuration reference of each binary.
   - `internal/srvapp` — server engine: change stream, spontaneous batcher, interrogation, command validation and forwarding
   - `internal/cs101util` — serial and link configuration of the 101/103 drivers (`timeoutForACK`/`timeoutRepeat` in whole seconds with T2 < T1; `timeoutMessage` sets the library's send-message timeout; `timeoutCharacter` is decoded and unused)
   - `internal/tlsutil` — `*tls.Config` from the certificate fields (`localCertFilePath`, `passphrase`, `peerCertFilePath` plus `peerCertFilesPaths`, `rootCertFilePath`, `chainValidation`, `allowOnlySpecificCertificates`)
+  - `internal/files` — file transfer for `go-common/jsfiles`: `Station` (101/104 client), `Server` (101/104 server, one go-iecp5 `Outstation` per session over a `Shelf`), `Relay` (103 disturbance recordings, written as `.cff` by `comtrade.go`). A device gets its final acknowledgement only after the file was stored (`jsfiles.Acknowledger`), because it may discard the file then. Nil values mean off and must stay safe to call
   - `internal/iecsec` — `secEvents` and `stats.peerIdentity`: event kinds, filtering, mapping of the library's channel
   - `internal/testmongo` — throwaway MongoDB for the Mongo-backed tests
   - `test/` — protocol loopback tests (no MongoDB)

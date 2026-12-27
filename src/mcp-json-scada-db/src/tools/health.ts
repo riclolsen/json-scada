@@ -56,6 +56,7 @@ const DRIVER_SERVICE: Record<string, string> = {
   MODBUS: 'modbusclient',
   SUNSPEC: 'sunspecclient',
   BACNET: 'bacnetclient',
+  FTP_SFTP: 'ftpsftpclient',
   IEC61131: 'iec61131runtime',
   MODBUS_SERVER: 'modbusserver',
   'ALARM-ANALYTICS': 'alarm_analytics',

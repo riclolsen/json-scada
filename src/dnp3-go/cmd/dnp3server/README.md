@@ -635,6 +635,12 @@ outstation does not ask again later.
 Refusing the write would not be harmless: the master would repeat it on every connection and see the
 refusal each time.
 
+## File transfer
+
+With `fileTransfer.enabled` on the connection, clients can list and read (object group 70) the files published to it on the Files page of the Admin UI. With `allowUpload`, clients can also send files: they are stored in quarantine until a person releases them, and are never served or forwarded by themselves. With `allowRemoteDelete`, a delete by a client removes the publication; the stored file is kept. The settings are those of [File transfer](../../../../docs/schema.md#file-transfer). The files are in one folder, the root.
+
+Set `username` and `password` on the connection to require a file sign-in. DNP3 has no other authentication here and sends it unencrypted unless the transport is TLS: allow uploads only with TLS and a list of allowed addresses (`ipAddresses`). Uploads are lost if the driver stops before the database stored them.
+
 ## Statistics
 
 Every 5 seconds the driver refreshes the keep-alive on its instance document (see [Driver instance](#driver-instance)) and writes a `stats` sub-document into each connection document:

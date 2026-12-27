@@ -25,6 +25,10 @@ const Role = mongoose.model(
     editDisplays: { type: Boolean, default: false },
     // may limit the traffic of a point (pointSuppressions)
     controlScan: { type: Boolean, default: false },
+    // file transfer: retrieve from devices; delete; upload, publish, send
+    retrieveFiles: { type: Boolean, default: false },
+    deleteFiles: { type: Boolean, default: false },
+    sendFiles: { type: Boolean, default: false },
     group1List: { type: [String], default: [] },
     group1CommandList: { type: [String], default: [] },
     displayList: { type: [String], default: [] },

@@ -33,6 +33,10 @@
     alarms:
       '<path d="M6.5 16.5V11a5.5 5.5 0 0 1 11 0v5.5l1.5 2h-14z"/><path d="M10 21a2.2 2.2 0 0 0 4 0"/>' +
       '<path d="M3.5 8a9 9 0 0 1 2.4-4M20.5 8a9 9 0 0 0-2.4-4"/>',
+    // files: folder with a download arrow
+    files:
+      '<path d="M3 6.5A1.5 1.5 0 0 1 4.5 5H9l2 2.5h8.5A1.5 1.5 0 0 1 21 9v9a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18z"/>' +
+      '<path d="M12 10.5v5.5M9.5 13.5 12 16l2.5-2.5"/>',
     // suppressed points: bell crossed out
     suppressed:
       '<path d="M8.2 6.9A5.5 5.5 0 0 1 17.5 11v3.5M6.5 11v5.5l-1.5 2h12.5"/><path d="M10 21a2.2 2.2 0 0 0 4 0M4 3.5l16.5 17"/>',

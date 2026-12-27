@@ -158,6 +158,9 @@ config.ldap.groupMapping = Object.keys(config.ldap.groupMapping).reduce(
 const dbAuth = require('./app/models')
 const { authJwt } = require('./app/middlewares')
 const UserRights = require('./app/services/user-rights')
+const { ensureFileTransfer } = require('./app/services/file-setup')
+const FileMaintenance = require('./app/services/file-maintenance')
+const SystemSettings = require('./app/services/system-settings')
 const { clientAddress } = require('./app/services/client-address')
 const { propertyProblem, finiteNumber } = require('./app/services/point-properties')
 const { requestRangeCheck } = require('./app/services/source-resend')
@@ -316,6 +319,15 @@ function maskConnectionString(cs) {
       db = dbAuth.mongoose.connection.db
       HintMongoIsConnected = true
       ensureUniqueNameIndexes(db).catch(logBgError)
+      ensureFileTransfer(db)
+        .then((changed) => {
+          if (changed) UserRights.invalidate()
+        })
+        .catch(logBgError)
+      FileMaintenance.start(
+        () => (HintMongoIsConnected ? db : null),
+        SystemSettings.getSettings
+      )
     })
     .catch((err) => {
       console.error('Connection error', err)
@@ -347,6 +359,7 @@ function maskConnectionString(cs) {
   const UPLOAD_ROUTES = [
     OPCAPI_AP + 'auth/importProject', // project zip
     OPCAPI_AP + 'auth/cimEms/uploadModel', // CGMES zip
+    OPCAPI_AP + 'auth/files/upload', // files imported into the catalog
   ]
   const BIG_BODY_ROUTES = [
     ...UPLOAD_ROUTES,
@@ -546,7 +559,9 @@ function maskConnectionString(cs) {
     }
     // CIM-EMS models and study results are confidential: they are served only
     // by the cimEms/artifact route, which checks the engineering right.
-    if (bucketName.trim().toLowerCase().startsWith('cimartifacts')) {
+    // transferred files are served only by the files/download route, which
+    // checks the stations of the user.
+    if (/^(cimartifacts|transferfiles)/.test(bucketName.trim().toLowerCase())) {
       res.send({ error: 'File not found' })
       return
     }

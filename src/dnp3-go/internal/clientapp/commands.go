@@ -253,6 +253,10 @@ func (e *Engine) executeCommand(ctx context.Context, coll, rt *mongo.Collection,
 		}
 		jslog.Log(jslog.LevelBasic, "%s - Issuing command %s useSBO=%v", name, command, useSBO)
 		conn.Sec.Command(rt, cmd, value, group == dnp3util.GroupCROBCommand, group, variation, address)
+		// a file transfer owns the session: the command does not wait for it
+		if e.files != nil && e.files.Interrupt(connNumber) {
+			jslog.Log(jslog.LevelBasic, "%s - File transfer interrupted by the command", name)
+		}
 
 		// The deadline of the command itself: past it the library sends
 		// nothing more, neither a queued request nor the OPERATE after a

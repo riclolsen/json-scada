@@ -38,6 +38,7 @@ import (
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
 
+	"iec60870-5/internal/files"
 	"iec60870-5/internal/iecsec"
 	"iec60870-5/internal/jscfg"
 	"iec60870-5/internal/model"
@@ -61,6 +62,7 @@ type srv104 struct {
 	engConn *srvapp.Conn
 	server  *cs104.Server
 	engine  *srvapp.Engine
+	files   *files.Server // file transfer, nil when off
 
 	sessMu   sync.Mutex
 	sessions map[asdu.Connect]string // session -> remote address
@@ -198,6 +200,9 @@ func (h *srvHandler) DelayAcquisitionHandler(c asdu.Connect, pack *asdu.ASDU, _ 
 }
 func (h *srvHandler) ASDUHandler(c asdu.Connect, pack *asdu.ASDU) error {
 	jslog.Log(jslog.LevelDetailed, "%s - %s", h.s.cfg.Name, pack.String())
+	if h.s.files.Handle(c, pack) {
+		return nil
+	}
 	if !h.s.engine.HandleCommandASDU(h.s.engConn, c, pack) {
 		jslog.Log(jslog.LevelBasic, "%s -   Not implemented type of ASDU received: %d", h.s.cfg.Name, pack.Type)
 		h.s.engConn.Sec.NotImplemented(c, pack)
@@ -280,6 +285,7 @@ func main() {
 	engine.DistributeAutoTags()
 
 	jslog.Log(jslog.LevelBasic, "Setting up IEC Connections & ASDU handlers...")
+	var fileServers []*files.Server
 	for _, s := range servers {
 		cc := s.cfg
 		server := cs104.NewServer(&srvHandler{s: s})
@@ -352,6 +358,13 @@ func main() {
 		pol.MaxSessions = maxClients
 		server.SetSecurityPolicy(pol)
 
+		s.files, err = files.NewServer(context.Background(), cfg, protocolDriverName, &cc, params.InfoObjAddrSize)
+		if err != nil {
+			jslog.Log(jslog.LevelBasic, "%s - Error preparing the files of the connection: %v", cc.Name, err)
+			os.Exit(1)
+		}
+		fileServers = append(fileServers, s.files)
+
 		sref := s
 		server.SetOnConnectionHandler(func(c asdu.Connect) {
 			remote := ""
@@ -386,6 +399,7 @@ func main() {
 			remote, ok := sref.sessions[c]
 			delete(sref.sessions, c)
 			sref.sessMu.Unlock()
+			sref.files.Forget(c)
 			if !ok {
 				return // refused in the connection handler
 			}
@@ -410,6 +424,8 @@ func main() {
 			os.Exit(1)
 		}(localBind, cc.Name)
 	}
+
+	files.CloseOnExit(fileServers)
 
 	go engine.RunDequeueLoop()
 	go engine.RunStatusLoop(instanceNumber, driverVersion)

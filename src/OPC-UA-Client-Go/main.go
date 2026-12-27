@@ -74,6 +74,7 @@ func main() {
 	go mongoUpdateLoop(ctx, cfg, conns)
 	go scanGate.Run(ctx, queueValue)
 	go commandsLoop(ctx, cfg, conns)
+	startFileTransfer(ctx, cfg, db, conns)
 	var sessions sync.WaitGroup
 	for _, conn := range conns {
 		sessions.Add(1)

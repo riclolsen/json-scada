@@ -251,3 +251,7 @@ A point that already has a tag, configured by hand or created earlier, is never 
 
 ![Driver instances and connections](https://github.com/riclolsen/json-scada/raw/master/docs/JSON-SCADA_Connections.png 'Driver Instances and Connections Numbering')
 
+## File transfer
+
+With `fileTransfer.enabled` on a connection (Admin UI, Connections), the driver lists, retrieves, deletes and sends files with the MMS file services, on request from the Files page or automatically, and stores them in MongoDB. Settings and collections: [docs/schema.md](../../../docs/schema.md#file-transfer). It has been tested against the go-iec61850 server only, not against field devices; file names and directory entries vary between vendors, so use Test first.
+

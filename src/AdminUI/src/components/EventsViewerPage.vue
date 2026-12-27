@@ -736,6 +736,12 @@ onMounted(async () => {
   if (route.value.query.modo === '4' || props.mode === 4) mode.value = 4
 
   histDate.value = new Date().toISOString().slice(0, 10)
+  // a link to a period (from the COMTRADE viewer): ?modo=4&date=yyyy-mm-dd&time=hh:mm:ss
+  const { date, time } = route.value.query
+  if (mode.value === 4 && /^\d{4}-\d{2}-\d{2}$/.test(date || '')) {
+    histDate.value = date
+    if (/^\d{2}:\d{2}:\d{2}$/.test(time || '')) histTime.value = time
+  }
   prefsReady = true
   window.addEventListener('keydown', onKeydown)
   setBeforeUnload(mode.value !== 4)

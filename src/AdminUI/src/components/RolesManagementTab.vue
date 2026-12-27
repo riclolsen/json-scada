@@ -493,6 +493,9 @@
     viewSecEvents: false,
     editDisplays: false,
     controlScan: false,
+    retrieveFiles: false,
+    deleteFiles: false,
+    sendFiles: false,
     maxSessionDays: 3,
   }
   const roleFields = Object.keys(defaultRoleConfig)
