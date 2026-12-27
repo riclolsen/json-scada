@@ -34,6 +34,13 @@ async function fixture(t) {
         async findOne({ key }) { return rows[name]?.find(d => d.key === key) },
         async deleteMany() { rows[name] = [] },
         async insertMany(docs) { rows[name].push(...docs) },
+        async updateMany({ _id }, { $set }) {
+          for (const d of rows[name]) if (_id.$in.some(id => Number(id) === d._id)) Object.assign(d, $set)
+        },
+        async bulkWrite(ops) {
+          for (const { replaceOne: { filter, replacement } } of ops)
+            rows[name] = [...rows[name].filter(d => String(d._id) !== String(filter._id)), replacement]
+        },
         async replaceOne({ key }, doc) {
           rows[name] = [...(rows[name] || []).filter(d => d.key !== key), doc]
         },
@@ -100,6 +107,47 @@ test('extended archive round trips PLC files and versions, CIM BSON, settings an
   assert.equal(await fs.readFile(path.join(root, 'src/custom-developments/example/dist/index.html'), 'utf8'), 'demo')
   saved.deleteFile('project/mongodb/cimModels.json')
   await assert.rejects(prepareArchive(saved, ctx), /checksum/)
+})
+
+test('alarm policies, suppressed points and decisions on findings are restored', async t => {
+  const ctx = await fixture(t)
+  const { rows } = ctx
+  const entry = (_id, minutes, setAlarmDisabled = true) =>
+    ({ _id, setAlarmDisabled, until: new Date(Date.now() + minutes * 60000) })
+  rows.alarmPolicies = [{ _id: 'settings', protectedTags: ['A'] }, { _id: new BSON.ObjectId(), name: 'p' }]
+  rows.pointSuppressions = [entry(1, 60), entry(2, -60), entry(3, -60, false)]
+  rows.sensorFindings = [{ _id: 'noise|A', status: 'accepted', note: 'known' }]
+  const zip = legacy()
+  // 4 was released while the tags were being exported
+  await extendArchive(zip, { ...ctx, suppressed: [entry(1, 60), entry(4, 60)] })
+  const saved = new AdmZip(zip.toBuffer())
+  rows.realtimeData = [1, 2, 3, 4].map(_id => ({ _id, alarmDisabled: true }))
+  rows.alarmPolicies = [{ _id: 'other' }]
+  rows.pointSuppressions = [entry(9, 60)]
+  rows.sensorFindings = []
+  await (await prepareArchive(saved, ctx))()
+  assert.deepEqual(rows.alarmPolicies.map(p => p.name || p._id), ['settings', 'p'])
+  assert.deepEqual(rows.pointSuppressions.map(e => Number(e._id)), [1, 4])
+  assert(rows.pointSuppressions[0].until instanceof Date)
+  // the ended entry enables the alarms again, except those that an operator disabled
+  assert.deepEqual(rows.realtimeData.map(p => p.alarmDisabled), [true, false, true, true])
+  assert.equal(rows.sensorFindings[0].note, 'known')
+})
+
+test('projects saved without the alarm collections leave them alone', async t => {
+  const ctx = await fixture(t)
+  const zip = legacy()
+  await extendArchive(zip, ctx)
+  const manifest = JSON.parse(zip.readAsText('project/manifest.json'))
+  for (const name of ['alarmPolicies', 'pointSuppressions', 'sensorFindings']) {
+    zip.deleteFile('project/mongodb/' + name + '.json')
+    delete manifest.sha256['project/mongodb/' + name + '.json']
+    ctx.rows[name] = [{ _id: 1 }]
+  }
+  zip.updateFile('project/manifest.json', Buffer.from(JSON.stringify(manifest)))
+  await (await prepareArchive(zip, ctx))()
+  for (const name of ['alarmPolicies', 'pointSuppressions', 'sensorFindings'])
+    assert.deepEqual(ctx.rows[name], [{ _id: 1 }])
 })
 
 test('reject missing CIM source packages, executable display files and linked targets', async t => {

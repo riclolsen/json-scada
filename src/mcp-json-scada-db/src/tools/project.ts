@@ -40,7 +40,7 @@ export function registerProjectTools(server: McpServer, api: AdminApiClient) {
         'Back up the JSON-SCADA project (configuration collections such as connections, tags, drivers, users ' +
         'and roles, plus displays and settings, as the AdminUI Project export does) to a zip file saved on the ' +
         'MCP server host in outDir. Includes SoftPLC, CIM-EMS models, bindings, source packages and contingency lists, ' +
-        'custom apps and display assets. Excludes study results, historian samples and SOE. Protect the ZIP as sensitive.',
+        'alarm policies, suppressed points, custom apps and display assets. Excludes study results, incidents, historian samples and SOE. Protect the ZIP as sensitive.',
       inputSchema: z.object({
         ...projectServices,
         fileName: z.string().regex(ZIP_NAME).optional().describe('Plain zip name (default project_<timestamp>.zip)'),
@@ -72,7 +72,7 @@ export function registerProjectTools(server: McpServer, api: AdminApiClient) {
         'Restore a project zip (from export_project or the AdminUI) on the JSON-SCADA server: the platform ' +
         'import script deletes realtimeData (tags), protocolConnections, protocolDriverInstances, ' +
         'processInstances, users and roles and loads them from the zip. Extended archives also restore SoftPLC, CIM-EMS, ' +
-        'settings, apps, display assets and selected services. Only import trusted archives. This ' +
+        'alarm policies, suppressed points, settings, apps, display assets and selected services. Only import trusted archives. This ' +
         'overwrites the current configuration for every user (the MCP admin account must exist in the ' +
         'imported users to keep using the admin tools): export a backup first. Needs confirm=true.',
       inputSchema: z.object({

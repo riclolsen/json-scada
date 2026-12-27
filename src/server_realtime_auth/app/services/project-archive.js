@@ -9,6 +9,13 @@ const { exportGrafana, prepareGrafana } = require('./project-grafana')
 const CORE = ['roles', 'users', 'processInstances', 'protocolDriverInstances', 'protocolConnections', 'realtimeData']
 const EXTRA = ['iec61131ProjectHistory', 'iec61131Projects', 'cimMeasurementBindings',
   'cimContingencyLists', 'cimModels', 'systemSettings']
+// Alarm analytics (src/alarm-analytics), absent from projects saved before 0.81.
+// Of the sensor findings only what a person decided: the service finds the rest.
+const ALARMS = {
+  alarmPolicies: {},
+  pointSuppressions: {},
+  sensorFindings: { status: { $in: ['accepted', 'ignored'] } },
+}
 const FILES = 'cimArtifacts.files'
 const CHUNKS = 'cimArtifacts.chunks'
 const SETTINGS = ['global', 'ldap', 'mcpServer']
@@ -56,8 +63,18 @@ function verifyArtifacts(data) {
   if (ids.size) throw new Error('Missing CIM source package')
 }
 
-async function exportMongo(zip, db) {
+function readSuppressions(db) {
+  return db.collection('pointSuppressions').find({}, { promoteValues: false }).toArray()
+}
+
+async function exportMongo(zip, db, suppressed) {
   const data = {}
+  for (const [name, filter] of Object.entries(ALARMS))
+    data[name] = await db.collection(name).find(filter, { promoteValues: false }).toArray()
+  // An entry released since the tags were exported is still needed: the exported
+  // tag has its alarms disabled, and only the entry enables them again.
+  const present = new Set(data.pointSuppressions.map(e => String(e._id)))
+  data.pointSuppressions.push(...suppressed.filter(e => !present.has(String(e._id))))
   for (const name of EXTRA) {
     const filter = name === 'systemSettings' ? { key: { $in: SETTINGS } } : {}
     data[name] = await db.collection(name).find(filter, { promoteValues: false }).toArray()
@@ -72,9 +89,32 @@ async function exportMongo(zip, db) {
     zip.addFile(mongoPath(name), Buffer.from(BSON.EJSON.stringify(docs, { relaxed: false })))
 }
 
+async function restoreAlarms(db, data) {
+  const now = new Date()
+  for (const name of Object.keys(ALARMS)) {
+    if (!data[name]) continue
+    let docs = data[name]
+    if (name === 'pointSuppressions') {
+      // Ended since the export: enable the alarms here, as the service that
+      // would do it may not run on this system.
+      const ended = docs.filter(e => e.until <= now)
+      docs = docs.filter(e => !ended.includes(e))
+      const ids = ended.filter(e => e.setAlarmDisabled).map(e => e._id)
+      if (ids.length)
+        await db.collection('realtimeData').updateMany({ _id: { $in: ids } }, { $set: { alarmDisabled: false } })
+    }
+    const coll = db.collection(name)
+    await coll.deleteMany({})
+    // upsert: the running service can write the same documents meanwhile
+    if (docs.length)
+      await coll.bulkWrite(docs.map(d => ({ replaceOne: { filter: { _id: d._id }, replacement: d, upsert: true } })))
+  }
+}
+
 function prepareMongo(zip, db) {
   const data = {}
-  for (const name of [...EXTRA, FILES, CHUNKS]) {
+  const alarms = Object.keys(ALARMS).filter(name => zip.getEntry(mongoPath(name)))
+  for (const name of [...EXTRA, FILES, CHUNKS, ...alarms]) {
     const docs = BSON.EJSON.parse(zip.readAsText(mongoPath(name)), { relaxed: false })
     if (!Array.isArray(docs) || docs.some(d => !d || d._id == null))
       throw new Error('Invalid project collection: ' + name)
@@ -83,6 +123,8 @@ function prepareMongo(zip, db) {
   data.systemSettings = data.systemSettings.map(portableSettings)
   verifyArtifacts(data)
   return async () => {
+    // First: the imported tags already have the alarms of shelved points disabled.
+    await restoreAlarms(db, data)
     // Keep study outputs, pending requests and unrelated GridFS files intact.
     const ids = { $in: artifactIds(data.cimModels) }
     for (const name of [CHUNKS, FILES, ...EXTRA]) {
@@ -122,9 +164,10 @@ function requireCore(zip) {
     if (!zip.getEntry(name + '.json')) throw new Error('Missing project file: ' + name + '.json')
 }
 
-async function extendArchive(zip, { db, root, getPool, options = {} }) {
+// suppressed: readSuppressions() from before the tags were exported
+async function extendArchive(zip, { db, root, getPool, suppressed = [], options = {} }) {
   requireCore(zip)
-  await exportMongo(zip, db)
+  await exportMongo(zip, db, suppressed)
   await exportFiles(zip, root, connections(zip))
   await prepareFiles(zip, root, connections(zip))
   for (const [key, file, read] of [
@@ -168,11 +211,11 @@ async function prepareArchive(zip, { db, root, getPool, equipment = true, grafan
   const dashboards = grafana && zip.getEntry('project/grafana.json') &&
     await prepareGrafana(JSON.parse(zip.readAsText('project/grafana.json')))
   return async () => {
+    await mongo()
     if (models) await models()
     await files()
-    await mongo()
     if (dashboards) await dashboards()
   }
 }
 
-module.exports = { extendArchive, prepareArchive, coreEntry }
+module.exports = { extendArchive, prepareArchive, coreEntry, readSuppressions }

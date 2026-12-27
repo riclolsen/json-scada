@@ -138,6 +138,12 @@ Inkscape+SAGE:
 
 -------------------------------------------------------------------
 
+Notes for version 0.81:
+
+* Project files now also save and restore the alarm policies, the suppressed points and the sensor findings accepted or ignored by a person. Before, a point that was shelved during the export had its alarms disabled for good in the restored system. Projects saved by earlier versions can still be imported.
+
+-------------------------------------------------------------------
+
 Notes for version 0.80:
 
 * OPC UA client updated to v0.3.4: values are written to the database as soon as they arrive instead of waiting up to 200 ms, cutting the typical end-to-end latency by more than half.
