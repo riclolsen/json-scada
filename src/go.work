@@ -7,6 +7,7 @@ use (
 	./calculations
 	./cs_data_processor-go
 	./dnp3-go
+	./ftp-sftp-go
 	./go-common
 //	./iccp/iccp-client
 //	./iccp/iccp-server

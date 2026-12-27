@@ -126,6 +126,13 @@ const SETUP: Record<ProtocolDriverName, DriverSetup> = {
       'Use the device instance as the source common address and <object type>:<instance>[/<property>][@priority], such as analog-value:3, as the object address. Agree on commandPriority with the building automation system, and define a null command to release what was written.',
     ],
   },
+  FTP_SFTP: {
+    focus: 'file transfer with a device or server over SFTP, FTPS or FTP',
+    checks: [
+      'Set ipAddresses, username and password or privateKeyFilePath, and fileTransfer with enabled, protocol (sftp, ftps, ftps-implicit or ftp) and directories. Prefer SFTP or FTPS: plain FTP is unencrypted.',
+      'For SFTP, fileTransfer.hostKeyFingerprint is required. Run Test on the Files page, verify the presented fingerprint with the server owner, then save it. This driver has no tags.',
+    ],
+  },
   IEC61131: {
     focus: 'an IEC 61131-3 soft-PLC resource: its project, input tags and published variables',
     checks: [

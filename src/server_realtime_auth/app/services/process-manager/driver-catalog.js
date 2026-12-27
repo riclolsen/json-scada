@@ -217,6 +217,13 @@ const CATALOG = {
     passConfPath: true,
     defaultStartMode: 'manual',
   },
+  FTP_SFTP: {
+    key: 'ftpsftpclient',
+    type: 'exe',
+    exe: '{bin}/ftp-sftp-client',
+    passConfPath: true,
+    defaultStartMode: 'manual',
+  },
   IEC61131: {
     key: 'iec61131runtime',
     type: 'exe',

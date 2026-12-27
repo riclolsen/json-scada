@@ -556,6 +556,7 @@ exports.updateProtocolConnection = async (req, res) => {
       'SUNSPEC',
       'BACNET',
       'MODBUS_SERVER',
+      'FTP_SFTP',
     ].includes(req?.body?.protocolDriver)
   ) {
     if (!('ipAddresses' in req.body)) {

@@ -487,6 +487,7 @@
     'MODBUS',
     'SUNSPEC',
     'BACNET',
+    'FTP_SFTP',
     'IEC61131',
     'MODBUS_SERVER',
     'OPC-UA',

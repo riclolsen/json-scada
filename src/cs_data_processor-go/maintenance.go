@@ -51,6 +51,7 @@ var supervisedDrivers = bson.A{
 	"MODBUS",
 	"SUNSPEC",
 	"BACNET",
+	"FTP_SFTP",
 	"IEC61131",
 	"IEC61850",
 	"ICCP",

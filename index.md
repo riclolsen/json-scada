@@ -81,6 +81,7 @@ All major utility, industrial, and IIoT protocols run as modular, redundancy-awa
 | **Industrial & PLC** | Modbus | [Client](src/modbus-go/cmd/modbusclient/README.md) · [Server](src/modbus-go/cmd/modbusserver/README.md) | Go, TCP/TLS/RTU/RTU-over-TCP, all byte orders |
 | **Solar** | SunSpec | [Client](src/modbus-go/cmd/sunspecclient/README.md) | Go, model discovery & auto-tags |
 | **Building Automation** | BACnet/IP | [Client](src/bacnet-go/README.md) | Go, Who-Is/BBMD discovery, COV, auto-tags, prioritized writes |
+| **File Transfer** | FTP / FTPS / SFTP | [Client](src/ftp-sftp-go/README.md) | Go, device file retrieval and sending, COMTRADE records |
 | **Industrial & PLC** | Apache PLC4X | [PLC4J Client](src/plc4j-client/README.md) | S7, Modbus, and PLC4X protocols |
 | **Industrial & PLC** | IEC 61131-3 Soft-PLC | [Soft-PLC](src/iec61131-go/README.md) | Go (`nautilus` engine), ST/LD/FBD/SFC |
 | **OPC** | OPC UA | [Client](src/OPC-UA-Client-Go/README.md) · [Server](src/OPC-UA-Server/README.md) | Go client, Node.js server + HDA + PubSub |

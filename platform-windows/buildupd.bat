@@ -111,6 +111,10 @@ cd %SRCPATH%\bacnet-go
 go mod tidy
 go build -ldflags="-s -w" -o %BINPATH%\bacnet-client.exe .\cmd\bacnetclient
 
+cd %SRCPATH%\ftp-sftp-go
+go mod tidy
+go build -ldflags="-s -w" -o %BINPATH%\ftp-sftp-client.exe .\cmd\ftpsftpclient
+
 cd %SRCPATH%\iec61131-go
 go mod tidy
 go build -ldflags="-s -w" -o %BINPATH%\iec61131-runtime.exe .\cmd\iec61131runtime

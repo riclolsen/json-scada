@@ -59,6 +59,7 @@ export type ProtocolDriverName =
   | 'S7'
   | 'SPA-BUS'
   | 'BACNET'
+  | 'FTP_SFTP'
   | 'ICCP'
   | 'ICCP_SERVER'
   | 'PI_DATA_ARCHIVE_INJECTOR'

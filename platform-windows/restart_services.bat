@@ -36,6 +36,7 @@ net stop JSON_SCADA_iccpserver
 net stop JSON_SCADA_modbusclient
 net stop JSON_SCADA_sunspecclient
 net stop JSON_SCADA_bacnetclient
+net stop JSON_SCADA_ftpsftpclient
 net stop JSON_SCADA_iec61131runtime
 net stop JSON_SCADA_alarm_analytics
 net stop JSON_SCADA_modbusserver
@@ -104,6 +105,7 @@ REM net start JSON_SCADA_mcp_server
 rem net start JSON_SCADA_modbusclient
 rem net start JSON_SCADA_sunspecclient
 rem net start JSON_SCADA_bacnetclient
+rem net start JSON_SCADA_ftpsftpclient
 rem net start JSON_SCADA_iec61131runtime
 rem net start JSON_SCADA_alarm_analytics
 rem net start JSON_SCADA_modbusserver

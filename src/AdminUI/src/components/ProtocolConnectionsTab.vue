@@ -266,7 +266,7 @@
 
         <v-switch
           v-if="
-            !['TELEGRAF-LISTENER', 'CIM-EMS', 'MQTT-UNS'].includes(
+            !['TELEGRAF-LISTENER', 'CIM-EMS', 'MQTT-UNS', 'FTP_SFTP'].includes(
               editedConnection.protocolDriver
             )
           "
@@ -5060,8 +5060,10 @@
           </v-list>
         </v-card>
         <FileTransferSettings
-          v-if="['IEC61850'].includes(editedConnection.protocolDriver)"
+          v-if="['IEC61850', 'FTP_SFTP'].includes(editedConnection.protocolDriver)"
           v-model="editedConnection.fileTransfer"
+          :connection="editedConnection"
+          @set-connection="(key, v) => (editedConnection[key] = v)"
         />
       </v-card-text>
 
@@ -5566,6 +5568,7 @@
     'SUNSPEC',
     'BACNET',
     'MODBUS_SERVER',
+    'FTP_SFTP',
     'IEC61131',
     'MQTT-SPARKPLUG-B',
     'MQTT-UNS',

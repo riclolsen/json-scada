@@ -101,6 +101,11 @@ cd ../bacnet-go
 go mod tidy
 go build -ldflags="-s -w" -o ../../bin/bacnet-client ./cmd/bacnetclient
 
+# FTP/FTPS/SFTP file transfer client driver (service ftpsftpclient).
+cd ../ftp-sftp-go
+go mod tidy
+go build -ldflags="-s -w" -o ../../bin/ftp-sftp-client ./cmd/ftpsftpclient
+
 # IEC 61131-3 soft-PLC driver (service iec61131runtime).
 cd ../iec61131-go
 go mod tidy

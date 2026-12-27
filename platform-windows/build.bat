@@ -138,6 +138,11 @@ cd %SRCPATH%\bacnet-go
 go mod tidy
 go build -ldflags="-s -w" -o %BINPATH%\bacnet-client.exe .\cmd\bacnetclient
 
+rem FTP/FTPS/SFTP file transfer client driver (service ftpsftpclient).
+cd %SRCPATH%\ftp-sftp-go
+go mod tidy
+go build -ldflags="-s -w" -o %BINPATH%\ftp-sftp-client.exe .\cmd\ftpsftpclient
+
 rem IEC 61131-3 soft-PLC driver (service iec61131runtime).
 cd %SRCPATH%\iec61131-go
 go mod tidy
