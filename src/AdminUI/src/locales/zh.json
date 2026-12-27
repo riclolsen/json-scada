@@ -2070,6 +2070,7 @@
       "directories": "文件夹",
       "directoriesHint": "允许列出和扫描的设备文件夹，每行一个。",
       "bacnetDirectoriesHint": "要列出和扫描其 File 对象的设备实例号，每行一个。",
+      "opcuaDirectoriesHint": "要列出和扫描的文件夹的 Node id，每行一个，例如 ns=2;s=Records。",
       "patterns": "文件名模式",
       "patternsHint": "自动提取的文件，每行一个，例如 *.cfg。留空表示全部。",
       "group1": "厂站 (group1)",

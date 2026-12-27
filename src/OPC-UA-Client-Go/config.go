@@ -26,6 +26,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/riclolsen/json-scada/src/go-common/jsfiles"
 	"github.com/riclolsen/json-scada/src/go-common/jsmongo"
 	"github.com/riclolsen/json-scada/src/go-common/jstags"
 
@@ -38,7 +39,7 @@ import (
 const (
 	CopyrightMessage   = "{json:scada} OPC-UA Client Driver (Go) - Copyright 2020-2026 Ricardo L. Olsen"
 	ProtocolDriverName = "OPC-UA"
-	DriverVersion      = "0.3.4"
+	DriverVersion      = "0.4.0"
 	LibraryVersion     = "gopcua v0.9.5 + security events (github.com/riclolsen/opcua d47c565)"
 )
 
@@ -138,6 +139,8 @@ type OPCUAConnection struct {
 	SecurityPolicy                  string
 	AutoAcceptUntrustedCertificates bool
 	PeerIdentification              bool // identify the server on every session (default true)
+	// Files is the fileTransfer object of the connection (files.go).
+	Files jsfiles.Settings
 
 	sec *connSec // security events and the server's identity (secevents.go)
 
@@ -361,6 +364,7 @@ func (c *OPCUAConnection) setClient(cli *opcua.Client) {
 func connectionFromDoc(doc bson.M) *OPCUAConnection {
 	c := &OPCUAConnection{
 		scanChanged:                     make(chan struct{}, 1),
+		Files:                           jsfiles.ParseSettings(doc),
 		ProtocolDriver:                  jsmongo.GetString(doc, "protocolDriver", ""),
 		ProtocolDriverInstanceNumber:    jsmongo.GetInt(doc, "protocolDriverInstanceNumber", 1),
 		ProtocolConnectionNumber:        jsmongo.GetInt(doc, "protocolConnectionNumber", 1),

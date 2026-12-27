@@ -2070,6 +2070,7 @@
       "directories": "フォルダー",
       "directoriesHint": "一覧表示と走査を許可する機器のフォルダー（1 行に 1 つ）。",
       "bacnetDirectoriesHint": "File オブジェクトを一覧表示・スキャンするデバイスインスタンス番号（1 行に 1 つ）。",
+      "opcuaDirectoriesHint": "一覧表示・スキャンするフォルダーの Node id（1 行に 1 つ、例: ns=2;s=Records）。",
       "patterns": "ファイル名パターン",
       "patternsHint": "自動取得するファイル（1 行に 1 つ、例 *.cfg）。空欄はすべて。",
       "group1": "変電所 (group1)",

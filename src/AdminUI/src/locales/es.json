@@ -2070,6 +2070,7 @@
       "directories": "Carpetas",
       "directoriesHint": "Carpetas del dispositivo que se pueden listar y explorar, una por línea.",
       "bacnetDirectoriesHint": "Instancias de dispositivo cuyos objetos File se listan y exploran, una por línea.",
+      "opcuaDirectoriesHint": "Node ids de las carpetas a listar y explorar, uno por línea, como ns=2;s=Records.",
       "patterns": "Patrones de nombre de archivo",
       "patternsHint": "Archivos obtenidos automáticamente, uno por línea, como *.cfg. Vacío toma todos.",
       "group1": "Estación (group1)",

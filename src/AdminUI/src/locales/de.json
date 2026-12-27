@@ -2070,6 +2070,7 @@
       "directories": "Ordner",
       "directoriesHint": "Ordner des Geräts, die aufgelistet und durchsucht werden dürfen, einer pro Zeile.",
       "bacnetDirectoriesHint": "Geräteinstanzen, deren File-Objekte aufgelistet und abgesucht werden, eine pro Zeile.",
+      "opcuaDirectoriesHint": "Node-IDs der aufzulistenden und abzusuchenden Ordner, eine pro Zeile, z. B. ns=2;s=Records.",
       "patterns": "Dateinamenmuster",
       "patternsHint": "Automatisch abgerufene Dateien, eines pro Zeile, z. B. *.cfg. Leer bedeutet alle.",
       "group1": "Station (group1)",

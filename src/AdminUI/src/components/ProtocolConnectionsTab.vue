@@ -5061,7 +5061,7 @@
         </v-card>
         <FileTransferSettings
           v-if="
-            ['IEC61850', 'IEC61850_SERVER', 'DNP3', 'DNP3_SERVER', 'FTP_SFTP', 'BACNET'].includes(
+            ['IEC61850', 'IEC61850_SERVER', 'DNP3', 'DNP3_SERVER', 'FTP_SFTP', 'BACNET', 'OPC-UA'].includes(
               editedConnection.protocolDriver
             )
           "

@@ -64,7 +64,7 @@
     </template>
     <template v-else-if="value.enabled">
       <v-textarea :model-value="lines(value.directories)" :label="$t('files.settings.directories')"
-        :hint="$t('files.settings.' + (isBacnet ? 'bacnetDirectoriesHint' : 'directoriesHint'))" persistent-hint rows="2" auto-grow density="compact"
+        :hint="$t('files.settings.' + directoriesHintKey)" persistent-hint rows="2" auto-grow density="compact"
         variant="outlined" class="mt-2 mb-2" @update:model-value="set('directories', $event)"></v-textarea>
       <v-textarea :model-value="lines(value.patterns)" :label="$t('files.settings.patterns')"
         :hint="$t('files.settings.patternsHint')" persistent-hint rows="2" auto-grow density="compact"
@@ -103,6 +103,13 @@ const fields = [
 ]
 // BACnet has no service to delete a file
 const isBacnet = computed(() => props.connection?.protocolDriver === 'BACNET')
+const directoriesHintKey = computed(() =>
+  isBacnet.value
+    ? 'bacnetDirectoriesHint'
+    : props.connection?.protocolDriver === 'OPC-UA'
+      ? 'opcuaDirectoriesHint'
+      : 'directoriesHint'
+)
 const switches = computed(() =>
   isBacnet.value
     ? ['autoRetrieve', 'allowSend']

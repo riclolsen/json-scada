@@ -2070,6 +2070,7 @@
       "directories": "Folders",
       "directoriesHint": "Folders of the device that can be listed and scanned, one per line.",
       "bacnetDirectoriesHint": "Device instances whose File objects are listed and scanned, one per line.",
+      "opcuaDirectoriesHint": "Node ids of the folders to list and scan, one per line, such as ns=2;s=Records.",
       "patterns": "File name patterns",
       "patternsHint": "Files retrieved automatically, one per line, such as *.cfg. Empty takes all.",
       "group1": "Station (group1)",

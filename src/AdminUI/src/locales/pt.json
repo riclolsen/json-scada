@@ -2070,6 +2070,7 @@
       "directories": "Pastas",
       "directoriesHint": "Pastas do dispositivo que podem ser listadas e varridas, uma por linha.",
       "bacnetDirectoriesHint": "Instâncias de dispositivo cujos objetos File são listados e verificados, uma por linha.",
+      "opcuaDirectoriesHint": "Node ids das pastas a listar e verificar, um por linha, como ns=2;s=Records.",
       "patterns": "Padrões de nome de arquivo",
       "patternsHint": "Arquivos obtidos automaticamente, um por linha, como *.cfg. Vazio obtém todos.",
       "group1": "Estação (group1)",
