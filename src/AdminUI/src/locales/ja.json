@@ -2104,6 +2104,7 @@
       "hostKeyFingerprint": "ホスト鍵のフィンガープリント",
       "hostKeyFingerprintHint": "サーバーの SHA256:... 。空のまま接続をテストし、表示された値を確認してからコピーしてください。",
       "chainValidation": "証明書チェーンを検証する",
+      "deviceAuthHint": "装置がファイル用の認証を要求する場合のみ。",
       "timeZone": "サーバーのタイムゾーン",
       "timeZoneHint": "FTP 一覧の時刻に使用します。例: America/Sao_Paulo。空は UTC です。",
       "legacyAlgorithms": "旧式アルゴリズムを許可",

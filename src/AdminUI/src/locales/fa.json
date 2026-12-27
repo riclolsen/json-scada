@@ -2104,6 +2104,7 @@
       "hostKeyFingerprint": "اثر انگشت کلید میزبان",
       "hostKeyFingerprintHint": "SHA256:... سرور. خالی بگذارید، اتصال را آزمایش کنید و پس از بررسی، اثر انگشت نمایش‌داده‌شده را رونوشت کنید.",
       "chainValidation": "اعتبارسنجی زنجیره گواهی",
+      "deviceAuthHint": "فقط وقتی دستگاه برای فایل‌ها ورود بخواهد.",
       "timeZone": "منطقه زمانی سرور",
       "timeZoneHint": "برای زمان‌های فهرست FTP، مانند America/Sao_Paulo. خالی یعنی UTC.",
       "legacyAlgorithms": "اجازه الگوریتم‌های قدیمی",

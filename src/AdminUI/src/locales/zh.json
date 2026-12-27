@@ -2104,6 +2104,7 @@
       "hostKeyFingerprint": "主机密钥指纹",
       "hostKeyFingerprintHint": "服务器的 SHA256:... 指纹。先留空，测试连接，核对后复制显示的指纹。",
       "chainValidation": "验证证书链",
+      "deviceAuthHint": "仅当设备要求文件访问登录时填写。",
       "timeZone": "服务器时区",
       "timeZoneHint": "用于 FTP 列表中的时间，例如 America/Sao_Paulo。留空表示 UTC。",
       "legacyAlgorithms": "允许旧算法",

@@ -2104,6 +2104,7 @@
       "hostKeyFingerprint": "Host key fingerprint",
       "hostKeyFingerprintHint": "SHA256:... of the server. Leave empty, test the connection and copy the fingerprint shown after checking it.",
       "chainValidation": "Validate the certificate chain",
+      "deviceAuthHint": "Only when the device asks for a file sign-in.",
       "timeZone": "Time zone of the server",
       "timeZoneHint": "Used for FTP listing times, such as America/Sao_Paulo. Empty means UTC.",
       "legacyAlgorithms": "Allow legacy algorithms",

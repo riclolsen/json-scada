@@ -34,6 +34,7 @@ import (
 	"github.com/riclolsen/json-scada/src/go-common/jsredundancy"
 
 	"github.com/riclolsen/json-scada/src/go-common/jsconfig"
+	"github.com/riclolsen/json-scada/src/go-common/jsfiles"
 	"github.com/riclolsen/json-scada/src/go-common/jslog"
 	"github.com/riclolsen/json-scada/src/go-common/jsmongo"
 	"github.com/riclolsen/json-scada/src/go-common/jsscan"
@@ -78,6 +79,8 @@ type Engine struct {
 
 	queue      *ValueQueue
 	redundancy *jsredundancy.Controller
+	// files runs the file transfers (files.go), nil when none enables them.
+	files *jsfiles.Manager
 
 	// scanGate holds the values of the suppressed points (scangate.go).
 	scanGate   jsscan.Gate[valueKey, Dnp3Value]
@@ -156,6 +159,19 @@ func Run(args jsconfig.Args, cfg jsconfig.Config) {
 		// document, so a single-node system with an incomplete configuration
 		// still runs. The takeover rule itself is the shared one.
 		MissingInstanceActive: true,
+	}
+
+	for _, c := range conns {
+		if !c.Files.Enabled {
+			continue
+		}
+		_, filesDB, err := jsmongo.ConnectAndWait(ctx, cfg)
+		if err != nil {
+			jslog.Fatal("Error connecting to MongoDB - %v", err)
+		}
+		e.files = e.fileManager(filesDB, cfg.NodeName)
+		go e.files.Run(ctx)
+		break
 	}
 
 	go e.mongoUpdateLoop(ctx)
@@ -243,6 +259,9 @@ func (e *Engine) startSessions(ctx context.Context) {
 			IntegrityOnStartup: true,
 			Log:                jslog.NewStackLogger(conn.Name),
 			Security:           conn.policy,
+		}
+		if conn.Files.Enabled && conn.Username != "" {
+			cfg.FileCredentials = &master.FileCredentials{User: conn.Username, Password: conn.Password}
 		}
 		if conn.EnableUnsolicited {
 			cfg.DisableUnsolOnStartup = false

@@ -2104,6 +2104,7 @@
       "hostKeyFingerprint": "Impressão digital da chave do host",
       "hostKeyFingerprintHint": "SHA256:... do servidor. Deixe vazio, teste a conexão e copie a impressão digital mostrada depois de conferi-la.",
       "chainValidation": "Validar a cadeia de certificados",
+      "deviceAuthHint": "Somente quando o equipamento exige autenticação para arquivos.",
       "timeZone": "Fuso horário do servidor",
       "timeZoneHint": "Usado nas datas das listagens FTP, como America/Sao_Paulo. Vazio significa UTC.",
       "legacyAlgorithms": "Permitir algoritmos antigos",

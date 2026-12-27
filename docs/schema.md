@@ -787,6 +787,8 @@ Operations asked of a driver: `type` (`test`, `list`, `retrieve`, `deleteSource`
 
 `protocolConnections.fileTransfer` (off unless `enabled`): `group1`, `directories`, `patterns`, `autoRetrieve`, `scanInterval` (s, 10 to 86400, default 300), `deleteSourceAfterStore` (needs `allowDelete`), `allowDelete`, `allowSend`, `maxFileSizeMB` (default 64), `allowedHours` (such as `22-6`).
 
+The `DNP3` client signs in for files with `username` and `password` when set; its transfers cannot resume, and a command interrupts them.
+
 The `FTP_SFTP` driver adds `protocol` (`sftp`, `ftps`, `ftps-implicit`, `ftp`), `hostKeyFingerprint`, `recursive`, `legacyAlgorithms` and `timeZone`, and takes the server from the connection fields `ipAddresses`, `username`, `password`, the key and the certificate fields (see [its README](../src/ftp-sftp-go/README.md)). It reports the security events `sftp.hostkey.changed`, `sftp.hostkey.unknown`, `tls.certificate.rejected` and `auth.failed`.
 
 The driver writes `protocolConnections.fileTransferState`: `capabilities` (`list`, `read`, `delete`, `write`, `resume`) and, for automatic retrieval, the files already present at the first scan of each directory (`baseline`, `baselineDirs`).

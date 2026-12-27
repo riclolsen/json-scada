@@ -2104,6 +2104,7 @@
       "hostKeyFingerprint": "بصمة مفتاح المضيف",
       "hostKeyFingerprintHint": "بصمة SHA256:... للخادم. اتركها فارغة واختبر الاتصال ثم انسخ البصمة المعروضة بعد التحقق منها.",
       "chainValidation": "التحقق من سلسلة الشهادات",
+      "deviceAuthHint": "فقط عندما يطلب الجهاز تسجيل دخول للملفات.",
       "timeZone": "المنطقة الزمنية للخادم",
       "timeZoneHint": "تُستخدم لأوقات قوائم FTP، مثل America/Sao_Paulo. الفراغ يعني UTC.",
       "legacyAlgorithms": "السماح بالخوارزميات القديمة",

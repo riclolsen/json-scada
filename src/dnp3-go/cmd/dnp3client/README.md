@@ -35,14 +35,15 @@ the tag's `value`, alarms, history and everything else to the JSON-SCADA data pr
 8. [Automatic tag creation](#automatic-tag-creation)
 9. [Commands](#commands)
 10. [Time synchronisation](#time-synchronisation)
-11. [Redundancy](#redundancy)
-12. [Statistics](#statistics)
-13. [Suppressed points](#suppressed-points)
-14. [Security events and peer identification](#security-events-and-peer-identification)
-15. [Large outstations](#large-outstations)
-16. [Logging and troubleshooting](#logging-and-troubleshooting)
-17. [Behaviours worth knowing](#behaviours-worth-knowing)
-18. [Testing](#testing)
+11. [File transfer](#file-transfer)
+12. [Redundancy](#redundancy)
+13. [Statistics](#statistics)
+14. [Suppressed points](#suppressed-points)
+15. [Security events and peer identification](#security-events-and-peer-identification)
+16. [Large outstations](#large-outstations)
+17. [Logging and troubleshooting](#logging-and-troubleshooting)
+18. [Behaviours worth knowing](#behaviours-worth-knowing)
+19. [Testing](#testing)
 
 ## Building
 
@@ -595,6 +596,12 @@ a 16-bit integer), or one that is not a number, is not sent: the command is canc
 
 The clock is written about two seconds after each connection comes up and then every 60 seconds
 while it is connected. A failure is logged at level 2 and retried at the next interval.
+
+## File transfer
+
+With `fileTransfer.enabled` on a connection, the files of the outstation (object group 70) can be listed, retrieved, deleted and sent from the Files page of the Admin UI, or retrieved automatically. The settings are those of [File transfer](../../../../docs/schema.md#file-transfer), with `/` as the root folder. When the outstation asks for a file sign-in, set `username` and `password` on the connection; DNP3 sends them unencrypted unless the transport is TLS.
+
+A transfer is a chain of requests that keeps the session busy, so polls of that station wait until it ends. A command does not: it interrupts the transfer, which starts again from the beginning afterwards. A transfer interrupted three times fails. Stations of one multi-drop line transfer one at a time, but a command to one station does not interrupt the transfer of another. Use `allowedHours` to keep large automatic retrievals out of busy periods.
 
 ## Redundancy
 

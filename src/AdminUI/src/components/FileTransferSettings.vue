@@ -35,6 +35,14 @@
       <v-switch :model-value="!!value.recursive" :label="$t('files.settings.recursive')" color="primary" inset
         density="compact" hide-details @update:model-value="set('recursive', $event)"></v-switch>
     </template>
+    <template v-if="value.enabled && connection?.protocolDriver === 'DNP3'">
+      <v-text-field :model-value="connection.username ?? ''" :label="$t('files.settings.username')"
+        :hint="$t('files.settings.deviceAuthHint')" persistent-hint autocomplete="off" density="compact"
+        variant="outlined" class="mt-2 mb-2" @update:model-value="setConnection('username', $event)"></v-text-field>
+      <v-text-field :model-value="connection.password ?? ''" type="password" :label="$t('files.settings.password')"
+        autocomplete="new-password" density="compact" variant="outlined" class="mb-2"
+        @update:model-value="setConnection('password', $event)"></v-text-field>
+    </template>
     <template v-if="value.enabled">
       <v-textarea :model-value="lines(value.directories)" :label="$t('files.settings.directories')"
         :hint="$t('files.settings.directoriesHint')" persistent-hint rows="2" auto-grow density="compact"

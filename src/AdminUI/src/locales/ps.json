@@ -2104,6 +2104,7 @@
       "hostKeyFingerprint": "د کوربه کیلي ګوتې نښه",
       "hostKeyFingerprintHint": "د سرور SHA256:... . خالي یې پریږدئ، اړیکه وازمویئ او له کتلو وروسته ښودل شوې نښه کاپي کړئ.",
       "chainValidation": "د تصدیقلیک لړۍ تایید کړئ",
+      "deviceAuthHint": "یوازې کله چې وسیله د دوتنو لپاره ننوتل وغواړي.",
       "timeZone": "د سرور د وخت سیمه",
       "timeZoneHint": "د FTP د لیست وختونو لپاره، لکه America/Sao_Paulo. خالي د UTC معنی لري.",
       "legacyAlgorithms": "زاړه الګوریتمونه اجازه کړئ",

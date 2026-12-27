@@ -2104,6 +2104,7 @@
       "hostKeyFingerprint": "Impronta della chiave host",
       "hostKeyFingerprintHint": "SHA256:... del server. Lasciare vuoto, provare la connessione e copiare l’impronta mostrata dopo averla verificata.",
       "chainValidation": "Convalida la catena di certificati",
+      "deviceAuthHint": "Solo quando l’apparecchio richiede un accesso per i file.",
       "timeZone": "Fuso orario del server",
       "timeZoneHint": "Usato per le date degli elenchi FTP, ad esempio America/Sao_Paulo. Vuoto significa UTC.",
       "legacyAlgorithms": "Consenti algoritmi obsoleti",

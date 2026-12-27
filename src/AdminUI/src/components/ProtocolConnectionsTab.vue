@@ -5060,7 +5060,7 @@
           </v-list>
         </v-card>
         <FileTransferSettings
-          v-if="['IEC61850', 'FTP_SFTP'].includes(editedConnection.protocolDriver)"
+          v-if="['IEC61850', 'DNP3', 'FTP_SFTP'].includes(editedConnection.protocolDriver)"
           v-model="editedConnection.fileTransfer"
           :connection="editedConnection"
           @set-connection="(key, v) => (editedConnection[key] = v)"
