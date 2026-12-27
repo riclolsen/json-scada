@@ -19,6 +19,7 @@
 package main
 
 import (
+	"github.com/riclolsen/json-scada/src/go-common/jsfiles"
 	"github.com/riclolsen/json-scada/src/go-common/jslog"
 	"github.com/riclolsen/json-scada/src/go-common/jsmongo"
 
@@ -77,6 +78,9 @@ type ServerConnection struct {
 	// KnownPeers is stats.peerIdentity.known as stored: the identities the
 	// change detection starts from.
 	KnownPeers []bson.M
+	// Files is the file transfer of the connection; Shelf serves it (files.go).
+	Files jsfiles.ServeSettings
+	Shelf *jsfiles.Shelf
 }
 
 func logBanner() {
@@ -133,6 +137,7 @@ func connectionFromDoc(doc bson.M) *ServerConnection {
 		Username:                      jsmongo.GetString(doc, "username", ""),
 		Password:                      jsmongo.GetString(doc, "password", ""),
 		PeerIdentification:            jsmongo.GetBool(doc, "peerIdentification", true),
+		Files:                         jsfiles.ParseServeSettings(doc),
 	}
 	if st := jsmongo.GetDoc(doc, "stats"); st != nil {
 		if pid := jsmongo.GetDoc(st, "peerIdentity"); pid != nil {

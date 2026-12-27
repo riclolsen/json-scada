@@ -8,6 +8,8 @@
 
 const PROTOCOLS = ['sftp', 'ftps', 'ftps-implicit', 'ftp']
 
+const SERVER_DRIVERS = ['IEC61850_SERVER', 'DNP3_SERVER']
+
 const bool = (v) => v === true || v === 'true'
 const text = (v, max = 256) => String(v ?? '').trim().slice(0, max)
 const number = (v, dflt, min, max) => {
@@ -27,6 +29,18 @@ function list(v, max = 100) {
 // the normalised object, or undefined when there is none
 function normalizeFileTransfer(ft, driver) {
   if (!ft || typeof ft !== 'object' || Array.isArray(ft)) return undefined
+  if (SERVER_DRIVERS.includes(driver))
+    return {
+      enabled: bool(ft.enabled),
+      group1: text(ft.group1, 100),
+      // uploads and remote removal are off unless set
+      allowUpload: bool(ft.allowUpload),
+      allowRemoteDelete: bool(ft.allowRemoteDelete),
+      maxFileSizeMB: number(ft.maxFileSizeMB, 16, 1, 2048),
+      quotaMB: number(ft.quotaMB, 256, 1, 102400),
+      quotaFiles: number(ft.quotaFiles, 500, 1, 100000),
+      uploadPatterns: list(ft.uploadPatterns),
+    }
   const out = {
     enabled: bool(ft.enabled),
     group1: text(ft.group1, 100),

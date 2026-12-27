@@ -33,6 +33,7 @@ import (
 	"dnp3-go/internal/dnp3util"
 
 	"github.com/riclolsen/json-scada/src/go-common/jsconfig"
+	"github.com/riclolsen/json-scada/src/go-common/jsfiles"
 	"github.com/riclolsen/json-scada/src/go-common/jslog"
 	"github.com/riclolsen/json-scada/src/go-common/jsmongo"
 	"github.com/riclolsen/json-scada/src/go-common/jssecevents"
@@ -121,6 +122,23 @@ func Run(args jsconfig.Args, cfg jsconfig.Config) {
 		if err := e.autoCreateAll(ctx, db, conn); err != nil {
 			jslog.Fatal("%s - Error creating destinations: %v", conn.Name, err)
 		}
+	}
+
+	// files served to clients, on a database connection of their own
+	for _, c := range conns {
+		if !c.Files.Enabled {
+			continue
+		}
+		_, filesDB, err := jsmongo.ConnectAndWait(ctx, cfg)
+		if err != nil {
+			jslog.Fatal("Error connecting to MongoDB - %v", err)
+		}
+		c.shelf, err = jsfiles.NewShelf(filesDB, ProtocolDriverName, c.ProtocolConnectionNumber, c.Name, c.Files)
+		if err != nil {
+			jslog.Fatal("%s - Error preparing the files of the connection - %v", c.Name, err)
+		}
+		defer c.shelf.Close()
+		go c.shelf.Run(ctx)
 	}
 
 	if err := e.buildChannels(); err != nil {

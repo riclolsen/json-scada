@@ -110,6 +110,12 @@ Example:
 }
 ```
 
+## File transfer
+
+With `fileTransfer.enabled` on the connection, clients can list and read (MMS file services) the files published to it on the Files page of the Admin UI. With `allowUpload`, clients can also send files: they are stored in quarantine until a person releases them, and are never served or forwarded by themselves. With `allowRemoteDelete`, a delete by a client removes the publication; the stored file is kept. The settings are those of [File transfer](../../../docs/schema.md#file-transfer). The files are in one folder, the root.
+
+Allow uploads only with TLS and a list of allowed addresses (`ipAddresses`). An upload is stored a few seconds after it completes. Uploads are lost if the driver stops before the database stored them.
+
 ## Security events
 
 The driver writes cyber-security events into the `secEvents` collection, shown by the Admin UI

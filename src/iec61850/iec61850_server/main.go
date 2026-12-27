@@ -70,6 +70,14 @@ func main() {
 	points := selectPoints(loadCtx, db.Collection(jsmongo.RealtimeDataCollectionName), conn)
 	loadCancel()
 
+	shelf, err := startShelf(ctx, db, conn)
+	if err != nil {
+		jslog.Fatal("Error preparing the files of the connection - %v", err)
+	}
+	if shelf != nil {
+		defer shelf.Close()
+	}
+
 	built := BuildModel(points, conn)
 	exportManifest(built, conn)
 

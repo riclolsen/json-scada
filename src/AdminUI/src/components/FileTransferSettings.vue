@@ -35,15 +35,34 @@
       <v-switch :model-value="!!value.recursive" :label="$t('files.settings.recursive')" color="primary" inset
         density="compact" hide-details @update:model-value="set('recursive', $event)"></v-switch>
     </template>
-    <template v-if="value.enabled && connection?.protocolDriver === 'DNP3'">
+    <template v-if="value.enabled && ['DNP3', 'DNP3_SERVER'].includes(connection?.protocolDriver)">
       <v-text-field :model-value="connection.username ?? ''" :label="$t('files.settings.username')"
-        :hint="$t('files.settings.deviceAuthHint')" persistent-hint autocomplete="off" density="compact"
+        :hint="$t('files.settings.' + (isServer ? 'clientAuthHint' : 'deviceAuthHint'))" persistent-hint autocomplete="off" density="compact"
         variant="outlined" class="mt-2 mb-2" @update:model-value="setConnection('username', $event)"></v-text-field>
       <v-text-field :model-value="connection.password ?? ''" type="password" :label="$t('files.settings.password')"
         autocomplete="new-password" density="compact" variant="outlined" class="mb-2"
         @update:model-value="setConnection('password', $event)"></v-text-field>
     </template>
-    <template v-if="value.enabled">
+    <template v-if="value.enabled && isServer">
+      <v-text-field v-for="f in serverFields" :key="f.key" :model-value="value[f.key] ?? f.fallback"
+        :type="f.type" :label="$t('files.settings.' + f.key)" :hint="$t('files.settings.' + f.hint)"
+        persistent-hint density="compact" variant="outlined" class="mt-2 mb-2"
+        @update:model-value="set(f.key, $event)"></v-text-field>
+      <v-switch :model-value="!!value.allowRemoteDelete" :label="$t('files.settings.allowRemoteDelete')"
+        color="primary" inset density="compact" hide-details
+        @update:model-value="set('allowRemoteDelete', $event)"></v-switch>
+      <div class="text-body-small text-medium-emphasis">{{ $t('files.settings.allowRemoteDeleteHint') }}</div>
+      <v-switch :model-value="!!value.allowUpload" :label="$t('files.settings.allowUpload')" color="primary" inset
+        density="compact" hide-details @update:model-value="set('allowUpload', $event)"></v-switch>
+      <template v-if="value.allowUpload">
+        <v-alert type="warning" variant="tonal" density="compact" class="mb-2"
+          :text="$t('files.settings.uploadWarning')"></v-alert>
+        <v-textarea :model-value="lines(value.uploadPatterns)" :label="$t('files.settings.uploadPatterns')"
+          :hint="$t('files.settings.uploadPatternsHint')" persistent-hint rows="2" auto-grow density="compact"
+          variant="outlined" class="mt-2 mb-2" @update:model-value="set('uploadPatterns', $event)"></v-textarea>
+      </template>
+    </template>
+    <template v-else-if="value.enabled">
       <v-textarea :model-value="lines(value.directories)" :label="$t('files.settings.directories')"
         :hint="$t('files.settings.directoriesHint')" persistent-hint rows="2" auto-grow density="compact"
         variant="outlined" class="mt-2 mb-2" @update:model-value="set('directories', $event)"></v-textarea>
@@ -109,6 +128,13 @@ const hostFields = computed(() => {
     out.push({ key: 'privateKeyPassphrase', label: 'passphrase', type: 'password' })
   return out
 })
+const isServer = computed(() => !!props.connection?.protocolDriver?.endsWith('_SERVER'))
+const serverFields = [
+  { key: 'group1', type: 'text', fallback: '', hint: 'group1ServerHint' },
+  { key: 'maxFileSizeMB', type: 'number', fallback: 16, hint: 'maxFileSizeMBHint' },
+  { key: 'quotaMB', type: 'number', fallback: 256, hint: 'quotaMBHint' },
+  { key: 'quotaFiles', type: 'number', fallback: 500, hint: 'quotaFilesHint' },
+]
 const setConnection = (key, v) => emit('set-connection', key, v)
 // spaces and empty lines are dropped by the driver
 const setAddresses = (v) => setConnection('ipAddresses', v ? v.split(/[\n,]/) : [])

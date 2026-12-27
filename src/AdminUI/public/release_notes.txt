@@ -143,6 +143,7 @@ Notes for version 0.81:
 * File transfer (first part): the IEC 61850 client can list, retrieve, delete and send files of a device, on request or automatically, and stores them in MongoDB. New Files page with download and export, and a COMTRADE viewer for stored or local records. New role rights to retrieve, delete and send files. On upgrade they are granted to the role named "admin" only; grant them to other roles in Admin / Roles. File transfer is off until enabled in each connection.
 * New FTP/FTPS/SFTP file transfer driver (FTP_SFTP, Go): lists, retrieves, deletes and sends files of devices and servers, with verified server host keys and certificates, for the same Files page.
 * DNP3 client: file transfer (group 70) for the Files page, with optional file sign-in. Commands interrupt a running transfer, which then starts again.
+* IEC 61850 and DNP3 servers can serve the files published to them and, when allowed per connection, receive uploads into quarantine, with size and number quotas. Both are off by default.
 * Project files now also save and restore the alarm policies, the suppressed points and the sensor findings accepted or ignored by a person. Before, a point that was shelved during the export had its alarms disabled for good in the restored system. Projects saved by earlier versions can still be imported.
 
 -------------------------------------------------------------------

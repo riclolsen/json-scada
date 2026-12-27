@@ -297,6 +297,7 @@ func (e *Engine) newOutstation(conn *Connection, tags []bson.M) *outstation.Sess
 		Attributes: deviceAttributes(conn, cfg),
 		Log:        jslog.NewStackLogger(conn.Name),
 		Security:   conn.policy,
+		Files:      filesConfig(conn),
 	}
 	if conn.ConnectionMode == "SERIAL" {
 		ocfg.UseLinkConfirms = true

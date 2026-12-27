@@ -28,6 +28,7 @@ import (
 
 	"dnp3-go/internal/dnp3sec"
 
+	"github.com/riclolsen/json-scada/src/go-common/jsfiles"
 	"github.com/riclolsen/json-scada/src/go-common/jslog"
 	"github.com/riclolsen/json-scada/src/go-common/jsmongo"
 
@@ -136,5 +137,8 @@ func connectionFromDoc(doc bson.M) *Connection {
 		AllowTLSv13:              jsmongo.GetBool(doc, "allowTLSv13", true),
 		PeerIdentification:       jsmongo.GetBool(doc, "peerIdentification", true),
 		storedIdentity:           dnp3sec.StoredIdentity(doc),
+		Username:                 jsmongo.GetString(doc, "username", ""),
+		Password:                 jsmongo.GetString(doc, "password", ""),
+		Files:                    jsfiles.ParseServeSettings(doc),
 	}
 }
