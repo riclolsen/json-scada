@@ -147,7 +147,8 @@ Notes for version 0.81:
 * DNP3 client: file transfer (group 70) for the Files page, with optional file sign-in. Commands interrupt a running transfer, which then starts again.
 * BACnet client: File objects of the devices can be listed, retrieved and, when allowed, overwritten from the Files page.
 * OPC UA client: FileType objects of the servers can be listed, retrieved and, when allowed, sent and deleted from the Files page.
-* IEC 60870-5-101 and -104 clients: the files of the stations can be listed, retrieved and, when allowed, sent and deleted from the Files page. A file is acknowledged to the station only after it was stored.
+* IEC 60870-5-101 and -104 clients: the files of the stations can be listed, retrieved and, when allowed, sent and deleted from the Files page. A file is acknowledged to the station only after it was stored. Files are named by numbers, so COMTRADE configuration and data files are recognized by their content and paired.
+* IEC 60870-5 drivers updated to the go-iecp5 library v0.9.2, which also reads file directories sent as a sequence (SQ=1).
 * IEC 60870-5-103 client: the disturbance recordings of the relays can be retrieved, on request or automatically, and are stored as COMTRADE files. Compare the scale of one recording with the relay's own software before relying on it.
 * IEC 61850, DNP3, IEC 60870-5-101 and -104 servers can serve the files published to them and, when allowed per connection, receive uploads into quarantine, with size and number quotas. Both are off by default.
 * Project files now also save and restore the alarm policies, the suppressed points and the sensor findings accepted or ignored by a person. Before, a point that was shelved during the export had its alarms disabled for good in the restored system. Projects saved by earlier versions can still be imported.

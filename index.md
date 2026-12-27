@@ -30,7 +30,7 @@ docker run -d --name json_scada -p 127.0.0.1:8080:80 ricardolo/json-scada:latest
 2. Sign in with `admin` / `jsonscada` (demo credentials - **change before any network exposure**).
 3. Open **Display Viewer** to navigate screens.
 4. Activate/configure protocol services at **Admin | Driver Instances** and **Connections**.
-5. Activate CIM-EMS and MCP at **Admin | Sytem**, SoftPLC at **Admin | Driver Instances | IEC61131**.
+5. Activate CIM-EMS and MCP at **Admin | System**, SoftPLC at **Admin | Driver Instances | IEC61131**.
 
 For full port mappings (`2404`, `20000`, `4840`, `6001`, `9000`), Podman, and three-node Swarm HA, see the [Docker Image Guide](docs/docker_image.md).
 
@@ -170,6 +170,19 @@ The built-in IEC 61131-3 runtime executes control programs in cyclic tasks. Each
 </details>
 
 <details>
+<summary><strong>File Transfer</strong> — Collect disturbance records and device files</summary>
+
+Field files, such as COMTRADE disturbance records, are moved between devices and the system and kept in MongoDB. The AdminUI **Files** page lists what a device holds and retrieves it on request, and a connection can also be set to retrieve new files automatically. File transfer is off until enabled in each connection, and retrieving, deleting and sending files are separate role rights.
+
+- **Use the protocols already in place.** IEC 61850, DNP3, IEC 60870-5-101/103/104, OPC UA and BACnet clients transfer files, and an FTP/FTPS/SFTP driver covers other devices and servers. What can be listed, deleted or sent depends on the protocol.
+- **View records.** A built-in COMTRADE viewer opens stored or local records, and files can be downloaded and exported.
+- **Serve and receive.** IEC 61850, DNP3 and IEC 60870-5-101/104 servers can offer published files and, when allowed per connection, receive uploads into quarantine.
+
+[File transfer data and settings](docs/schema.md#file-transfer) · [FTP/FTPS/SFTP driver](src/ftp-sftp-go/README.md)
+
+</details>
+
+<details>
 <summary><strong>Alarm analytics</strong> — Calm the points that flood the alarm list, and see one trip as one incident</summary>
 
 A contact that bounces or a noisy sensor can fill the alarm list and load every service. The `alarm-analytics` service finds such points in the historian and limits them in the protocol driver, so their extra values never reach the database.
@@ -227,7 +240,7 @@ The `mongofw` forwarder and the `mongowr` writer copy real-time data from a sour
 
 
 <details>
-<summary>View Architectue Diagram</summary>
+<summary>View Architecture Diagram</summary>
 
 ![{json:scada} Architecture](docs/JSON-SCADA-Architecture.svg)
 
