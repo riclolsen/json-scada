@@ -230,6 +230,10 @@ func (j *job) retrieve(ctx context.Context, remote Remote, params bson.M) (bson.
 		}
 		files = append(files, res)
 	}
+	if err := j.m.pairRecords(ctx, j.c.Number); err != nil {
+		// the files are stored; only their grouping is missing until the next time
+		jslog.Log(jslog.LevelBasic, "%s - Files: grouping records: %v", j.c.Name, err)
+	}
 	if len(failures) > 0 {
 		return bson.M{"files": files}, errors.New(strings.Join(failures, "; "))
 	}

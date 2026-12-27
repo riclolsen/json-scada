@@ -140,6 +140,7 @@ With `fileTransfer.enabled` on a connection, the Files page of the Admin UI list
 
 - `directories` are the common addresses whose files are listed. Empty uses _remoteLinkAddress_.
 - IEC 60870-5 names a file by numbers. It appears as `<object address>-<file number>`, for example `1/30001-2` for file 2 (disturbance data) of object 30001 on common address 1. Patterns apply to that name: `*-2` takes disturbance data only.
+- COMTRADE records are recognized by content, as the names have no extension. A retrieved `.cfg` appears as `30001-1.cfg`, and the data file of the same object address with a matching layout as `30001-2.dat`, so the record can be viewed. Retrieve both; a header file stays a separate file.
 - To send a stored file (`allowSend`), give it such a name before it is uploaded to the Files page. An extension is accepted and not transmitted. The station decides whether it takes files; many do not.
 - A station may discard a file once it is acknowledged, so the driver acknowledges it only after it was stored and verified.
 - Some stations have no directory and announce their files instead (F_FR_NA_1). While the directory request gets no answer, the announced files are listed, with the time of the announcement. The first one ever listed is not retrieved automatically, like every file present at the first scan.

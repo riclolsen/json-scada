@@ -774,7 +774,7 @@ One document per stored file. The content is in the GridFS bucket _transferFiles
 * _**direction**_ - `retrieved` (read from a device) or `imported` (uploaded in the Admin UI).
 * _**status**_ - `transferring`, `stored`, `failed`, `quarantine` (visible only with _sendFiles_) or `deleted` (the stored copy was removed, the entry is kept so the file is not retrieved again).
 * _**sourcePath**_, _**sourceTime**_, _**name**_, _**size**_, _**sha256**_, _**fileId**_ (GridFS), _**verifiedAt**_, _**sourceDeletedAt**_, _**error**_.
-* _**recordKey**_ - Groups the parts of one record, such as the `.cfg` and `.dat` of a COMTRADE record.
+* _**recordKey**_ - Groups the parts of one record, such as the `.cfg` and `.dat` of a COMTRADE record. Retrieved files without an extension (IEC 60870-5-101/104 name files by numbers) are recognized by their content after each retrieval: a `.cfg` or `.cff` gets that extension in `name`, and a `.cfg` is paired with the data file of the same object address whose layout matches, written within a minute of it. It is left unpaired when more than one file could be meant. `sourcePath` is not changed.
 * _**content**_ - `part` (file extension), `incomplete`, and `header`, the COMTRADE configuration read by the web server.
 * _**keep**_ - Not removed by retention. _**publishedTo**_ - Server connections offering the file.
 * _**createdBy**_, _**createdAt**_.
