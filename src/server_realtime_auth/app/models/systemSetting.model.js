@@ -15,6 +15,10 @@ const SystemSetting = mongoose.model(
     alarmsRetentionDays: { type: Number },
     histRetentionDays: { type: Number },
     secEventsRetentionDays: { type: Number },
+    // transferred files: retention (days, 0 keeps everything) and total size
+    // limit above which automatic retrieval pauses
+    filesRetentionDays: { type: Number },
+    filesMaxTotalMB: { type: Number },
   }),
   'systemSettings'
 )

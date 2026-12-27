@@ -42,6 +42,8 @@ const SystemSettings = require('../services/system-settings')
 const Prune = require('../services/configuration-prune')
 const { iecConnectionSettings } = require('../services/iec-connection-settings')
 const ProjectArchive = require('../services/project-archive')
+const { grantAdminFileRights } = require('../services/file-setup')
+const { normalizeFileTransfer } = require('../services/file-settings')
 const { getPgPool } = require('../../pg-pool')
 const User = db.user
 const Role = db.role
@@ -114,6 +116,9 @@ const ROLE_UPDATE_FIELDS = [
   'viewSecEvents',
   'editDisplays',
   'controlScan',
+  'retrieveFiles',
+  'deleteFiles',
+  'sendFiles',
   'group1List',
   'group1CommandList',
   'displayList',
@@ -1505,6 +1510,11 @@ exports.updateProtocolConnection = async (req, res) => {
     req.body = withoutOperators(req.body)
     if (scalarId(req.body._id) === null)
       return res.status(200).send({ error: 'Invalid connection id!' })
+    if ('fileTransfer' in req.body) {
+      const ft = normalizeFileTransfer(req.body.fileTransfer, req.body.protocolDriver)
+      if (ft) req.body.fileTransfer = ft
+      else delete req.body.fileTransfer
+    }
     const oldConn = await ProtocolConnection.findOneAndUpdate(
       { _id: req.body._id },
       req.body
@@ -2973,6 +2983,8 @@ exports.importProject = async (req, res) => {
     try {
       await runProjectScript('importProject')
       await restore()
+      // the roles of an older project have no file rights yet
+      await grantAdminFileRights(db.mongoose.connection.db)
       success = true
     } finally {
       UserRights.invalidate()

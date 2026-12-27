@@ -301,6 +301,9 @@ const ProtocolConnection = mongoose.model(
     contingencyMinKv: { type: Double, min: 0 },
     contingencyPublishLimit: { type: Double, min: 0 },
     contingencyThreads: { type: Double, min: 0 },
+    // file transfer settings (services/file-settings.js); the drivers write
+    // their own fileTransferState
+    fileTransfer: { type: mongoose.Schema.Types.Mixed },
   }),
   'protocolConnections'
 )

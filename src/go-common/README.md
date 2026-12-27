@@ -32,6 +32,7 @@ Both are described below.
 
 | Package | What it owns |
 |---|---|
+| `jsfiles` | File transfer: the `Remote` interface a driver implements, and the manager that runs `fileRequests` and automatic retrieval and stores files in GridFS. Commands come first: `Interrupt` |
 | `jsconfig` | `conf/json-scada.json`, CLI args (`<instance> <logLevel> <configFile>`), path resolution |
 | `jslog` | Levelled logger, buffered stdout writer, `slog` bridge for protocol libraries |
 | `jsmongo` | Connect/ping, collection names, permissive BSON accessors, `ChangeEvent` (a point as one change wrote it, not as `updateLookup` finds it later) |

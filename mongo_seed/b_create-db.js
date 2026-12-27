@@ -234,6 +234,23 @@ var protocolConnectionsValidator = {
     ],
     additionalProperties: true,
     properties: {
+      // file transfer settings (see docs/schema.md)
+      fileTransfer: {
+        bsonType: ["object", "null"],
+        properties: {
+          enabled: { bsonType: "bool" },
+          group1: { bsonType: "string" },
+          directories: { bsonType: "array", items: { bsonType: "string" } },
+          patterns: { bsonType: "array", items: { bsonType: "string" } },
+          uploadPatterns: { bsonType: "array", items: { bsonType: "string" } },
+          autoRetrieve: { bsonType: "bool" },
+          deleteSourceAfterStore: { bsonType: "bool" },
+          allowDelete: { bsonType: "bool" },
+          allowSend: { bsonType: "bool" },
+          allowUpload: { bsonType: "bool" },
+          allowRemoteDelete: { bsonType: "bool" },
+        },
+      },
       _id: {
         bsonType: "objectId",
       },
@@ -830,6 +847,27 @@ db.createCollection("cimContingencyLists");
 db.cimContingencyLists.createIndex({ listId: 1 }, { name: "cimContingencyListsIndex", unique: true });
 db.createCollection("cimStudyRequests");
 db.cimStudyRequests.createIndex({ status: 1, createdAt: 1 }, { name: "cimStudyRequestsIndex" });
+
+// File transfer: catalog of files and queue of the drivers (indexes also in
+// server_realtime_auth app/services/file-setup.js). The GridFS bucket transferFiles
+// (transferFiles.files/.chunks) is created on first use.
+db.createCollection("fileRecords");
+db.fileRecords.createIndex(
+  { protocolConnectionNumber: 1, direction: 1, sourcePath: 1, sourceTime: 1, size: 1 },
+  { name: "retrievedFileIndex", unique: true, partialFilterExpression: { direction: "retrieved" } }
+);
+db.fileRecords.createIndex({ status: 1, createdAt: -1 }, { name: "statusIndex" });
+db.fileRecords.createIndex({ group1: 1, createdAt: -1 }, { name: "group1Index" });
+db.fileRecords.createIndex({ recordKey: 1 }, { name: "recordKeyIndex" });
+db.createCollection("fileRequests");
+db.fileRequests.createIndex(
+  { protocolDriver: 1, protocolDriverInstanceNumber: 1, status: 1, createdAt: 1 },
+  { name: "queueIndex" }
+);
+db.fileRequests.createIndex(
+  { finishedAt: 1 },
+  { name: "finishedTtlIndex", expireAfterSeconds: 2592000 }
+);
 
 // IEC61131 soft-PLC projects (src/iec61131-go, indexes also created by the driver at startup)
 db.createCollection("iec61131Projects");

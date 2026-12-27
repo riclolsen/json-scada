@@ -762,6 +762,37 @@ Instance 1 of _cs_data_processor_ (or _cs_data_processor-go_), on the active nod
 
 The same run creates the _alarmsData_ and _secEvents_ indexes and the _realtimeData_ `frozenDetectIndex`, and converts a capped _soeData_ into a normal collection.
 
+## File transfer
+
+Files moved between devices and the system (Admin UI page Files, API `auth/files/*` of _server_realtime_auth_).
+
+### _fileRecords_ collection
+
+One document per stored file. The content is in the GridFS bucket _transferFiles_, which `/GetFile` does not serve.
+
+* _**protocolConnectionNumber**_, _**connectionName**_, _**group1**_ - Source connection and the station that limits who sees the file.
+* _**direction**_ - `retrieved` (read from a device) or `imported` (uploaded in the Admin UI).
+* _**status**_ - `transferring`, `stored`, `failed`, `quarantine` (visible only with _sendFiles_) or `deleted` (the stored copy was removed, the entry is kept so the file is not retrieved again).
+* _**sourcePath**_, _**sourceTime**_, _**name**_, _**size**_, _**sha256**_, _**fileId**_ (GridFS), _**verifiedAt**_, _**sourceDeletedAt**_, _**error**_.
+* _**recordKey**_ - Groups the parts of one record, such as the `.cfg` and `.dat` of a COMTRADE record.
+* _**content**_ - `part` (file extension), `incomplete`, and `header`, the COMTRADE configuration read by the web server.
+* _**keep**_ - Not removed by retention. _**publishedTo**_ - Server connections offering the file.
+* _**createdBy**_, _**createdAt**_.
+
+### _fileRequests_ collection
+
+Operations asked of a driver: `type` (`test`, `list`, `retrieve`, `deleteSource`, `send`), `protocolConnectionNumber`, `params`, `status` (`pending`, `running`, `done`, `failed`, `cancelled`, `expired`, `unknown`), `progress`, `result`, `error`, `createdBy`, `createdAt`, `finishedAt`. The driver takes a request with a lease (`leaseUntil`) and honours `cancel`. A `deleteSource` or `send` whose driver disappeared ends as `unknown` and is not repeated. Finished requests expire after 30 days. Requests are polled; there is no change stream.
+
+### Connection settings
+
+`protocolConnections.fileTransfer` (off unless `enabled`): `group1`, `directories`, `patterns`, `autoRetrieve`, `scanInterval` (s, 10 to 86400, default 300), `deleteSourceAfterStore` (needs `allowDelete`), `allowDelete`, `allowSend`, `maxFileSizeMB` (default 64), `allowedHours` (such as `22-6`).
+
+The driver writes `protocolConnections.fileTransferState`: `capabilities` (`list`, `read`, `delete`, `write`, `resume`) and, for automatic retrieval, the files already present at the first scan of each directory (`baseline`, `baselineDirs`).
+
+`systemSettings` (`key: "global"`): `filesRetentionDays` (0, the default, keeps files) and `filesMaxTotalMB` (default 5120). The document `key: "filesSweep"` is the lease of the daily clean-up.
+
+User actions are logged as `files:<operation>`.
+
 ## _processInstances_ collection
 
 This collection must be configured when some process requires more than one instance. Also it can be used to restrict nodes that can connect to the database by filling the _nodeNames_ array. For this collection, the pair processName/processInstanceNumber should not repeat (there is a unique index for those fields combined to prevent this kind of error).
@@ -901,6 +932,7 @@ RBAC roles (model `app/models/role.model.js`); seed in `mongo_seed/roles.json`. 
 * _**_viewSecEvents_**_ [Boolean] - May open the Security Events viewer (_secEvents_). Not implied by _isAdmin_. Default false; the seeded `admin` and `security` roles grant it.
 * _**_editDisplays_**_ [Boolean] - May list, open and save the SVG displays (SVG Editor, `auth/listDisplays`, `auth/openDisplay`, `auth/saveDisplay`); limited to the _displayList_ when it is not empty. _isAdmin_ also allows it. Default false; the seeded `admin` role grants it.
 * _**_controlScan_**_ [Boolean] - May limit the traffic of a point in its driver, or stop its scan (`auth/suppressPoint`, levels 1 and 3, which need _disableAlarms_ too). Shelving (level 2) needs only _disableAlarms_. Not implied by _isAdmin_. Default false; the seeded `admin` role grants it.
+* _**_retrieveFiles_**_, _**_deleteFiles_**_, _**_sendFiles_**_ [Boolean] - [File transfer](#file-transfer): list, retrieve, verify and test; delete stored files and files of devices; upload, publish, send and release from quarantine. Not implied by _isAdmin_. Default false; granted to the role named `admin` by the seed and, when the field is missing, at server start.
 * _**_maxSessionDays_**_ [Double] - Session (JWT) lifetime in days. Default 3.
 
 ## _userActions_ collection

@@ -1,6 +1,7 @@
 const express = require('express')
 const { authJwt } = require('../middlewares')
 const controller = require('../controllers/auth.controller')
+const filesController = require('../controllers/files.controller')
 const processController = require('../controllers/processManagement.controller')
 const cimEmsController = require('../controllers/cimEms.controller')
 const alarmsController = require('../controllers/alarms.controller')
@@ -139,6 +140,34 @@ module.exports = function (app, accessPoint) {
     [authJwt.verifyToken],
     controller.userDisplays
   )
+  // file transfer: catalog, downloads and requests for the drivers
+  app.get(
+    accessPoint + 'auth/files/download',
+    [authJwt.isFileUser],
+    filesController.download
+  )
+  for (const [route, guard] of [
+    ['listFiles', authJwt.isFileUser],
+    ['getRecord', authJwt.isFileUser],
+    ['listConnections', authJwt.isFileUser],
+    ['listRequests', authJwt.isFileUser],
+    ['verify', authJwt.isFileRetriever],
+    ['setKeep', authJwt.isFileRetriever],
+    ['requestList', authJwt.isFileRetriever],
+    ['requestRetrieve', authJwt.isFileRetriever],
+    ['requestTest', authJwt.isFileRetriever],
+    ['cancelRequest', authJwt.isFileRetriever],
+    ['deleteFiles', authJwt.isFileDeleter],
+    ['requestDeleteSource', authJwt.isFileDeleter],
+    ['upload', authJwt.isFileSender],
+    ['publish', authJwt.isFileSender],
+    ['unpublish', authJwt.isFileSender],
+    ['requestSend', authJwt.isFileSender],
+    ['releaseQuarantine', authJwt.isFileSender],
+    ['getSettings', authJwt.isAdmin],
+    ['saveSettings', authJwt.isAdmin],
+  ])
+    app.post(accessPoint + 'auth/files/' + route, [guard], filesController[route])
   // alarm list (alarmsData), realtime or historical; any signed-in user
   app.post(
     accessPoint + 'auth/listAlarms',

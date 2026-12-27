@@ -41,6 +41,9 @@ const RIGHTS = {
   viewSecEvents: 'may open the Security Events viewer (secEvents)',
   editDisplays: 'may list, open and save the SVG displays (SVG editor; admins always may; limited to displayList when set)',
   controlScan: 'may limit the traffic of a point in its protocol driver (also needs disableAlarms)',
+  retrieveFiles: 'may list folders of devices, retrieve files, verify stored files and mark them to keep',
+  deleteFiles: 'may delete stored files, and files on devices where the connection allows it',
+  sendFiles: 'may upload, publish and send files, and see and release files in quarantine',
 }
 
 const roleRights = z.object({
@@ -60,6 +63,9 @@ const roleRights = z.object({
   viewSecEvents: z.boolean().optional(),
   editDisplays: z.boolean().optional(),
   controlScan: z.boolean().optional(),
+  retrieveFiles: z.boolean().optional(),
+  deleteFiles: z.boolean().optional(),
+  sendFiles: z.boolean().optional(),
   group1List: z.array(z.string()).optional().describe('Visible group1 (stations); empty = all'),
   group1CommandList: z.array(z.string()).optional().describe('group1 allowed for commands; empty = all'),
   displayList: z.array(z.string()).optional().describe('Allowed displays; empty = all'),
