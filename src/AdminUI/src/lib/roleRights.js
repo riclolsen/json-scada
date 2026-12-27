@@ -18,6 +18,9 @@ export const ROLE_RIGHTS = [
   { key: 'iec61131Deploy', label: 'iec61131Deploy', icon: 'mdi-chip' },
   { key: 'viewSecEvents', label: 'viewSecEvents', icon: 'mdi-shield-alert-outline' },
   { key: 'editDisplays', label: 'editDisplays', icon: 'mdi-vector-square-edit' },
+  { key: 'retrieveFiles', label: 'retrieveFiles', icon: 'mdi-folder-download-outline' },
+  { key: 'deleteFiles', label: 'deleteFiles', icon: 'mdi-file-remove-outline' },
+  { key: 'sendFiles', label: 'sendFiles', icon: 'mdi-file-upload-outline' },
 ]
 
 // minimum password length of server_realtime_auth (MIN_PASSWORD_LENGTH)

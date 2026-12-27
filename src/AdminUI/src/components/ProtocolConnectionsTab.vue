@@ -5059,6 +5059,10 @@
             </v-list-item>
           </v-list>
         </v-card>
+        <FileTransferSettings
+          v-if="['IEC61850'].includes(editedConnection.protocolDriver)"
+          v-model="editedConnection.fileTransfer"
+        />
       </v-card-text>
 
       <v-card-actions>
@@ -5137,6 +5141,7 @@
   import { postJson, fetchAllPages, toCsv, downloadText, fileStamp, loadPref, savePref } from '../lib/adminList'
   import { call as suppressionCall } from '../lib/suppression'
   import AdminSummary from './AdminSummary.vue'
+  import FileTransferSettings from './FileTransferSettings.vue'
 
   const props = defineProps({
     // the section is shown (auto refresh runs only then)

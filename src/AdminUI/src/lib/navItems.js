@@ -25,6 +25,7 @@ export const navGroups = [
       { id: 'events', titleKey: 'dashboard.eventsViewer', route: '/events-viewer', page: '/#/events-viewer' },
       { id: 'suppressed', titleKey: 'suppression.title', route: '/suppressed-points', page: '/#/suppressed-points' },
       { id: 'sensorHealth', titleKey: 'sensorHealth.title', route: '/sensor-health', page: '/#/sensor-health' },
+      { id: 'files', titleKey: 'files.title', route: '/files', page: '/#/files' },
     ],
   },
   {

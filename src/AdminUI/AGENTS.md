@@ -68,6 +68,8 @@ Vue.js single-page application (SPA) for the JSON-SCADA web administration inter
 - `components/EquipmentUnsDialog.vue` and `lib/unsPublisher.js` edit the Unified Namespace publisher in the Equipment Models page: an ordinary `MQTT-UNS` protocol connection and driver instance, saved through the `auth/*` routes of the Admin page. Keep `OPTION_DEFAULTS` in step with `src/uns-publisher/lib/options.js` and the topic preview with its `lib/topics.js`. Service states can take several seconds: load them apart and one request at a time
 - `components/CimEmsPage.vue` (route `/cim-ems`, side-panel entry, open to any signed-in user) hosts `components/CimEmsTab.vue`, the CIM-EMS UI; it talks only to `/Invoke/auth/cimEms/*` (see `src/server_realtime_auth/AGENTS.md`) and waits for driver-executed requests by polling `listRequests`
 
+- **Files** (`FilesPage.vue`, `ComtradeViewerPage.vue`, `lib/comtrade/`, `lib/files.js`): actions follow the rights returned by `auth/files/listConnections`, not the session cookie. Deleting the stored copy and deleting on the device stay separate choices. The COMTRADE parser runs in a worker, keeps the limits in `LIMITS` and is tested with `node --test src/lib/comtrade/parser.test.js`. `FileTransferSettings.vue` is shown only for drivers that implement file transfer.
+
 ## Work Guidance
 
 - `components/SensorHealthPage.vue` (route `/sensor-health`, any user; decisions need `ackAlarms`) lists `sensorFindings` and shows the hourly statistics behind one in `components/SensorTrend.vue`. A drift also names its `reference`, and its values are differences. Kinds and statuses are codes translated under `sensorHealth`. The list changes once an hour: do not poll it faster than once a minute
