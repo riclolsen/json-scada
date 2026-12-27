@@ -2071,6 +2071,7 @@
       "directoriesHint": "Cartelle del dispositivo che si possono elencare e scansionare, una per riga.",
       "bacnetDirectoriesHint": "Istanze dei dispositivi i cui oggetti File vengono elencati e scansionati, una per riga.",
       "opcuaDirectoriesHint": "Node id delle cartelle da elencare e scansionare, uno per riga, come ns=2;s=Records.",
+      "iecDirectoriesHint": "Indirizzi comuni i cui file vengono elencati e analizzati, uno per riga. Vuoto usa l'indirizzo di collegamento remoto.",
       "patterns": "Modelli di nome file",
       "patternsHint": "File recuperati automaticamente, uno per riga, ad esempio *.cfg. Vuoto li prende tutti.",
       "group1": "Stazione (group1)",

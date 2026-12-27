@@ -791,11 +791,13 @@ The `DNP3` client signs in for files with `username` and `password` when set; it
 
 On `BACNET` a directory is a device instance holding its File objects; only stream access files are transferred, there is no delete or create, and cutting a longer file needs `commandsEnabled` (see [its README](../src/bacnet-go/README.md#file-transfer)).
 
+On `IEC60870-5-101` and `IEC60870-5-104` the directories are common addresses and a file is `<object address>-<file number>` (see [the README](../src/iec60870-5/README.md#file-transfer)). `IEC60870-5-103` gives the disturbance recordings of the relay as COMTRADE `.cff` files; it has no directories, sending or deleting.
+
 On `OPC-UA` the directories are node ids of folders and a path continues with browse names; files are `FileType` objects, reached by method calls (see [its README](../src/OPC-UA-Client-Go/README.md#file-transfer)).
 
 The `FTP_SFTP` driver adds `protocol` (`sftp`, `ftps`, `ftps-implicit`, `ftp`), `hostKeyFingerprint`, `recursive`, `legacyAlgorithms` and `timeZone`, and takes the server from the connection fields `ipAddresses`, `username`, `password`, the key and the certificate fields (see [its README](../src/ftp-sftp-go/README.md)). It reports the security events `sftp.hostkey.changed`, `sftp.hostkey.unknown`, `tls.certificate.rejected` and `auth.failed`.
 
-On the server drivers (`IEC61850_SERVER`, `DNP3_SERVER`) the object is `enabled`, `group1`, `allowUpload`, `allowRemoteDelete`, `maxFileSizeMB` (default 16), `quotaMB` (256), `quotaFiles` (500) and `uploadPatterns`. They serve the records published to the connection (`publishedTo`) from a local copy in one folder. Uploads become records with `direction: "received"`, `status: "quarantine"` and `createdBy: "remote client"`; a remote delete only removes the connection from `publishedTo`. On `DNP3_SERVER` a `username` on the connection makes clients sign in with it and `password`.
+On the server drivers (`IEC61850_SERVER`, `DNP3_SERVER`, `IEC60870-5-104_SERVER`, `IEC60870-5-101_SERVER`) the object is `enabled`, `group1`, `allowUpload`, `allowRemoteDelete`, `maxFileSizeMB` (default 16), `quotaMB` (256), `quotaFiles` (500) and `uploadPatterns`. They serve the records published to the connection (`publishedTo`) from a local copy in one folder. Uploads become records with `direction: "received"`, `status: "quarantine"` and `createdBy: "remote client"`; a remote delete only removes the connection from `publishedTo`. On `DNP3_SERVER` a `username` on the connection makes clients sign in with it and `password`.
 
 The driver writes `protocolConnections.fileTransferState`: `capabilities` (`list`, `read`, `delete`, `write`, `resume`) and, for automatic retrieval, the files already present at the first scan of each directory (`baseline`, `baselineDirs`).
 

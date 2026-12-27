@@ -41,12 +41,14 @@ import (
 	"iec60870-5/internal/cliapp"
 	"iec60870-5/internal/conv103"
 	"iec60870-5/internal/cs101util"
+	"iec60870-5/internal/files"
 	"iec60870-5/internal/iecsec"
 	"iec60870-5/internal/jscfg"
 	"iec60870-5/internal/model"
 	"iec60870-5/internal/mongoutil"
 	"iec60870-5/internal/tlsutil"
 
+	"github.com/riclolsen/json-scada/src/go-common/jsfiles"
 	"github.com/riclolsen/json-scada/src/go-common/jslog"
 	"github.com/riclolsen/json-scada/src/go-common/jsmongo"
 	"github.com/riclolsen/json-scada/src/go-common/jsredundancy"
@@ -65,6 +67,7 @@ var redundancy = &jsredundancy.Controller{}
 type conn103 struct {
 	cfg     model.ConnCfg
 	engConn *cliapp.Conn
+	files   *files.Relay // file transfer, nil when off
 	config  cs103.Config
 	// disp delivers go-iecp5's security events of every client this
 	// connection creates to engConn.Sec
@@ -137,6 +140,9 @@ func (h *cliHandler) GITerminationHandler(a *cs103.ASDU, scn byte) error {
 	return nil
 }
 func (h *cliHandler) ASDUHandler(a *cs103.ASDU) error {
+	if h.c.files.Handle(a) {
+		return nil
+	}
 	jslog.Log(jslog.LevelDetailed, "%s - ASDU type %d cause %d from device %d",
 		h.c.cfg.Name, int(a.Type), int(a.Coa), int(a.CommonAddr))
 	return nil
@@ -226,6 +232,7 @@ func startClient(c *conn103, e *cliapp.Engine) error {
 	cli.SetConnectionLostHandler(func(cl *cs103.Client, err error) {
 		jslog.Log(jslog.LevelBasic, "%s - Connection lost: %v", c.cfg.Name, err)
 		c.engConn.ConnectionLost()
+		c.files.Abort()
 		go e.InvalidateConnPoints(int(c.cfg.ProtocolConnectionNumber))
 	})
 	cli.SetConnectErrorHandler(func(cl *cs103.Client, err error) {
@@ -238,6 +245,7 @@ func startClient(c *conn103, e *cliapp.Engine) error {
 	c.mu.Lock()
 	c.cli = cli
 	c.mu.Unlock()
+	c.files.Use(cli)
 	return cli.Start()
 }
 
@@ -246,6 +254,7 @@ func stopClient(c *conn103) {
 	cli := c.cli
 	c.cli = nil
 	c.mu.Unlock()
+	c.files.Abort()
 	if cli != nil {
 		_ = cli.Close()
 	}
@@ -353,7 +362,7 @@ func main() {
 	go secWriter.Run(context.Background(), cfg)
 	var conns []*conn103
 	for _, cc := range connCfgs {
-		c := &conn103{cfg: cc}
+		c := &conn103{cfg: cc, files: files.NewRelay(&cc, byte(defInt(int(cc.RemoteLinkAddress), 1)))}
 		c.config, err = buildConfig103(&c.cfg)
 		if err != nil {
 			jslog.Log(jslog.LevelBasic, "%s", cc.Name+" - "+err.Error())
@@ -411,6 +420,14 @@ func main() {
 	redundancy.OnTick = statsFn
 	redundancy.OnInstance = engine.ScanInstance // suppressed points
 	go redundancy.Run(context.Background())
+
+	var fileConns []*jsfiles.Connection
+	for _, c := range conns {
+		if c.files != nil {
+			fileConns = append(fileConns, c.files.Connection(int(c.cfg.ProtocolConnectionNumber), c.engConn.IsConnected))
+		}
+	}
+	go files.Run(context.Background(), cfg, protocolDriverName, instanceNumber, redundancy.Active, fileConns)
 
 	go engine.RunMongoWriter()
 	go engine.RunScanGate(context.Background())

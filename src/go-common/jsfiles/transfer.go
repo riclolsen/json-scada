@@ -28,6 +28,8 @@ const (
 	maxListEntries    = 10000
 	maxRecursiveDepth = 4
 	defaultMaxTotalMB = 5120
+	// a device waits for its acknowledgement while a file is stored
+	storeTimeout = 10 * time.Second
 )
 
 // job is one request being executed.
@@ -53,6 +55,13 @@ func (j *job) startFile(n, of int, size int64) {
 	j.mu.Lock()
 	defer j.mu.Unlock()
 	j.file, j.files, j.bytes, j.size = n, of, 0, size
+}
+
+// received notes the bytes of the current file.
+func (j *job) received(n int64) {
+	j.mu.Lock()
+	defer j.mu.Unlock()
+	j.bytes = n
 }
 
 func (j *job) execute(ctx context.Context) (result bson.M, err error) {
@@ -376,17 +385,20 @@ func (m *Manager) recordKey(ctx context.Context, conn int, e Entry) (string, err
 	return key, nil
 }
 
-// identity is what makes a file of a device the same file.
+// identity is what makes a file of a device the same file. The size counts
+// unless the device does not tell it, which a time makes up for.
 func identity(conn int, e Entry) bson.M {
 	f := bson.M{
 		"protocolConnectionNumber": conn,
 		"direction":                "retrieved",
 		"sourcePath":               e.Path,
 		"sourceTime":               nil,
-		"size":                     e.Size,
 	}
 	if !e.Time.IsZero() {
 		f["sourceTime"] = e.Time.UTC().Truncate(time.Millisecond)
+	}
+	if e.Size >= 0 || e.Time.IsZero() {
+		f["size"] = e.Size
 	}
 	return f
 }
@@ -402,9 +414,8 @@ func (j *job) retrieveOne(ctx context.Context, remote Remote, e Entry, auto, inc
 	if err != nil && !errors.Is(err, mongo.ErrNoDocuments) {
 		return 0, err
 	}
-	if old != nil && jsmongo.GetString(old, "status", "") == "stored" &&
-		e.Size >= 0 && !e.Time.IsZero() {
-		return e.Size, nil // already stored
+	if old != nil && jsmongo.GetString(old, "status", "") == "stored" && !e.Time.IsZero() {
+		return int64(jsmongo.GetDouble(old, "size", 0)), nil // already stored
 	}
 	if e.Size > c.Settings.MaxFileSize {
 		return 0, errTooLarge
@@ -430,6 +441,7 @@ func (j *job) retrieveOne(ctx context.Context, remote Remote, e Entry, auto, inc
 		}
 		doc := identity(c.Number, e)
 		doc["_id"] = id
+		doc["size"] = e.Size
 		doc["name"] = path.Base(e.Path)
 		doc["status"] = "transferring"
 		doc["protocolDriver"] = m.Driver
@@ -451,46 +463,69 @@ func (j *job) retrieveOne(ctx context.Context, remote Remote, e Entry, auto, inc
 		}
 	}
 
-	size, sum, fileID, err := j.store(ctx, remote, e, id)
-	endCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
-	defer cancel()
-	if err != nil {
-		// a copy stored before stays as it was
-		if oldFile == nil {
-			set := bson.M{"status": "failed", "error": err.Error()}
-			update := bson.M{"$set": set}
-			if ctx.Err() == nil {
-				update["$inc"] = bson.M{"attempts": 1}
-				set["failedAt"] = time.Now()
-			}
-			records.UpdateOne(endCtx, bson.M{"_id": id}, update)
+	var size int64
+	saved := false
+	save := func(ctx context.Context, read func(dst io.Writer) error) error {
+		n, sum, fileID, err := j.store(ctx, read, e, id)
+		if err != nil {
+			return err
 		}
-		return 0, err
+		set := bson.M{
+			"status":     "stored",
+			"size":       n,
+			"sha256":     sum,
+			"fileId":     fileID,
+			"verifiedAt": time.Now(),
+			"error":      "",
+			"attempts":   0,
+		}
+		if incomplete {
+			set["content.incomplete"] = true
+		}
+		endCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), storeTimeout)
+		defer cancel()
+		if _, err := records.UpdateOne(endCtx, bson.M{"_id": id}, bson.M{"$set": set}); err != nil {
+			m.bucket().Delete(endCtx, fileID)
+			return err
+		}
+		if f, ok := oldFile.(bson.ObjectID); ok {
+			m.bucket().Delete(endCtx, f)
+		}
+		size, saved = n, true
+		return nil
 	}
-	set := bson.M{
-		"status":     "stored",
-		"size":       size,
-		"sha256":     sum,
-		"fileId":     fileID,
-		"verifiedAt": time.Now(),
-		"error":      "",
-		"attempts":   0,
+	if a, ok := remote.(Acknowledger); ok {
+		err = a.ReadStored(ctx, e.Path, j.received, func(data []byte) error {
+			ctx, cancel := context.WithTimeout(ctx, storeTimeout)
+			defer cancel()
+			return save(ctx, func(dst io.Writer) error { _, err := dst.Write(data); return err })
+		})
+	} else {
+		err = save(ctx, func(dst io.Writer) error { return remote.Read(ctx, e.Path, 0, dst) })
 	}
-	if incomplete {
-		set["content.incomplete"] = true
+	if saved {
+		return size, nil // even if the acknowledgement was lost
 	}
-	if _, err := records.UpdateOne(endCtx, bson.M{"_id": id}, bson.M{"$set": set}); err != nil {
-		m.bucket().Delete(endCtx, fileID)
-		return 0, err
+	if err == nil {
+		err = errors.New("the driver gave no content")
 	}
-	if f, ok := oldFile.(bson.ObjectID); ok {
-		m.bucket().Delete(endCtx, f)
+	// a copy stored before stays as it was
+	if oldFile == nil {
+		set := bson.M{"status": "failed", "error": err.Error()}
+		update := bson.M{"$set": set}
+		if ctx.Err() == nil {
+			update["$inc"] = bson.M{"attempts": 1}
+			set["failedAt"] = time.Now()
+		}
+		endCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
+		defer cancel()
+		records.UpdateOne(endCtx, bson.M{"_id": id}, update)
 	}
-	return size, nil
+	return 0, err
 }
 
-// store streams the file into GridFS, then reads it back and compares.
-func (j *job) store(ctx context.Context, remote Remote, e Entry, record bson.ObjectID) (int64, string, bson.ObjectID, error) {
+// store streams what read gives into GridFS, then reads it back and compares.
+func (j *job) store(ctx context.Context, read func(dst io.Writer) error, e Entry, record bson.ObjectID) (int64, string, bson.ObjectID, error) {
 	var none bson.ObjectID
 	bucket := j.m.bucket()
 	up, err := bucket.OpenUploadStream(ctx, path.Base(e.Path),
@@ -499,7 +534,7 @@ func (j *job) store(ctx context.Context, remote Remote, e Entry, record bson.Obj
 		return 0, "", none, err
 	}
 	w := &meter{w: up, hash: sha256.New(), limit: j.c.Settings.MaxFileSize, job: j}
-	err = remote.Read(ctx, e.Path, 0, w)
+	err = read(w)
 	if err == nil && e.Size >= 0 && w.n != e.Size {
 		err = fmt.Errorf("received %d bytes of a file of %d", w.n, e.Size)
 	}

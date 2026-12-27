@@ -5061,9 +5061,20 @@
         </v-card>
         <FileTransferSettings
           v-if="
-            ['IEC61850', 'IEC61850_SERVER', 'DNP3', 'DNP3_SERVER', 'FTP_SFTP', 'BACNET', 'OPC-UA'].includes(
-              editedConnection.protocolDriver
-            )
+            [
+              'IEC60870-5-101',
+              'IEC60870-5-101_SERVER',
+              'IEC60870-5-103',
+              'IEC60870-5-104',
+              'IEC60870-5-104_SERVER',
+              'IEC61850',
+              'IEC61850_SERVER',
+              'DNP3',
+              'DNP3_SERVER',
+              'FTP_SFTP',
+              'BACNET',
+              'OPC-UA',
+            ].includes(editedConnection.protocolDriver)
           "
           v-model="editedConnection.fileTransfer"
           :connection="editedConnection"

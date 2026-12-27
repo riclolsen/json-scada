@@ -335,3 +335,49 @@ func TestAutoRetrieve(t *testing.T) {
 		t.Fatalf("records: %v", recs)
 	}
 }
+
+// ackRemote is a device that discards a file once its reception is confirmed
+// and does not tell the size of its files.
+type ackRemote struct {
+	*fakeRemote
+	reads int
+}
+
+func (f *ackRemote) List(ctx context.Context, dir string) ([]Entry, error) {
+	l, err := f.fakeRemote.List(ctx, dir)
+	for i := range l {
+		l[i].Size = -1
+	}
+	return l, err
+}
+
+func (f *ackRemote) ReadStored(_ context.Context, name string, progress func(int64), store func([]byte) error) error {
+	f.reads++
+	progress(1)
+	return store([]byte(f.files[name]))
+}
+
+func TestStoredBeforeAcknowledged(t *testing.T) {
+	r := newRig(t, Settings{Enabled: true, MaxFileSize: 100, AutoRetrieve: true, Directories: []string{"/c"},
+		ScanInterval: 50 * time.Millisecond}, map[string]string{})
+	dev := &ackRemote{fakeRemote: r.dev}
+	r.c.Open = func(context.Context) (Remote, func(), error) { return dev, func() {}, nil }
+	r.start()
+	r.wait("the baseline", func() bool {
+		var d bson.M
+		r.db.Collection("protocolConnections").FindOne(context.Background(),
+			bson.M{"fileTransferState.baselineDirs": "/c"}).Decode(&d)
+		return d != nil
+	})
+	r.dev.mu.Lock()
+	r.dev.files["/c/f.cff"] = "content"
+	r.dev.mu.Unlock()
+	r.wait("the file", func() bool { return len(r.records(bson.M{"status": "stored"})) == 1 })
+	time.Sleep(300 * time.Millisecond) // more scans
+	r.finished(r.request("retrieve", bson.M{"paths": bson.A{"/c/f.cff"}}))
+	r.stop()
+	recs := r.records(bson.M{})
+	if len(recs) != 1 || recs[0]["size"] != int64(7) || dev.reads != 1 {
+		t.Fatalf("%d reads, records %v", dev.reads, recs)
+	}
+}

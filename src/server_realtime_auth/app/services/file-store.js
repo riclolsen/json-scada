@@ -14,10 +14,10 @@ const { pipeline } = require('stream/promises')
 const { Transform, Writable } = require('stream')
 const { GridFSBucket, ObjectId } = require('mongodb')
 const { RECORDS, REQUESTS, BUCKET } = require('./file-setup')
+const { SERVER_DRIVERS } = require('./file-settings')
 const { parseComtradeHeader, MAX_HEADER_BYTES } = require('./comtrade-header')
 
 const CONNECTIONS = 'protocolConnections'
-const SERVER_DRIVERS = ['IEC61850_SERVER', 'DNP3_SERVER']
 const RECORD_EXTENSIONS = new Set(['.cfg', '.dat', '.hdr', '.inf', '.cff'])
 const DEFAULT_MAX_TOTAL_MB = 5120
 const MAX_PENDING_PER_USER = 20
@@ -654,10 +654,15 @@ async function markStored(mdb, request) {
       { projection: { sourcePath: 1, size: 1, status: 1, sourceTime: 1, verifiedAt: 1 } }
     )
     .toArray()
+  // a device that does not tell the size is matched by the time
+  const time = (t) => (t ? new Date(t).getTime() : 0)
   const byPath = new Map()
-  for (const d of docs) byPath.set(d.sourcePath + '|' + d.size, d)
+  for (const d of docs) {
+    byPath.set(d.sourcePath + '|' + d.size, d)
+    if (d.sourceTime) byPath.set(d.sourcePath + '|t' + time(d.sourceTime), d)
+  }
   for (const e of entries) {
-    const d = byPath.get(e.path + '|' + e.size)
+    const d = byPath.get(e.path + (e.size >= 0 ? '|' + e.size : '|t' + time(e.time)))
     if (d) e.stored = { status: d.status, verified: !!d.verifiedAt }
   }
   return request

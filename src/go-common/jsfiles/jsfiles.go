@@ -65,6 +65,14 @@ type Remote interface {
 	Delete(ctx context.Context, name string) error
 }
 
+// Acknowledger is a Remote whose device may discard a file once it is told that
+// the file arrived. ReadStored passes the whole content to store, which may
+// take a few seconds, and confirms the file to the device only when store
+// returns nil. It is used instead of Read.
+type Acknowledger interface {
+	ReadStored(ctx context.Context, name string, progress func(done int64), store func(data []byte) error) error
+}
+
 // Settings is the fileTransfer object of a protocol connection.
 type Settings struct {
 	Enabled                bool

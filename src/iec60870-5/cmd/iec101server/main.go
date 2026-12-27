@@ -32,6 +32,7 @@ import (
 	"go.mongodb.org/mongo-driver/v2/mongo"
 
 	"iec60870-5/internal/cs101util"
+	"iec60870-5/internal/files"
 	"iec60870-5/internal/iecsec"
 	"iec60870-5/internal/jscfg"
 	"iec60870-5/internal/model"
@@ -54,6 +55,7 @@ type srv101 struct {
 	engConn *srvapp.Conn
 	server  *cs101.Server
 	engine  *srvapp.Engine
+	files   *files.Server // file transfer, nil when off
 }
 
 // srvHandler adapts go-iecp5 cs101 server callbacks to the shared engine.
@@ -89,6 +91,9 @@ func (h *srvHandler) DelayAcquisitionHandler(pack *asdu.ASDU, _ uint16) error {
 }
 func (h *srvHandler) ASDUHandler(pack *asdu.ASDU) error {
 	jslog.Log(jslog.LevelDetailed, "%s - %s", h.s.cfg.Name, pack.String())
+	if h.s.files.Handle(h.s.server, pack) {
+		return nil
+	}
 	if !h.s.engine.HandleCommandASDU(h.s.engConn, h.s.server, pack) {
 		jslog.Log(jslog.LevelBasic, "%s -   Not implemented type of ASDU received: %d", h.s.cfg.Name, pack.Type)
 		h.s.engConn.Sec.NotImplemented(h.s.server, pack)
@@ -162,6 +167,7 @@ func main() {
 	engine.DistributeAutoTags()
 
 	jslog.Log(jslog.LevelBasic, "Setting up IEC Connections & ASDU handlers...")
+	var fileServers []*files.Server
 	for _, s := range servers {
 		cc := s.cfg
 		server := cs101.NewServer(&srvHandler{s: s})
@@ -185,12 +191,20 @@ func main() {
 		if jslog.Level() >= jslog.LevelDebug {
 			server.SetLogMode(true)
 		}
+		s.files, err = files.NewServer(context.Background(), cfg, protocolDriverName, &cc, params.InfoObjAddrSize)
+		if err != nil {
+			jslog.Log(jslog.LevelBasic, "%s - Error preparing the files of the connection: %v", cc.Name, err)
+			os.Exit(1)
+		}
+		fileServers = append(fileServers, s.files)
 		if err := server.Start(); err != nil {
 			jslog.Log(jslog.LevelBasic, "%s", cc.Name+" - Error starting server: "+err.Error())
 			os.Exit(-1)
 		}
 		jslog.Log(jslog.LevelBasic, "%s", cc.Name+" - New server listening on "+cc.PortName)
 	}
+
+	files.CloseOnExit(fileServers)
 
 	go engine.RunDequeueLoop()
 	go engine.RunStatusLoop(instanceNumber, driverVersion)

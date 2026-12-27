@@ -8,7 +8,12 @@
 
 const PROTOCOLS = ['sftp', 'ftps', 'ftps-implicit', 'ftp']
 
-const SERVER_DRIVERS = ['IEC61850_SERVER', 'DNP3_SERVER']
+const SERVER_DRIVERS = [
+  'IEC61850_SERVER',
+  'DNP3_SERVER',
+  'IEC60870-5-104_SERVER',
+  'IEC60870-5-101_SERVER',
+]
 
 const bool = (v) => v === true || v === 'true'
 const text = (v, max = 256) => String(v ?? '').trim().slice(0, max)
@@ -68,4 +73,4 @@ function normalizeFileTransfer(ft, driver) {
   return out
 }
 
-module.exports = { normalizeFileTransfer }
+module.exports = { SERVER_DRIVERS, normalizeFileTransfer }

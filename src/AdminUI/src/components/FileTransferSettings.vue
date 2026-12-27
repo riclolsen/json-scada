@@ -63,7 +63,7 @@
       </template>
     </template>
     <template v-else-if="value.enabled">
-      <v-textarea :model-value="lines(value.directories)" :label="$t('files.settings.directories')"
+      <v-textarea v-if="!isIec103" :model-value="lines(value.directories)" :label="$t('files.settings.directories')"
         :hint="$t('files.settings.' + directoriesHintKey)" persistent-hint rows="2" auto-grow density="compact"
         variant="outlined" class="mt-2 mb-2" @update:model-value="set('directories', $event)"></v-textarea>
       <v-textarea :model-value="lines(value.patterns)" :label="$t('files.settings.patterns')"
@@ -101,20 +101,24 @@ const fields = [
   { key: 'maxFileSizeMB', type: 'number', fallback: 64 },
   { key: 'allowedHours', type: 'text', fallback: '' },
 ]
-// BACnet has no service to delete a file
-const isBacnet = computed(() => props.connection?.protocolDriver === 'BACNET')
-const directoriesHintKey = computed(() =>
-  isBacnet.value
-    ? 'bacnetDirectoriesHint'
-    : props.connection?.protocolDriver === 'OPC-UA'
-      ? 'opcuaDirectoriesHint'
-      : 'directoriesHint'
+const driver = computed(() => props.connection?.protocolDriver)
+// a relay only gives its recordings: no folders, nothing to send or delete
+const isIec103 = computed(() => driver.value === 'IEC60870-5-103')
+const directoriesHintKey = computed(
+  () =>
+    ({
+      BACNET: 'bacnetDirectoriesHint',
+      'OPC-UA': 'opcuaDirectoriesHint',
+      'IEC60870-5-101': 'iecDirectoriesHint',
+      'IEC60870-5-104': 'iecDirectoriesHint',
+    })[driver.value] || 'directoriesHint'
 )
-const switches = computed(() =>
-  isBacnet.value
-    ? ['autoRetrieve', 'allowSend']
-    : ['autoRetrieve', 'deleteSourceAfterStore', 'allowDelete', 'allowSend']
-)
+const switches = computed(() => {
+  if (isIec103.value) return ['autoRetrieve']
+  // BACnet has no service to delete a file
+  if (driver.value === 'BACNET') return ['autoRetrieve', 'allowSend']
+  return ['autoRetrieve', 'deleteSourceAfterStore', 'allowDelete', 'allowSend']
+})
 
 const protocols = [
   { value: 'sftp', title: 'SFTP (SSH)' },

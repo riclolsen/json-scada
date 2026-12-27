@@ -2071,6 +2071,7 @@
       "directoriesHint": "Dossiers de l'équipement pouvant être listés et analysés, un par ligne.",
       "bacnetDirectoriesHint": "Instances d'équipement dont les objets File sont listés et scrutés, une par ligne.",
       "opcuaDirectoriesHint": "Node ids des dossiers à lister et scruter, un par ligne, comme ns=2;s=Records.",
+      "iecDirectoriesHint": "Adresses communes dont les fichiers sont listés et analysés, une par ligne. Vide utilise l'adresse de liaison distante.",
       "patterns": "Modèles de noms de fichiers",
       "patternsHint": "Fichiers récupérés automatiquement, un par ligne, par exemple *.cfg. Vide : tous.",
       "group1": "Poste (group1)",
