@@ -2085,7 +2085,7 @@
       "autoRetrieve": "Récupérer automatiquement les nouveaux fichiers",
       "autoRetrieveHint": "Les fichiers déjà présents lors de la première analyse sont laissés en place.",
       "deleteSourceAfterStore": "Supprimer sur l'équipement après stockage",
-      "deleteSourceAfterStoreHint": "Seulement après vérification de la copie stockée. La suppression doit aussi être autorisée.",
+      "deleteSourceAfterStoreHint": "Seulement lors de la récupération automatique, après vérification de la copie stockée. La suppression doit aussi être autorisée.",
       "allowDelete": "Autoriser la suppression de fichiers sur l'équipement",
       "allowDeleteHint": "Les utilisateurs disposant du droit peuvent y supprimer des fichiers.",
       "allowSend": "Autoriser l'envoi de fichiers à l'équipement",

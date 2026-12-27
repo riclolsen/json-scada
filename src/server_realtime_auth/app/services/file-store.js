@@ -362,7 +362,11 @@ async function setKeep(mdb, ids, keep, rights) {
 }
 
 // files uploaded in the AdminUI: { name, stream() } each, stored as "imported"
-async function importFiles(mdb, uploads, { group1, user, rights, maxBytes }) {
+async function importFiles(
+  mdb,
+  uploads,
+  { group1, user, rights, maxBytes, maxTotalBytes }
+) {
   const list = rights?.group1List || []
   const station = String(group1 || '').trim().slice(0, 100)
   if (list.length && !list.includes(station))
@@ -371,13 +375,15 @@ async function importFiles(mdb, uploads, { group1, user, rights, maxBytes }) {
   const out = []
   for (const u of uploads) {
     const name = cleanName(u.name)
-    const stored = await storeStream(
-      mdb,
-      u.stream(),
-      name,
-      { by: user },
-      maxBytes
-    )
+    // what is left of the total limit; a person may go 10% over, as in the drivers
+    let limit = maxBytes
+    if (maxTotalBytes) {
+      const room = Math.floor(maxTotalBytes * 1.1) - (await storageTotal(mdb)).bytes
+      const full = new FileError('The storage limit of transferred files is reached!', 413)
+      if (room <= 0 || u.size > room) throw full
+      limit = Math.min(limit || room, room)
+    }
+    const stored = await storeStream(mdb, u.stream(), name, { by: user }, limit)
     const ext = extensionOf(name)
     const stem = RECORD_EXTENSIONS.has(ext) ? name.slice(0, -ext.length) : name
     const _id = new ObjectId()
@@ -585,8 +591,16 @@ async function housekeepRequests(mdb, now = new Date()) {
       },
     }
   )
+  // what may have changed the device is not repeated
   await coll.updateMany(
-    { status: 'running', leaseUntil: { $lt: now }, type: { $in: ['deleteSource', 'send'] } },
+    {
+      status: 'running',
+      leaseUntil: { $lt: now },
+      $or: [
+        { type: { $in: ['deleteSource', 'send'] } },
+        { type: 'retrieve', 'params.deleteSource': true },
+      ],
+    },
     {
       $set: {
         status: 'unknown',
@@ -654,15 +668,19 @@ async function markStored(mdb, request) {
       { projection: { sourcePath: 1, size: 1, status: 1, sourceTime: 1, verifiedAt: 1 } }
     )
     .toArray()
-  // a device that does not tell the size is matched by the time
-  const time = (t) => (t ? new Date(t).getTime() : 0)
-  const byPath = new Map()
-  for (const d of docs) {
-    byPath.set(d.sourcePath + '|' + d.size, d)
-    if (d.sourceTime) byPath.set(d.sourcePath + '|t' + time(d.sourceTime), d)
+  // the same file as for the drivers: the path, the time (both unknown is a
+  // match) and the size, unless the device does not tell it and gives a time
+  const time = (t) => {
+    const ms = t ? new Date(t).getTime() : 0
+    return ms > 0 ? ms : 0
   }
   for (const e of entries) {
-    const d = byPath.get(e.path + (e.size >= 0 ? '|' + e.size : '|t' + time(e.time)))
+    const d = docs.find(
+      (d) =>
+        d.sourcePath === e.path &&
+        time(d.sourceTime) === time(e.time) &&
+        (d.size === e.size || (e.size < 0 && time(e.time) > 0))
+    )
     if (d) e.stored = { status: d.status, verified: !!d.verifiedAt }
   }
   return request

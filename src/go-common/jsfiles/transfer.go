@@ -30,6 +30,8 @@ const (
 	defaultMaxTotalMB = 5120
 	// a device waits for its acknowledgement while a file is stored
 	storeTimeout = 10 * time.Second
+	// parts of one record are written by a device within this time of each other
+	recordWindow = time.Hour
 )
 
 // job is one request being executed.
@@ -185,8 +187,11 @@ func (j *job) retrieve(ctx context.Context, remote Remote, params bson.M) (bson.
 		paths = append(paths, p)
 	}
 	auto := jsmongo.GetBool(params, "auto", false)
-	deleteSource := jsmongo.GetBool(params, "deleteSource", false) ||
-		j.c.Settings.DeleteSourceAfterStore
+	// The web server authorized the deletion a person asked for. The setting of
+	// the connection is only for the scheduled retrievals, which carry it here:
+	// retrieving by hand must not delete anything by itself.
+	deleteSource := jsmongo.GetBool(params, "deleteSource", false) &&
+		(!auto || j.c.Settings.DeleteSourceAfterStore)
 	incomplete := jsmongo.GetStringArray(params, "incomplete")
 
 	entries := entriesOf(ctx, remote, paths)
@@ -211,7 +216,11 @@ func (j *job) retrieve(ctx context.Context, remote Remote, params bson.M) (bson.
 			res["size"] = stored
 			// only now, with a verified copy, may the source be removed
 			if deleteSource {
-				if err := j.removeSource(ctx, remote, e.Path); err != nil {
+				err := unchanged(ctx, remote, e)
+				if err == nil {
+					err = j.removeSource(ctx, remote, e.Path)
+				}
+				if err != nil {
 					res["deleteError"] = err.Error()
 					failures = append(failures, e.Name+": not deleted on the device: "+err.Error())
 				} else {
@@ -225,6 +234,46 @@ func (j *job) retrieve(ctx context.Context, remote Remote, params bson.M) (bson.
 		return bson.M{"files": files}, errors.New(strings.Join(failures, "; "))
 	}
 	return bson.M{"files": files}, nil
+}
+
+// unchanged tells, before the file e is deleted on the device, that the device
+// still shows the file that was read and not another under its name.
+func unchanged(ctx context.Context, remote Remote, e Entry) error {
+	if !remote.Capabilities().List {
+		return nil
+	}
+	dir := path.Dir(e.Path)
+	if dir == "." {
+		dir = ""
+	}
+	entries, err := remote.List(ctx, dir)
+	if err != nil {
+		return fmt.Errorf("the file could not be checked again: %w", err)
+	}
+	for _, now := range entries {
+		if strings.TrimPrefix(now.Path, "/") == strings.TrimPrefix(e.Path, "/") && signature(now) != signature(e) {
+			return errors.New("the file changed on the device since it was read")
+		}
+	}
+	return nil
+}
+
+// verifyStored reads the stored content of a record and compares it with what
+// was received. It returns its size.
+func (m *Manager) verifyStored(ctx context.Context, rec bson.M) (int64, error) {
+	fileID, ok := rec["fileId"].(bson.ObjectID)
+	if !ok {
+		return 0, errors.New("no content")
+	}
+	size := int64(jsmongo.GetDouble(rec, "size", 0))
+	back := &meter{w: io.Discard, hash: sha256.New(), limit: size}
+	if _, err := m.bucket().DownloadToStream(ctx, fileID, back); err != nil {
+		return 0, err
+	}
+	if back.n != size || hex.EncodeToString(back.hash.Sum(nil)) != jsmongo.GetString(rec, "sha256", "") {
+		return 0, errors.New("the stored copy does not match")
+	}
+	return size, nil
 }
 
 func (j *job) removeSource(ctx context.Context, remote Remote, p string) error {
@@ -368,7 +417,19 @@ func (m *Manager) recordKey(ctx context.Context, conn int, e Entry) (string, err
 	if err := cur.All(ctx, &docs); err != nil {
 		return "", err
 	}
+	// a recorder reuses names: only an entry written about the same time can be
+	// of the same record
+	near := func(d bson.M) bool {
+		at := jsmongo.GetTime(d, "sourceTime")
+		if e.Time.IsZero() || at.Year() <= 1970 {
+			return time.Since(jsmongo.GetTime(d, "createdAt")) <= recordWindow
+		}
+		return e.Time.Sub(at).Abs() <= recordWindow
+	}
 	for _, d := range docs {
+		if !near(d) {
+			continue
+		}
 		k := jsmongo.GetString(d, "recordKey", "")
 		taken := slices.ContainsFunc(docs, func(o bson.M) bool {
 			_, oExt, _ := splitRecord(jsmongo.GetString(o, "sourcePath", ""))
@@ -415,7 +476,20 @@ func (j *job) retrieveOne(ctx context.Context, remote Remote, e Entry, auto, inc
 		return 0, err
 	}
 	if old != nil && jsmongo.GetString(old, "status", "") == "stored" && !e.Time.IsZero() {
-		return int64(jsmongo.GetDouble(old, "size", 0)), nil // already stored
+		// already stored, if the copy is still good: the source may be deleted
+		// on the strength of this answer
+		size, err := m.verifyStored(ctx, old)
+		if err == nil {
+			return size, nil
+		}
+		if ctx.Err() != nil {
+			return 0, ctx.Err()
+		}
+		jslog.Log(jslog.LevelBasic, "%s - Files: stored copy of %s: %v; reading it again", c.Name, e.Path, err)
+		if _, err := records.UpdateOne(ctx, bson.M{"_id": old["_id"]},
+			bson.M{"$set": bson.M{"verifiedAt": nil, "error": "verification failed"}}); err != nil {
+			return 0, err
+		}
 	}
 	if e.Size > c.Settings.MaxFileSize {
 		return 0, errTooLarge

@@ -64,6 +64,7 @@ func (h master) ASDUHandlerAll(asdu.Connect, *asdu.ASDU, *cs104.Server, int) err
 func link104(t *testing.T, serve jsfiles.ServeSettings) (remote jsfiles.Remote, dir string) {
 	t.Helper()
 	serve.Enabled, serve.QuotaBytes, serve.QuotaFiles = true, 1<<20, 3
+	t.Setenv(jsfiles.InboxEnvVar, t.TempDir())
 	shelf, err := jsfiles.NewShelf(nil, "TEST", 1, "S", serve)
 	if err != nil {
 		t.Fatal(err)

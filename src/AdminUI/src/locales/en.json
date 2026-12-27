@@ -2085,7 +2085,7 @@
       "autoRetrieve": "Retrieve new files automatically",
       "autoRetrieveHint": "Files already on the device at the first scan are left alone.",
       "deleteSourceAfterStore": "Delete on the device after storing",
-      "deleteSourceAfterStoreHint": "Only after the stored copy is verified. Also needs deleting to be allowed.",
+      "deleteSourceAfterStoreHint": "Only on automatic retrieval, after the stored copy is verified. Also needs deleting to be allowed.",
       "allowDelete": "Allow deleting files on the device",
       "allowDeleteHint": "Users with the right can delete files there.",
       "allowSend": "Allow sending files to the device",

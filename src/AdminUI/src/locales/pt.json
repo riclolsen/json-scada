@@ -2085,7 +2085,7 @@
       "autoRetrieve": "Obter arquivos novos automaticamente",
       "autoRetrieveHint": "Arquivos já existentes no dispositivo na primeira varredura são ignorados.",
       "deleteSourceAfterStore": "Excluir no dispositivo após armazenar",
-      "deleteSourceAfterStoreHint": "Somente após a verificação da cópia armazenada. Exige também permitir a exclusão.",
+      "deleteSourceAfterStoreHint": "Somente na recuperação automática, após a verificação da cópia armazenada. Exige também permitir a exclusão.",
       "allowDelete": "Permitir excluir arquivos no dispositivo",
       "allowDeleteHint": "Usuários com o direito podem excluir arquivos nele.",
       "allowSend": "Permitir enviar arquivos ao dispositivo",

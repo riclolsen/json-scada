@@ -2085,7 +2085,7 @@
       "autoRetrieve": "Obtener archivos nuevos automáticamente",
       "autoRetrieveHint": "Los archivos que ya están en el dispositivo en la primera exploración no se tocan.",
       "deleteSourceAfterStore": "Eliminar en el dispositivo tras almacenar",
-      "deleteSourceAfterStoreHint": "Solo después de verificar la copia almacenada. También requiere permitir la eliminación.",
+      "deleteSourceAfterStoreHint": "Solo en la recuperación automática, después de verificar la copia almacenada. También requiere permitir la eliminación.",
       "allowDelete": "Permitir eliminar archivos en el dispositivo",
       "allowDeleteHint": "Los usuarios con el derecho pueden eliminar archivos allí.",
       "allowSend": "Permitir enviar archivos al dispositivo",

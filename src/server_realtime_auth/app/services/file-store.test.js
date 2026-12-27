@@ -149,6 +149,54 @@ test('requests: paths, limits and housekeeping', opts, async () => {
   assert.deepEqual(states, { list: 'expired', deleteSource: 'unknown', retrieve: 'pending' })
 })
 
+test('an import stops at the total storage limit', opts, async () => {
+  const used = (await Store.storageTotal(mdb)).bytes
+  const file = { ...upload('limit.txt', 'x'.repeat(100)), size: 100 }
+  const options = { user: 'u', rights: all, maxTotalBytes: used + 50 }
+  const before = await mdb.collection('transferFiles.files').countDocuments()
+  await assert.rejects(Store.importFiles(mdb, [file], options), /storage limit/)
+  // a size not declared does not get past it either
+  await assert.rejects(Store.importFiles(mdb, [upload('limit.txt', 'x'.repeat(100))], options), /large/)
+  assert.equal(await mdb.collection('transferFiles.files').countDocuments(), before)
+  const [stored] = await Store.importFiles(mdb, [file], { ...options, maxTotalBytes: used + 100 })
+  await Store.deleteFiles(mdb, [stored.id], all)
+})
+
+test('a retrieval that deletes is not repeated after a lost lease', opts, async () => {
+  const { insertedId } = await mdb.collection('fileRequests').insertOne({
+    type: 'retrieve', params: { deleteSource: true }, status: 'running',
+    leaseUntil: new Date(0), createdAt: new Date(),
+  })
+  await Store.housekeepRequests(mdb)
+  assert.equal((await mdb.collection('fileRequests').findOne({ _id: insertedId })).status, 'unknown')
+})
+
+test('a listed file is stored only with the same size and time', opts, async () => {
+  const time = new Date('2026-12-01T10:00:00Z')
+  await mdb.collection('fileRecords').insertOne({
+    protocolConnectionNumber: 9, direction: 'retrieved', sourcePath: '/s.dat',
+    size: 5, sourceTime: time, status: 'stored', verifiedAt: time,
+  })
+  const entry = (size, t) => ({ path: '/s.dat', size, time: t })
+  const request = {
+    type: 'list', protocolConnectionNumber: 9,
+    result: {
+      entries: [
+        entry(5, time),
+        entry(5, new Date('2026-12-02T10:00:00Z')),
+        entry(6, time),
+        entry(-1, time),
+        entry(5, undefined),
+      ],
+    },
+  }
+  await Store.markStored(mdb, request)
+  assert.deepEqual(
+    request.result.entries.map((e) => !!e.stored),
+    [true, false, false, true, false]
+  )
+})
+
 test('sweep: one server a day, orphans and retention', opts, async () => {
   const now = new Date()
   assert.equal(await Maintenance.takeLease(mdb, now), true)

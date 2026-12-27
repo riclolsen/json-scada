@@ -225,10 +225,12 @@ exports.upload = handle(async (req) => {
   if (!uploads.length) throw new Store.FileError('No file uploaded!')
   if (uploads.some((u) => u.truncated))
     throw new Store.FileError('File too large!', 413)
+  const { filesMaxTotalMB } = await settingsOf()
   const files = await Store.importFiles(
     mdb(),
     uploads.map((u) => ({
       name: u.name,
+      size: u.size,
       stream: () => fs.createReadStream(u.tempFilePath),
     })),
     {
@@ -236,6 +238,7 @@ exports.upload = handle(async (req) => {
       user: user(req),
       rights: req.rights,
       maxBytes: MAX_UPLOAD_BYTES,
+      maxTotalBytes: (filesMaxTotalMB || Store.DEFAULT_MAX_TOTAL_MB) * 1024 * 1024,
     }
   )
   audit(req, 'upload', { files })

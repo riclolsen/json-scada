@@ -2085,7 +2085,7 @@
       "autoRetrieve": "自动提取新文件",
       "autoRetrieveHint": "首次扫描时设备上已有的文件不处理。",
       "deleteSourceAfterStore": "存储后在设备上删除",
-      "deleteSourceAfterStoreHint": "仅在存储副本校验通过后执行，同时需要允许删除。",
+      "deleteSourceAfterStoreHint": "仅在自动获取时、存储副本校验通过后执行，同时需要允许删除。",
       "allowDelete": "允许删除设备上的文件",
       "allowDeleteHint": "有权限的用户可以删除设备上的文件。",
       "allowSend": "允许向设备发送文件",

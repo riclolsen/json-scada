@@ -33,6 +33,7 @@ type Connection struct {
 	cancel   context.CancelFunc // of the running transfer
 	preempt  bool
 	seen     map[string]sighting // auto retrieval: files of the last scan
+	saidMany map[string]bool     // folders too large for it, already reported
 	nextScan time.Time
 }
 
@@ -161,7 +162,10 @@ func (m *Manager) recoverLeases(ctx context.Context, c *Connection) error {
 	f := m.queueFilter(c)
 	f["status"] = "running"
 	f["leaseUntil"] = bson.M{"$lt": now}
-	f["type"] = bson.M{"$in": bson.A{"deleteSource", "send"}}
+	f["$or"] = bson.A{
+		bson.M{"type": bson.M{"$in": bson.A{"deleteSource", "send"}}},
+		bson.M{"type": "retrieve", "params.deleteSource": true},
+	}
 	if _, err := m.requests().UpdateMany(ctx, f, bson.M{"$set": bson.M{
 		"status":     "unknown",
 		"finishedAt": now,
@@ -169,7 +173,7 @@ func (m *Manager) recoverLeases(ctx context.Context, c *Connection) error {
 	}}); err != nil {
 		return err
 	}
-	delete(f, "type")
+	delete(f, "$or")
 	_, err := m.requests().UpdateMany(ctx, f,
 		bson.M{"$set": bson.M{"status": "pending", "leaseUntil": nil, "seenAt": now}})
 	return err
@@ -320,7 +324,8 @@ func (m *Manager) run(ctx context.Context, c *Connection, req bson.M) {
 		// the node that takes over starts it again; a change of the device
 		// that may have happened is not repeated
 		status = "pending"
-		if typ == "deleteSource" || typ == "send" {
+		if typ == "deleteSource" || typ == "send" ||
+			jsmongo.GetBool(jsmongo.GetDoc(req, "params"), "deleteSource", false) {
 			status = "unknown"
 		}
 	case preempted:

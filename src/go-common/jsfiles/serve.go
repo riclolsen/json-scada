@@ -6,12 +6,15 @@ package jsfiles
 // The published files are copied to a local folder, and uploads are written to
 // another one, so the protocol sessions only ever touch local files: a slow or
 // stopped database never holds them. Run keeps the folders and the database in
-// step.
+// step. The folder of the uploads outlives the process: an upload is on disk,
+// with what is known about it, before its sender is told it arrived, and one
+// not yet in the database is stored after a restart.
 
 import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -29,6 +32,7 @@ import (
 	"go.mongodb.org/mongo-driver/v2/mongo"
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
 
+	"github.com/riclolsen/json-scada/src/go-common/jsconfig"
 	"github.com/riclolsen/json-scada/src/go-common/jslog"
 	"github.com/riclolsen/json-scada/src/go-common/jsmongo"
 )
@@ -112,13 +116,44 @@ type Shelf struct {
 }
 
 type upload struct {
+	id         bson.ObjectID // of its record, so that it is stored once
 	name, file string
+	meta       string // what a restart needs to know about file
 	size       int64
 	at         time.Time
 	storing    bool // too late to discard
 }
 
-// NewShelf makes the folders of a server connection, empty.
+// uploadMeta is the content of the meta file of a completed upload.
+type uploadMeta struct {
+	ID   string    `json:"id"`
+	Name string    `json:"name"`
+	Size int64     `json:"size"`
+	At   time.Time `json:"at"`
+}
+
+// InboxEnvVar names the folder where uploads wait to be stored.
+const InboxEnvVar = "JS_FILES_INBOX"
+
+// inboxRoot is $JS_FILES_INBOX, else tmp/files-inbox of the installation that
+// holds the configuration file.
+func inboxRoot() string {
+	if dir := os.Getenv(InboxEnvVar); dir != "" {
+		return dir
+	}
+	arg := ""
+	if len(os.Args) > 3 {
+		arg = os.Args[3]
+	}
+	cfg := jsconfig.ResolvePath(jsconfig.DefaultConfigFilePath, jsconfig.WindowsFallbackPath, arg)
+	if abs, err := filepath.Abs(cfg); err == nil && jsconfig.FileExists(abs) {
+		return filepath.Join(filepath.Dir(filepath.Dir(abs)), "tmp", "files-inbox")
+	}
+	return filepath.Join(os.TempDir(), "jsfiles-inbox")
+}
+
+// NewShelf makes the folders of a server connection and takes back the uploads
+// a previous run did not store.
 func NewShelf(db *mongo.Database, driver string, number int, name string, s ServeSettings) (*Shelf, error) {
 	root, err := os.MkdirTemp("", fmt.Sprintf("jsfiles-%d-*", number))
 	if err != nil {
@@ -138,14 +173,75 @@ func NewShelf(db *mongo.Database, driver string, number int, name string, s Serv
 			return nil, err
 		}
 	}
+	// uploads switched off keep what was received before
+	kept := filepath.Join(inboxRoot(), fmt.Sprintf("%s-%d", driver, number))
+	if _, err := os.Stat(kept); err == nil || s.AllowUpload {
+		if err := os.MkdirAll(kept, 0o700); err != nil {
+			os.RemoveAll(root)
+			return nil, fmt.Errorf("folder of the uploads: %w", err)
+		}
+		sh.inbox = kept
+		if err := sh.recover(); err != nil {
+			os.RemoveAll(root)
+			return nil, fmt.Errorf("folder of the uploads: %w", err)
+		}
+	}
 	return sh, nil
+}
+
+// recover queues the completed uploads of the inbox and removes the rest: an
+// upload without its meta file was never confirmed to its sender.
+func (s *Shelf) recover() error {
+	entries, err := os.ReadDir(s.inbox)
+	if err != nil {
+		return err
+	}
+	keep := map[string]bool{}
+	for _, e := range entries {
+		if filepath.Ext(e.Name()) != ".json" {
+			continue
+		}
+		meta := filepath.Join(s.inbox, e.Name())
+		data := strings.TrimSuffix(meta, ".json") + ".data"
+		var m uploadMeta
+		b, err := os.ReadFile(meta)
+		if err == nil {
+			err = json.Unmarshal(b, &m)
+		}
+		var id bson.ObjectID
+		if err == nil {
+			id, err = bson.ObjectIDFromHex(m.ID)
+		}
+		if info, serr := os.Stat(data); err != nil || serr != nil || info.Size() != m.Size {
+			jslog.Log(jslog.LevelBasic, "%s - Files: unusable upload left in %s", s.Name, meta)
+			keep[e.Name()], keep[filepath.Base(data)] = true, true // for a person to see
+			continue
+		}
+		keep[e.Name()], keep[filepath.Base(data)] = true, true
+		s.complete = append(s.complete, upload{id: id, name: m.Name, file: data, meta: meta, size: m.Size, at: m.At})
+	}
+	for _, e := range entries {
+		if !keep[e.Name()] {
+			os.Remove(filepath.Join(s.inbox, e.Name()))
+		}
+	}
+	slices.SortStableFunc(s.complete, func(a, b upload) int { return a.at.Compare(b.at) })
+	return nil
 }
 
 // Dir is the folder of the published files.
 func (s *Shelf) Dir() string { return s.public }
 
-// Close removes the folders. Uploads not stored yet are lost.
-func (s *Shelf) Close() { os.RemoveAll(s.root) }
+// Close removes the local copies and the uploads not finished. Completed
+// uploads not stored yet stay for the next run.
+func (s *Shelf) Close() {
+	s.mu.Lock()
+	for f := range s.open {
+		os.Remove(f)
+	}
+	s.mu.Unlock()
+	os.RemoveAll(s.root)
+}
 
 // ServedName reduces a path a client names to a file name of the shelf, which
 // has no folders. ok is false for the root and for anything unusable.
@@ -214,7 +310,7 @@ func (s *Shelf) Create(p string, size int64) (*Upload, error) {
 	if files >= s.Settings.QuotaFiles || bytes+max(size, 0) >= s.Settings.QuotaBytes {
 		return nil, ErrQuota
 	}
-	f, err := os.CreateTemp(s.inbox, "upload-*")
+	f, err := os.CreateTemp(s.inbox, "upload-*.part")
 	if err != nil {
 		return nil, err
 	}
@@ -270,7 +366,8 @@ func (u *Upload) Close() error {
 		u.Abort()
 		return err
 	}
-	if err := u.f.Close(); err != nil {
+	done, err := u.commit()
+	if err != nil {
 		u.Abort()
 		return err
 	}
@@ -278,13 +375,57 @@ func (u *Upload) Close() error {
 	s := u.s
 	s.mu.Lock()
 	delete(s.open, u.f.Name())
-	s.complete = append(s.complete, upload{name: u.name, file: u.f.Name(), size: u.size, at: time.Now()})
+	s.complete = append(s.complete, done)
 	s.mu.Unlock()
 	select {
 	case s.wake <- struct{}{}:
 	default:
 	}
 	return nil
+}
+
+// commit puts the upload on disk so that a restart finds it: the content
+// first, then the meta file that marks it complete.
+func (u *Upload) commit() (upload, error) {
+	var none upload
+	if err := errors.Join(u.f.Sync(), u.f.Close()); err != nil {
+		return none, err
+	}
+	base := strings.TrimSuffix(u.f.Name(), ".part")
+	out := upload{id: bson.NewObjectID(), name: u.name, file: base + ".data", meta: base + ".json",
+		size: u.size, at: time.Now()}
+	b, err := json.Marshal(uploadMeta{ID: out.id.Hex(), Name: out.name, Size: out.size, At: out.at})
+	if err != nil {
+		return none, err
+	}
+	if err := os.Rename(u.f.Name(), out.file); err != nil {
+		return none, err
+	}
+	tmp, err := os.OpenFile(base+".tmp", os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o600)
+	if err == nil {
+		_, err = tmp.Write(b)
+		err = errors.Join(err, tmp.Sync(), tmp.Close())
+	}
+	if err == nil {
+		err = os.Rename(base+".tmp", out.meta)
+	}
+	if err != nil {
+		os.Remove(base + ".tmp")
+		os.Remove(out.file)
+		return none, err
+	}
+	// the names too; not possible on every system
+	if d, err := os.Open(filepath.Dir(base)); err == nil {
+		d.Sync()
+		d.Close()
+	}
+	return out, nil
+}
+
+// remove takes a completed upload out of the inbox, the mark first.
+func (u upload) remove() {
+	os.Remove(u.meta)
+	os.Remove(u.file)
 }
 
 // Abort discards the upload.
@@ -311,7 +452,7 @@ func (s *Shelf) Discard(p string) bool {
 	defer s.mu.Unlock()
 	for i := len(s.complete) - 1; i >= 0; i-- {
 		if u := s.complete[i]; u.name == name && !u.storing {
-			os.Remove(u.file)
+			u.remove()
 			s.complete = slices.Delete(s.complete, i, i+1)
 			return true
 		}
@@ -377,13 +518,9 @@ func (s *Shelf) step(ctx context.Context) error {
 	if err := s.unpublish(ctx); err != nil {
 		return err
 	}
-	if err := s.storeUploads(ctx); err != nil {
-		return err
-	}
-	if err := s.count(ctx); err != nil {
-		return err
-	}
-	return s.publish(ctx)
+	// an upload that cannot be stored must not stop publications from being
+	// withdrawn
+	return errors.Join(s.storeUploads(ctx), s.count(ctx), s.publish(ctx))
 }
 
 func (s *Shelf) unpublish(ctx context.Context) error {
@@ -417,7 +554,7 @@ func (s *Shelf) storeUploads(ctx context.Context) error {
 		if err := s.storeUpload(ctx, u); err != nil {
 			return fmt.Errorf("storing the upload %q: %w", u.name, err)
 		}
-		os.Remove(u.file)
+		u.remove()
 		s.mu.Lock()
 		s.complete = s.complete[1:]
 		s.usedBytes += u.size
@@ -429,12 +566,16 @@ func (s *Shelf) storeUploads(ctx context.Context) error {
 
 // storeUpload puts a received file in the store, in quarantine.
 func (s *Shelf) storeUpload(ctx context.Context, u upload) error {
+	// stored by a run that ended before removing it from the inbox
+	if n, err := s.records().CountDocuments(ctx, bson.M{"_id": u.id}); err != nil || n > 0 {
+		return err
+	}
 	f, err := os.Open(u.file)
 	if err != nil {
 		return err
 	}
 	defer f.Close()
-	id := bson.NewObjectID()
+	id := u.id
 	bucket := s.bucket()
 	hash := sha256.New()
 	fileID, err := bucket.UploadFromStream(ctx, u.name, io.TeeReader(f, hash),
@@ -495,7 +636,8 @@ func (s *Shelf) recordKey(ctx context.Context, u upload) (string, error) {
 	}
 	cur, err := s.records().Find(ctx, bson.M{
 		"protocolConnectionNumber": s.Number, "direction": "received",
-		"createdAt": bson.M{"$gt": u.at.Add(-uploadRecordWindow)},
+		// when it was received, which can be long before it was stored
+		"sourceTime": bson.M{"$gt": u.at.Add(-uploadRecordWindow), "$lt": u.at.Add(uploadRecordWindow)},
 	}, options.Find().SetSort(bson.D{{Key: "createdAt", Value: -1}}))
 	if err != nil {
 		return "", err
@@ -578,20 +720,33 @@ func (s *Shelf) publish(ctx context.Context) error {
 		return err
 	}
 
-	// files already served keep their names
+	wanted := map[bson.ObjectID]bool{}
+	for _, d := range docs {
+		id, _ := d["_id"].(bson.ObjectID)
+		wanted[id] = true
+	}
+
+	// withdrawals first: a file that cannot be copied must not keep them served
 	s.mu.Lock()
 	names := map[bson.ObjectID]string{}
 	taken := map[string]bool{}
 	for name, id := range s.published {
+		if !wanted[id] {
+			// an open file stays readable until it is closed, except on
+			// Windows, where the next pass tries again
+			if err := os.Remove(filepath.Join(s.public, name)); err == nil || errors.Is(err, fs.ErrNotExist) {
+				delete(s.published, name)
+				continue
+			}
+		}
 		names[id] = name
 		taken[strings.ToLower(name)] = true
 	}
 	s.mu.Unlock()
 
-	wanted := map[bson.ObjectID]bool{}
+	var failed []error
 	for _, d := range docs {
 		id, _ := d["_id"].(bson.ObjectID)
-		wanted[id] = true
 		if names[id] != "" {
 			continue
 		}
@@ -602,27 +757,20 @@ func (s *Shelf) publish(ctx context.Context) error {
 		}
 		name = numbered(name, taken)
 		if err := s.copyOut(ctx, fileID, name, jsmongo.GetTime(d, "sourceTime")); err != nil {
-			return fmt.Errorf("publishing %q: %w", name, err)
+			failed = append(failed, fmt.Errorf("publishing %q: %w", name, err))
+			continue
 		}
 		taken[strings.ToLower(name)] = true
 		s.mu.Lock()
-		// not one withdrawn by a client while it was copied
-		s.published[name] = id
+		// not one withdrawn by a client since the query
+		if slices.Contains(s.removed, id) {
+			os.Remove(filepath.Join(s.public, name))
+		} else {
+			s.published[name] = id
+		}
 		s.mu.Unlock()
 	}
-
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	for name, id := range s.published {
-		if !wanted[id] {
-			// an open file stays readable until it is closed, except on
-			// Windows, where the next pass tries again
-			if err := os.Remove(filepath.Join(s.public, name)); err == nil || errors.Is(err, fs.ErrNotExist) {
-				delete(s.published, name)
-			}
-		}
-	}
-	return nil
+	return errors.Join(failed...)
 }
 
 func (s *Shelf) copyOut(ctx context.Context, fileID bson.ObjectID, name string, modified time.Time) error {

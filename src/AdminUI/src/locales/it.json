@@ -2085,7 +2085,7 @@
       "autoRetrieve": "Recupera automaticamente i nuovi file",
       "autoRetrieveHint": "I file già presenti alla prima scansione non vengono toccati.",
       "deleteSourceAfterStore": "Elimina sul dispositivo dopo l'archiviazione",
-      "deleteSourceAfterStoreHint": "Solo dopo la verifica della copia archiviata. Richiede anche di consentire l'eliminazione.",
+      "deleteSourceAfterStoreHint": "Solo nel recupero automatico, dopo la verifica della copia archiviata. Richiede anche di consentire l'eliminazione.",
       "allowDelete": "Consenti di eliminare file sul dispositivo",
       "allowDeleteHint": "Gli utenti con il diritto possono eliminarvi file.",
       "allowSend": "Consenti di inviare file al dispositivo",

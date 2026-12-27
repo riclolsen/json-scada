@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -41,6 +42,10 @@ func fingerprint(e Entry) string {
 	return hex.EncodeToString(sum[:8])
 }
 
+// errTooMany is a folder whose files cannot all be remembered. Automatic
+// retrieval leaves it alone: what it did not remember would look new.
+var errTooMany = fmt.Errorf("more than %d files", maxBaseline)
+
 // files lists the files of a folder that match the patterns.
 func files(ctx context.Context, remote Remote, s Settings, dir string, depth int) ([]Entry, error) {
 	entries, err := remote.List(ctx, dir)
@@ -56,14 +61,17 @@ func files(ctx context.Context, remote Remote, s Settings, dir string, depth int
 					return nil, err
 				}
 				out = append(out, sub...)
+				if len(out) > maxListEntries {
+					return nil, errTooMany
+				}
 			}
 			continue
 		}
 		if s.Matches(e.Name) {
 			out = append(out, e)
 		}
-		if len(out) >= maxListEntries {
-			break
+		if len(out) > maxListEntries {
+			return nil, errTooMany
 		}
 	}
 	return out, nil
@@ -120,6 +128,19 @@ func (m *Manager) queueNewFiles(ctx context.Context, c *Connection) error {
 	var newBaseline []string
 	for _, dir := range dirs {
 		found, err := files(ctx, remote, c.Settings, dir, 0)
+		if err == nil && !slices.Contains(knownDirs, dir) && len(baseline)+len(found) > maxBaseline {
+			err = errTooMany
+		}
+		if errors.Is(err, errTooMany) {
+			if !c.saidMany[dir] {
+				if c.saidMany == nil {
+					c.saidMany = map[string]bool{}
+				}
+				c.saidMany[dir] = true
+				jslog.Log(jslog.LevelBasic, "%s - Files: %q: %v: not retrieved automatically", c.Name, dir, err)
+			}
+			continue
+		}
 		if err != nil {
 			return fmt.Errorf("list %q: %w", dir, err)
 		}
@@ -133,9 +154,6 @@ func (m *Manager) queueNewFiles(ctx context.Context, c *Connection) error {
 		entries = append(entries, found...)
 	}
 	if len(newDirs) > 0 {
-		if len(newBaseline) > maxBaseline {
-			newBaseline = newBaseline[:maxBaseline]
-		}
 		_, err := conns.UpdateOne(ctx, bson.M{"protocolConnectionNumber": c.Number}, bson.M{
 			"$addToSet": bson.M{
 				"fileTransferState.baselineDirs": bson.M{"$each": newDirs},
@@ -166,14 +184,15 @@ func (m *Manager) queueNewFiles(ctx context.Context, c *Connection) error {
 		"protocolDriver":               m.Driver,
 		"protocolDriverInstanceNumber": m.Instance,
 		"protocolConnectionNumber":     c.Number,
-		"params":                       bson.M{"paths": paths, "incomplete": incomplete, "auto": true, "deleteSource": false},
-		"status":                       "pending",
-		"createdBy":                    "schedule",
-		"createdAt":                    time.Now(),
-		"seenAt":                       time.Now(),
-		"leaseUntil":                   nil,
-		"result":                       nil,
-		"error":                        "",
+		"params": bson.M{"paths": paths, "incomplete": incomplete, "auto": true,
+			"deleteSource": c.Settings.DeleteSourceAfterStore},
+		"status":     "pending",
+		"createdBy":  "schedule",
+		"createdAt":  time.Now(),
+		"seenAt":     time.Now(),
+		"leaseUntil": nil,
+		"result":     nil,
+		"error":      "",
 	})
 	return err
 }

@@ -32,7 +32,7 @@ Both are described below.
 
 | Package | What it owns |
 |---|---|
-| `jsfiles` | File transfer: the `Remote` interface a driver implements, and the manager that runs `fileRequests` and automatic retrieval and stores files in GridFS. Commands come first: `Interrupt`. A `Remote` that is an `Acknowledger` confirms a file to the device only after it was stored. `Shelf` is the server side: local copies of the published files and an upload inbox, so protocol sessions never wait for the database |
+| `jsfiles` | File transfer: the `Remote` interface a driver implements, and the manager that runs `fileRequests` and automatic retrieval and stores files in GridFS. Commands come first: `Interrupt`. A `Remote` that is an `Acknowledger` confirms a file to the device only after it was stored. `Shelf` is the server side: local copies of the published files and an upload inbox, so protocol sessions never wait for the database. A completed upload is on disk before it is confirmed and is stored after a restart if need be; tests set `InboxEnvVar`. A file is never deleted on a device without a verified copy |
 | `jsconfig` | `conf/json-scada.json`, CLI args (`<instance> <logLevel> <configFile>`), path resolution |
 | `jslog` | Levelled logger, buffered stdout writer, `slog` bridge for protocol libraries |
 | `jsmongo` | Connect/ping, collection names, permissive BSON accessors, `ChangeEvent` (a point as one change wrote it, not as `updateLookup` finds it later) |

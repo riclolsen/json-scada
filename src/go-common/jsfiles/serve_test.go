@@ -14,6 +14,7 @@ import (
 
 func testShelf(t *testing.T, s ServeSettings) *Shelf {
 	t.Helper()
+	t.Setenv(InboxEnvVar, t.TempDir())
 	sh, err := NewShelf(nil, "DNP3_SERVER", 7, "srv", s)
 	if err != nil {
 		t.Fatal(err)

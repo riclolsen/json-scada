@@ -781,11 +781,13 @@ One document per stored file. The content is in the GridFS bucket _transferFiles
 
 ### _fileRequests_ collection
 
-Operations asked of a driver: `type` (`test`, `list`, `retrieve`, `deleteSource`, `send`), `protocolConnectionNumber`, `params`, `status` (`pending`, `running`, `done`, `failed`, `cancelled`, `expired`, `unknown`), `progress`, `result`, `error`, `createdBy`, `createdAt`, `finishedAt`. The driver takes a request with a lease (`leaseUntil`) and honours `cancel`. A `deleteSource` or `send` whose driver disappeared ends as `unknown` and is not repeated. Finished requests expire after 30 days. Requests are polled; there is no change stream.
+Operations asked of a driver: `type` (`test`, `list`, `retrieve`, `deleteSource`, `send`), `protocolConnectionNumber`, `params`, `status` (`pending`, `running`, `done`, `failed`, `cancelled`, `expired`, `unknown`), `progress`, `result`, `error`, `createdBy`, `createdAt`, `finishedAt`. The driver takes a request with a lease (`leaseUntil`) and honours `cancel`. A `deleteSource`, a `send` or a `retrieve` with `params.deleteSource` whose driver disappeared ends as `unknown` and is not repeated. Finished requests expire after 30 days. Requests are polled; there is no change stream.
 
 ### Connection settings
 
 `protocolConnections.fileTransfer` (off unless `enabled`): `group1`, `directories`, `patterns`, `autoRetrieve`, `scanInterval` (s, 10 to 86400, default 300), `deleteSourceAfterStore` (needs `allowDelete`), `allowDelete`, `allowSend`, `maxFileSizeMB` (default 64), `allowedHours` (such as `22-6`).
+
+`deleteSourceAfterStore` applies to automatic retrieval only; a retrieval asked by a person deletes only with `params.deleteSource`, which needs _deleteFiles_. A file is deleted on the device only after the stored copy was read back and the device still lists it with the same size and time. Automatic retrieval leaves alone a directory with more than 10000 matching files, or one whose files do not fit in the `baseline` with the others, and logs it. The files of one COMTRADE record are grouped when their times are within one hour.
 
 The `DNP3` client signs in for files with `username` and `password` when set; its transfers cannot resume, and a command interrupts them.
 
@@ -797,7 +799,7 @@ On `OPC-UA` the directories are node ids of folders and a path continues with br
 
 The `FTP_SFTP` driver adds `protocol` (`sftp`, `ftps`, `ftps-implicit`, `ftp`), `hostKeyFingerprint`, `recursive`, `legacyAlgorithms` and `timeZone`, and takes the server from the connection fields `ipAddresses`, `username`, `password`, the key and the certificate fields (see [its README](../src/ftp-sftp-go/README.md)). It reports the security events `sftp.hostkey.changed`, `sftp.hostkey.unknown`, `tls.certificate.rejected` and `auth.failed`.
 
-On the server drivers (`IEC61850_SERVER`, `DNP3_SERVER`, `IEC60870-5-104_SERVER`, `IEC60870-5-101_SERVER`) the object is `enabled`, `group1`, `allowUpload`, `allowRemoteDelete`, `maxFileSizeMB` (default 16), `quotaMB` (256), `quotaFiles` (500) and `uploadPatterns`. They serve the records published to the connection (`publishedTo`) from a local copy in one folder. Uploads become records with `direction: "received"`, `status: "quarantine"` and `createdBy: "remote client"`; a remote delete only removes the connection from `publishedTo`. On `DNP3_SERVER` a `username` on the connection makes clients sign in with it and `password`.
+On the server drivers (`IEC61850_SERVER`, `DNP3_SERVER`, `IEC60870-5-104_SERVER`, `IEC60870-5-101_SERVER`) the object is `enabled`, `group1`, `allowUpload`, `allowRemoteDelete`, `maxFileSizeMB` (default 16), `quotaMB` (256), `quotaFiles` (500) and `uploadPatterns`. They serve the records published to the connection (`publishedTo`) from a local copy in one folder. Uploads become records with `direction: "received"`, `status: "quarantine"` and `createdBy: "remote client"`; a remote delete only removes the connection from `publishedTo`. A completed upload waits on the disk of the node, in `tmp/files-inbox/<driver>-<connection number>` of the installation (or the folder named by `JS_FILES_INBOX`), until it is in the database; it survives a restart of the driver. In a container, keep that folder on a volume to keep it across a replacement of the container. On `DNP3_SERVER` a `username` on the connection makes clients sign in with it and `password`.
 
 The driver writes `protocolConnections.fileTransferState`: `capabilities` (`list`, `read`, `delete`, `write`, `resume`) and, for automatic retrieval, the files already present at the first scan of each directory (`baseline`, `baselineDirs`).
 

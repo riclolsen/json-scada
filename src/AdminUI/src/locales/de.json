@@ -2085,7 +2085,7 @@
       "autoRetrieve": "Neue Dateien automatisch abrufen",
       "autoRetrieveHint": "Beim ersten Durchsuchen bereits vorhandene Dateien bleiben unberührt.",
       "deleteSourceAfterStore": "Nach dem Speichern auf dem Gerät löschen",
-      "deleteSourceAfterStoreHint": "Erst nachdem die gespeicherte Kopie geprüft ist. Das Löschen muss zusätzlich erlaubt sein.",
+      "deleteSourceAfterStoreHint": "Nur beim automatischen Abrufen, nachdem die gespeicherte Kopie geprüft ist. Das Löschen muss zusätzlich erlaubt sein.",
       "allowDelete": "Löschen von Dateien auf dem Gerät erlauben",
       "allowDeleteHint": "Benutzer mit dem Recht können dort Dateien löschen.",
       "allowSend": "Senden von Dateien an das Gerät erlauben",
