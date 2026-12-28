@@ -257,7 +257,7 @@ const CATALOG = {
     type: 'exe',
     exe: '{bin}/alarm-analytics',
     passConfPath: true,
-    defaultStartMode: 'manual',
+    defaultStartMode: 'auto',
   },
   MODBUS_SERVER: {
     key: 'modbusserver',

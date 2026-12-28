@@ -213,8 +213,8 @@ cd src/alarm-analytics && go build -o ../../bin/alarm-analytics ./cmd/alarm-anal
 ../../bin/alarm-analytics 1 1 ../../conf/json-scada.json
 ```
 
-The installers register it as `alarm_analytics` (Windows: `JSON_SCADA_alarm_analytics`), not started by
-default. The arguments are the instance number, the log level (0 to 3) and the configuration file. The PostgreSQL
+The installers register it as `alarm_analytics` (Windows: `JSON_SCADA_alarm_analytics`), started by
+default (a Windows upgrade keeps the start mode of an existing service). The arguments are the instance number, the log level (0 to 3) and the configuration file. The PostgreSQL
 server is `postgresqlConnectionString` of the configuration file, overridden by the usual `PG*` variables
 ([PostgreSQL connection settings](../../docs/postgresql_connection.md); default: `json_scada` at `127.0.0.1`). The service creates
 its `protocolDriverInstances` document (`ALARM-ANALYTICS`), where its state is under `stats`: the delay of the

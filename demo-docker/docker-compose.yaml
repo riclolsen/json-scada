@@ -457,6 +457,12 @@ services:
     container_name: jsdemo_calculations
     command: sh -c "sleep 50 && ./calculations 1 1 2"
 
+  # ALARM ANALYTICS: chatter control (it only observes until a policy says otherwise), alarm incidents and sensor health
+  alarm_analytics:
+    <<: *go-driver
+    container_name: jsdemo_alarm_analytics
+    command: sh -c "sleep 50 && ./alarm-analytics 1 1"
+
   # DNP3 SERVER, demo config accepts connection on 127.0.0.1:20000 (local address 2, remote address 1)
   dnp3server:
     <<: *go-driver

@@ -113,7 +113,7 @@ rem net start JSON_SCADA_mqttclient
 rem net start JSON_SCADA_sparkplugbclient
 rem net start JSON_SCADA_ftpsftpclient
 rem net start JSON_SCADA_iec61131runtime
-rem net start JSON_SCADA_alarm_analytics
+net start JSON_SCADA_alarm_analytics
 rem net start JSON_SCADA_modbusserver
 
 net start JSON_SCADA_php
