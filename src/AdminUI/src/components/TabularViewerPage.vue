@@ -133,6 +133,8 @@
 import ViewerToolbar from './ViewerToolbar.vue'
 import { ref, shallowRef, defineAsyncComponent, reactive, computed, watch, onMounted, onUnmounted } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { useTheme } from 'vuetify'
+import { DarkColors, readable, priorityBadge } from '../lib/viewerColors'
 import { useRouter } from 'vue-router'
 import { loadViewersConfig, getViewersConfig } from '../lib/viewersConfig'
 import * as opc from '../lib/opcClient'
@@ -161,6 +163,8 @@ const props = defineProps({
 })
 
 const { t } = useI18n()
+const vuetifyTheme = useTheme()
+const isDark = computed(() => vuetifyTheme.global.current.value.dark)
 const router = useRouter()
 const route = router.currentRoute
 const pageRecord = route.value.matched.at(-1)
@@ -288,19 +292,31 @@ function brighten(color) {
   return `rgb(${mix(r)},${mix(g)},${mix(b)})`
 }
 
-const inhibitedColor = computed(() => brighten(cfg.value.TabularViewer_AckTxtColor))
+const textColors = computed(() => {
+  const dark = isDark.value
+  const c = cfg.value
+  const ack = dark ? DarkColors.ack : c.TabularViewer_AckTxtColor
+  return {
+    ack,
+    inhibited: readable(brighten(ack), dark),
+    alarm: dark ? DarkColors.alarm : c.TabularViewer_AlmTxtColor,
+    critical: readable(c.ColorOfPriority[0], dark),
+    fail: dark ? DarkColors.fail : c.TabularViewer_FailTxtColor,
+  }
+})
 
 function rowProps({ item }) {
   const q = currentRow(item).qualifier
   const pri = parseInt(q.charAt(0))
+  const colors = textColors.value
   let color
   const acked = q.indexOf('L') === -1
   if (acked) {
-    color = q.indexOf('I') !== -1 ? inhibitedColor.value : cfg.value.TabularViewer_AckTxtColor
+    color = q.indexOf('I') !== -1 ? colors.inhibited : colors.ack
   } else {
-    color = pri === 0 ? cfg.value.ColorOfPriority[0] : cfg.value.TabularViewer_AlmTxtColor
+    color = pri === 0 ? colors.critical : colors.alarm
   }
-  if (q.indexOf('F') !== -1) color = cfg.value.TabularViewer_FailTxtColor
+  if (q.indexOf('F') !== -1) color = colors.fail
   return {
     style: {
       color,
@@ -319,12 +335,10 @@ function qualifPillStyle(item) {
   const pri = parseInt(q.charAt(0))
   if (q.indexOf('L') !== -1 || q.indexOf('P') !== -1) {
     return {
-      backgroundColor: colorOfPriority(pri),
+      ...priorityBadge(colorOfPriority(pri), q.indexOf('L') !== -1, isDark.value),
       borderRadius: '10px',
-      color: 'black',
       textAlign: 'center',
       padding: '0 6px',
-      opacity: q.indexOf('L') !== -1 ? 1 : 0.3,
     }
   }
   return {}
@@ -343,7 +357,7 @@ const stationIndex = computed(() => {
 function colorOfStation(station) {
   const arr = cfg.value.ColorOfSubstation
   const idx = stationIndex.value[station] || 0
-  return arr[idx % arr.length]
+  return readable(arr[idx % arr.length], isDark.value)
 }
 
 const rowHeight = computed(() => Math.round(fontScale.value + 5))

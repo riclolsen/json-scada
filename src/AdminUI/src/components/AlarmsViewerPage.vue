@@ -169,6 +169,7 @@ import { ref, shallowRef, defineAsyncComponent, reactive, computed, watch, onMou
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import { useTheme } from 'vuetify'
+import { DarkColors, readable, priorityBadge } from '../lib/viewerColors'
 import { loadViewersConfig, getViewersConfig } from '../lib/viewersConfig'
 import * as opc from '../lib/opcClient'
 import { onAccessDenied } from '../lib/opcClient'
@@ -397,14 +398,14 @@ const stationIndex = computed(() => {
 })
 function colorOfStation(station) {
   const arr = cfg.value.ColorOfSubstation
-  return arr[(stationIndex.value[station] || 0) % arr.length]
+  return readable(arr[(stationIndex.value[station] || 0) % arr.length], isDark.value)
 }
 
 function rowProps({ item }) {
   let color
-  if (isRowAcked(item)) color = isDark.value ? '#BDBDBD' : cfg.value.TabularViewer_AckTxtColor
-  else if (item.priority === 0) color = colorOfPriority(0)
-  else color = isDark.value ? '#82B1FF' : cfg.value.TabularViewer_AlmTxtColor
+  if (isRowAcked(item)) color = isDark.value ? DarkColors.ack : cfg.value.TabularViewer_AckTxtColor
+  else if (item.priority === 0) color = readable(colorOfPriority(0), isDark.value)
+  else color = isDark.value ? DarkColors.alarm : cfg.value.TabularViewer_AlmTxtColor
   return {
     style: {
       color,
@@ -414,11 +415,7 @@ function rowProps({ item }) {
   }
 }
 function priorityPillStyle(item) {
-  return {
-    backgroundColor: colorOfPriority(item.priority),
-    color: 'black',
-    opacity: isRowAcked(item) ? 0.35 : 1,
-  }
+  return priorityBadge(colorOfPriority(item.priority), !isRowAcked(item), isDark.value)
 }
 
 const rowHeight = computed(() => Math.round(fontScale.value + 5))

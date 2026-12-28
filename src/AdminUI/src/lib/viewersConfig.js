@@ -37,9 +37,9 @@ export const defaultConfig = {
   TabularViewer_Font:
     'Segoe UI,Source Sans Pro,calibri,consolas,arial,helvetica',
   TabularViewer_GridColor: '#BBBBBB',
-  TabularViewer_AlmTxtColor: 'rgb(164, 128, 206)', // alarmed (unacked) color
-  TabularViewer_FailTxtColor: '#AAAAAA', // failed value color
-  TabularViewer_AckTxtColor: 'rgb(40, 130, 136)', // acknowledged alarm color
+  TabularViewer_AlmTxtColor: '#7b4fb3', // alarmed (unacked) color, light theme
+  TabularViewer_FailTxtColor: '#6b6b6b', // failed value color, light theme
+  TabularViewer_AckTxtColor: '#1f6f75', // acknowledged alarm color, light theme
   TabularViewer_RefreshTime: 3, // refresh time (seconds)
   TabularViewer_LocaleDateTime: '', // e.g. "en-US" (empty = browser default)
   TabularViewer_LocaleDateTimeOptions: {},
@@ -51,10 +51,10 @@ export const defaultConfig = {
   EventsViewer_Font: 'Segoe UI,Source Sans Pro,calibri,consolas,arial,helvetica',
   EventsViewer_TableColor: '#E8E8E8',
   EventsViewer_GridColor: '#00000011',
-  EventsViewer_AlmTxtColor: '#1976D2', // alarmed (unacked) — legible on both themes
-  EventsViewer_FailTxtColor: '#C62828', // failed value — legible on both themes
-  EventsViewer_AckTxtColor: '#757575', // acknowledged — legible on both themes
-  EventsViewer_ElimTxtColor: '#9E9E9E', // eliminated/removed (until gone) — legible on both themes
+  EventsViewer_AlmTxtColor: '#1565c0', // alarmed (unacked), light theme
+  EventsViewer_FailTxtColor: '#C62828', // failed value, light theme
+  EventsViewer_AckTxtColor: '#666666', // acknowledged, light theme
+  EventsViewer_ElimTxtColor: '#6e6e6e', // eliminated/removed (until gone), light theme
   EventsViewer_RefreshTime: 12, // seconds
   EventsViewer_MaxRealtimeEvents: 1000,
   EventsViewer_MaxHistoricalEvents: 2500,
