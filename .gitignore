@@ -135,6 +135,7 @@ platform-windows/services/
 
 # Working plans (local only; see AGENTS.md)
 *_PLAN.md
+2026-11-29_DRIFT_REPORT.md
 
 # Gortex local state / staged outputs
 .gortex/
