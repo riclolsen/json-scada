@@ -142,3 +142,8 @@ platform-windows/services/
 
 # Local-only Claude Code settings/hooks
 .claude/settings.local.json
+
+# Local temporary and generated files
+/tmp/*
+!/tmp/.README
+/output/diagrams/
