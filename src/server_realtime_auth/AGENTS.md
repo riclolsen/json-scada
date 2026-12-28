@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Core realtime data server for JSON-SCADA. Handles client connections, JWT authentication, real-time data streaming from MongoDB Change Streams, user session management, and action queue processing. The primary API gateway for the web UI.
+Core realtime data server for JSON-SCADA. Handles client connections, JWT authentication, live display updates over WebSocket, user session management, and action queue processing. The primary API gateway for the web UI.
 
 ## Ownership
 
@@ -58,7 +58,7 @@ Core realtime data server for JSON-SCADA. Handles client connections, JWT authen
 
 ## Work Guidance
 
-- Clients poll the OPC-like `/Invoke/` API (read, write, history); there is no WebSocket data stream or change stream here (websocket upgrades exist only for the proxied editors)
+- Keep the OPC-like `/Invoke/` read, write and history APIs compatible. Live displays also use `/Invoke/display` (WebSocket, one subscription per socket). Check origin, token and current rights on upgrade and recheck sessions every 10 seconds. Values come from polling, not a change stream. One loop polls the viewed keys by `_id` every 40 ms (100 ms when idle) for a new `timeTag`, with a 2 s overlap because writes commit out of order. Reads never overlap each other. Reread every subscription each second for changes that leave `timeTag` alone (acknowledgements, invalid and frozen marks, annotations, renames, station changes, deletions) and never set `timeTag` to announce them, since frozen detection uses it. Group by station access, keys and JSON selection and apply station restrictions in MongoDB. Reuse `app/services/point-result.js` for both transports. Close slow clients and force new snapshots after read failures.
 - JWT tokens are issued on login and verified on every request, with the user's current rights
 - The user action queue stores the audit trail; it redacts secret-looking field names, but do not rely on it for secrets under other names, and never queue a user name the request merely claims (pass the account's: `registerUserAction(req, action, { username, noBody, body })`)
 - The GraphQL endpoint (`/apollo`) provides an alternative query interface with the same rights
@@ -66,6 +66,8 @@ Core realtime data server for JSON-SCADA. Handles client connections, JWT authen
 - Keep the historian pool (`pg`) alive across errors: it reconnects by itself
 
 ## Verification
+
+- `JS_TEST_MONGO_URI=<disposable replica set> node --test app/services/display-stream.test.js` checks 50 users each viewing three 1,000-tag displays at 100 changes per second per display. Add `JS_TEST_DISPLAY_BROWSER=1` after building AdminUI with Chromium and Playwright Core available (`NODE_PATH` as in the AdminUI benchmark) to check SVG frame rate, per-value display latency and reconnection. Add `JS_TEST_DISPLAY_STRESS=1` to compare protocol latency with and without displays above 3,000 updates/s. Use the load test settings in the [README](README.md#live-display-subscriptions).
 
 - `node --test app/services/equipment-models.test.js` checks the template library; with `JS_TEST_EQUIPMENT_MODELS=1` and `PG*` variables of a disposable database made with `sql/create_tables.sql` it also checks validation, preview, deployment, conflicts and deletion.
 - `node --test app/services/project-archive.test.js` checks legacy and extended backup handling, asset boundaries, secret exclusions, BSON and package integrity.

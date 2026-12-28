@@ -441,6 +441,7 @@ function attachLogioUpgrade(httpServer, logioProxy) {
 module.exports = {
   stripSessionToken,
   sameOrigin,
+  checkUpgradeToken,
   NODERED_MOUNT_PATH,
   NODERED_DEFAULT_SERVER,
   N8N_MOUNT_PATH,

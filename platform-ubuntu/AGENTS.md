@@ -35,6 +35,8 @@ Automated installation and configuration scripts for deploying JSON-SCADA on Ubu
 
 ## Work Guidance
 
+- Forward WebSocket upgrades on `/Invoke/display` over HTTP/1.1 with `Host $http_host` in every Nginx site variant, including the commented HTTPS example.
+
 - The installer script handles: package installation, MongoDB replica set init, PostgreSQL setup, Node.js/npm, service config generation, TLS certs
 - All `.ini` files are read by Supervisor to define process behavior
 - `.conf` files reference `conf-templates/` structure but with platform-appropriate paths

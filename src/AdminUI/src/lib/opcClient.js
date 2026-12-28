@@ -160,7 +160,7 @@ export function alarmRangeLabel(range) {
 }
 
 // Convert one OPC read Result element + its _Properties into a normalized point.
-function normalizePoint(element, cfg, gridOnly = false) {
+export function normalizePoint(element, cfg, gridOnly = false) {
   const prop = element._Properties || {}
   const key = prop._id
   const valType = element.Value.Type
