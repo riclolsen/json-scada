@@ -78,6 +78,7 @@ Default section order:
 
 When the user requests a durable behavior change, record it here or in the relevant child AGENTS.md
 
+- Track shared Gortex and agent files: `.gortex.yaml` and `.gortexignore` (when used), MCP client configs (`.mcp.json`, `opencode.json`, `.gemini/settings.json` and equivalents), `.claude/settings.json`, `CLAUDE.md`, `AGENTS.md`, `GEMINI.md` and generated skills. Never track local state: `.gortex/`, `.claude/settings.local.json` or anything under `~/.gortex/`.
 - Markdown links (including Child DOX Index entries) may only point to files committed to the repository: not untracked, gitignored (`*_PLAN.md`, `/conf`, `/demo-docker/*`) or local-only material. Run `node docs/check-links.mjs` after editing Markdown or renaming files/headings.
 - Literal JSON examples in docs, READMEs and skills (fenced `json` blocks, inline `{...}` snippets) must be strict JSON that parses as written: no trailing commas, comments or unquoted keys. Parse them after editing.
 
