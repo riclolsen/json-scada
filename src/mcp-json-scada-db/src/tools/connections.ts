@@ -177,7 +177,7 @@ export function registerConnectionTools(server: McpServer, api: AdminApiClient) 
           // commands asked for here take a second save.
           const asked: any = { ...cleanSettings(settings), ...common }
           if (
-            ['S7', 'SPARKPLUG-B'].includes(protocolDriver) &&
+            ['S7', 'SPARKPLUG-B', 'MQTT'].includes(protocolDriver) &&
             asked.commandsEnabled === true
           )
             r = await api.call('updateProtocolConnection', {

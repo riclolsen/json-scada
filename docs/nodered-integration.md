@@ -112,7 +112,7 @@ The settings file `conf/node-red-settings.js` serves the editor under `/nodered/
 
 ## 2. Zero-code alternative: MQTT-Sparkplug
 
-If you already run an MQTT broker, use the existing `MQTT-SPARKPLUG-B` driver and
+If you already run an MQTT broker, use the existing `MQTT` or `MQTT-SPARKPLUG-B` driver and
 Node-RED's built-in MQTT nodes. Configure the driver to publish/subscribe on your broker;
 in Node-RED use `mqtt in`/`mqtt out`. This needs a broker and loose payload conventions,
 but requires no new components.

@@ -106,6 +106,11 @@ cd ../s7-go
 go mod tidy
 go build -ldflags="-s -w" -o ../../bin/s7-client ./cmd/s7client
 
+# MQTT driver (service mqttclient).
+cd ../mqtt-go
+go mod tidy
+go build -ldflags="-s -w" -o ../../bin/mqtt-client ./cmd/mqttclient
+
 # Sparkplug B driver (service sparkplugbclient).
 cd ../sparkplugb-go
 go mod tidy

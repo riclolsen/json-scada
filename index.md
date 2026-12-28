@@ -88,6 +88,7 @@ All major utility, industrial, and IIoT protocols run as modular, redundancy-awa
 | **OPC** | OPC UA | [Client](src/OPC-UA-Client-Go/README.md) · [Server](src/OPC-UA-Server/README.md) | Go client, Node.js server + HDA + PubSub |
 | **OPC** | OPC DA | [Client](src/OPC-DA-Client/README.md) · [Server](src/OPC-DA-Server/README.md) | .NET (Windows) |
 | **IIoT** | MQTT / Sparkplug B | [Client](src/mqtt-sparkplug/README.md) | Pub/Sub over TCP/TLS, compressed payloads |
+| **IIoT** | MQTT | [Client](src/mqtt-go/README.md) | Go, TCP/TLS/WebSocket, JSONPath, scripts, OPC UA PubSub (JSON and UADP, receive and publish), files, auto-tags, tag publishing, commands |
 | **IIoT** | Sparkplug B | [Primary host, application, edge node](src/sparkplugb-go/README.md) | Go, Sparkplug 3.0 over TCP/TLS/WebSocket, births & auto-tags, several brokers, commands |
 | **IIoT** | MQTT Unified Namespace | [Publisher](src/uns-publisher/README.md) | Equipment models as ISA-95 topics and JSON, store-and-forward, TLS |
 | **IIoT, Video** | Telegraf / ONVIF | [Telegraf](src/telegraf-listener/README.md) · [ONVIF Camera](src/camera-onvif/README.md) | SNMP/APIs/DBs. PTZ & RTSP video |

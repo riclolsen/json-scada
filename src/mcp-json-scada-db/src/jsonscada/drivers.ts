@@ -37,6 +37,7 @@ const drivers =
     IEC61850_SERVER: { doc: 'iec61850/iec61850_server/README.md', role: 'server' },
     DNP3: { doc: 'dnp3-go/README.md', role: 'client' },
     DNP3_SERVER: { doc: 'dnp3-go/README.md', role: 'server' },
+    MQTT: { doc: 'mqtt-go/README.md', role: 'client' },
     'SPARKPLUG-B': { doc: 'sparkplugb-go/README.md', role: 'client/server' },
     'MQTT-SPARKPLUG-B': { doc: 'mqtt-sparkplug/README.md', role: 'client/server' },
     MODBUS: { doc: 'modbus-go/cmd/modbusclient/README.md', role: 'client' },

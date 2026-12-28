@@ -521,6 +521,13 @@ services:
     container_name: jsdemo_s7client
     command: sh -c "sleep 70 && ./s7-client 1 1"
 
+  # MQTT driver (connection MQTTDEMO 3701, disabled): set the brokers and the topics.
+  mqttclient:
+    <<: *go-driver
+    profiles: ["mqtt"]
+    container_name: jsdemo_mqttclient
+    command: sh -c "sleep 70 && ./mqtt-client 1 1"
+
   # Sparkplug B driver (connection SPARKPLUGDEMO 3601, disabled): set the brokers and the role.
   sparkplugbclient:
     <<: *go-driver
