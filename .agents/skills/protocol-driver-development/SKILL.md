@@ -425,7 +425,7 @@ must keep `ServicesResourceTransformer` so PLC4X driver discovery works in the f
 | IEC 61850 client (Go) | `src/iec61850/iec61850_client` | Go | Same driver name, pure-Go stack, drop-in |
 | IEC 61850 server (Go) | `src/iec61850/iec61850_server` | Go | Dynamic model from realtimeData, DO-level data sets, controls |
 | IEC 61850 server | `src/iec61850_server` | C# + native lib | Dynamic model, RCBs, controls → commandsQueue |
-| MQTT / Sparkplug-B | `src/mqtt-sparkplug` | Node.js | Pub/sub both directions, TLS, JSON payloads |
+| MQTT / Sparkplug-B (deprecated) | `src/mqtt-sparkplug` | Node.js | Pub/sub both directions, TLS, JSON payloads |
 | ICCP/TASE.2 client/server | `src/iccp/iccp-client`, `iccp-server` | Go | Datasets, TLS, BLT |
 | PLC4X client | `src/plc4x-client` | Go | Multi-protocol (Modbus/S7/AB...) |
 | PLC4J client | `src/plc4j-client` | Java | Same catalog name "PLC4X", drop-in |

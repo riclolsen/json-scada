@@ -298,8 +298,9 @@ services:
     networks:
       - jsdemo_net
 
-  # mqtt sparkplug-b driver
+  # mqtt sparkplug-b driver (deprecated, not in the demo database)
   mqtt-sparkplug:
+    profiles: ["mqtt-sparkplug"]
     image: node:22-alpine
     container_name: jsdemo_mqtt-sparkplug
     command:  sh -c "cd /mqtt-sparkplug && sleep 60 && node index.js"

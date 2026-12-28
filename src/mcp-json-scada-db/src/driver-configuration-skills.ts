@@ -114,8 +114,9 @@ const SETUP: Record<ProtocolDriverName, DriverSetup> = {
     ],
   },
   'MQTT-SPARKPLUG-B': {
-    focus: 'MQTT broker sessions, Sparkplug B metrics and topic routing',
+    focus: 'MQTT broker sessions, Sparkplug B metrics and topic routing (deprecated driver)',
     checks: [
+      'This driver is deprecated: create new connections with the MQTT driver for regular topics or SPARKPLUG-B for Sparkplug B.',
       'Set the broker URI in endpointURLs, authentication and TLS trust, and a unique clientId. Use multiple broker URLs for redundant brokers.',
       'Confirm Sparkplug group and edge identity or the regular MQTT topic and payload format. Scope topics to the required subscriptions and verify the corresponding tag mapping.',
     ],

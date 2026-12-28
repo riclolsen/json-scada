@@ -153,7 +153,7 @@ n8n webhook, and import an example workflow from
 ## No-code quick paths
 
 - **n8n → SCADA now**: n8n HTTP Request node → `POST /Invoke/auth/signin` then `POST /Invoke`.
-- **SCADA → n8n now**: MQTT-Sparkplug-B driver + n8n MQTT Trigger node.
+- **SCADA → n8n now**: MQTT driver + n8n MQTT Trigger node.
 - **Direct DB**: n8n MongoDB node against a read-only `realtimeData` user.
 
 ## Security checklist

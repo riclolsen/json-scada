@@ -14,7 +14,7 @@ REM net start JSON_SCADA_mongowr
 net start JSON_SCADA_iec104client
 rem net start JSON_SCADA_iec101client
 rem net start JSON_SCADA_iccpclient
-net start JSON_SCADA_mqttsparkplugclient
+rem net start JSON_SCADA_mqttsparkplugclient
 rem net start JSON_SCADA_plc4xclient
 rem net start JSON_SCADA_plc4jclient
 rem net start JSON_SCADA_cim_ems

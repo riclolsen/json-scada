@@ -1,8 +1,13 @@
-# DOX: src/mqtt-sparkplug — MQTT / Sparkplug B Client
+# DOX: src/mqtt-sparkplug — MQTT / Sparkplug B Client (deprecated)
 
 ## Purpose
 
 Node.js MQTT client with Sparkplug B payload support for JSON-SCADA. Bridges MQTT topics and Sparkplug B device metrics to/from the MongoDB real-time database.
+
+**Deprecated** in favor of `src/mqtt-go` and `src/sparkplugb-go`: fix defects, add features to those instead.
+Its services are on demand (Supervisor `autostart=false`, Windows `Manual`, demo Compose profile
+`mqtt-sparkplug`, process-manager start mode `manual`), and the demo database has no instance or connection
+of it. Keep it so.
 
 ## Ownership
 

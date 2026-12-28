@@ -10,7 +10,7 @@ alternatives.
 | Approach | Directions | Broker? | Best for |
 |---|---|---|---|
 | **NODE-RED driver** + `node-red-contrib-jsonscada` | both, push | no | first-class, low-latency, command-capable integration |
-| MQTT-Sparkplug driver + MQTT broker + Node-RED MQTT nodes | both | yes | sites already running an MQTT/Sparkplug bus |
+| MQTT or Sparkplug B driver + MQTT broker + Node-RED MQTT nodes | both | yes | sites already running an MQTT/Sparkplug bus |
 | telegraf-listener (UDP JSON) + Node-RED `udp out` | Node-RED → SCADA only | no | quick one-way metrics ingest |
 
 The rest of this guide focuses on the native driver; the alternatives are at the end.
@@ -110,9 +110,9 @@ The settings file `conf/node-red-settings.js` serves the editor under `/nodered/
   environment variable to override it). Changing it invalidates the credentials
   already stored in flows.
 
-## 2. Zero-code alternative: MQTT-Sparkplug
+## 2. Zero-code alternative: MQTT or Sparkplug B
 
-If you already run an MQTT broker, use the existing `MQTT` or `MQTT-SPARKPLUG-B` driver and
+If you already run an MQTT broker, use the existing `MQTT` or `SPARKPLUG-B` driver and
 Node-RED's built-in MQTT nodes. Configure the driver to publish/subscribe on your broker;
 in Node-RED use `mqtt in`/`mqtt out`. This needs a broker and loose payload conventions,
 but requires no new components.

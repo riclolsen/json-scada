@@ -118,7 +118,7 @@ const CATALOG = {
     key: 'mqttsparkplugclient',
     type: 'node',
     script: '{src}/mqtt-sparkplug/index.js',
-    defaultStartMode: 'auto',
+    defaultStartMode: 'manual', // deprecated
   },
   'OPC-UA': {
     key: 'opcuaclient',

@@ -15,7 +15,7 @@ The binary is `bin/mqtt-client` (`bin\mqtt-client.exe` on Windows); the service 
 Supervisor and `JSON_SCADA_mqttclient` on Windows.
 
 There is no Sparkplug B here: use the [SPARKPLUG-B driver](../sparkplugb-go/README.md). Both drivers may run
-beside the [MQTT-SPARKPLUG-B driver](../mqtt-sparkplug/README.md), which does both jobs: see
+beside the deprecated [MQTT-SPARKPLUG-B driver](../mqtt-sparkplug/README.md), which does both jobs: see
 [Moving from MQTT-SPARKPLUG-B](#moving-from-mqtt-sparkplug-b).
 
 ## Running

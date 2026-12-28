@@ -1,4 +1,9 @@
-# MQTT Sparkplug-B Driver
+# MQTT Sparkplug-B Driver (deprecated)
+
+> **Deprecated.** Use the [MQTT driver](../mqtt-go/README.md) for regular topics and the
+> [SPARKPLUG-B driver](../sparkplugb-go/README.md) for Sparkplug B. This driver still works, but it gets no
+> new features and its service is no longer started by default. See
+> [Moving from MQTT-SPARKPLUG-B](../mqtt-go/README.md#moving-from-mqtt-sparkplug-b).
 
 This client driver connects to a MQTT Broker and can
 
@@ -9,8 +14,6 @@ This client driver connects to a MQTT Broker and can
 - Subscribe to MQTT topics with OPC UA PubSub JSON payloads to be saved as tags.
 - Publish tags as regular MQTT topics.
 - Publish tags as a Sparkplug B device.
-
-There are also Go drivers for each half of this one: [MQTT](../mqtt-go/README.md) for regular topics, and [SPARKPLUG-B](../sparkplugb-go/README.md).
 
 This driver is based on the Eclipse Tahu Javascript Sparkplug B Client library.
 
