@@ -21,6 +21,14 @@ This module also provides user authentication and role-based access control (RBA
 
 ### Example Nginx config as a reverse proxy
 
+    location = /Invoke/display {
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection "upgrade";
+        proxy_set_header Host $http_host;
+        proxy_pass http://127.0.0.1:8080;
+    }
+
     # data API
     location /Invoke/ {
         proxy_set_header   X-Forwarded-For $remote_addr;
@@ -46,6 +54,46 @@ This module also provides user authentication and role-based access control (RBA
     location / {
         root /home/username/json-scada/src/AdminUI/dist;
     }
+
+## Live display subscriptions
+
+The Display Viewer, the Tabular Viewer and [custom developments](../custom-developments/README.md) (`subscribeRealtimeData`) can receive changes over one WebSocket service.
+
+Connect to the same host at `/Invoke/display` with WebSocket (WSS under HTTPS) and the existing session cookie or `x-access-token` header. Send one subscription per connection. Use strings for tag names and numeric point keys. Only include `jsonKeys` for points that need `valueJson`.
+
+```json
+{"keys":["101","TANK.LEVEL"],"jsonKeys":["TANK.LEVEL"]}
+```
+
+To follow a station, a bay or the active alarms, send a `filter` instead of `keys`:
+
+```json
+{"filter":{"group1":"KAW2","group2":"AL11","alarms":false}}
+```
+
+`group1` or `alarms: true` is required. `group2` narrows the station. With `alarms: true` the subscription holds the points that the alarm mode of the Tabular Viewer lists: alarmed, out of range, or in a persistent alarm state. Points enter and leave as they change. The server closes the socket after an invalid request.
+
+The first `snapshot` frame contains every accessible matching point. Each `delta` carries the latest changed points and a `removed` array of numeric keys that left the subscription. Both frames have `type`, `time` (server Unix milliseconds) and `points` (the same results as a Description read, or as a filtered read for a `filter`, in which `valueString` of string and JSON points comes only as `Value.Body`). Apply changes by `_Properties._id`. Ignore `heartbeat` frames. Reconnect for a different subscription or after disconnect and replace local state with the new snapshot. Messages are limited to 512 KiB and each list to 10,000 strings of up to 1,024 characters.
+
+The viewers fall back to HTTP reads when the socket is unavailable. On existing deployments, update the reverse proxy to forward upgrades as shown above. Batches coalesce changes over 40 ms or more (200 ms for a `filter`), so use history or events for intermediate values.
+
+The server polls MongoDB in one loop shared by all viewers, without a change stream or an additional index:
+
+- Every 40 ms it looks up the viewed point keys whose `timeTag` changed, then reads only those points. After one second without changes the period is 100 ms. Reads slower than 100 ms lengthen it.
+- Filter subscriptions can have many thousands of points, so they have a separate loop with a period of 200 ms.
+- Every second it reads each subscription again and sends the differences. This covers changes that do not move `timeTag`, such as alarm acknowledgements, points marked invalid or frozen, annotations, renames, station changes and deletions. They reach the display in about one second. With more than ten different subscriptions these reads are spread over the polls. They repeat less often when slow, using at most about a tenth of the time. Only these reads find points that enter a filter, so a new alarm takes about one second to appear.
+
+Viewers with the same points and station rights share the reads, so the cost follows the number of distinct displays open. Keep the clocks of the hosts that process data synchronized. A host more than two seconds behind another one can have its values shown only by the one-second reads.
+
+To compare protocol latency with and without displays, set `JS_TEST_MONGO_URI` to a disposable replica set and run the following from the server directory.
+
+    JS_TEST_DISPLAY_STRESS=1 JS_TEST_PROTOCOL_BATCH=80 node --test app/services/display-stream.test.js
+
+The worker sends a batch every 20 ms for five seconds per phase. The default batch of 64 targets 3,200 raw updates/s and 80 targets 4,000. Each raw update triggers a simulated processor read and write-back. The worker uses `updateLookup` by default. Set `JS_TEST_BATCH_LOOKUP=1` to simulate batched reads instead. Neither mode runs actual protocol drivers, alarms or historian writes. The test uses MongoDB's configured write concern. Compare the two phases on an otherwise idle machine with the deployment's journal settings.
+
+Check the raw batch and processing p95s separately from end-to-end delivery. The test checks for less than 10 ms additional processing p95, under 100 ms p95 from processed write acknowledgement to receipt, at least 10 batches/s per connection and delivery of all expected changes. These thresholds are test targets, not guaranteed deployment limits. Add `JS_TEST_DISPLAY_BROWSER=1` with a production AdminUI build and Playwright Core to include Chromium.
+
+The Chromium probe checks 500 displayed values against MongoDB. It reports median, p95, p99 and maximum delays in milliseconds using the shared host clock. `sourceToDom` starts when the worker generates the reading and ends at SVG text mutation. `sourceToFrame` ends at the next animation frame after that mutation, an estimate of when the browser could have painted the value. `socketToDom` isolates the browser work. In stress mode, `ackToFrame` starts when the worker receives acknowledgement for the processed write. Database acknowledgements and notifications can arrive in either order. These timings exclude field device acquisition, remote network latency and physical monitor refresh.
 
 ## Data Services API
 

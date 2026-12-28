@@ -37,6 +37,14 @@ The apps are served by the realtime server under `/custom-developments/<folder>/
         onlyAlarms: boolean
     ): Promise<DataPoint[]>
 
+    // Optional push instead of polling: live changes of tags, of a station/bay or of the
+    // active alarms, by WebSocket. Returns the function that ends the subscription
+    scadaOpcApi.subscribeRealtimeData(
+        request: RealtimeSubscription, // { variables } or { group1, group2, onlyAlarms }
+        onUpdate: (update: RealtimeUpdate) => void, // { points, changed, removed, time, snapshot }
+        onStatus?: (status: RealtimeStatus) => void // 'connecting' | 'live' | 'error'
+    ): () => void
+
     // Get historical data for a tag
     scadaOpcApi.getHistoricalData(
         tag: string,
@@ -86,6 +94,17 @@ The apps are served by the realtime server under `/custom-developments/<folder>/
     - `OpcAcknowledge` bit mask: `AckOneEvent` 0x1, `RemoveOneEvent` 0x2, `AckPointEvents` 0x4, `RemovePointEvents` 0x8, `AckAllEvents` 0x40, `RemoveAllEvents` 0x80, `AckOneAlarm` 0x100, `AckAllAlarms` 0x400, `SilenceBeep` 0x1000.
     - `OpcValueTypes` (`Boolean` 1, `Int32` 6, `Double` 11, `String` 12, `DateTime` 13, ...) and `TimestampsToReturn` (`Source` 0, `Server` 1, `Both` 2, `Neither` 3).
     - Also exported: `OpcNamespaces`, `OpcKeyType`, `OpcServiceCode`, `OpcOperand`, `OpcAttributeId`, `OpcFilterOperator`, `OpcDiagnosticInfoMask`.
+
+    Polling with `getRealTimeData` or `getRealtimeFilteredData` is enough for most apps. Use `subscribeRealtimeData` to show values as they change. In React, subscribe in an effect and return its result, which ends the subscription on unmount:
+
+    ```typescript
+    useEffect(
+        () => scadaOpcApi.subscribeRealtimeData({ group1: 'KAW2' }, (update) => setPoints(update.points), setStatus),
+        []
+    )
+    ```
+
+    Make one subscription for the page. It reconnects by itself: show the values as old while the status is `error`. A reverse proxy must [forward WebSocket upgrades](../server_realtime_auth/README.md#live-display-subscriptions). To use it in an app made from an older template, replace its `src/lib/scadaOpcApi.ts` with the current one.
 
 6. Build the project and run it.
 

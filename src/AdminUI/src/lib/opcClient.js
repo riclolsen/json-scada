@@ -160,7 +160,7 @@ export function alarmRangeLabel(range) {
 }
 
 // Convert one OPC read Result element + its _Properties into a normalized point.
-function normalizePoint(element, cfg, gridOnly = false) {
+export function normalizePoint(element, cfg, gridOnly = false) {
   const prop = element._Properties || {}
   const key = prop._id
   const valType = element.Value.Type
@@ -291,6 +291,17 @@ function normalizePoint(element, cfg, gridOnly = false) {
 
 // --- the main grid feed ------------------------------------------------------
 
+// The viewer row of one result of a filtered read, null when it is not listed.
+export function normalizeFiltered(el, station, cfg, gridOnly) {
+  if (typeof el.StatusCode === 'number' && el.StatusCode !== 0) return null
+  if (el.NodeId.IdType !== OpcKeyType.String) return null
+  const prop = el._Properties || {}
+  // exclude command points; keep _System pseudo-points
+  if (prop.origin === 'command') return null
+  if (!(prop._id > 0 || station === '_System')) return null
+  return normalizePoint(el, cfg, gridOnly)
+}
+
 export async function readFiltered({ station, bay, onlyAlarms, gridOnly = false }, cfg, controller) {
   const handle = newHandle()
   const req = {
@@ -329,13 +340,8 @@ export async function readFiltered({ station, bay, onlyAlarms, gridOnly = false 
   const rows = []
   if ('Results' in data.Body)
     data.Body.Results.forEach((el) => {
-      if (typeof el.StatusCode === 'number' && el.StatusCode !== 0) return
-      if (el.NodeId.IdType !== OpcKeyType.String) return
-      const prop = el._Properties || {}
-      // exclude command points; keep _System pseudo-points
-      if (prop.origin === 'command') return
-      if (!(prop._id > 0 || station === '_System')) return
-      rows.push(normalizePoint(el, cfg, gridOnly))
+      const row = normalizeFiltered(el, station, cfg, gridOnly)
+      if (row) rows.push(row)
     })
   return rows
 }

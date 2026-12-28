@@ -32,7 +32,8 @@ Authoritative references in this repo:
 * `src/graphql-server/` — separate standalone PostGraphile server for the SQL historian (see last section).
 
 When the GraphQL API lacks something (e.g. server push), fall back to the `/Invoke` API
-documented in the same README.
+documented in the same README. Server push of realtime values is in
+[Live values by WebSocket](#live-values-by-websocket).
 
 ## Authentication
 
@@ -202,10 +203,47 @@ Partial failures follow normal GraphQL semantics: `data` may coexist with `error
 * `limit` defaults to 1000, hard cap 20000 (history: 50000). Page with `skip` + `sortBy`
   and use `tagsCount` for totals.
 * `soeEvents` and `historicalData` default to the **last hour** when no time range is given.
-* There are **no GraphQL subscriptions**. For live dashboards poll `tags`/`activeAlarms`/
+* There are **no GraphQL subscriptions**. For push use the
+  [WebSocket](#live-values-by-websocket), or for live dashboards poll `tags`/`activeAlarms`/
   `soeEvents` (1–5 s intervals are typical for the platform). Request only the fields you
   render — the resolver cost is dominated by document count, not fields.
 * Prefer one combined query document over many small requests (single round trip).
+
+## Live values by WebSocket
+
+Optional alternative to polling realtime values, on the same server and with the same session and
+station rights. Web apps under `src/custom-developments` should use `subscribeRealtimeData` of
+`src/lib/scadaOpcApi.ts`, which does all of this. Other clients connect to `/Invoke/display`:
+
+1. Open `ws://<host>/Invoke/display` (`wss:` under HTTPS) with the `x-access-token` cookie or header.
+   Browsers must be on the same origin.
+2. Send one JSON message. Each connection has one subscription: open another to change it.
+   * Tags: `{"keys":["KAW2AL-21XCBR5217----K","TANK.LEVEL"]}` (up to 10,000).
+   * Station, optionally a bay: `{"filter":{"group1":"KAW2","group2":"AL11"}}`.
+   * Active alarms, optionally of a station: `{"filter":{"alarms":true}}`.
+3. Handle the frames. `snapshot` has all the points, `delta` the changed ones in `points` and the
+   numeric keys that left in `removed`. Ignore `heartbeat` (every 10 s).
+4. When the socket closes, or nothing arrives for 25 s, mark the values as old and reconnect with an
+   increasing delay. The new snapshot replaces the state. A refused connection usually means an ended
+   session, or a reverse proxy that does not forward upgrades.
+
+```js
+const points = new Map()
+const socket = new WebSocket(BASE.replace(/^http/, 'ws') + '/Invoke/display')
+socket.onopen = () => socket.send(JSON.stringify({ keys: ['TANK.LEVEL'] }))
+socket.onmessage = ({ data }) => {
+  const frame = JSON.parse(data)
+  if (frame.type === 'heartbeat') return
+  if (frame.type === 'snapshot') points.clear()
+  for (const p of frame.points) points.set(p._Properties._id, p)
+  for (const key of frame.removed || []) points.delete(key)
+  // p.NodeId.Id is the tag, p.Value.Body the value, p.Value.Quality 0 when good,
+  // p._Properties has description, unit, limits, alarmed...
+}
+```
+
+Fast changes are merged into the last value (at least 40 ms per frame, 200 ms for a `filter`). Use
+`soeEvents` or `historicalData` when every change matters. Commands and acknowledgements stay in GraphQL.
 
 ## Legacy queries (kept for backward compatibility, avoid in new apps)
 

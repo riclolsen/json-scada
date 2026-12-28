@@ -36,6 +36,8 @@ Automated installation and configuration scripts for deploying JSON-SCADA on RHE
 
 ## Work Guidance
 
+- Forward WebSocket upgrades on `/Invoke/display` over HTTP/1.1 with `Host $http_host` in every Nginx site variant, including the commented HTTPS example.
+
 - The installer handles: package installation (dnf), MongoDB replica set, PostgreSQL, Node.js, Supervisor configs
 - Keep RHEL version and CPU differences inside `JS_EL`/`JS_ARCH` conditionals; prefer one shared command when a package works on both
 - SELinux context may need adjustments for Nginx and custom services

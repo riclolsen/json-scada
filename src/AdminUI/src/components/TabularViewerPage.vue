@@ -95,13 +95,13 @@
     </div>
 
     <!-- Data grid -->
-    <v-data-table-virtual :headers="headers" :items="visibleRows"
+    <v-data-table-virtual :headers="headers" :items="tableRows"
       :no-data-text="failed ? $t('tabularViewer.serverFail') : $t('tabularViewer.noData')" density="compact"
       fixed-header :height="'100%'" :item-height="rowHeight" item-value="key" class="tabular-grid"
       :style="{ '--row-height': rowHeight + 'px' }" :row-props="rowProps" @click:row="onRowClick">
       <!-- Keep the virtual scroller's row measurements and click handling. -->
-      <template #item="{ item, itemRef, props: row }">
-        <tr :ref="itemRef" class="v-data-table__tr v-data-table__tr--clickable"
+      <template #item="{ item: tableRow, itemRef, props: row }">
+        <tr v-for="item in [currentRow(tableRow)]" :key="item.key" :ref="itemRef" class="v-data-table__tr v-data-table__tr--clickable"
           :style="row.style" @click="row.onClick">
           <template v-if="showKeyCols">
             <td>{{ item.key }}</td>
@@ -136,6 +136,7 @@ import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import { loadViewersConfig, getViewersConfig } from '../lib/viewersConfig'
 import * as opc from '../lib/opcClient'
+import { gridStream } from '../lib/gridStream'
 import { onAccessDenied } from '../lib/opcClient'
 import {
   OpcAcknowledge,
@@ -248,6 +249,15 @@ const visibleRows = computed(() => {
   })
 })
 
+// Vuetify indexes every row again when its items change. Give it new items only
+// when the points or their order change; the cells read the current rows.
+const tableRows = computed((old) => {
+  const list = visibleRows.value
+  return old?.length === list.length && list.every((r, i) => r.key === old[i].key) ? old : list
+})
+const currentRows = computed(() => new Map(visibleRows.value.map((r) => [r.key, r])))
+const currentRow = (item) => currentRows.value.get(item.key) || item
+
 // Vuetify indexes the raw timestamps. Format only visible or copied cells,
 // keeping the distinct alarm and field time rules (including milliseconds).
 const timeOptions = computed(() => {
@@ -281,7 +291,7 @@ function brighten(color) {
 const inhibitedColor = computed(() => brighten(cfg.value.TabularViewer_AckTxtColor))
 
 function rowProps({ item }) {
-  const q = item.qualifier
+  const q = currentRow(item).qualifier
   const pri = parseInt(q.charAt(0))
   let color
   const acked = q.indexOf('L') === -1
@@ -358,7 +368,7 @@ function samePoint(r, prev) {
 
 function setPoints(data, alarms) {
   const prev = rows.value
-  if (data.length === prev.length && data.every((r, i) => samePoint(r, prev[i]))) return
+  if (data.length === prev.length && data.every((r, i) => r === prev[i] || samePoint(r, prev[i]))) return
   rows.value = data
   if (alarms) return
   const bays = new Set([''])
@@ -367,45 +377,84 @@ function setPoints(data, alarms) {
     bayList.value = [...bays].sort()
 }
 
+// Changes arrive by WebSocket. Without it the grid is read again by HTTP, and
+// the socket is tried from time to time.
+const STREAM_RETRY_MS = 15000
+let stream = null
+let streamRetryAt = 0
+
+function gotData(data, alarms) {
+  setPoints(data, alarms)
+  lastSuccess = Date.now()
+  failed.value = false
+}
+function showUpdateTime() {
+  lastUpdate.value = new Date().toLocaleTimeString()
+}
+
+async function openStream(selection, read) {
+  const opening = gridStream(selection, cfg.value, (data) => {
+    if (disposed || read.signal.aborted) return
+    gotData(data, selection.onlyAlarms)
+    showUpdateTime()
+  }, () => {
+    if (stream !== opening) return
+    stream = null
+    restartPolling()
+  }, showUpdateTime)
+  read.signal.addEventListener('abort', opening.stop)
+  const open = await opening.initial
+  if (read.signal.aborted) return
+  if (open) stream = opening
+  else streamRetryAt = Date.now() + STREAM_RETRY_MS
+}
+
 async function pollTick() {
   const alarms = isAlarmsViewer.value
   if (disposed || blockUpdates.value || (!alarms && !filterStation.value)) return
-  const read = new AbortController()
+  // one controller for a selection while its stream is open
+  const read = activeRead || new AbortController()
   activeRead = read
   fanState.value = '.'
+  const selection = {
+    station: alarms ? '' : filterStation.value,
+    bay: alarms ? '' : filterBay.value,
+    onlyAlarms: alarms,
+  }
   try {
-    const data = await opc.readFiltered({
-      station: alarms ? '' : filterStation.value,
-      bay: alarms ? '' : filterBay.value,
-      onlyAlarms: alarms,
-      gridOnly: true,
-    }, cfg.value, read)
+    if (!stream && Date.now() >= streamRetryAt) await openStream(selection, read)
     if (disposed || read !== activeRead) return
-    setPoints(data, alarms)
-    lastSuccess = Date.now()
-    failed.value = false
+    if (!stream) {
+      const data = await opc.readFiltered({ ...selection, gridOnly: true }, cfg.value, read)
+      if (disposed || read !== activeRead) return
+      gotData(data, alarms)
+    }
     if (alarms) await pollBeepStatus(read)
     if (disposed || read !== activeRead) return
-    lastUpdate.value = new Date().toLocaleTimeString()
+    if (!stream) showUpdateTime()
   } catch (e) {
     if (disposed || read !== activeRead) return
     fanState.value = 'E'
   }
-  activeRead = null
-  if (Date.now() - lastSuccess > 15000) {
-    rows.value = []
-    failed.value = true
-  }
+  if (!stream) {
+    activeRead = null
+    if (Date.now() - lastSuccess > 15000) {
+      rows.value = []
+      failed.value = true
+    }
+  } else if (!alarms) return // nothing left to poll
   clearTimeout(pollTimer)
   const base = cfg.value.TabularViewer_RefreshTime * 1000
   pollTimer = setTimeout(pollTick, alarms ? base / 1.5 : base / 1.25)
 }
 
-// Invalidate in-flight reads before changing the selection or pausing. A
-// paused grid keeps its snapshot and does not run the server-stall timeout.
+// Invalidate in-flight reads and the stream before changing the selection or
+// pausing. A paused grid keeps its snapshot and does not run the server-stall
+// timeout.
 function restartPolling() {
   activeRead?.abort()
   activeRead = null
+  stream = null
   clearTimeout(pollTimer)
   lastSuccess = Date.now()
   if (ready && !blockUpdates.value) pollTick()
@@ -470,15 +519,17 @@ async function pollBeepStatus(read) {
 }
 
 // --- row interactions --------------------------------------------------------
-function onRowClick(event, { item }) {
+function onRowClick(event, { item: tableRow }) {
+  const item = currentRow(tableRow)
   const ctrl = event.ctrlKey || event.button === 1
   const forceInfo = event.altKey || event.shiftKey
   const ack = (isAlarmsViewer.value || ctrl) && !forceInfo
   if (ack) {
-    if (item.flags & Flags.ALARMED) {
+    if (item.flags & Flags.ALARMED && userHasRight('ackAlarms')) {
       opc.writeAck({ pointId: item.key, action: OpcAcknowledge.AckOneAlarm | OpcAcknowledge.SilenceBeep })
-      item.qualifier = item.qualifier.replace('L', '')
-      rows.value = rows.value.slice()
+      // until the server sends the acknowledged point
+      rows.value = rows.value.map((r) =>
+        r.key === item.key ? { ...r, qualifier: r.qualifier.replace('L', '') } : r)
     }
   } else {
     infoKey.value = item.key
