@@ -115,6 +115,10 @@ cd %SRCPATH%\s7-go
 go mod tidy
 go build -ldflags="-s -w" -o %BINPATH%\s7-client.exe .\cmd\s7client
 
+cd %SRCPATH%\mqtt-go
+go mod tidy
+go build -ldflags="-s -w" -o %BINPATH%\mqtt-client.exe .\cmd\mqttclient
+
 cd %SRCPATH%\sparkplugb-go
 go mod tidy
 go build -ldflags="-s -w" -o %BINPATH%\sparkplugb-client.exe .\cmd\sparkplugbclient

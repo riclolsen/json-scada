@@ -20,6 +20,7 @@ var protocolDriverNames = [
   "SUNSPEC",
   "IEC61131",
   "MODBUS_SERVER",
+  "MQTT",
   "SPARKPLUG-B",
   "MQTT-SPARKPLUG-B",
   "MQTT-UNS",

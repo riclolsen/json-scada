@@ -25,12 +25,14 @@ test('a change between two of these drivers starts with commands off', () => {
   assert.equal(enabled('SPARKPLUG-B', 'S7'), false)
 })
 
-test('a connection that becomes SPARKPLUG-B validates certificates', () => {
+test('a connection that becomes SPARKPLUG-B or MQTT validates certificates', () => {
   const chain = (protocolDriver, stored) =>
     commandDefault({ protocolDriver, chainValidation: false }, stored)
       .chainValidation
   assert.equal(chain('SPARKPLUG-B', 'MQTT-SPARKPLUG-B'), true)
   assert.equal(chain('SPARKPLUG-B', 'SPARKPLUG-B'), false)
+  assert.equal(chain('MQTT', 'MQTT-SPARKPLUG-B'), true)
+  assert.equal(chain('MQTT', 'MQTT'), false)
   assert.equal(chain('S7', ''), false)
 })
 

@@ -10,6 +10,8 @@ This client driver connects to a MQTT Broker and can
 - Publish tags as regular MQTT topics.
 - Publish tags as a Sparkplug B device.
 
+There are also Go drivers for each half of this one: [MQTT](../mqtt-go/README.md) for regular topics, and [SPARKPLUG-B](../sparkplugb-go/README.md).
+
 This driver is based on the Eclipse Tahu Javascript Sparkplug B Client library.
 
 - https://github.com/eclipse/tahu

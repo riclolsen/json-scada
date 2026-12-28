@@ -256,7 +256,7 @@ Drivers that create tags automatically build names from the connection and the p
 | IEC 60870-5-101/104 clients, DNP3 client | `<connectionName>;<commonAddress>;<objectAddress>` |
 | OPC UA client | `<connectionName>;<NodeId>` (NodeId like `ns=2;s=Demo.Value`) |
 | OPC DA client | `<connectionName>.<itemId>` (item ids can contain spaces) |
-| MQTT/Sparkplug B | `MQTT:<connectionNumber>:<topic path>` (contains `/`) |
+| MQTT, MQTT/Sparkplug B | `MQTT:<connectionNumber>:<topic path>` (contains `/`) |
 | Sparkplug B (Go) | `SPB:<connectionNumber>:<group>/<node>[/<device>]/<metric>` (contains `/`) |
 | Telegraf listener | group parts and field joined by `~` |
 
@@ -497,7 +497,7 @@ The alarm list. _cs_data_processor_ (and _cs_data_processor-go_) insert one docu
 
 ## _secEvents_ collection
 
-Cyber-security events: unexpected or suspicious conditions seen by the protocol drivers (the IEC 61850, Modbus, IEC 60870-5-101/103/104, ICCP and DNP3 client and server drivers, the SunSpec, BACnet, S7 and OPC UA clients, the Sparkplug B driver and the IEC61131 soft-PLC, through `src/go-common/jssecevents`, and the OPC UA server, through its `secevents.js`, which writes the same documents). One document per event; repeats of an event within a second may be folded into one with a `count`. The events come from the protocol library (`source: "library"`, the `secevent` channel of go-iec61850, go-modbus, go-iecp5, tase2, go-dnp3 and opcua: connections, TLS handshakes, associations, malformed PDUs, MBAP headers and APDUs, sequence numbers, link addresses) and from the drivers' own checks (`source: "driver"`). The Security Events viewer (Admin UI `/sec-events-viewer`, `POST /Invoke/auth/listSecEvents`) lists them for users whose roles grant _viewSecEvents_. _cs_data_processor_ removes them after `secEventsRetentionDays` (see [Data retention](#data-retention)); nothing else changes them.
+Cyber-security events: unexpected or suspicious conditions seen by the protocol drivers (the IEC 61850, Modbus, IEC 60870-5-101/103/104, ICCP and DNP3 client and server drivers, the SunSpec, BACnet, S7 and OPC UA clients, the MQTT and Sparkplug B drivers and the IEC61131 soft-PLC, through `src/go-common/jssecevents`, and the OPC UA server, through its `secevents.js`, which writes the same documents). One document per event; repeats of an event within a second may be folded into one with a `count`. The events come from the protocol library (`source: "library"`, the `secevent` channel of go-iec61850, go-modbus, go-iecp5, tase2, go-dnp3 and opcua: connections, TLS handshakes, associations, malformed PDUs, MBAP headers and APDUs, sequence numbers, link addresses) and from the drivers' own checks (`source: "driver"`). The Security Events viewer (Admin UI `/sec-events-viewer`, `POST /Invoke/auth/listSecEvents`) lists them for users whose roles grant _viewSecEvents_. _cs_data_processor_ removes them after `secEventsRetentionDays` (see [Data retention](#data-retention)); nothing else changes them.
 
     {
         "_id": { "$oid": "6740c1f05afe8a451246eb4f" },
@@ -533,7 +533,7 @@ Cyber-security events: unexpected or suspicious conditions seen by the protocol 
 * _**_severity_**_ [String], _**_severityLevel_**_ [Int32] - info (0), notice (1), warning (2), alert (3), critical (4).
 * _**_action_**_ [String] - What was done: observed, ignored, rejected, throttled, disconnected, blocked.
 * _**_source_**_ [String] - `library` (detected by the protocol library) or `driver` (by the driver's code).
-* _**_protocol_**_, _**_role_**_ [String] - e.g. `mms`, `modbus`, `sunspec`, `bacnet`, `s7`, `sparkplug-b`, `iec61131`, `iec104`, `iec101`, `iec103`, `iccp`, `dnp3`, `opcua`, `tls`; `client` or `server`.
+* _**_protocol_**_, _**_role_**_ [String] - e.g. `mms`, `modbus`, `sunspec`, `bacnet`, `s7`, `mqtt`, `sparkplug-b`, `iec61131`, `iec104`, `iec101`, `iec103`, `iccp`, `dnp3`, `opcua`, `tls`; `client` or `server`.
 * _**_protocolDriver_**_, _**_protocolDriverInstanceNumber_**_, _**_protocolConnectionNumber_**_, _**_connectionName_**_, _**_nodeName_**_ - The connection and node that reported it.
 * _**_sessionId_**_ [Int64] - Correlates the events of one connection or association.
 * _**_peerAddress_**_, _**_peerIp_**_, _**_peerMac_**_, _**_localAddress_**_ [String] - The peer; the MAC address is the operating system neighbour (ARP) table's, absent when unknown (a peer behind a router shows the router's).

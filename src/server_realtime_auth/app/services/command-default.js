@@ -3,10 +3,10 @@
 // Settings of a protocolConnections body that depend on what is stored.
 
 // Drivers whose documented default is commands off
-const COMMANDS_OFF = ['S7', 'SPARKPLUG-B']
+const COMMANDS_OFF = ['S7', 'SPARKPLUG-B', 'MQTT']
 
 // Drivers whose documented default is chainValidation on
-const VALIDATION_ON = ['SPARKPLUG-B']
+const VALIDATION_ON = ['SPARKPLUG-B', 'MQTT']
 
 // A connection that becomes one of these drivers starts with the driver's
 // defaults: every new connection carries the model's commandsEnabled: true and

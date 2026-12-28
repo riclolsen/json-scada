@@ -40,6 +40,7 @@ const DRIVER_SERVICE: Record<string, string> = {
   IEC61850_SERVER: 'iec61850server',
   ICCP: 'iccpclient',
   ICCP_SERVER: 'iccpserver',
+  MQTT: 'mqttclient',
   'SPARKPLUG-B': 'sparkplugbclient',
   'MQTT-SPARKPLUG-B': 'mqttsparkplugclient',
   'OPC-UA': 'opcuaclient',

@@ -14,8 +14,8 @@ The binary is `bin/sparkplugb-client` (`bin\sparkplugb-client.exe` on Windows); 
 `sparkplugbclient` under Supervisor and `JSON_SCADA_sparkplugbclient` on Windows.
 
 There is no plain MQTT here. For other topics, JSON payloads or files use the
-[MQTT-SPARKPLUG-B driver](../mqtt-sparkplug/README.md), which is a separate driver and may run beside
-this one: see [Differences from MQTT-SPARKPLUG-B](#differences-from-mqtt-sparkplug-b).
+[MQTT driver](../mqtt-go/README.md). The [MQTT-SPARKPLUG-B driver](../mqtt-sparkplug/README.md) does both
+jobs, and may run beside this one: see [Differences from MQTT-SPARKPLUG-B](#differences-from-mqtt-sparkplug-b).
 
 ## Running
 
@@ -358,7 +358,7 @@ for:
 - **One role for each connection.** A connection of that driver with `scadaHostId` and
   `groupId`/`edgeNodeId` becomes two, with different `clientId`.
 - **No plain MQTT.** `topicsAsFiles`, `topicsScripted` and `publishTopicRoot` are ignored, and so are the
-  entries of `topics` outside `spBv1.0`.
+  entries of `topics` outside `spBv1.0`. Use a second connection, of the [MQTT driver](../mqtt-go/README.md).
 - `cipherList` has IANA names, not those of OpenSSL.
 - Only Sparkplug B 3.0 `STATE` messages (`spBv1.0/STATE/<host>`, JSON) are published and understood, not
   the ones of version 2.2.

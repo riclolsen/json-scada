@@ -143,6 +143,11 @@ cd %SRCPATH%\s7-go
 go mod tidy
 go build -ldflags="-s -w" -o %BINPATH%\s7-client.exe .\cmd\s7client
 
+rem MQTT driver (service mqttclient).
+cd %SRCPATH%\mqtt-go
+go mod tidy
+go build -ldflags="-s -w" -o %BINPATH%\mqtt-client.exe .\cmd\mqttclient
+
 rem Sparkplug B driver (service sparkplugbclient).
 cd %SRCPATH%\sparkplugb-go
 go mod tidy

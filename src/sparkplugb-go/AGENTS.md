@@ -4,8 +4,8 @@
 
 Go Sparkplug B 3.0 driver (`protocolDriver: "SPARKPLUG-B"`) on
 [go-sparkplugb](https://github.com/otfabric/go-sparkplugb): edge node, primary host application and
-application, one role for each connection. Plain MQTT stays with `src/mqtt-sparkplug`, which is a
-separate driver.
+application, one role for each connection. Plain MQTT is in `src/mqtt-go`; `src/mqtt-sparkplug` has
+both. They are separate drivers.
 
 ## Ownership
 

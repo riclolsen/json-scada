@@ -42,6 +42,8 @@ services:
                     go build -ldflags='-s -w' -o /publish_bin/bacnet-client ./cmd/bacnetclient &&
                     cd /src/s7-go &&
                     go build -ldflags='-s -w' -o /publish_bin/s7-client ./cmd/s7client &&
+                    cd /src/mqtt-go &&
+                    go build -ldflags='-s -w' -o /publish_bin/mqtt-client ./cmd/mqttclient &&
                     cd /src/sparkplugb-go &&
                     go build -ldflags='-s -w' -o /publish_bin/sparkplugb-client ./cmd/sparkplugbclient &&
                     cd /src/ftp-sftp-go &&

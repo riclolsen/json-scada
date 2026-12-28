@@ -416,6 +416,7 @@ must keep `ServicesResourceTransformer` so PLC4X driver discovery works in the f
 | DNP3 client/server | `src/dnp3-go/cmd/dnp3client`, `dnp3server` | Go | autoCreateTags, TLS |
 | BACnet/IP client | `src/bacnet-go` | Go | One session per device, COV with polling fallback, auto-tags, prioritized writes |
 | Siemens S7 client | `src/s7-go` | Go | Polling with grouped reads by absolute address, address and data type parsing, read-back of commands |
+| MQTT | `src/mqtt-go` | Go | Topics with JSONPath, scripts (goja), OPC UA PubSub (JSON and UADP) in both directions, files to GridFS, auto-tags, snapshot and changes of the published tags |
 | Sparkplug B | `src/sparkplugb-go` | Go | Primary host, application or edge node by configuration, births and aliases, auto-tags, re-birth when the published tags change |
 | OPC-UA client | `src/OPC-UA-Client` | C# | Subscriptions, browsing/auto-tag, certs |
 | OPC-UA server | `src/OPC-UA-Server` | Node.js | node-opcua, group1/topics filtering |

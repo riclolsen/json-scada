@@ -46,7 +46,7 @@ const ProtocolConnection = mongoose.model(
     // MQTT-SPARKPLUG-B, IEC60870-5-104, IEC60870-5-104_SERVER, OPC-UA
     passphrase: { type: String, default: '' },
 
-    // MQTT-SPARKPLUG-B
+    // MQTT-SPARKPLUG-B, MQTT (without edgeNodeId, deviceId and scadaHostId)
     topicsAsFiles: { type: [String], default: [] },
     topicsScripted: { type: [Object], default: [] },
     clientId: { type: String, default: '' },
@@ -247,6 +247,16 @@ const ProtocolConnection = mongoose.model(
     sparkplugRole: { type: String },
     primaryHostId: { type: String },
     publishGroup1: { type: [String], default: undefined },
+
+    // MQTT - OPC UA PubSub (no schema defaults, see updateProtocolConnection)
+    topicsPubSub: { type: [String], default: undefined },
+    pubSubFieldPositions: { type: Boolean },
+    pubSubTopicPrefix: { type: String },
+    pubSubPublisherId: { type: String },
+    pubSubEncoding: { type: String, enum: ['json', 'uadp'] },
+    pubSubPublishingInterval: { type: Double, min: 0.1, max: 3600 },
+    pubSubKeyFrameInterval: { type: Double, min: 1, max: 86400 },
+    pubSubGroup1: { type: [String], default: undefined },
 
     // S7 (no schema defaults: set for S7 connections only, see updateProtocolConnection)
     rack: { type: Double, min: 0, max: 7 },

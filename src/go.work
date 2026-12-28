@@ -16,6 +16,7 @@ use (
 	./iec61850/iec61850_client
 	./iec61850/iec61850_server
 	./modbus-go
+	./mqtt-go
 	./s7-go
 	./sparkplugb-go
 )

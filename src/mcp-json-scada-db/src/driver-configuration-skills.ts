@@ -98,6 +98,14 @@ const SETUP: Record<ProtocolDriverName, DriverSetup> = {
       'Populate protocolDestinations with the required object families, indexes, variations and event classes. Verify the master’s integrity poll on the intended outstation.',
     ],
   },
+  MQTT: {
+    focus: 'MQTT topics, without Sparkplug B: values, JSONPath, scripts, OPC UA PubSub in JSON and UADP, files, published tags and commands',
+    checks: [
+      'Set the brokers in endpointURLs (mqtt, mqtts, ws or wss), a unique clientId, the login and TLS trust, with chainValidation on for TLS. Put in topics the narrowest filters that cover the devices, with a JSONPath after the topic to take a property (plant1/+/state/$.motor.speed, or $.*~ for a tag of each property). Use topicsScripted for payloads that need code and topicsAsFiles for images. publishTopicRoot publishes the tags below it.',
+      'Object addresses are the topic, with the JSONPath after it; use autoCreateTags to get them from the messages. A command tag needs the topic as address and a type in protocolSourceASDU, such as double, boolean or string; protocolSourceCommandDuration is the QoS and protocolSourceCommandUseSBO the retain flag. Commands are off on a new connection, and MQTT never confirms that a device received one: check the value it publishes afterwards.',
+      'OPC UA PubSub: put in topicsPubSub filters that cover the data and the metadata topics (opcua/uadp/#); addresses are topic/PublisherId/DataSetWriterId/field. UADP needs the metadata, or pubSubFieldPositions true to address the fields by position. To publish tags set pubSubTopicPrefix, a pubSubPublisherId unique in the broker, pubSubEncoding (json or uadp) and pubSubGroup1 (all when empty): each group2 is a data set. Signed or encrypted messages are not supported, so protect the broker with TLS and access rules.',
+    ],
+  },
   'SPARKPLUG-B': {
     focus: 'Sparkplug B 3.0 over MQTT, as a primary host application, an application or an edge node',
     checks: [

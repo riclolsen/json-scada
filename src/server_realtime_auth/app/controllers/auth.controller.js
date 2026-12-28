@@ -1474,6 +1474,19 @@ exports.updateProtocolConnection = async (req, res) => {
     }
   }
 
+  // MQTT (src/mqtt-go): the driver's defaults
+  if (req?.body?.protocolDriver === 'MQTT') {
+    const defaults = {
+      endpointURLs: [], topics: [], topicsAsFiles: [], topicsScripted: [], publishTopicRoot: '', autoCreateTags: false,
+      topicsPubSub: [], pubSubFieldPositions: false, pubSubTopicPrefix: '', pubSubPublisherId: '', pubSubEncoding: 'json',
+      pubSubPublishingInterval: 1.0, pubSubKeyFrameInterval: 60.0, pubSubGroup1: [],
+      clientId: '', username: '', password: '', useSecurity: false, chainValidation: true, allowTLSv10: false,
+      allowTLSv11: false, allowTLSv12: true, allowTLSv13: true, cipherList: '', rootCertFilePath: '',
+      localCertFilePath: '', privateKeyFilePath: '', pfxFilePath: '', passphrase: '',
+    }
+    for (const [k, v] of Object.entries(defaults)) if (!(k in req.body)) req.body[k] = v
+  }
+
   // Sparkplug B (src/sparkplugb-go): the driver's defaults
   if (req?.body?.protocolDriver === 'SPARKPLUG-B') {
     const defaults = {

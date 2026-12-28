@@ -482,6 +482,7 @@
     'IEC61850_SERVER',
     'DNP3',
     'DNP3_SERVER',
+    'MQTT',
     'SPARKPLUG-B',
     'MQTT-SPARKPLUG-B',
     'MQTT-UNS',
