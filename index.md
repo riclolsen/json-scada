@@ -97,6 +97,34 @@ All major utility, industrial, and IIoT protocols run as modular, redundancy-awa
 ## Modules
 
 <details>
+<summary><strong>Backend</strong> — MongoDB and Node.js at the center of the system</summary>
+
+MongoDB holds the real-time tag database, configuration, users and roles, and the Sequence of Events. Drivers and processors exchange data and commands through it, and follow changes with change streams. Node.js services provide the web server and the main data processing.
+
+- **One source of truth.** Every protocol driver writes to the same collections, so a new module only needs to read and write MongoDB. A replica set adds database redundancy.
+- **Process the data.** The change stream data processor, available in Node.js and in Go, updates point values, raises alarms and events and feeds the historian.
+- **Serve clients securely.** The realtime server authenticates users with JWT or LDAP/AD, enforces role rights and offers HTTP, WebSocket and GraphQL APIs.
+
+[Database schema](docs/schema.md) · [Realtime server and authentication](src/server_realtime_auth/README.md) · [Data processor (Node.js)](src/cs_data_processor/README.md)
+
+</details>
+
+<details>
+<summary><strong>Frontend</strong> — Web interface, AdminUI and viewers</summary>
+
+Operators and administrators work in a web browser, on desktop or mobile devices, with no client to install. The AdminUI, built with Vue.js, is the single entry point to the viewers and to the configuration of the system.
+
+- **Monitor live.** The Display Viewer shows SVG diagrams updated in real time, and the Tabular Viewer lists points by station and bay.
+- **Follow alarms and events.** The Alarms Viewer acknowledges and filters alarms, and the Events Viewer shows the Sequence of Events.
+- **Operate.** Users with the required rights send commands, substitute values and block points from the point dialog of the viewers.
+- **Administer.** Manage users and roles, tags, driver instances, connections and services.
+- **Draw displays in the browser.** With the web-based SVG editor, built on SVG-Edit, administrators create and change synoptic diagrams and bind their objects to tags, with no desktop software. The customized Inkscape editor remains an option.
+
+[AdminUI and viewers](src/AdminUI/README.md) · [Web SVG editor](src/svg-display-editor/README.md) · [Custom web applications](src/custom-developments/README.md)
+
+</details>
+
+<details>
 <summary><strong>MCP</strong> — Connect AI assistants to SCADA data</summary>
 
 The Model Context Protocol (MCP) server connects AI assistants to {json:scada} over standard input/output or Streamable HTTP. An assistant can follow a question from a display down to the field connection that supplies its data.
