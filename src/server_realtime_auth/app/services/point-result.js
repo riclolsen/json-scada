@@ -128,4 +128,104 @@ function pointResult(pointInfo, info, includeJson) {
   return Result
 }
 
-module.exports = { asPointKey, pointResult, LimitFields, limitsOf, FilteredReadFields }
+// One point of a ContentFilter read. With valueStringInBody the valueString of
+// string and json points is sent only once, as Value.Body.
+function filteredResult(node, valueStringInBody) {
+  let Value
+  if (node.type === 'string' || node.type === 'json')
+    Value = {
+      Type: opc.DataType.String,
+      Body: node.valueString,
+      Quality: node.invalid
+        ? opc.StatusCode.Bad
+        : opc.StatusCode.Good,
+    }
+  else
+    Value = {
+      Type:
+        node.type === 'digital'
+          ? opc.DataType.Boolean
+          : opc.DataType.Double,
+      Body:
+        node.type === 'digital'
+          ? node.value !== 0
+            ? true
+            : false
+          : node.value,
+      Quality: node.invalid
+        ? opc.StatusCode.Bad
+        : opc.StatusCode.Good,
+    }
+
+  const Result = {
+    StatusCode: opc.StatusCode.Good,
+    NodeId: {
+      IdType: 1,
+      Id: node.tag,
+    },
+    Value: Value,
+    _Properties: {
+      _id: node._id,
+      ...(valueStringInBody &&
+      (node.type === 'string' || node.type === 'json')
+        ? {}
+        : { valueString: node.valueString }),
+      valueDefault: node.valueDefault,
+      alarmed: node.alarmed,
+      ...(node.type === 'analog'
+        ? { alarmRange: node?.alarmRange }
+        : {}),
+      ...(node.type === 'analog'
+        ? { frozen: node?.frozen }
+        : {}),
+      alarmDisabled: node.alarmDisabled,
+      alarmState: node.alarmState,
+      isEvent: node.isEvent,
+      transit: node.transit,
+      group1: node.group1,
+      group2: node.group2,
+      group3: node.group3,
+      description: node.description,
+      ungroupedDescription: node.ungroupedDescription,
+      ...limitsOf(node),
+      hysteresis: node.hysteresis,
+      stateTextTrue: node.stateTextTrue,
+      stateTextFalse: node.stateTextFalse,
+      unit: node.unit,
+      annotation: node.annotation,
+      notes: node.notes,
+      commandOfSupervised: node.commandOfSupervised,
+      supervisedOfCommand: node.supervisedOfCommand,
+      origin: node.origin,
+      substituted: node.substituted === true,
+      commandBlocked: node.commandBlocked === true,
+      timeTagAlarm: node.timeTagAlarm,
+      priority: node.priority,
+      timeTagAtSourceOk:
+        'timeTagAtSourceOk' in node
+          ? node.timeTagAtSourceOk
+          : null,
+      type: node.type,
+    },
+  }
+  Result.ServerTimestamp = node.timeTag
+  Result.SourceTimestamp =
+    'timeTagAtSource' in node && node.timeTagAtSource !== null
+      ? node.timeTagAtSource
+      : null
+  return Result
+}
+
+// Points in alarm, or out of their normal state, as the persistentAlarms
+// filter of the ContentFilter read (index.js).
+function alarmQuery(where) {
+  const enabled = { ...where, alarmDisabled: false, invalid: false }
+  return { $or: [
+    { ...where, alarmed: true, invalid: false },
+    { ...enabled, type: 'analog', alarmRange: { $exists: true, $ne: 0 } },
+    { ...enabled, type: 'digital', alarmState: 0, value: 0 },
+    { ...enabled, type: 'digital', alarmState: 1, value: 1 },
+  ] }
+}
+
+module.exports = { asPointKey, pointResult, filteredResult, alarmQuery, LimitFields, limitsOf, FilteredReadFields }

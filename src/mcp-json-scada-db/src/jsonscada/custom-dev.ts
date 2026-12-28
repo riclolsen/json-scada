@@ -58,7 +58,16 @@ export interface ApiReference {
 }
 
 // the data types an app works with; the Opc* request types are internal
-const API_TYPES = ['DataPoint', 'HistoricalData', 'SoeData', 'CommandResult', 'ExtendedProperties']
+const API_TYPES = [
+  'DataPoint',
+  'RealtimeSubscription',
+  'RealtimeUpdate',
+  'RealtimeStatus',
+  'HistoricalData',
+  'SoeData',
+  'CommandResult',
+  'ExtendedProperties',
+]
 
 function cleanDoc(block: string): string {
   return block
@@ -89,7 +98,7 @@ export function parseApi(text: string, file: string): ApiReference {
   }
   const types: Record<string, string> = {}
   for (const t of API_TYPES) {
-    const m = new RegExp(`export interface ${t} \\{[\\s\\S]*?\\n\\}`).exec(src)
+    const m = new RegExp(`export (?:interface ${t} \\{[\\s\\S]*?\\n\\}|type ${t} = .*)`).exec(src)
     if (m) types[t] = m[0]
   }
   const sc = /export const OpcStatusCodes = \{[\s\S]*?\n\}/.exec(src)
@@ -190,6 +199,8 @@ On an installed system, run npm with the bundled Node.js (Windows: \`c:\\json-sc
   file); do not call MongoDB, PostgreSQL or the admin API from an app, and never put credentials in browser code.
 - **Polling:** refresh realtime values every 1-5 s with \`setInterval\` (clear it on unmount); read history and events
   less often. Batch tags in one \`getRealTimeData\` call instead of one call per tag.
+- **Live updates (optional):** \`subscribeRealtimeData\` pushes changes over a WebSocket instead of polling. See
+  "Polling or live updates" below.
 - **Point properties:** \`getRealTimeData\` returns no description, unit, limits or state texts; read them once with
   \`getPointsInfo\`. The historian keeps changes only: draw step lines, and read the value in effect at the start of
   a period with equal begin and end times in \`getHistoricalData\`.
@@ -207,6 +218,48 @@ On an installed system, run npm with the bundled Node.js (Windows: \`c:\\json-sc
   and substituted values; \`ackAlarmsEvents\` acknowledges alarms/events of a tag (\`OpcAcknowledge\` bit mask). Both
   work within the user's rights.
 - Keep the app self-contained in its folder; shared UI pieces come from \`src/components/ui\` (shadcn).
+
+## Polling or live updates
+
+Polling is the default and is enough for most dashboards. Use \`subscribeRealtimeData\` when values must appear as
+they change (animated equipment, fast measurements, alarm lists) or when a page follows many tags that seldom change.
+It uses the \`/Invoke/display\` WebSocket of the Display and Tabular viewers.
+
+\`\`\`tsx
+import { useEffect, useState } from 'react'
+import * as scadaOpcApi from '../lib/scadaOpcApi'
+
+export function useLivePoints(tags: string[]) {
+  const [points, setPoints] = useState<scadaOpcApi.DataPoint[]>([])
+  const [status, setStatus] = useState<scadaOpcApi.RealtimeStatus>('connecting')
+  const key = JSON.stringify(tags) // an equal list keeps the subscription
+  useEffect(() => scadaOpcApi.subscribeRealtimeData(
+    { variables: JSON.parse(key) },
+    (update) => setPoints(update.points),
+    setStatus
+  ), [key])
+  return { points, status }
+}
+\`\`\`
+
+- **Selection:** tag names in \`variables\` (up to 10,000), or \`group1\` (station) with an optional \`group2\` (bay),
+  or \`onlyAlarms: true\`, alone or with a station. Tag names cannot be combined with the others. To change the
+  selection, end the subscription (call the returned function) and subscribe again.
+- **One subscription per page**, in a parent component or context: each one is a connection. Do not also poll the
+  same tags.
+- **Updates:** the first has every point (\`snapshot: true\`); later ones come only on changes, with the whole list in
+  \`points\` and the differences in \`changed\` and \`removed\`. At most about 25 per second for tag names and 5 per
+  second for a station or alarms. Changes that do not update the point's time (acknowledgement, annotation) take
+  about 1 s.
+- **Status:** while it is \`error\` the values are old: show them as stale. The function reconnects by itself and then
+  sends a new snapshot. No updates while \`live\` means that nothing changed.
+- **Not a recorder:** fast changes are merged and only the last value is sent. Read every sample with
+  \`getHistoricalData\` and every event with \`getSoeData\`.
+- **Heavy views:** redraw from \`changed\` only (for example the 3D objects of those tags) instead of the whole scene.
+- **Proxy:** a reverse proxy must forward WebSocket upgrades for \`/Invoke/\`. If the status stays \`error\` while
+  the other functions work, that is the usual cause: fix the proxy or poll.
+- **Older apps:** if \`src/lib/scadaOpcApi.ts\` has no \`subscribeRealtimeData\`, replace the file with a template's
+  copy. The other functions are the same.
 
 ## API
 

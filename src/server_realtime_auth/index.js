@@ -179,7 +179,7 @@ const {
   canSeeCommand,
 } = require('./app/services/command-guard')
 
-const { asPointKey, pointResult, LimitFields, limitsOf, FilteredReadFields } = require('./app/services/point-result')
+const { asPointKey, pointResult, filteredResult, LimitFields, FilteredReadFields } = require('./app/services/point-result')
 
 // errors of writes nobody waits for (events, range checks) must not go unhandled
 function logBgError(e) {
@@ -2167,89 +2167,7 @@ function maskConnectionString(cs) {
                 const valueStringInBody =
                   req.body.Body._ValueStringInBody === true
                 results.map((node) => {
-                  let Value = {}
-                  if (node.type === 'string' || node.type === 'json')
-                    Value = {
-                      Type: opc.DataType.String,
-                      Body: node.valueString,
-                      Quality: node.invalid
-                        ? opc.StatusCode.Bad
-                        : opc.StatusCode.Good,
-                    }
-                  else
-                    Value = {
-                      Type:
-                        node.type === 'digital'
-                          ? opc.DataType.Boolean
-                          : opc.DataType.Double,
-                      Body:
-                        node.type === 'digital'
-                          ? node.value !== 0
-                            ? true
-                            : false
-                          : node.value,
-                      Quality: node.invalid
-                        ? opc.StatusCode.Bad
-                        : opc.StatusCode.Good,
-                    }
-
-                  let Result = {
-                    StatusCode: opc.StatusCode.Good,
-                    NodeId: {
-                      IdType: opcIdTypeString,
-                      Id: node.tag,
-                    },
-                    Value: Value,
-                    _Properties: {
-                      _id: node._id,
-                      ...(valueStringInBody &&
-                      (node.type === 'string' || node.type === 'json')
-                        ? {}
-                        : { valueString: node.valueString }),
-                      valueDefault: node.valueDefault,
-                      alarmed: node.alarmed,
-                      ...(node.type === 'analog'
-                        ? { alarmRange: node?.alarmRange }
-                        : {}),
-                      ...(node.type === 'analog'
-                        ? { frozen: node?.frozen }
-                        : {}),
-                      alarmDisabled: node.alarmDisabled,
-                      alarmState: node.alarmState,
-                      isEvent: node.isEvent,
-                      transit: node.transit,
-                      group1: node.group1,
-                      group2: node.group2,
-                      group3: node.group3,
-                      description: node.description,
-                      ungroupedDescription: node.ungroupedDescription,
-                      ...limitsOf(node),
-                      hysteresis: node.hysteresis,
-                      stateTextTrue: node.stateTextTrue,
-                      stateTextFalse: node.stateTextFalse,
-                      unit: node.unit,
-                      annotation: node.annotation,
-                      notes: node.notes,
-                      commandOfSupervised: node.commandOfSupervised,
-                      supervisedOfCommand: node.supervisedOfCommand,
-                      origin: node.origin,
-                      substituted: node.substituted === true,
-                      commandBlocked: node.commandBlocked === true,
-                      timeTagAlarm: node.timeTagAlarm,
-                      priority: node.priority,
-                      origin: node.origin,
-                      timeTagAtSourceOk:
-                        'timeTagAtSourceOk' in node
-                          ? node.timeTagAtSourceOk
-                          : null,
-                      type: node.type,
-                    },
-                  }
-                  Result.ServerTimestamp = node.timeTag
-                  Result.SourceTimestamp =
-                    'timeTagAtSource' in node && node.timeTagAtSource !== null
-                      ? node.timeTagAtSource
-                      : null
+                  const Result = filteredResult(node, valueStringInBody)
 
                   // check for group1 list in user rights (from token)
                   if (userRights.group1List.length > 0) {

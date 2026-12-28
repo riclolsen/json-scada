@@ -3,26 +3,37 @@
 const { WebSocketServer, WebSocket } = require('ws')
 const { sameOrigin, checkUpgradeToken } = require('../../proxy-utils')
 const UserRights = require('./user-rights')
-const { asPointKey, pointResult, FilteredReadFields } = require('./point-result')
+const { asPointKey, pointResult, filteredResult, alarmQuery, FilteredReadFields } = require('./point-result')
 const Log = require('../../simple-logger')
 
-const POLL_MS = 40 // while values change
-const IDLE_POLL_MS = 100 // after IDLE_AFTER_MS without changes
+// Displays need a fast poll of a few points. Grids can have many thousands:
+// they have a loop of their own to not delay the displays.
+const DISPLAY_POLL = { active: 40, idle: 100 } // idle: IDLE_AFTER_MS without changes
+const GRID_POLL = { active: 200, idle: 200 }
+const MAX_GRID_ROWS = 100000 // as the ContentFilter read
 const IDLE_AFTER_MS = 1000
 const SLOW_MS = 100
 const RESCAN_MS = 1000 // changes that do not move timeTag, late writes
 // Writes commit out of timeTag order. Look back from the newest one seen.
 const OVERLAP_MS = 2000
+const MAX_BUFFERED = 2 * 1024 * 1024 // of a slow client
 
-function subscription(data, groups) {
-  const { keys, jsonKeys = [] } = JSON.parse(data)
+function room(request, query, groups, options) {
+  return {
+    name: JSON.stringify([groups, request]), query,
+    access: groups.length ? { group1: { $in: groups } } : {},
+    clients: new Set(), rows: new Map(), ready: false, scanAt: 0, ...options,
+  }
+}
+
+function keysRoom({ keys, jsonKeys = [] }, groups) {
   for (const list of [keys, jsonKeys]) {
     if (!Array.isArray(list) || list.length > 10000 ||
         !list.every(k => typeof k === 'string' && k.length && k.length <= 1024))
       throw new Error('Invalid display keys')
   }
   if (!keys.length) throw new Error('Empty display')
-  const ids = new Set(), tags = new Set()
+  const ids = new Set(), tags = new Set(), json = new Set(jsonKeys)
   for (const key of keys) {
     const id = asPointKey(key)
     if (id === null) tags.add(key)
@@ -31,20 +42,44 @@ function subscription(data, groups) {
   const filters = []
   if (ids.size) filters.push({ _id: { $in: [...ids] } })
   if (tags.size) filters.push({ tag: { $in: [...tags] } })
-  return {
-    name: JSON.stringify([groups, keys.sort(), jsonKeys.sort()]),
-    filter: filters.length === 1 ? filters[0] : { $or: filters },
-    access: groups.length ? { group1: { $in: groups } } : {},
-    projection: { ...FilteredReadFields, ...(jsonKeys.length ? { valueJson: 1 } : {}) },
-    json: new Set(jsonKeys), ids, tags, clients: new Set(), rows: new Map(),
-    ready: false, scanAt: 0,
-  }
+  return room([keys.sort(), jsonKeys.sort()], filters.length === 1 ? filters[0] : { $or: filters }, groups, {
+    projection: { ...FilteredReadFields, ...(json.size ? { valueJson: 1 } : {}) },
+    matches: doc => ids.has(doc._id) || tags.has(doc.tag),
+    result: doc => pointResult(doc, true, json.has(doc.tag) || json.has(String(doc._id))),
+  })
+}
+
+// The points of a station (and bay), or the active alarms. The set of points
+// changes with their values, so every read applies the query.
+function filterRoom({ group1 = '', group2 = '', alarms = false }, groups) {
+  if (![group1, group2].every(v => typeof v === 'string' && v.length <= 1024) || typeof alarms !== 'boolean')
+    throw new Error('Invalid filter')
+  if (!group1 && !alarms) throw new Error('Filter without station')
+  const where = { ...(group1 ? { group1 } : {}), ...(group2 ? { group2 } : {}) }
+  return room({ group1, group2, alarms }, alarms ? alarmQuery(where) : where, groups, {
+    grid: true, projection: FilteredReadFields,
+    matches: () => true,
+    result: doc => filteredResult(doc, true),
+  })
+}
+
+function subscription(data, groups) {
+  const request = JSON.parse(data)
+  if (request.filter === undefined) return keysRoom(request, groups)
+  if (request.keys !== undefined || !request.filter) throw new Error('Invalid subscription')
+  return filterRoom(request.filter, groups)
 }
 
 function send(ws, frame) {
   if (ws.readyState !== WebSocket.OPEN) return
-  if (ws.bufferedAmount > 2 * 1024 * 1024 || Date.now() >= ws.expires) return ws.terminate()
+  if (ws.bufferedAmount > ws.maxBuffered || Date.now() >= ws.expires) return ws.terminate()
   ws.send(frame)
+}
+
+// Changes can follow while the client is still receiving a large snapshot.
+function sendSnapshot(ws, frame) {
+  ws.maxBuffered = Math.max(MAX_BUFFERED, 2 * Buffer.byteLength(frame))
+  send(ws, frame)
 }
 
 function frame(type, points, removed) {
@@ -59,18 +94,21 @@ function snapshot(room) {
 // Read the given keys, or the whole subscription when keys is null, and send
 // what differs from the last frames. Only a whole read finds new points.
 async function refresh(collection, room, keys) {
-  const filter = keys ? { _id: { $in: keys } } : room.filter
-  const docs = await collection.find({ ...filter, ...room.access }, {
+  const start = Date.now()
+  const query = !keys ? [room.query] : [{ _id: { $in: keys } }, ...(room.grid ? [room.query] : [])]
+  const docs = await collection.find({ $and: [...query, room.access] }, {
     projection: room.projection, readPreference: 'primary', maxTimeMS: 5000,
+    ...(room.grid && !keys ? { sort: { group1: 1, group2: 1 }, limit: MAX_GRID_ROWS } : {}),
   }).toArray()
+  // A slow whole read (alarms have no index) takes at most a tenth of the time.
+  if (!keys) room.scanAt = Date.now() + Math.max(RESCAN_MS, 10 * (Date.now() - start))
   if (!room.clients.size) return false
   const missing = new Set(keys || room.rows.keys())
   const points = [], removed = []
   for (const doc of docs) {
-    if (!room.ids.has(doc._id) && !room.tags.has(doc.tag)) continue
+    if (!room.matches(doc)) continue
     missing.delete(doc._id)
-    const text = JSON.stringify(
-      pointResult(doc, true, room.json.has(doc.tag) || room.json.has(String(doc._id))))
+    const text = JSON.stringify(room.result(doc))
     if (room.rows.get(doc._id)?.text === text) continue
     room.rows.set(doc._id, { text, time: Number(doc.timeTag) })
     points.push(text)
@@ -80,14 +118,14 @@ async function refresh(collection, room, keys) {
   room.ready = true
   if (first || points.length || removed.length) {
     const data = first ? snapshot(room) : frame('delta', points, removed)
-    for (const ws of room.clients) send(ws, data)
+    for (const ws of room.clients) (first ? sendSnapshot : send)(ws, data)
   }
   return points.length + removed.length > 0
 }
 
-// One loop per server for all the subscriptions. The reads never overlap, so
+// One loop for all the subscriptions of a kind. Its reads never overlap, so
 // a slow one cannot replace a newer value.
-function startFeed(collection, rooms) {
+function startFeed(collection, rooms, pollMs) {
   let stopped = false, wake
   let newest = 0, changedAt = Date.now(), lastResponse = Date.now()
   function stop() {
@@ -138,9 +176,8 @@ function startFeed(collection, rooms) {
     const list = [...rooms.values()]
     // Spread the whole reads over the ticks. The first one is immediate.
     const due = list.filter(room => room.ready && now >= room.scanAt)
-      .sort((a, b) => a.scanAt - b.scanAt).slice(0, Math.ceil(list.length / 10))
+      .sort((a, b) => a.scanAt - b.scanAt).slice(0, Math.ceil(list.length * pollMs.idle / RESCAN_MS))
     const scans = new Set([...list.filter(room => !room.ready), ...due])
-    for (const room of scans) room.scanAt = now + RESCAN_MS
     const changed = await changedKeys(list.filter(room => !scans.has(room)))
     if (stopped) return
     const results = await Promise.all([
@@ -156,7 +193,7 @@ function startFeed(collection, rooms) {
       const start = performance.now()
       await poll()
       const elapsed = performance.now() - start
-      const period = Date.now() - changedAt > IDLE_AFTER_MS ? IDLE_POLL_MS : POLL_MS
+      const period = Date.now() - changedAt > IDLE_AFTER_MS ? pollMs.idle : pollMs.active
       // Slow reads mean a loaded MongoDB: rest as long as they took.
       const rest = Math.max(10, period - elapsed, elapsed > SLOW_MS ? elapsed : 0)
       await new Promise(done => {
@@ -171,8 +208,8 @@ function startFeed(collection, rooms) {
 
 function attachDisplayStream(server, getCollection) {
   const wss = new WebSocketServer({ noServer: true, maxPayload: 512 * 1024 })
-  const rooms = new Map()
-  let feed
+  const displays = { rooms: new Map(), feed: null, pollMs: DISPLAY_POLL }
+  const grids = { rooms: new Map(), feed: null, pollMs: GRID_POLL }
   let closing = false
   server.on('upgrade', async (req, socket, head) => {
     if (req.url !== '/Invoke/display') return
@@ -187,7 +224,8 @@ function attachDisplayStream(server, getCollection) {
       wss.handleUpgrade(req, socket, head, ws => {
         ws.expires = token.exp * 1000
         ws.on('error', () => ws.terminate())
-        let room, alive = true
+        ws.maxBuffered = MAX_BUFFERED
+        let room, kind, alive = true
         ws.on('pong', () => { alive = true })
         const heartbeat = setInterval(async () => {
           if (!room || !alive || !getCollection() || Date.now() >= ws.expires) return ws.terminate()
@@ -206,22 +244,24 @@ function attachDisplayStream(server, getCollection) {
           clearInterval(heartbeat)
           if (!room) return
           room.clients.delete(ws)
-          if (!room.clients.size && rooms.get(room.name) === room) rooms.delete(room.name)
-          if (!rooms.size) {
-            feed?.stop()
-            feed = null
+          if (!room.clients.size && kind.rooms.get(room.name) === room) kind.rooms.delete(room.name)
+          if (!kind.rooms.size) {
+            kind.feed?.stop()
+            kind.feed = null
           }
         })
         ws.on('message', (data, binary) => {
           if (room || binary) return ws.terminate()
           try {
             const request = subscription(data, groups)
-            room = rooms.get(request.name) || request
-            rooms.set(room.name, room)
+            kind = request.grid ? grids : displays
+            room = kind.rooms.get(request.name) || request
+            kind.rooms.set(room.name, room)
             room.clients.add(ws)
-            if (!feed || feed.stopped) feed = startFeed(getCollection(), rooms)
-            else if (!room.ready) feed.wake()
-            if (room.ready) send(ws, snapshot(room))
+            if (!kind.feed || kind.feed.stopped)
+              kind.feed = startFeed(getCollection(), kind.rooms, kind.pollMs)
+            else if (!room.ready) kind.feed.wake()
+            if (room.ready) sendSnapshot(ws, snapshot(room))
           } catch {
             ws.terminate()
           }
@@ -233,7 +273,7 @@ function attachDisplayStream(server, getCollection) {
   })
   return () => {
     closing = true
-    feed?.stop()
+    for (const { feed } of [displays, grids]) feed?.stop()
     for (const ws of wss.clients) ws.terminate()
     wss.close()
   }
