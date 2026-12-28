@@ -93,6 +93,7 @@ All protocol drivers, web UI, data processors, and tools. Contains its own child
 - [src/modbus-go/](src/modbus-go/AGENTS.md) — SunSpec client and Modbus client/server (Go, drop-in replacement; the services run it)
 - [src/bacnet-go/](src/bacnet-go/AGENTS.md) — BACnet/IP client (Go)
 - [src/s7-go/](src/s7-go/AGENTS.md) — Siemens S7 client (Go)
+- [src/sparkplugb-go/](src/sparkplugb-go/AGENTS.md) — Sparkplug B primary host, application and edge node (Go)
 - [src/ftp-sftp-go/](src/ftp-sftp-go/AGENTS.md) — FTP/FTPS/SFTP file transfer client (Go)
 - [src/iec61131-go/](src/iec61131-go/AGENTS.md) — IEC 61131-3 soft-PLC driver (Go, nautilus engine)
 - [src/mqtt-sparkplug/](src/mqtt-sparkplug/AGENTS.md) — MQTT/Sparkplug B (Node.js)

@@ -98,6 +98,13 @@ const SETUP: Record<ProtocolDriverName, DriverSetup> = {
       'Populate protocolDestinations with the required object families, indexes, variations and event classes. Verify the master’s integrity poll on the intended outstation.',
     ],
   },
+  'SPARKPLUG-B': {
+    focus: 'Sparkplug B 3.0 over MQTT, as a primary host application, an application or an edge node',
+    checks: [
+      'Set sparkplugRole (PRIMARY_HOST, APPLICATION or EDGE_NODE): one role for each connection. A primary host needs scadaHostId; an edge node needs groupId and edgeNodeId, publishes the tags of publishGroup1 (all when empty) as the metrics of deviceId, and waits for primaryHostId only when it is set. Give each connection its own clientId. Hosts and applications take topics such as spBv1.0/Plant1/#, or everything when empty.',
+      'Set the brokers in endpointURLs (mqtt, mqtts, ws or wss), the login and TLS trust, with chainValidation on for TLS. Object addresses are spBv1.0/group/node/device/metric with | for a slash in the metric name; use autoCreateTags to get them from the births. Commands are off on a new connection, and Sparkplug never confirms one: check the value the edge node publishes afterwards.',
+    ],
+  },
   'MQTT-SPARKPLUG-B': {
     focus: 'MQTT broker sessions, Sparkplug B metrics and topic routing',
     checks: [

@@ -143,6 +143,11 @@ cd %SRCPATH%\s7-go
 go mod tidy
 go build -ldflags="-s -w" -o %BINPATH%\s7-client.exe .\cmd\s7client
 
+rem Sparkplug B driver (service sparkplugbclient).
+cd %SRCPATH%\sparkplugb-go
+go mod tidy
+go build -ldflags="-s -w" -o %BINPATH%\sparkplugb-client.exe .\cmd\sparkplugbclient
+
 rem FTP/FTPS/SFTP file transfer client driver (service ftpsftpclient).
 cd %SRCPATH%\ftp-sftp-go
 go mod tidy

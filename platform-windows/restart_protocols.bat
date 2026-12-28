@@ -30,6 +30,7 @@ net stop JSON_SCADA_modbusclient
 net stop JSON_SCADA_sunspecclient
 net stop JSON_SCADA_bacnetclient
 net stop JSON_SCADA_s7client
+net stop JSON_SCADA_sparkplugbclient
 net stop JSON_SCADA_ftpsftpclient
 net stop JSON_SCADA_iec61131runtime
 net stop JSON_SCADA_alarm_analytics

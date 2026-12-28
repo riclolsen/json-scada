@@ -106,6 +106,11 @@ cd ../s7-go
 go mod tidy
 go build -ldflags="-s -w" -o ../../bin/s7-client ./cmd/s7client
 
+# Sparkplug B driver (service sparkplugbclient).
+cd ../sparkplugb-go
+go mod tidy
+go build -ldflags="-s -w" -o ../../bin/sparkplugb-client ./cmd/sparkplugbclient
+
 # FTP/FTPS/SFTP file transfer client driver (service ftpsftpclient).
 cd ../ftp-sftp-go
 go mod tidy

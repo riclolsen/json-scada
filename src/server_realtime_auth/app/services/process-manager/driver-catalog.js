@@ -100,6 +100,13 @@ const CATALOG = {
     exe: '{bin}/iccp-server',
     defaultStartMode: 'manual',
   },
+  'SPARKPLUG-B': {
+    key: 'sparkplugbclient',
+    type: 'exe',
+    exe: '{bin}/sparkplugb-client',
+    passConfPath: true,
+    defaultStartMode: 'manual',
+  },
   'MQTT-SPARKPLUG-B': {
     key: 'mqttsparkplugclient',
     type: 'node',

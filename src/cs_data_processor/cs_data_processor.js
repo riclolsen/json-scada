@@ -765,6 +765,7 @@ const pipeline = [
                             'IEC60870-5-101',
                             'IEC60870-5-103',
                             'DNP3',
+                            'SPARKPLUG-B',
                             'MQTT-SPARKPLUG-B',
                             'OPC-UA',
                             'OPC-DA',

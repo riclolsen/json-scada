@@ -41,7 +41,7 @@ const RestartScheduler = require('../services/restart-scheduler')
 const SystemSettings = require('../services/system-settings')
 const Prune = require('../services/configuration-prune')
 const { iecConnectionSettings } = require('../services/iec-connection-settings')
-const { s7CommandDefault } = require('../services/s7-connection-settings')
+const { commandDefault, COMMANDS_OFF } = require('../services/command-default')
 const ProjectArchive = require('../services/project-archive')
 const { grantAdminFileRights } = require('../services/file-setup')
 const { normalizeFileTransfer } = require('../services/file-settings')
@@ -1241,8 +1241,9 @@ exports.updateProtocolConnection = async (req, res) => {
     }
   }
 
-  // S7: commands are off until enabled on a connection that already is S7
-  if (req?.body?.protocolDriver === 'S7') {
+  // Drivers whose commands are off until enabled on a connection that already
+  // is of that driver
+  if (COMMANDS_OFF.includes(req?.body?.protocolDriver)) {
     const id = scalarId(req.body._id)
     const stored =
       id === null
@@ -1250,7 +1251,7 @@ exports.updateProtocolConnection = async (req, res) => {
         : await ProtocolConnection.findById(id, { protocolDriver: 1 })
             .lean()
             .catch(() => null)
-    s7CommandDefault(req.body, stored?.protocolDriver)
+    commandDefault(req.body, stored?.protocolDriver)
   }
 
   // MODBUS and SUNSPEC (clients) - transport and timing
@@ -1471,6 +1472,18 @@ exports.updateProtocolConnection = async (req, res) => {
     if (!('allowPlcCommands' in req.body)) {
       req.body.allowPlcCommands = false
     }
+  }
+
+  // Sparkplug B (src/sparkplugb-go): the driver's defaults
+  if (req?.body?.protocolDriver === 'SPARKPLUG-B') {
+    const defaults = {
+      sparkplugRole: '', endpointURLs: [], topics: [], autoCreateTags: false, clientId: '', username: '', password: '',
+      groupId: '', edgeNodeId: '', deviceId: '', scadaHostId: '', primaryHostId: '', publishGroup1: [],
+      useSecurity: false, chainValidation: true, allowTLSv10: false, allowTLSv11: false, allowTLSv12: true,
+      allowTLSv13: true, cipherList: '', rootCertFilePath: '', localCertFilePath: '', privateKeyFilePath: '',
+      pfxFilePath: '', passphrase: '',
+    }
+    for (const [k, v] of Object.entries(defaults)) if (!(k in req.body)) req.body[k] = v
   }
 
   // Unified Namespace publisher (src/uns-publisher): it sends no commands, and

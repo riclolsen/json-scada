@@ -242,6 +242,12 @@ const ProtocolConnection = mongoose.model(
     priorityCheckInterval: { type: Double, min: 0, max: 86400 },
     objectTypes: { type: [String], default: undefined },
 
+    // SPARKPLUG-B (no schema defaults, see updateProtocolConnection). It also uses the keys of
+    // MQTT-SPARKPLUG-B above, but topicsAsFiles, topicsScripted and publishTopicRoot
+    sparkplugRole: { type: String },
+    primaryHostId: { type: String },
+    publishGroup1: { type: [String], default: undefined },
+
     // S7 (no schema defaults: set for S7 connections only, see updateProtocolConnection)
     rack: { type: Double, min: 0, max: 7 },
     slot: { type: Double, min: 0, max: 31 },

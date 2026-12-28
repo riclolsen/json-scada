@@ -35,6 +35,7 @@ net stop JSON_SCADA_unspublisher
 net stop JSON_SCADA_alarm_analytics
 net stop JSON_SCADA_bacnetclient
 net stop JSON_SCADA_s7client
+net stop JSON_SCADA_sparkplugbclient
 net stop JSON_SCADA_ftpsftpclient
 net stop JSON_SCADA_onvif
 ping -n 2

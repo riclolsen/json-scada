@@ -521,6 +521,13 @@ services:
     container_name: jsdemo_s7client
     command: sh -c "sleep 70 && ./s7-client 1 1"
 
+  # Sparkplug B driver (connection SPARKPLUGDEMO 3601, disabled): set the brokers and the role.
+  sparkplugbclient:
+    <<: *go-driver
+    profiles: ["sparkplugb"]
+    container_name: jsdemo_sparkplugbclient
+    command: sh -c "sleep 70 && ./sparkplugb-client 1 1"
+
   telegraf_listener:
     image: node:22-alpine
     container_name: jsdemo_telegraf_listener

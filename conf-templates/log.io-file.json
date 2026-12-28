@@ -256,6 +256,16 @@
     },
     {
       "source": "node1",
+      "stream": "sparkplugbclient",
+      "config": {
+        "path": "/json-scada/log/sparkplugbclient.out.log",
+        "watcherOptions": {
+          "usePolling": true
+        }
+      }
+    },
+    {
+      "source": "node1",
       "stream": "ftpsftpclient",
       "config": {
         "path": "/json-scada/log/ftpsftpclient.out.log",

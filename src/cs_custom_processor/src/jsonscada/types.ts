@@ -51,6 +51,7 @@ export type ProtocolDriverName =
   | 'MODBUS_SERVER'
   | 'SUNSPEC'
   | 'IEC61131'
+  | 'SPARKPLUG-B'
   | 'MQTT-SPARKPLUG-B'
   | 'IEC61850-GOOSE'
   | 'IEC61850'
