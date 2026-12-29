@@ -512,6 +512,9 @@ SetRegView 64
 
   SetOutPath $INSTDIR\src\server_realtime_auth
   File /a /r ${ExcludeJsMaps} "..\src\server_realtime_auth\*.*"
+  ; the input catalog of the TELEGRAF driver, which the server reads
+  SetOutPath $INSTDIR\src\telegraf-go\internal\catalog
+  File /a "..\src\telegraf-go\internal\catalog\catalog.json"
 
   SetOutPath $INSTDIR\src\updateUser
   File /a /r ${ExcludeJsMaps} "..\src\updateUser\*.*"

@@ -31,6 +31,11 @@ import (
 // configuration.
 const startupWindow = 10 * time.Second
 
+// retryPeriod is how often a child that was given up and a connection that
+// could not be included are tried again, as the cause may have passed. The
+// tests shorten it.
+var retryPeriod = time.Minute
+
 // collector keeps the child that collects for the managed connections, from a
 // goroutine of its own: stopping a child takes time.
 type collector struct {
@@ -52,6 +57,11 @@ type plan struct {
 	conns   []config.Connection
 	file    []byte
 	secrets map[int]secret // by connection number
+	// bound are the connections the batches of the child are mapped and stored
+	// with: those the file was made of, whatever is configured meanwhile.
+	bound map[int]*connection
+	// incomplete tells that a managed connection of the set was left out
+	incomplete bool
 }
 
 // secret is what of a connection comes from the host: its values by the
@@ -99,6 +109,13 @@ type run struct {
 	cancel   context.CancelCauseFunc
 	done     chan struct{}
 	gaveUp   atomic.Bool
+	inForce  atomic.Pointer[map[int]*connection] // plan.bound, for the listener
+}
+
+// use puts the connections of a plan in force for a run.
+func (c *collector) use(r *run, bound map[int]*connection) {
+	r.inForce.Store(&bound)
+	c.m.child.Store(&bound)
 }
 
 func (m *Manager) startCollector(owned context.Context) *collector {
@@ -131,56 +148,101 @@ func (c *collector) update(s *set, retry bool) {
 
 func (c *collector) loop(ctx context.Context) {
 	var current *run
+	// what current runs, with the latest mapping of its input; the run itself
+	// is read by its supervisor and is not changed
+	var latest plan
+	var wanted *set     // the latest set given
+	var incomplete bool // a part of wanted failed and does not run
+	var restored bool   // current is the configuration before wanted
 	end := func() {
 		if current != nil {
 			current.cancel(nil)
 			<-current.done
 			current = nil
 		}
+		c.m.child.Store(nil)
 		c.m.childUp.Store(false)
 	}
 	defer end()
+	// take runs a plan of wanted. again starts a child that was given up.
+	take := func(next plan, again bool) {
+		incomplete, restored = next.incomplete, false
+		if current != nil && next.same(current.plan) && !(again && current.gaveUp.Load()) {
+			// the same input, possibly mapped differently
+			latest = next
+			c.use(current, next.bound)
+			c.m.setCandidateError("")
+			return
+		}
+		if len(next.conns) == 0 {
+			end()
+			c.m.setCandidateError("")
+			return
+		}
+		if len(next.conns) > 1 {
+			if err := c.m.check(ctx, next, next.conns); err != nil {
+				c.m.setCandidateError(err.Error())
+				incomplete = true
+				return // the running child stays
+			}
+		}
+		var previous *plan
+		if current != nil && !current.gaveUp.Load() {
+			p := latest
+			previous = &p
+		}
+		end()
+		c.m.setCandidateError("")
+		current, latest = c.start(ctx, next, previous), next
+	}
+	retry := time.NewTicker(retryPeriod)
+	defer retry.Stop()
 	for {
 		select {
 		case <-ctx.Done():
 			return
 		case u := <-c.updates:
-			next := c.candidate(ctx, u.set)
+			wanted = u.set
+			next := c.candidate(ctx, wanted, plan{})
 			if ctx.Err() != nil {
 				return
 			}
-			if current != nil && next.same(current.plan) && !(u.retry && current.gaveUp.Load()) {
-				c.m.setCandidateError("")
-				continue // the input of the child did not change
-			}
-			if len(next.conns) == 0 {
-				end()
-				c.m.setCandidateError("")
+			take(next, u.retry)
+		case <-retry.C:
+			running := current != nil && !current.gaveUp.Load()
+			known := plan{}
+			if running {
+				known = latest
+				// a configuration that ended at startup is not tried over
+				// the restored one: every try would interrupt it
+				if restored || !incomplete {
+					continue
+				}
+			} else if current == nil && !incomplete {
 				continue
 			}
-			if len(next.conns) > 1 {
-				if err := c.m.check(ctx, next, next.conns); err != nil {
-					c.m.setCandidateError(err.Error())
-					continue // the running child stays
-				}
+			next := c.candidate(ctx, wanted, known)
+			if ctx.Err() != nil {
+				return
 			}
-			var previous *plan
-			if current != nil && !current.gaveUp.Load() {
-				previous = &current.plan
+			// what runs is not stopped for an error met while retrying
+			if running && slices.ContainsFunc(current.conns, func(x config.Connection) bool {
+				return wanted.managed(x.Number) && next.bound[x.Number] == nil
+			}) {
+				continue
 			}
-			end()
-			c.m.setCandidateError("")
-			current = c.start(ctx, next, previous)
+			take(next, true)
 		case failed := <-c.restore:
 			if failed != current {
 				continue
 			}
 			end()
-			// what was revoked meanwhile stays out
+			incomplete = true // unless the previous configuration runs
+			// what was revoked or became external meanwhile stays out
 			live := c.m.running.Load()
 			previous := *failed.previous
 			previous.conns = slices.DeleteFunc(slices.Clone(previous.conns), func(x config.Connection) bool {
-				return live.conns[x.Number] == nil
+				return !live.managed(x.Number)
 			})
 			if len(previous.conns) == 0 {
 				continue
@@ -191,16 +253,19 @@ func (c *collector) loop(ctx context.Context) {
 				continue
 			}
 			previous.file = file
+			previous.bound = maps.Clone(previous.bound)
+			maps.DeleteFunc(previous.bound, func(n int, _ *connection) bool { return !live.managed(n) })
 			c.m.setCandidateError("the new configuration ended at startup, the previous one was restored")
-			current = c.start(ctx, previous, nil)
+			current, latest = c.start(ctx, previous, nil), previous
+			restored = true
 		}
 	}
 }
 
 // candidate is the plan of the managed connections of a set that telegraf
-// accepts; the others are reported and left out.
-func (c *collector) candidate(ctx context.Context, s *set) plan {
-	none := plan{}
+// accepts; the others are reported and left out. What did not change since
+// known, a plan that runs, is not checked again.
+func (c *collector) candidate(ctx context.Context, s *set, known plan) plan {
 	var managed []*connection
 	for _, x := range s.conns {
 		if x.cfg.Options.Mode == config.Managed {
@@ -208,7 +273,7 @@ func (c *collector) candidate(ctx context.Context, s *set) plan {
 		}
 	}
 	if len(managed) == 0 {
-		return none
+		return plan{}
 	}
 	slices.SortFunc(managed, func(a, b *connection) int { return cmp.Compare(a.cfg.Number, b.cfg.Number) })
 	if err := c.m.locate(); err != nil {
@@ -216,9 +281,9 @@ func (c *collector) candidate(ctx context.Context, s *set) plan {
 		for _, x := range managed {
 			x.fail(err)
 		}
-		return none
+		return plan{incomplete: true}
 	}
-	next := plan{secrets: map[int]secret{}}
+	next := plan{secrets: map[int]secret{}, bound: map[int]*connection{}}
 	resolve := c.m.secretResolver(true)
 	for _, x := range managed {
 		one := []config.Connection{x.cfg}
@@ -230,26 +295,29 @@ func (c *collector) candidate(ctx context.Context, s *set) plan {
 		if err == nil {
 			file, err = render.Config(one, c.m.address, next.agents())
 		}
-		if err == nil {
+		same := known.bound[x.cfg.Number] == x && maps.Equal(known.secrets[x.cfg.Number].env, sec.env)
+		if err == nil && !same {
 			err = c.m.check(ctx, plan{file: file, secrets: next.secrets}, one)
 		}
 		if err != nil {
 			if ctx.Err() != nil {
-				return none
+				return plan{}
 			}
+			next.incomplete = true
 			delete(next.secrets, x.cfg.Number)
 			x.fail(err)
 			continue
 		}
 		next.conns = append(next.conns, x.cfg)
+		next.bound[x.cfg.Number] = x
 	}
 	if len(next.conns) == 0 {
-		return none
+		return plan{incomplete: true}
 	}
 	file, err := render.Config(next.conns, c.m.address, next.agents())
 	if err != nil {
 		c.m.setCandidateError(err.Error())
-		return none
+		return plan{incomplete: true}
 	}
 	next.file = file
 	return next
@@ -276,8 +344,8 @@ func (m *Manager) check(ctx context.Context, p plan, conns []config.Connection) 
 func (c *collector) failures(r *run, err error) {
 	live := c.m.running.Load()
 	for _, x := range r.conns {
-		if y := live.conns[x.Number]; y != nil {
-			y.fail(err)
+		if live.managed(x.Number) {
+			live.conns[x.Number].fail(err)
 		}
 	}
 }
@@ -289,6 +357,7 @@ func (c *collector) start(ctx context.Context, p plan, previous *plan) *run {
 	conns, file := p.conns, p.file
 	m := c.m
 	begun := time.Now()
+	c.use(r, p.bound)
 	sup := child.Supervisor{
 		Binary:   m.binary,
 		StateDir: m.stateDir,
@@ -300,7 +369,7 @@ func (c *collector) start(ctx context.Context, p plan, previous *plan) *run {
 				token := rand.Text()
 				l.Env = append(l.Env, render.TokenEnv(x.Number)+"="+token)
 				l.Secret = append(l.Secret, token)
-				routes = append(routes, gateway.Route{Connection: x, Token: token, Ingest: m.ingest(x.Number)})
+				routes = append(routes, gateway.Route{Connection: x, Token: token, Ingest: m.ingestChild(x.Number, &r.inForce)})
 			}
 			m.loopback.SetRoutes(routes)
 			return l, nil

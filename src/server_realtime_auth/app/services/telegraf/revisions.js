@@ -12,6 +12,9 @@
 'use strict'
 
 // Counts a saved change. col is the native protocolDriverInstances collection.
+// A save is counted before it is written, so that a driver that reads the new
+// document sees a revision nobody asked for yet, and after it, so that an Apply
+// requested in between leaves the change pending.
 async function markSaved(col, filter) {
   await col.updateOne(filter, { $inc: { configSavedRevision: 1 } })
 }

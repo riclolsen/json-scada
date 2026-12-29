@@ -319,7 +319,7 @@ func (s *Supervisor) Run(ctx context.Context) error {
 			failures = failures[1:]
 		}
 		if len(failures) >= MaxFailures {
-			return fmt.Errorf("telegraf failed %d times, not restarting it: %w", len(failures), err)
+			return fmt.Errorf("telegraf failed %d times in a short time: %w", len(failures), err)
 		}
 		pause := backoff + rand.N(backoff/2)
 		s.Log(fmt.Sprintf("telegraf ended (%v), starting again in %s", err, pause.Round(time.Millisecond)))

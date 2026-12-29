@@ -60,9 +60,13 @@ The active node follows the database, so a restart is not needed. Changes are lo
 | `username` or `password` of an external connection | The route closes at once; the new credential works once applied |
 | Anything else | When `configRequestedRevision` of the instance changes |
 
-The server raises that revision. Every save raises `configSavedRevision`; `configRequestedRevision` follows it after a few seconds when "restart drivers on connection change" is on in the system settings, else when **Apply** is selected in the AdminUI. Starting or restarting the service also applies. The driver is not restarted to apply a change.
+An edit saved after the request is not applied with it, and holds it back until it is asked for too, as only the latest documents are stored; the log says so. A takeover, start or restart loads everything saved.
 
-A connection with an error is left out and the others run. Invalid options are reported in `stats.configError`; a missing secret or a configuration Telegraf refuses, in `stats.lastError`. `telegraf` restarts only when its own input changes, and if the new one ends within 10 s of starting, the previous one is run again. `stats.configAppliedRevision` is the revision in force. A certificate replaced under the same file name needs a restart.
+The child keeps the mapping it was started with until the new one replaces it, so a sample is never stored under the configuration of another input. A changed `staleAfterMs` is written to the existing points once the connection collects with it; a timeout an operator changed on a point stays. Points carry the driver's value in `telegrafAutoTimeout`.
+
+The server raises that revision. Every save raises `configSavedRevision`, before and after it is written; `configRequestedRevision` follows it after a few seconds when "restart drivers on connection change" is on in the system settings, else when **Apply** is selected in the AdminUI. Starting or restarting the service also applies. The driver is not restarted to apply a change.
+
+A connection with an error is left out and the others run. Invalid options are reported in `stats.configError`; a missing secret or a configuration Telegraf refuses, in `stats.lastError`. `telegraf` restarts only when its own input changes, and if the new one ends within 10 s of starting, the previous one is run again until another change is applied. A connection that became external is not collected by it. `stats.configAppliedRevision` is the revision in force. A certificate replaced under the same file name needs a restart.
 
 ## Replacing the UDP listener
 
@@ -77,14 +81,15 @@ Tag names, addresses and history series differ from those of the listener. To go
 
 ## Behavior
 
-- The managed connections share one `telegraf` process, which posts to a loopback port with a token of that launch. A connection whose configuration Telegraf refuses is left out. After 5 failures in 5 minutes the process is not restarted until a new revision is applied or the driver restarts.
+- The managed connections share one `telegraf` process, which posts to a loopback port with a token of that launch. A connection whose configuration Telegraf refuses, or whose secret is missing, is left out and tried again every minute; this does not interrupt the others until it can be included. After 5 failures in 5 minutes the process rests until the next of these tries, within a minute.
 - A batch is answered 204 only after its writes are confirmed. 429 and 503 are retried by the sender; 400, 413, 415 and 422 are not.
 - A value is written only when it is newer than the stored one, or comes from a newer owner.
 - Each connection reports `isConnected`, `lastError` and counters in `stats`.
 - A new point starts invalid. One with `alarmState` 0 also starts true, so that only a bad first sample raises an alarm.
 - A state change raises an alarm but no SOE record, since samples carry no device time.
+- No point is created for a connection that was deleted or disabled.
 - A point is not created over a tag name or a command of the same address: it is logged and counted.
-- Scan suppression (`pointSuppressions`) applies to these points.
+- Scan suppression (`pointSuppressions`) applies to these points. A held value is acknowledged before it is written: a failed write is tried again, but the value is in memory only and is lost if the driver stops, the ownership moves or a change of the connection is applied first.
 
 ## Instance
 

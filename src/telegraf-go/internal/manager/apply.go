@@ -29,8 +29,10 @@ import (
 // The configuration follows the instance document, so that an edit made
 // anywhere reaches the active node. configRequestedRevision asks for the
 // stored configuration to be applied; a disabled, moved or deleted connection
-// and a changed credential are enforced at once. A takeover or a start loads
-// what is stored.
+// and a changed credential are enforced at once. An edit saved after the
+// request waits for the next one, and holds that request back with it, since
+// only the latest documents are stored. A takeover or a start loads what is
+// stored.
 const (
 	followPeriod   = 5 * time.Second
 	bindingsReload = time.Minute
@@ -46,20 +48,24 @@ func (m *Manager) read(ctx context.Context, db *mongo.Database) (stored, error) 
 	var s stored
 	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
-	// the revisions first: an edit after this read is seen as a new one
+	var err error
+	s.docs, err = jsmongo.FindAll(ctx, db.Collection(jsmongo.ProtocolConnectionsCollectionName), bson.M{
+		"protocolDriver":               mapping.DriverName,
+		"protocolDriverInstanceNumber": m.instance,
+	})
+	if err != nil {
+		return s, err
+	}
+	// the revisions last: an edit made during the read counts as saved
 	var inst bson.M
-	err := db.Collection(jsmongo.ProtocolDriverInstancesCollectionName).
+	err = db.Collection(jsmongo.ProtocolDriverInstancesCollectionName).
 		FindOne(ctx, jsmodel.InstanceFilter(mapping.DriverName, m.instance)).Decode(&inst)
 	if err != nil {
 		return s, fmt.Errorf("instance %d of %s: %w", m.instance, mapping.DriverName, err)
 	}
 	s.requested = jsmongo.GetDouble(inst, "configRequestedRevision", 0)
 	s.saved = jsmongo.GetDouble(inst, "configSavedRevision", 0)
-	s.docs, err = jsmongo.FindAll(ctx, db.Collection(jsmongo.ProtocolConnectionsCollectionName), bson.M{
-		"protocolDriver":               mapping.DriverName,
-		"protocolDriverInstanceNumber": m.instance,
-	})
-	return s, err
+	return s, nil
 }
 
 // follower is the state of the goroutine that owns the configuration.
@@ -69,6 +75,29 @@ type follower struct {
 	requested float64 // revision asked for when the set was built
 	epoch     uint64  // ownership the collector runs under
 	collector *collector
+	deferred  float64         // saved revision that holds a request back
+	timeouts  map[int]float64 // point timeouts written, by connection
+}
+
+// syncTimeouts gives the points of the connections that collect their
+// configured timeout, once for each value of it.
+func (f *follower) syncTimeouts(ctx context.Context) {
+	for n, c := range f.m.collecting() {
+		ms := float64(c.cfg.Options.Limits.StaleAfterMs)
+		if f.timeouts[n] == ms {
+			continue
+		}
+		if err := c.store.SyncTimeout(ctx); err != nil {
+			if ctx.Err() == nil {
+				c.fail(fmt.Errorf("point timeouts not written: %w", err))
+			}
+			continue
+		}
+		if f.timeouts == nil {
+			f.timeouts = map[int]float64{}
+		}
+		f.timeouts[n] = ms
+	}
 }
 
 // apply loads the stored configuration. active loads the points and, unless
@@ -126,6 +155,7 @@ func (f *follower) follow(ctx context.Context) {
 			f.collector = nil
 		}
 		f.epoch = 0
+		f.timeouts = nil
 	}
 	// session brings the collector in step with the ownership
 	session := func() {
@@ -161,9 +191,12 @@ func (f *follower) follow(ctx context.Context) {
 		case <-tick.C:
 			session()
 			f.changes(ctx)
+			if f.epoch != 0 && m.own.held() != 0 {
+				f.syncTimeouts(ctx)
+			}
 		case <-flush.C:
 			if g := m.own.held(); g != 0 && f.epoch != 0 {
-				for _, c := range m.running.Load().conns {
+				for _, c := range m.collecting() {
 					if err := c.store.Flush(ctx, float64(g)); err != nil {
 						c.fail(fmt.Errorf("held values not written: %w", err))
 					}
@@ -171,7 +204,7 @@ func (f *follower) follow(ctx context.Context) {
 			}
 		case <-reload.C:
 			if f.epoch != 0 {
-				for _, c := range m.running.Load().conns {
+				for _, c := range m.collecting() {
 					if err := c.store.Load(ctx); err != nil && ctx.Err() == nil {
 						c.fail(fmt.Errorf("points not read: %w", err))
 					}
@@ -195,7 +228,13 @@ func (f *follower) changes(ctx context.Context) {
 		return
 	}
 	active := f.epoch != 0
-	if s.requested != f.requested {
+	if s.requested != f.requested && s.saved > s.requested {
+		if s.saved != f.deferred {
+			f.deferred = s.saved
+			jslog.Log(jslog.LevelNoLog, "Config - Revision %v not applied: changes were saved after it (revision %v), apply again",
+				s.requested, s.saved)
+		}
+	} else if s.requested != f.requested {
 		jslog.Log(jslog.LevelNoLog, "Config - Applying revision %v", s.requested)
 		if err := f.apply(ctx, s, active, false); err != nil {
 			m.setCandidateError(err.Error())

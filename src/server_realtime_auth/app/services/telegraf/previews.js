@@ -32,11 +32,18 @@ function draftOf(connection) {
 
 const indexed = new WeakSet()
 
+const ACTIVE = { $in: ['pending', 'running'] }
+
 // Installations made before the preview have no index yet.
 async function jobs(database) {
   const coll = database.collection(COLLECTION)
   if (!indexed.has(database)) {
     await coll.createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 })
+    // one job at a time per instance, however many ask at once
+    await coll.createIndex(
+      { protocolDriverInstanceNumber: 1 },
+      { unique: true, partialFilterExpression: { status: ACTIVE } }
+    )
     indexed.add(database)
   }
   return coll
@@ -47,21 +54,22 @@ const idOf = (id) => (typeof id === 'string' && /^[0-9a-f]{24}$/i.test(id) ? new
 async function submit(database, connection, username, now = new Date()) {
   const coll = await jobs(database)
   const instance = Math.trunc(Number(connection.protocolDriverInstanceNumber)) || 1
-  const busy = await coll.findOne({
-    protocolDriverInstanceNumber: instance,
-    status: { $in: ['pending', 'running'] },
-    expiresAt: { $gt: now },
-  })
-  if (busy) return { error: 'Another preview of this driver instance is running, try again later.' }
-  const { insertedId } = await coll.insertOne({
-    protocolDriverInstanceNumber: instance,
-    connection: draftOf(connection),
-    requestedBy: String(username ?? ''),
-    createdAt: now,
-    expiresAt: new Date(now.getTime() + JOB_LIFE_MS),
-    status: 'pending',
-  })
-  return { error: false, id: String(insertedId) }
+  // an expired job that was not removed yet does not hold the instance
+  await coll.deleteMany({ protocolDriverInstanceNumber: instance, status: ACTIVE, expiresAt: { $lte: now } })
+  try {
+    const { insertedId } = await coll.insertOne({
+      protocolDriverInstanceNumber: instance,
+      connection: draftOf(connection),
+      requestedBy: String(username ?? ''),
+      createdAt: now,
+      expiresAt: new Date(now.getTime() + JOB_LIFE_MS),
+      status: 'pending',
+    })
+    return { error: false, id: String(insertedId) }
+  } catch (err) {
+    if (err.code !== 11000) throw err
+    return { error: 'Another preview of this driver instance is running, try again later.' }
+  }
 }
 
 const GONE = { error: 'The preview is gone, run it again.' }

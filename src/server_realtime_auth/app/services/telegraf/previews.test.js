@@ -36,6 +36,14 @@ test('a job belongs to its requester, one per instance, and expires', { skip: !u
     assert.strictEqual((await Previews.read(database, next.id, 'bob', late)).status, 'cancelled')
     const much = new Date(now.getTime() + 60 * 60 * 1000)
     assert.match((await Previews.read(database, id, 'ann', much)).error, /gone/)
+
+    // asked at the same time, one of the two is taken
+    await database.command({ ping: 1 })
+    for (let instance = 2; instance < 12; instance++) {
+      const draft = { ...connection, protocolDriverInstanceNumber: instance }
+      const both = await Promise.all(['ann', 'bob'].map((user) => Previews.submit(database, draft, user)))
+      assert.strictEqual(both.filter((o) => o.error === false).length, 1)
+    }
   } finally {
     await database.dropDatabase()
     await client.close()

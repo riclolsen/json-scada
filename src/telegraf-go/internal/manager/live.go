@@ -60,6 +60,12 @@ type set struct {
 	revision float64 // configuration revision applied
 }
 
+// managed says whether a connection is in the set and collected by the child.
+func (s *set) managed(number int) bool {
+	c := s.conns[number]
+	return c != nil && c.cfg.Options.Mode == config.Managed
+}
+
 // build makes the set of the connection documents. A connection that did not
 // change keeps its store unless fresh.
 func build(docs []bson.M, old *set, fresh bool, newStore func(config.Connection) *store.Store) *set {

@@ -10,6 +10,16 @@ const Revisions = require('./revisions')
 // the cases of the driver's own validation
 const cases = require(path.join(__dirname, '../../../../telegraf-go/testdata/validation.json'))
 
+// The server reads the catalog from the folder of the driver, which the
+// deployments that do not copy the whole source tree have to add.
+test('the packaged deployments carry the input catalog', () => {
+  const fs = require('node:fs')
+  const root = path.join(__dirname, '../../../../..')
+  const read = (file) => fs.readFileSync(path.join(root, file), 'utf8')
+  assert.ok(read('demo-docker/docker-compose.yaml').includes('../src/telegraf-go/internal/catalog:/telegraf-go/internal/catalog:ro'))
+  assert.ok(read('platform-windows/json-scada.nsi').includes('"..\\src\\telegraf-go\\internal\\catalog\\catalog.json"'))
+})
+
 test('agrees with the driver on every shared case', () => {
   for (const c of cases) {
     const { errors } = validateConnection(c.connection)

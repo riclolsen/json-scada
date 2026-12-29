@@ -11,6 +11,7 @@ import (
 	"crypto/tls"
 	"errors"
 	"fmt"
+	"maps"
 	"net"
 	"net/http"
 	"os"
@@ -60,6 +61,7 @@ type Manager struct {
 	own        *ownership
 	readyEpoch atomic.Uint64 // ownership whose configuration is loaded
 	running    atomic.Pointer[set]
+	child      atomic.Pointer[map[int]*connection] // what the child collects with
 	childUp    atomic.Bool
 	restarts   atomic.Int64
 	candidate  atomic.Pointer[string] // why the latest configuration does not run
@@ -132,8 +134,9 @@ func Run(ctx context.Context, cfg jsconfig.Config, instance int) error {
 
 	var loader jsscan.Loader
 	var loaded *set // the set the loader was given
+	var loadedChild *map[int]*connection
 	loader.Apply = func(now time.Time, docs []bson.M) {
-		for _, c := range loaded.conns {
+		for _, c := range m.collecting() {
 			c.store.Suppress(now, docs)
 		}
 	}
@@ -156,10 +159,10 @@ func Run(ctx context.Context, cfg jsconfig.Config, instance int) error {
 				stop()
 				return
 			}
-			if s := m.running.Load(); s != loaded {
+			if s, ch := m.running.Load(), m.child.Load(); s != loaded || ch != loadedChild {
 				// new stores have to be told the suppressed points
 				loader.Tick(db, inst, false)
-				loaded, loader.Connections = s, nil
+				loaded, loadedChild, loader.Connections = s, ch, nil
 				for n := range s.conns {
 					loader.Connections = append(loader.Connections, n)
 				}
@@ -363,14 +366,47 @@ func (m *Manager) locate() error {
 	return nil
 }
 
-// ingest maps and stores the batches of a connection.
+// collecting are the connections that take batches now: those in force, the
+// managed ones as the child was started with them.
+func (m *Manager) collecting() map[int]*connection {
+	s := m.running.Load()
+	ch := m.child.Load()
+	if ch == nil {
+		return s.conns
+	}
+	out := maps.Clone(s.conns)
+	for n, c := range *ch {
+		if s.managed(n) {
+			out[n] = c
+		}
+	}
+	return out
+}
+
+// ingest maps and stores the batches of a connection as configured now.
 func (m *Manager) ingest(number int) gateway.Ingest {
+	return m.ingestWith(number, func() *connection { return m.running.Load().conns[number] })
+}
+
+// ingestChild maps and stores the batches of the child with what it was
+// started with, as long as the connection is in force and managed: one that
+// became external takes the batches of its agent only.
+func (m *Manager) ingestChild(number int, bound *atomic.Pointer[map[int]*connection]) gateway.Ingest {
+	return m.ingestWith(number, func() *connection {
+		if !m.running.Load().managed(number) {
+			return nil
+		}
+		return (*bound.Load())[number]
+	})
+}
+
+func (m *Manager) ingestWith(number int, find func() *connection) gateway.Ingest {
 	return func(ctx context.Context, sender string, batch []mapping.Metric) error {
 		g := m.own.held()
 		if g == 0 || !m.ready() {
 			return gateway.ErrUnavailable
 		}
-		c := m.running.Load().conns[number]
+		c := find()
 		if c == nil {
 			return gateway.ErrGone
 		}
@@ -419,7 +455,7 @@ func (m *Manager) entries(l *jsscan.Loader) []jsstats.Entry {
 		candidate = *p
 	}
 	var out []jsstats.Entry
-	for n, c := range s.conns {
+	for n, c := range m.collecting() {
 		t := c.store.Totals()
 		managed := c.cfg.Options.Mode == config.Managed
 		c.mu.Lock()

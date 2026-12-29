@@ -6281,7 +6281,7 @@
   }
 
   // copy of a connection as a new one (next free number, name + _COPY);
-  // runtime statistics are left out
+  // runtime statistics and the revision of saves are left out
   const openCloneProtocolConnectionDialog = async (item) => {
     await fetchProtocolDriverInstancesByType()
     try {
@@ -6292,7 +6292,8 @@
         return
       }
       const copy = JSON.parse(JSON.stringify(item))
-      for (const f of ['_id', 'id', 'stats', 'protocolConnectionNumber']) delete copy[f]
+      for (const f of ['_id', 'id', 'stats', 'configRevision', 'protocolConnectionNumber'])
+        delete copy[f]
       const model = { ...json.protocolConnection }
       delete model._id
       editedConnection.value = { ...model, ...copy, name: (item.name || '') + '_COPY' }

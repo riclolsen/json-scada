@@ -39,6 +39,11 @@ func database(t *testing.T) *mongo.Database {
 	if err != nil {
 		t.Fatal(err)
 	}
+	_, err = db.Collection("protocolConnections").InsertOne(context.Background(),
+		bson.M{"protocolDriver": mapping.DriverName, "protocolConnectionNumber": 5.0, "enabled": true})
+	if err != nil {
+		t.Fatal(err)
+	}
 	return db
 }
 
@@ -160,6 +165,63 @@ func TestQuotasAndCollisions(t *testing.T) {
 	}
 }
 
+// A connection with a single point, stored at the first key of its range, must
+// get more points after a restart.
+func TestSecondPointAfterRestart(t *testing.T) {
+	db := database(t)
+	ctx := context.Background()
+	now := time.Now()
+	if _, err := New(db, conn(5, config.Limits{})).Write(ctx, []mapping.Sample{sample("a", 1, now)}, 1, now); err != nil {
+		t.Fatal(err)
+	}
+	s := New(db, conn(5, config.Limits{}))
+	if err := s.Load(ctx); err != nil {
+		t.Fatal(err)
+	}
+	at := now.Add(time.Second)
+	n, err := s.Write(ctx, []mapping.Sample{sample("a", 2, at), sample("b", 1, at)}, 2, now)
+	if err != nil || n != (Counts{Written: 2}) || valueOf(t, db, "a") != 2.0 {
+		t.Errorf("%+v %v, a = %v", n, err, valueOf(t, db, "a"))
+	}
+}
+
+// The driver learns seconds later that a connection was deleted with its
+// points. They must not come back meanwhile.
+func TestDeletedPointsStayDeleted(t *testing.T) {
+	db := database(t)
+	ctx := context.Background()
+	conns, points := db.Collection("protocolConnections"), db.Collection("realtimeData")
+	s := New(db, conn(5, config.Limits{}))
+	now := time.Now()
+	write := func(i int) {
+		t.Helper()
+		if _, err := s.Write(ctx, []mapping.Sample{sample("a", 1, now.Add(time.Duration(i)*time.Second))}, 1, now); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write(0)
+	for _, change := range []func() error{
+		func() error {
+			_, err := conns.UpdateOne(ctx, bson.M{}, bson.M{"$set": bson.M{"enabled": false}})
+			return err
+		},
+		func() error { _, err := conns.DeleteMany(ctx, bson.M{}); return err },
+	} {
+		if err := change(); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := points.DeleteMany(ctx, bson.M{}); err != nil {
+			t.Fatal(err)
+		}
+		for i := range 3 {
+			write(i + 1)
+		}
+		if n, err := points.CountDocuments(ctx, bson.M{}); err != nil || n != 0 {
+			t.Errorf("%d points came back, %v", n, err)
+		}
+	}
+}
+
 // Two nodes that create the same point must end with one.
 func TestSameTagTwice(t *testing.T) {
 	db := database(t)
@@ -208,5 +270,71 @@ func TestSuppressedValueArrivesLater(t *testing.T) {
 	}
 	if v := valueOf(t, db, "a"); v != 3.0 {
 		t.Errorf("value %v", v)
+	}
+}
+
+// A held value was acknowledged: a failed write must not lose it.
+func TestHeldValueIsKeptUntilWritten(t *testing.T) {
+	db := database(t)
+	s := New(db, conn(5, config.Limits{}))
+	ctx := context.Background()
+	now := time.Now()
+	write := func(value float64, at time.Time) Counts {
+		n, err := s.Write(ctx, []mapping.Sample{sample("a", value, at)}, 1, time.Now())
+		if err != nil {
+			t.Fatal(err)
+		}
+		return n
+	}
+	write(1, now)
+	s.Suppress(time.Now(), []bson.M{{
+		"_id": 5000000.0, "protocolSourceConnectionNumber": 5, "scanMode": "throttled",
+		"intervalSeconds": 1.0, "until": time.Now().Add(time.Hour),
+	}})
+	write(2, now.Add(time.Second))
+	if n := write(3, now.Add(2*time.Second)); n.Held != 1 {
+		t.Fatalf("%+v", n)
+	}
+	time.Sleep(1100 * time.Millisecond)
+	down, cancel := context.WithCancel(ctx)
+	cancel()
+	if err := s.Flush(down, 1); err == nil {
+		t.Fatal("written without a database")
+	}
+	if err := s.Flush(ctx, 1); err != nil {
+		t.Fatal(err)
+	}
+	if v := valueOf(t, db, "a"); v != 3.0 {
+		t.Errorf("value %v", v)
+	}
+}
+
+func TestSyncTimeoutKeepsOperatorChanges(t *testing.T) {
+	db := database(t)
+	ctx := context.Background()
+	now := time.Now()
+	limits := config.Limits{MaxPoints: 10, MaxNewPointsPerMinute: 10, StaleAfterMs: 60000}
+	v := []mapping.Sample{sample("a", 1, now), sample("b", 1, now)}
+	if _, err := New(db, conn(5, limits)).Write(ctx, v, 1, now); err != nil {
+		t.Fatal(err)
+	}
+	coll := db.Collection("realtimeData")
+	_, err := coll.UpdateOne(ctx, bson.M{"protocolSourceObjectAddress": "b"},
+		bson.M{"$set": bson.M{"invalidDetectTimeout": 5.0}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	limits.StaleAfterMs = 120000
+	if err := New(db, conn(5, limits)).SyncTimeout(ctx); err != nil {
+		t.Fatal(err)
+	}
+	for address, want := range map[string]float64{"a": 120, "b": 5} {
+		var d bson.M
+		if err := coll.FindOne(ctx, bson.M{"protocolSourceObjectAddress": address}).Decode(&d); err != nil {
+			t.Fatal(err)
+		}
+		if d["invalidDetectTimeout"] != want {
+			t.Errorf("%s: %v, want %v", address, d["invalidDetectTimeout"], want)
+		}
 	}
 }

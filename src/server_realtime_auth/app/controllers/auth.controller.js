@@ -38,6 +38,7 @@ const crypto = require('node:crypto')
 const UserRights = require('../services/user-rights')
 const ProcessManager = require('../services/process-manager')
 const RestartScheduler = require('../services/restart-scheduler')
+const Revisions = require('../services/telegraf/revisions')
 const TelegrafConfig = require('../services/telegraf/config')
 const TelegrafController = require('./telegraf.controller')
 const SystemSettings = require('../services/system-settings')
@@ -1572,6 +1573,14 @@ exports.updateProtocolConnection = async (req, res) => {
       const ft = normalizeFileTransfer(req.body.fileTransfer, req.body.protocolDriver)
       if (ft) req.body.fileTransfer = ft
       else delete req.body.fileTransfer
+    }
+    if (req.body.protocolDriver === 'TELEGRAF') {
+      if (!(await ProtocolConnection.exists(filter)))
+        return res.status(200).send({ error: STALE_CONNECTION })
+      await Revisions.markSaved(ProtocolDriverInstance.collection, {
+        protocolDriver: 'TELEGRAF',
+        protocolDriverInstanceNumber: Math.trunc(Number(req.body.protocolDriverInstanceNumber)),
+      })
     }
     const oldConn = await ProtocolConnection.findOneAndUpdate(filter, req.body)
       .lean()

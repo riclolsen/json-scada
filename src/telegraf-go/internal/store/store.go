@@ -13,7 +13,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"math"
+	"slices"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -85,9 +87,10 @@ type write struct {
 // Store writes the points of one connection. Its methods may be called from
 // several goroutines; writes are serialized.
 type Store struct {
-	cfg  config.Connection
-	coll *mongo.Collection
-	keys jstags.KeyAllocator
+	cfg   config.Connection
+	coll  *mongo.Collection
+	conns *mongo.Collection
+	keys  jstags.KeyAllocator
 
 	mu      sync.Mutex // serializes the writes and guards what follows
 	points  map[string]point
@@ -102,6 +105,11 @@ type Store struct {
 	bound   atomic.Int64
 
 	gate jsscan.Gate[float64, write]
+	// unwritten are the held values the gate has released that are not
+	// confirmed yet, by point. Their batches were acknowledged, so they are
+	// kept until a write succeeds. Guarded by mu.
+	unwritten map[float64]write
+	waiting   atomic.Int64 // len(unwritten)
 }
 
 // New returns the store of a connection on the realtimeData collection of db.
@@ -110,9 +118,11 @@ func New(db *mongo.Database, cfg config.Connection) *Store {
 		cfg: cfg,
 		coll: db.Collection(jsmongo.RealtimeDataCollectionName,
 			options.Collection().SetWriteConcern(writeconcern.Majority())),
-		points:  map[string]point{},
-		refused: map[string]string{},
-		logged:  map[string]bool{},
+		conns:     db.Collection(jsmongo.ProtocolConnectionsCollectionName),
+		points:    map[string]point{},
+		refused:   map[string]string{},
+		logged:    map[string]bool{},
+		unwritten: map[float64]write{},
 	}
 }
 
@@ -223,6 +233,16 @@ func (s *Store) resolve(ctx context.Context, samples []mapping.Sample, n *Counts
 		}
 		s.bind(docs)
 	}
+	creating := s.cfg.AutoCreateTags
+	if creating && slices.ContainsFunc(missing, func(a string) bool {
+		_, ok := s.points[a]
+		return !ok && s.refused[a] == ""
+	}) {
+		var err error
+		if creating, err = s.configured(ctx); err != nil {
+			return nil, err
+		}
+	}
 	out := make([]write, 0, len(samples))
 	for _, v := range samples {
 		if s.refused[v.Address] != "" {
@@ -230,6 +250,10 @@ func (s *Store) resolve(ctx context.Context, samples []mapping.Sample, n *Counts
 			continue
 		}
 		p, ok := s.points[v.Address]
+		if !ok && !creating {
+			n.Unbound++
+			continue
+		}
 		if !ok {
 			var err error
 			if p, ok, err = s.create(ctx, v, n); err != nil {
@@ -247,12 +271,21 @@ func (s *Store) resolve(ctx context.Context, samples []mapping.Sample, n *Counts
 	return out, nil
 }
 
+// configured says whether the connection is still stored and enabled. The
+// server deletes a connection before its points, and the driver learns of it
+// seconds later: without this it would create the points again.
+func (s *Store) configured(ctx context.Context) (bool, error) {
+	err := s.conns.FindOne(ctx, bson.M{
+		"protocolDriver": mapping.DriverName, "protocolConnectionNumber": s.cfg.Number, "enabled": true,
+	}, options.FindOne().SetProjection(bson.M{"_id": 1})).Err()
+	if errors.Is(err, mongo.ErrNoDocuments) {
+		return false, nil
+	}
+	return err == nil, err
+}
+
 // create inserts the point of a sample (mu held).
 func (s *Store) create(ctx context.Context, v mapping.Sample, n *Counts) (point, bool, error) {
-	if !s.cfg.AutoCreateTags {
-		n.Unbound++
-		return point{}, false, nil
-	}
 	if len(v.Address) > maxAddress {
 		s.refuse(v.Address, "the address is too long")
 		n.Refused++
@@ -378,7 +411,8 @@ func (s *Store) document(v mapping.Sample, id float64) bson.M {
 		"commandOfSupervised":            0.0,
 		"supervisedOfCommand":            0.0,
 		"invalid":                        true,
-		"invalidDetectTimeout":           math.Ceil(float64(s.cfg.Options.Limits.StaleAfterMs) / 1000),
+		"invalidDetectTimeout":           s.timeout(),
+		autoTimeout:                      s.timeout(),
 		"protocolDestinations":           bson.A{},
 		"timeTag":                        jsmongo.Now(),
 	} {
@@ -420,6 +454,15 @@ func (s *Store) Write(ctx context.Context, samples []mapping.Sample, generation 
 		}
 	}
 	err = s.commit(ctx, passed, generation, received, &n)
+	if err == nil {
+		// what was just written replaces an older value still to be written
+		for _, w := range passed {
+			if old, ok := s.unwritten[w.id]; ok && !old.sample.Time.After(w.sample.Time) {
+				delete(s.unwritten, w.id)
+			}
+		}
+		s.waiting.Store(int64(len(s.unwritten)))
+	}
 	s.account(n)
 	return n, err
 }
@@ -526,28 +569,55 @@ func (s *Store) Suppress(now time.Time, docs []bson.M) {
 	s.gate.Set(now, entries)
 }
 
-// Flush writes the held values whose interval ended.
+// Flush writes the held values whose interval ended. A value that could not be
+// written is tried again at the next call; a newer owner makes it obsolete.
 func (s *Store) Flush(ctx context.Context, generation float64) error {
-	if s.gate.Len() == 0 {
+	if s.gate.Len() == 0 && s.waiting.Load() == 0 {
 		return nil
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	var due []write
-	s.gate.Flush(time.Now(), func(w write) { due = append(due, w) })
-	if len(due) == 0 {
+	s.gate.Flush(time.Now(), func(w write) { s.unwritten[w.id] = w })
+	s.waiting.Store(int64(len(s.unwritten)))
+	if len(s.unwritten) == 0 {
 		return nil
 	}
+	due := slices.Collect(maps.Values(s.unwritten))
 	ctx, cancel := context.WithTimeout(ctx, Deadline)
 	defer cancel()
 	var n Counts
 	err := s.commit(ctx, due, generation, time.Now(), &n)
+	if err == nil || errors.Is(err, ErrNotOwner) {
+		clear(s.unwritten)
+		s.waiting.Store(0)
+	}
 	s.account(n)
 	return err
 }
 
-// DropHeld forgets the held values, which are older than what comes next.
-func (s *Store) DropHeld() { s.gate.Drop(func(float64) bool { return true }) }
+// autoTimeout is the field of a point that holds the invalidity timeout the
+// driver gave it, which tells it from one an operator changed.
+const autoTimeout = "telegrafAutoTimeout"
+
+// timeout is the invalidity timeout of the points, in seconds.
+func (s *Store) timeout() float64 {
+	return math.Ceil(float64(s.cfg.Options.Limits.StaleAfterMs) / 1000)
+}
+
+// SyncTimeout gives the existing points the configured timeout. Points whose
+// timeout an operator changed keep it.
+func (s *Store) SyncTimeout(ctx context.Context) error {
+	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
+	f := s.bindingFilter()
+	f["origin"] = "supervised"
+	f[autoTimeout] = bson.M{"$exists": true, "$ne": s.timeout()}
+	f["$expr"] = bson.M{"$eq": bson.A{"$invalidDetectTimeout", "$" + autoTimeout}}
+	_, err := s.coll.UpdateMany(ctx, f, bson.M{"$set": bson.M{
+		"invalidDetectTimeout": s.timeout(), autoTimeout: s.timeout(),
+	}})
+	return err
+}
 
 // ScanStats adds the state of the scan suppression to the statistics.
 func (s *Store) ScanStats(st bson.M, l *jsscan.Loader) {

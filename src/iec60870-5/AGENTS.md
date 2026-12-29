@@ -45,7 +45,7 @@ standalone configuration reference of each binary.
 ## Verification
 
 - `go build ./... && go vet ./...` in this directory
-- `go test ./...` (the Mongo-backed packages start a bundled `mongod` through `internal/testmongo`)
+- `go test ./...` (the Mongo-backed packages start a bundled `mongod` through `internal/testmongo`); with `JS_TEST_MONGO_URI=<disposable server>` also the key allocation of the auto-created tags
 
 ## Child DOX Index
 

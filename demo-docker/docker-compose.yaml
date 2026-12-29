@@ -393,6 +393,8 @@ services:
       - JS_N8N_SERVER=http://n8n:5678/
     volumes:
       - ../src/server_realtime_auth:/server_realtime_auth
+      # the input catalog of the TELEGRAF driver, which the server reads
+      - ../src/telegraf-go/internal/catalog:/telegraf-go/internal/catalog:ro
       - ../src/AdminUI:/AdminUI
       - ../src/custom-developments:/custom-developments
       - ../svg:/svg

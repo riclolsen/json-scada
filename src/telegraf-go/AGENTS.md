@@ -27,10 +27,19 @@ managed child or from external agents. It replaced the UDP `telegraf-listener`. 
 - The limits, recovery times and support table of `README.md` are measurements: change them only with a new run
 - **Nothing is collected or written without a confirmed generation.** `confirmLimit` must stay well below the
   takeover time of `jsredundancy`
-- **A set in force is replaced, never changed.** Only revocations take effect without a new revision
+- **A set in force is replaced, never changed.** Only revocations take effect without a new revision, and a requested
+  revision waits while a later edit is only saved
+- **The child's batches use the connections its file was made of** (`plan.bound`, `Manager.collecting`), not the set
+  just applied; statistics, flushes and timeouts follow them. They are
+  refused once the connection is not managed in the set in force
+- **A failure may pass:** `collector.go` tries what it left out or gave up again every `retryPeriod`, and never stops a
+  running child for it
+- **No point is created without its stored, enabled connection** (`Store.configured`): the server deletes the connection
+  before its points
 - **2xx only after confirmed writes.** A batch that may not be stored gets 429 or 503
 - **Writes are conditional** on `ownerGeneration` and `collectorTimeTag`; after creation the driver writes only
-  `sourceDataUpdate` of a point
+  `sourceDataUpdate` of a point, and `invalidDetectTimeout` while it still equals `telegrafAutoTimeout`
+- **A held value was acknowledged:** it stays in the store until a write is confirmed or a newer owner exists
 - **The redundancy cycle must not wait** for a session, a child or a write lock: callbacks only signal
 - Tokens of a launch live in the child environment only, never in the file or the logs
 - Telegraf expands `$NAME` anywhere in its file, so the renderer refuses `$` in settings
