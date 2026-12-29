@@ -2,7 +2,7 @@
 
 Go protocol driver (`protocolDriver: "TELEGRAF"`) that receives the metrics of [Telegraf](https://github.com/influxdata/telegraf) over HTTP, from an agent it runs itself (`managed`) or from agents installed elsewhere (`external`), and publishes JSON-SCADA tags through any Telegraf output plugin (`output`).
 
-Qualified on Linux x86-64 only: see [support](#support-and-restrictions) and [measured limits](#measured-limits).
+Tested platforms and restrictions: [support](#support-and-restrictions). Load and recovery figures: [measured limits](#measured-limits).
 
 ## Installation
 

@@ -3,7 +3,7 @@
 ## Purpose
 
 Driver `protocolDriver: "TELEGRAF"`: ingestion of the JSON batches of the stock Telegraf HTTP output, from
-managed children or from external agents, and publication of tags through Telegraf outputs. It replaced the UDP `telegraf-listener`. Packaged; qualified on Linux x86-64 only.
+managed children or from external agents, and publication of tags through Telegraf outputs. It replaced the UDP `telegraf-listener`. Packaged.
 
 ## Ownership
 

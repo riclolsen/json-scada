@@ -221,7 +221,7 @@ The TELEGRAF driver runs [Telegraf](https://github.com/influxdata/telegraf) for 
 - **Collect.** Ready-made forms cover CPU, disk, memory, network response, SNMP and MongoDB. Any other input plugin of the installed Telegraf is configured in AdminUI from the list of its plugins, and **Preview** shows the tags a draft would create before anything is saved.
 - **Publish.** A connection in output mode sends chosen tag groups through an output plugin, such as MQTT.
 - **Receive from agents.** Telegraf agents on other hosts send their metrics over HTTPS, with a user name, a password and an optional list of allowed addresses.
-- **Stay safe.** Plugins that run commands or use files of the host are refused, and credentials stay in a secrets file on each node, not in the database. A state change raises an alarm but no SOE record, and commands are not supported. The driver is qualified on Linux x86-64 only.
+- **Stay safe.** Plugins that run commands or use files of the host are refused, and credentials stay in a secrets file on each node, not in the database. A state change raises an alarm but no SOE record, and commands are not supported.
 
 [Settings, redundancy and measured limits](src/telegraf-go/README.md)
 
