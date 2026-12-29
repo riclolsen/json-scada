@@ -1,0 +1,345 @@
+/*
+ * {json:scada} - Copyright (c) 2020-2026 - Ricardo L. Olsen
+ * This file is part of the JSON-SCADA distribution (https://github.com/riclolsen/json-scada).
+ * Licensed under the GNU General Public License v3. See LICENSE in the repo root.
+ */
+
+// Package child runs the stock telegraf executable: version and configuration
+// checks, one supervised process with redacted logs, and its cleanup.
+package child
+
+import (
+	"bufio"
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"math/rand/v2"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"regexp"
+	"runtime"
+	"strconv"
+	"strings"
+	"time"
+)
+
+// MinVersion is the oldest supported Telegraf.
+var MinVersion = [3]int{1, 40, 0}
+
+const (
+	// stopGrace is how long a process has to end by itself. A request that
+	// is waiting for an answer delays it by about twice its timeout.
+	stopGrace = 12 * time.Second
+	// checkTimeout bounds the version and configuration checks.
+	checkTimeout = 30 * time.Second
+	maxLine      = 4 << 10
+	// MaxFailures in failureWindow pause the restarts.
+	MaxFailures   = 5
+	failureWindow = 5 * time.Minute
+	maxBackoff    = time.Minute
+)
+
+// ErrForce as the cause of a cancelled context kills the process at once, for
+// a lost ownership.
+var ErrForce = errors.New("stop at once")
+
+// Executable is the telegraf of this host: path when set, otherwise the one
+// next to this program.
+func Executable(path string) (string, error) {
+	if path == "" {
+		self, err := os.Executable()
+		if err != nil {
+			return "", err
+		}
+		name := "telegraf"
+		if runtime.GOOS == "windows" {
+			name += ".exe"
+		}
+		path = filepath.Join(filepath.Dir(self), name)
+	}
+	if !filepath.IsAbs(path) {
+		return "", fmt.Errorf("the path of telegraf must be absolute: %q", path)
+	}
+	st, err := os.Stat(path)
+	if err != nil {
+		return "", err
+	}
+	if st.IsDir() {
+		return "", fmt.Errorf("%q is a directory", path)
+	}
+	return path, nil
+}
+
+var versionText = regexp.MustCompile(`Telegraf (\d+)\.(\d+)\.(\d+)`)
+
+// ParseVersion reads the output of "telegraf --version" and refuses versions
+// older than MinVersion.
+func ParseVersion(out string) (string, error) {
+	m := versionText.FindStringSubmatch(out)
+	if m == nil {
+		return "", errors.New("the version of telegraf is not recognized")
+	}
+	text := m[1] + "." + m[2] + "." + m[3]
+	for i, min := range MinVersion {
+		n, _ := strconv.Atoi(m[i+1])
+		if n > min {
+			break
+		}
+		if n < min {
+			return text, fmt.Errorf("telegraf %s is older than %d.%d.%d", text, MinVersion[0], MinVersion[1], MinVersion[2])
+		}
+	}
+	return text, nil
+}
+
+// Version checks the version of the executable.
+func Version(ctx context.Context, bin string) (string, error) {
+	out, err := run(ctx, bin, nil, "--version")
+	if err != nil {
+		return "", err
+	}
+	return ParseVersion(out)
+}
+
+// BaseEnv is the little of this process's environment a child needs.
+func BaseEnv() []string {
+	var env []string
+	for _, k := range []string{"PATH", "HOME", "SystemRoot", "TEMP", "TMP", "ProgramData"} {
+		if v, ok := os.LookupEnv(k); ok {
+			env = append(env, k+"="+v)
+		}
+	}
+	return env
+}
+
+func run(ctx context.Context, bin string, env []string, args ...string) (string, error) {
+	ctx, cancel := context.WithTimeout(ctx, checkTimeout)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, bin, args...)
+	cmd.Env = append(BaseEnv(), env...)
+	cmd.WaitDelay = time.Second
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		return string(out), fmt.Errorf("%w: %s", err, lastLines(string(out), 3))
+	}
+	return string(out), nil
+}
+
+func lastLines(s string, n int) string {
+	lines := strings.Split(strings.TrimSpace(s), "\n")
+	if len(lines) > n {
+		lines = lines[len(lines)-n:]
+	}
+	s = strings.Join(lines, " | ")
+	return s[:min(len(s), maxLine)]
+}
+
+// Launch is what one start of the process needs.
+type Launch struct {
+	Config []byte
+	Env    []string // tokens; each must be referenced and not empty
+	Secret []string // values removed from the logs
+}
+
+// Files is a private directory with the configuration of one launch.
+type Files struct {
+	Dir, Config string
+}
+
+// WriteConfig writes a configuration into a new directory below base, readable
+// by the owner only. The caller removes Dir.
+func WriteConfig(base string, config []byte) (Files, error) {
+	dir, err := os.MkdirTemp(base, "launch-*")
+	if err != nil {
+		return Files{}, err
+	}
+	f := Files{Dir: dir, Config: filepath.Join(dir, "telegraf.conf")}
+	err = os.WriteFile(f.Config+".tmp", config, 0o600)
+	if err == nil {
+		err = os.Rename(f.Config+".tmp", f.Config)
+	}
+	if err != nil {
+		_ = os.RemoveAll(dir)
+		return Files{}, err
+	}
+	return f, nil
+}
+
+// Check has telegraf validate a configuration file. It does not tell whether
+// devices can be reached.
+func Check(ctx context.Context, bin, config string, env []string) error {
+	for _, kv := range env {
+		if _, v, ok := strings.Cut(kv, "="); !ok || v == "" {
+			// an unset variable is sent as its name, without an error
+			return errors.New("an environment variable of the configuration is empty")
+		}
+	}
+	_, err := run(ctx, bin, env, "config", "check", "--strict-env-handling", "--config", config)
+	return err
+}
+
+// Supervisor keeps one telegraf running.
+type Supervisor struct {
+	Binary   string
+	StateDir string
+	// Prepare gives the configuration and tokens of a new launch.
+	Prepare func() (Launch, error)
+	// Log takes the lines of the process and the reports of the supervisor.
+	Log func(line string)
+	// State, when set, is told when the process starts and ends.
+	State func(running bool, restarts int, err error)
+}
+
+// Run keeps the process running until ctx ends. It gives up after MaxFailures
+// failures in a short time and returns the last error.
+func (s *Supervisor) Run(ctx context.Context) error {
+	var failures []time.Time
+	restarts := 0
+	backoff := time.Second
+	for {
+		started := time.Now()
+		err := s.once(ctx, restarts)
+		if ctx.Err() != nil {
+			return nil
+		}
+		s.state(false, restarts, err)
+		now := time.Now()
+		if now.Sub(started) > failureWindow {
+			failures, backoff = nil, time.Second
+		}
+		failures = append(failures, now)
+		for now.Sub(failures[0]) > failureWindow {
+			failures = failures[1:]
+		}
+		if len(failures) >= MaxFailures {
+			return fmt.Errorf("telegraf failed %d times, not restarting it: %w", len(failures), err)
+		}
+		pause := backoff + rand.N(backoff/2)
+		s.Log(fmt.Sprintf("telegraf ended (%v), starting again in %s", err, pause.Round(time.Millisecond)))
+		select {
+		case <-ctx.Done():
+			return nil
+		case <-time.After(pause):
+		}
+		backoff = min(2*backoff, maxBackoff)
+		restarts++
+	}
+}
+
+func (s *Supervisor) state(running bool, restarts int, err error) {
+	if s.State != nil {
+		s.State(running, restarts, err)
+	}
+}
+
+// once runs the process until it ends.
+func (s *Supervisor) once(ctx context.Context, restarts int) error {
+	launch, err := s.Prepare()
+	if err != nil {
+		return err
+	}
+	files, err := WriteConfig(s.StateDir, launch.Config)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = os.RemoveAll(files.Dir) }()
+	if err := Check(ctx, s.Binary, files.Config, launch.Env); err != nil {
+		return fmt.Errorf("configuration refused: %w", err)
+	}
+	if ctx.Err() != nil {
+		return ctx.Err()
+	}
+
+	var secrets []string
+	for _, v := range launch.Secret {
+		if v != "" {
+			secrets = append(secrets, v, "***")
+		}
+	}
+	redact := strings.NewReplacer(secrets...)
+
+	cmd := exec.Command(s.Binary, "--strict-env-handling", "--config", files.Config)
+	cmd.Env = append(BaseEnv(), launch.Env...)
+	cmd.Dir = files.Dir
+	r, w, err := os.Pipe()
+	if err != nil {
+		return err
+	}
+	cmd.Stdout, cmd.Stderr = w, w
+	prepare(cmd)
+
+	// The death signal of Linux follows the thread that started the process.
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+	if err := cmd.Start(); err != nil {
+		_ = r.Close()
+		_ = w.Close()
+		return err
+	}
+	release, err := attach(cmd)
+	if err != nil {
+		kill(cmd)
+		_ = cmd.Wait()
+		_ = r.Close()
+		_ = w.Close()
+		return err
+	}
+	defer release()
+	_ = w.Close()
+
+	logged := make(chan struct{})
+	go func() {
+		defer close(logged)
+		readLines(r, func(line string) { s.Log(redact.Replace(line)) })
+	}()
+
+	ended := make(chan struct{})
+	stopped := make(chan struct{})
+	go func() {
+		defer close(stopped)
+		select {
+		case <-ended:
+		case <-ctx.Done():
+			if !errors.Is(context.Cause(ctx), ErrForce) {
+				terminate(cmd)
+				select {
+				case <-ended:
+					return
+				case <-time.After(stopGrace):
+					s.Log("telegraf did not stop in time, killing it")
+				}
+			}
+			kill(cmd)
+		}
+	}()
+	s.state(true, restarts, nil)
+	err = cmd.Wait()
+	close(ended)
+	<-stopped
+	// a process that left a descendant behind keeps the pipe open
+	_ = r.SetReadDeadline(time.Now().Add(time.Second))
+	<-logged
+	_ = r.Close()
+	if err == nil {
+		err = errors.New("exit status 0")
+	}
+	return err
+}
+
+// readLines gives the lines of the output, cut at maxLine.
+func readLines(r io.Reader, f func(string)) {
+	b := bufio.NewReaderSize(r, maxLine)
+	cut := false
+	for {
+		line, more, err := b.ReadLine()
+		if len(line) > 0 && !cut {
+			f(string(line))
+		}
+		cut = more
+		if err != nil {
+			return
+		}
+	}
+}

@@ -47,7 +47,7 @@ var supervisedDrivers = bson.A{
 	"MQTT-SPARKPLUG-B",
 	"OPC-UA",
 	"OPC-DA",
-	"TELEGRAF-LISTENER",
+	"TELEGRAF-LISTENER", "TELEGRAF",
 	"PLCTAG",
 	"PLC4X",
 	"MODBUS",

@@ -75,7 +75,7 @@ All source code for the JSON-SCADA platform: protocol drivers, web UI, data proc
 - [iec61850/iec61850_client](iec61850/iec61850_client/AGENTS.md) — IEC 61850 MMS client driver (Go, drop-in alternative, no native library)
 - [iec61850/iec61850_server](iec61850/iec61850_server/AGENTS.md) — IEC 61850 MMS server driver (Go, drop-in alternative, no native library)
 - [telegraf-listener](telegraf-listener/AGENTS.md) — Telegraf UDP JSON listener (Node.js)
-- [telegraf-go](telegraf-go/AGENTS.md) — Telegraf HTTP driver, under development: configuration and mapping only (Go)
+- [telegraf-go](telegraf-go/AGENTS.md) — Telegraf HTTP driver, under development: single-node pilot (Go)
 - [n8n-client](n8n-client/AGENTS.md) — n8n workflow-automation driver (Node.js)
 - [plc4j-client](plc4j-client/AGENTS.md) — Multi-protocol PLC client on Apache PLC4X/PLC4J: Modbus, S7, ADS, OPC UA, KNXnet/IP, EtherNet/IP, AB-ETH, SLMP, UMAS (Java)
 - [camera-onvif](camera-onvif/AGENTS.md) — ONVIF camera control and streaming (Node.js)

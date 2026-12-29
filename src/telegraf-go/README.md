@@ -2,15 +2,36 @@
 
 Go protocol driver (`protocolDriver: "TELEGRAF"`) that will receive the metrics of [Telegraf](https://github.com/influxdata/telegraf) over HTTP, from an agent it runs itself (`managed`) or from agents installed elsewhere (`external`).
 
-**Under development: it collects nothing yet.** The binary reads and checks the configuration of an instance, then exits. Do not use it in place of the [Telegraf listener](../telegraf-listener/README.md).
+**Under development: a single-node pilot.** It collects and stores, but is not packaged, is not in the AdminUI, does not apply configuration changes without a restart and is not qualified for redundant use. Do not use it in place of the [Telegraf listener](../telegraf-listener/README.md).
 
 ## Run
 
     cd src/telegraf-go
-    go build ./cmd/telegrafmanager
-    ./telegrafmanager [instance number] [log level] [config file]
+    go build -o telegraf-manager ./cmd/telegrafmanager
+    JS_TELEGRAF_BIN=/usr/bin/telegraf ./telegraf-manager [instance number] [log level] [config file]
 
-The exit code is 0 when the instance and every enabled connection are valid, and 1 otherwise.
+Host settings, never read from the database:
+
+| Variable | Meaning |
+|---|---|
+| `JS_TELEGRAF_BIN` | Absolute path of Telegraf 1.40.0 or later. Default: `telegraf` next to the manager. |
+| `JS_TELEGRAF_STATE_DIR` | Directory of the generated configurations. Default: a new temporary directory. |
+
+Without a usable Telegraf the external connections still work. Tested on Linux; the Windows code compiles but has not run.
+
+The MongoDB server needs `TELEGRAF` in the driver names of its validators ([b_create-db.js](../../mongo_seed/b_create-db.js) has it for new databases). Both data processors must be from the same version, so that they invalidate the points of a stopped driver.
+
+## Behavior
+
+- A node collects while it is the active one and holds an ownership generation. Otherwise it answers 503.
+- The managed connections share one `telegraf` process, which posts to a loopback port with a token of that launch. A connection whose configuration Telegraf refuses is left out. After 5 failures in 5 minutes the process is not restarted until the driver is.
+- A batch is answered 204 only after its writes are confirmed. 429 and 503 are retried by the sender; 400, 413, 415 and 422 are not.
+- A value is written only when it is newer than the stored one, or comes from a newer owner.
+- Each connection reports `isConnected`, `lastError` and counters in `stats`.
+- A new point starts invalid. One with `alarmState` 0 also starts true, so that only a bad first sample raises an alarm.
+- A state change raises an alarm but no SOE record, since samples carry no device time.
+- A point is not created over a tag name or a command of the same address: it is logged and counted.
+- Scan suppression (`pointSuppressions`) applies to these points.
 
 ## Instance
 
@@ -50,6 +71,23 @@ External:
 }
 ```
 
+A stock agent sends to an external connection with:
+
+```toml
+[[outputs.http]]
+  url = "https://scada.example.com:51940/telegraf/v1/connections/4103/write"
+  username = "plant-it"
+  password = "${JSONSCADA_PASSWORD}"
+  tls_ca = "/etc/telegraf/jsonscada-ca.pem"
+  metric_batch_size = 100
+  data_format = "json"
+  json_timestamp_units = "1ms"
+  use_batch_format = true
+  non_retryable_statuscodes = [400, 413, 415, 422]
+```
+
+`GET /telegraf/v1/health` on that listener answers 200 on the node that collects and 503 otherwise.
+
 An external connection also uses `ipAddressLocalBind` (IP address and port), `ipAddresses` (allowed senders, empty for any), `username` and `password` (the route stays closed while one is empty), `localCertFilePath` and `privateKeyFilePath` (required off loopback), `allowTLSv12` and `allowTLSv13`. All enabled external connections of an instance must agree on the bind address and TLS settings.
 
 | Limit | Default | Meaning |
@@ -58,8 +96,6 @@ An external connection also uses `ipAddressLocalBind` (IP address and port), `ip
 | `maxNewPointsPerMinute` | 100 | Automatic creation rate |
 | `staleAfterMs` | 60000 | Point timeout; at least three intervals for a managed input |
 | `maxSampleAgeMs` | `staleAfterMs` | Older samples are discarded |
-
-The point limits are checked but not yet enforced.
 
 ## Managed inputs
 
@@ -78,6 +114,10 @@ The point limits are checked but not yet enforced.
 ## Test
 
     go test -race ./...
+    JS_TG_TEST_MONGO='mongodb://127.0.0.1:27017/?directConnection=true' go test ./internal/store
+    JS_TELEGRAF_BIN=/usr/bin/telegraf go test ./internal/render
     go test ./internal/mapping -run '^$' -fuzz FuzzDecodeAndMap -fuzztime 30s
 
 The golden files of `internal/mapping/testdata` pin the address, tag name, type and value of each point. After an intended change, rewrite them with `go test ./internal/mapping -run TestGolden -update` and review the difference.
+
+The store tests need a MongoDB server and use databases of their own. Without the variables, those tests are skipped.

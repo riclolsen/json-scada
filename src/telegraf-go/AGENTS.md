@@ -3,8 +3,8 @@
 ## Purpose
 
 Driver `protocolDriver: "TELEGRAF"`: ingestion of the JSON batches of the stock Telegraf HTTP output, from a
-managed child or from external agents. Under development: it checks configuration and maps batches, and does
-not collect or write yet. It is to replace `src/telegraf-listener`, which stays until then.
+managed child or from external agents. Under development: a single-node pilot that collects and stores, not
+packaged, not in the AdminUI, without configuration apply or a redundancy watchdog. It is to replace `src/telegraf-listener`, which stays until then.
 
 ## Ownership
 
@@ -18,7 +18,15 @@ not collect or write yet. It is to replace `src/telegraf-listener`, which stays 
   registered in the process manager
 - **Packages:** `cmd/telegrafmanager` (entry), `internal/catalog` (input profiles, `catalog.json`),
   `internal/config` (options and connection documents), `internal/mapping` (batch decoding, identity, types,
-  `sourceDataUpdate`; no I/O), `internal/manager` (instance check)
+  `sourceDataUpdate`; no I/O), `internal/render` (TOML of the managed child), `internal/child` (executable, checks,
+  supervision), `internal/gateway` (listeners and status codes), `internal/store` (bindings, creation, conditional
+  writes, scan suppression), `internal/manager` (instance, ownership generation, sessions, statistics)
+- **2xx only after confirmed writes.** A batch that may not be stored gets 429 or 503
+- **Writes are conditional** on `ownerGeneration` and `collectorTimeTag`; after creation the driver writes only
+  `sourceDataUpdate` of a point
+- **The redundancy cycle must not wait** for a session, a child or a write lock: callbacks only signal
+- Tokens of a launch live in the child environment only, never in the file or the logs
+- Telegraf expands `$NAME` anywhere in its file, so the renderer refuses `$` in settings
 - **Point identity is permanent.** A change of a golden file in `internal/mapping/testdata` renames or retypes
   points of running systems
 - **`timeTagAtSource` stays null** for collector times: both data processors would take it as a device event.
@@ -32,7 +40,9 @@ not collect or write yet. It is to replace `src/telegraf-listener`, which stays 
 
 ## Verification
 
-- `go vet ./... && go test -race ./...`
+- `go vet ./... && go test -race ./...`; `GOOS=windows go vet ./...` for `internal/child`
+- With a server and the stock agent: `JS_TG_TEST_MONGO=<uri> JS_TELEGRAF_BIN=<absolute path> go test ./...`
+- After a change to the render output: `go test ./internal/render -run TestGolden -update` and review
 - After a change to decoding or mapping: `go test ./internal/mapping -run '^$' -fuzz FuzzDecodeAndMap -fuzztime 30s`
 
 ## Child DOX Index

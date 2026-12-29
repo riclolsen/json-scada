@@ -771,6 +771,7 @@ const pipeline = [
                             'OPC-UA',
                             'OPC-DA',
                             'TELEGRAF-LISTENER',
+                            'TELEGRAF',
                             'PLCTAG',
                             'PLC4X',
                             'MODBUS',

@@ -8,21 +8,23 @@
 //
 // Usage: telegrafmanager [instance] [log level] [config file]
 //
-// This version checks the configuration and exits. It collects nothing.
+// JS_TELEGRAF_BIN is the absolute path of telegraf, by default the one next to
+// this program.
 package main
 
 import (
 	"context"
 	"os"
+	"os/signal"
+	"syscall"
 
 	"telegraf-go/internal/manager"
 
 	"github.com/riclolsen/json-scada/src/go-common/jsconfig"
 	"github.com/riclolsen/json-scada/src/go-common/jslog"
-	"github.com/riclolsen/json-scada/src/go-common/jsmongo"
 )
 
-const version = "0.1.0"
+const version = "0.2.0"
 
 func main() { os.Exit(run(os.Args)) }
 
@@ -36,16 +38,11 @@ func run(argv []string) int {
 		jslog.Log(jslog.LevelNoLog, "Config - Error: %v", err)
 		return 1
 	}
-	client, db, err := jsmongo.ConnectAndPing(cfg)
-	if err != nil {
-		jslog.Log(jslog.LevelNoLog, "MongoDB - Error: %v", err)
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	if err := manager.Run(ctx, cfg, args.InstanceNumber); err != nil {
+		jslog.Log(jslog.LevelNoLog, "Error: %v", err)
 		return 1
 	}
-	defer func() { _ = client.Disconnect(context.Background()) }()
-	if err := manager.Check(context.Background(), db, args.InstanceNumber, cfg.NodeName); err != nil {
-		jslog.Log(jslog.LevelNoLog, "Config - Error: %v", err)
-		return 1
-	}
-	jslog.Log(jslog.LevelNoLog, "Config - Valid. Collection is not implemented in this version.")
 	return 0
 }

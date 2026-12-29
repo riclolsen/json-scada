@@ -5,8 +5,10 @@ go 1.26.0
 replace github.com/riclolsen/json-scada/src/go-common => ../go-common
 
 require (
+	github.com/BurntSushi/toml v1.6.0
 	github.com/riclolsen/json-scada/src/go-common v0.0.0-00010101000000-000000000000
 	go.mongodb.org/mongo-driver/v2 v2.11.0
+	golang.org/x/sys v0.51.0
 )
 
 require (
