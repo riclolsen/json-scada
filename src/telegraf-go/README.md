@@ -2,7 +2,7 @@
 
 Go protocol driver (`protocolDriver: "TELEGRAF"`) that receives the metrics of [Telegraf](https://github.com/influxdata/telegraf) over HTTP, from an agent it runs itself (`managed`) or from agents installed elsewhere (`external`).
 
-It replaces the `TELEGRAF-LISTENER` UDP driver of earlier versions. **Not yet qualified for release:** load limits and failure times are not measured.
+It replaces the `TELEGRAF-LISTENER` UDP driver of earlier versions. Qualified on Linux x86-64 only: see [support](#support-and-restrictions) and [measured limits](#measured-limits).
 
 ## Installation
 
@@ -25,7 +25,7 @@ Host settings, never read from the database:
 
 `telegraf-manager check-telegraf [path]` checks that a Telegraf takes the configuration of every managed input. Run it before replacing the installed one; the Windows updater does.
 
-Without a usable Telegraf the external connections still work. Tested on Linux; the Windows code compiles but has not run.
+Without a usable Telegraf the external connections still work.
 
 The MongoDB server needs `TELEGRAF` in the driver names of its validators ([b_create-db.js](../../mongo_seed/b_create-db.js) has it for new databases). Both data processors must be from the same version, so that they invalidate the points of a stopped driver.
 
@@ -35,8 +35,20 @@ One node collects: the active one, while it holds an ownership generation (`owne
 
 - A node that stops confirming its generation with the database for 12 s stops collecting and kills `telegraf`. Another takes over after 25 to 30 s.
 - A takeover loads the stored configuration, including changes not yet applied.
+- The nodes' clocks may differ: takeover was tested with 10 minutes either way. Samples keep the time of the node or agent that took them, so keep clocks synchronized for the historian.
 - Two processes with one node name are detected: one gives up for a minute. Fix the names.
 - A genuine reading in flight from a former owner can still arrive before the new owner's first one.
+
+### Recovery times
+
+Measured with 10 s intervals, a three-member replica set, one managed input and one agent over HTTPS. Seconds from the fault of the active node:
+
+| Fault | New owner | First agent sample | First managed sample |
+|---|---|---|---|
+| Process killed or stopped, host paused | 24-30 | 25-30 | 28-38 |
+| Database link of the node cut | 23-26 | 24-28 | 30-34 |
+
+Stopping the service does not release ownership, so a planned stop takes as long as a crash. A MongoDB primary stepdown caused no gap. Losing the primary made the active node give up after 12 s and take over again; samples were at most 20 s old.
 
 ## Changing the configuration
 
@@ -230,6 +242,36 @@ The result lists selected fields that returned no data, points of the connection
 - Only `quality: "assumeGood"` is supported.
 - `timeTagAtSource` stays null, so that samples are not taken as events of a device.
 
+## Measured limits
+
+One active node and a three-member MongoDB 8.3 replica set on one Xeon E5-2666 v3 host (40 threads), write concern majority, external connections sending every 10 s in batches of 100. Milliseconds, p95; no batch was retried or lost.
+
+| Points, connections | Updates/s | POST to 204 | Sample to processed value | Manager CPU (one core = 100%), memory |
+|---|---|---|---|---|
+| 1,000, 1 | 100 | 124 | 159 | 2%, 25 MiB |
+| 10,000, 1 | 1,000 | 125 | 195 | 14%, 29 MiB |
+| 10,000, 8 | 1,000 | 278 | 554 | 16%, 50 MiB |
+| 10,000, 32 | 1,000 | 950 | 1,790 | 16%, 96 MiB |
+
+- Plan for up to 1,000 updates/s on existing points over at most 32 connections. A slower database or network lowers this.
+- A connection writes one batch at a time: about 1,200 updates/s with batches of 100.
+- At 3,100 to 3,900 updates/s the driver accepted everything but the [data processor](../cs_data_processor/) fell 13 to 40 s behind (Go and Node.js versions alike).
+- Creating 10,000 new points took 220 s with one connection and under 70 s with eight.
+
+## Support and restrictions
+
+| Platform | Status |
+|---|---|
+| Linux x86-64 (Ubuntu 24.04, Rocky 9, the `telegraf` Docker image) | Tested with Telegraf 1.41.0, both data processors |
+| Linux arm64 | Builds; not run |
+| Windows x64 | Compiles; not run, nor the setup or the updater |
+| Ubuntu 26.04, RHEL 10, `Dockerfile.percona` | Not run |
+
+- A state change raises an alarm but no SOE record.
+- Commands are not supported.
+- A manager killed by force leaves its `jsonscada-telegraf-*` directory, readable by its user only, in the temporary directory.
+- Returning to a release that had the UDP listener: stop the driver, remove the `telegraf_manager` program, install that release, then restore the database dump and `conf/`.
+
 ## Test
 
     go test -race ./...
@@ -240,3 +282,5 @@ The result lists selected fields that returned no data, points of the connection
 The golden files of `internal/mapping/testdata` pin the address, tag name, type and value of each point. After an intended change, rewrite them with `go test ./internal/mapping -run TestGolden -update` and review the difference. The `internal/manager` ownership tests use the same server as the store tests.
 
 The store tests need a MongoDB server and use databases of their own. Without the variables, those tests are skipped.
+
+`tools/load` measures the limits above against a running manager. It deletes the TELEGRAF connections of its database, so it only takes one with `load` or `test` in the name; see `go run ./tools/load -h`. The instance must exist.

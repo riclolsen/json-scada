@@ -311,11 +311,15 @@ js_retire_telegraf_listener() {
         js_backup_file "$JS_DEST"
         for JS_P in $(sudo sed -n 's/^[[:space:]]*\[program:\([^]]*\)\].*/\1/p' "$JS_DEST"); do
             sudo sed -i "/^$JS_P\$/d" "$JS_RUNNING_FILE" 2>/dev/null
+            sudo supervisorctl stop "$JS_P" >/dev/null 2>&1 || true
         done
         sudo rm -f "$JS_DEST"
         js_forget "$JS_DEST"
         js_log "Removed $JS_DEST (the TELEGRAF-LISTENER driver no longer exists)"
     done
+    # the program was a shell that started node later: stopping it leaves node behind.
+    # The bracket keeps the pattern from matching the sudo that runs pkill.
+    sudo pkill -f 'src/telegraf-listener/index[.]js' && js_log 'Stopped the running TELEGRAF-LISTENER process'
     # the supervisor program of the standalone telegraf of the Docker images, if ever installed
     JS_DEST=$JS_SUP_DIR/telegraf.ini
     if [ -f "$JS_DEST" ] && js_unmodified telegraf.ini "$JS_DEST" na; then

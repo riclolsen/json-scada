@@ -3,7 +3,7 @@
 ## Purpose
 
 Driver `protocolDriver: "TELEGRAF"`: ingestion of the JSON batches of the stock Telegraf HTTP output, from a
-managed child or from external agents. It replaced the UDP `telegraf-listener`. Packaged, not yet qualified for release.
+managed child or from external agents. It replaced the UDP `telegraf-listener`. Packaged; qualified on Linux x86-64 only.
 
 ## Ownership
 
@@ -23,6 +23,8 @@ managed child or from external agents. It replaced the UDP `telegraf-listener`. 
   supervision, `Once` for previews), `internal/preview` (rows of a sample), `internal/selfcheck` (`check-telegraf`), `internal/secrets` (the secrets file of the host and its values), `internal/gateway` (listeners and status codes), `internal/store` (bindings, creation, conditional
   writes, scan suppression), `internal/manager` (instance; `ownership.go` generation and watchdog, `live.go` set in force and revocation,
   `apply.go` configuration following, `collector.go` child, `preview.go` preview jobs, `manager.go` wiring and statistics)
+- `tools/load` is the load generator of the published limits; not packaged, TEST databases only
+- The limits, recovery times and support table of `README.md` are measurements: change them only with a new run
 - **Nothing is collected or written without a confirmed generation.** `confirmLimit` must stay well below the
   takeover time of `jsredundancy`
 - **A set in force is replaced, never changed.** Only revocations take effect without a new revision
