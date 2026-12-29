@@ -39,7 +39,7 @@ import (
 const (
 	CopyrightMessage   = "{json:scada} OPC-UA Client Driver (Go) - Copyright 2020-2026 Ricardo L. Olsen"
 	ProtocolDriverName = "OPC-UA"
-	DriverVersion      = "0.4.0"
+	DriverVersion      = "0.4.1"
 	LibraryVersion     = "gopcua v0.9.5 + security events (github.com/riclolsen/opcua 99d088e)"
 )
 
