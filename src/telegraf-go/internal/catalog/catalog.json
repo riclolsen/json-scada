@@ -1,0 +1,78 @@
+{
+  "version": 1,
+  "profiles": [
+    {
+      "plugin": "mem",
+      "measurement": "mem",
+      "platforms": ["linux", "windows"],
+      "requiredIdentityTags": [],
+      "volatileTags": [],
+      "settings": {},
+      "defaultFields": ["used_percent", "available_percent"],
+      "fields": {
+        "used_percent": {"type": "analog", "unit": "%"},
+        "available_percent": {"type": "analog", "unit": "%"},
+        "total": {"type": "analog", "unit": "B"},
+        "used": {"type": "analog", "unit": "B"},
+        "available": {"type": "analog", "unit": "B"}
+      }
+    },
+    {
+      "plugin": "cpu",
+      "measurement": "cpu",
+      "platforms": ["linux", "windows"],
+      "requiredIdentityTags": ["cpu"],
+      "volatileTags": [],
+      "settings": {
+        "percpu": {"type": "bool", "default": false},
+        "totalcpu": {"type": "bool", "default": true}
+      },
+      "defaultFields": ["usage_idle", "usage_user", "usage_system"],
+      "fields": {
+        "usage_idle": {"type": "analog", "unit": "%"},
+        "usage_user": {"type": "analog", "unit": "%"},
+        "usage_system": {"type": "analog", "unit": "%"},
+        "usage_iowait": {"type": "analog", "unit": "%"}
+      }
+    },
+    {
+      "plugin": "disk",
+      "measurement": "disk",
+      "platforms": ["linux", "windows"],
+      "requiredIdentityTags": ["path"],
+      "volatileTags": ["mode", "fstype"],
+      "settings": {
+        "ignoreFs": {"type": "stringList", "default": ["tmpfs", "devtmpfs", "devfs", "iso9660", "overlay", "aufs", "squashfs"]}
+      },
+      "defaultFields": ["used_percent", "free"],
+      "fields": {
+        "used_percent": {"type": "analog", "unit": "%"},
+        "used": {"type": "analog", "unit": "B"},
+        "free": {"type": "analog", "unit": "B"},
+        "total": {"type": "analog", "unit": "B"}
+      }
+    },
+    {
+      "plugin": "net_response",
+      "measurement": "net_response",
+      "platforms": ["linux", "windows"],
+      "requiredIdentityTags": ["server", "port", "protocol"],
+      "volatileTags": ["result"],
+      "settings": {
+        "address": {"type": "string", "required": true, "format": "hostport"},
+        "timeoutMs": {"type": "int", "default": 1000, "min": 100, "max": 60000}
+      },
+      "defaultFields": ["result_code", "response_time"],
+      "fields": {
+        "result_code": {
+          "type": "digital",
+          "trueValues": [0],
+          "stateTextTrue": "REACHABLE",
+          "stateTextFalse": "UNREACHABLE",
+          "alarmState": 0
+        },
+        "response_time": {"type": "analog", "unit": "s"}
+      }
+    }
+  ]
+}

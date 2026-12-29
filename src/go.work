@@ -19,4 +19,5 @@ use (
 	./mqtt-go
 	./s7-go
 	./sparkplugb-go
+	./telegraf-go
 )

@@ -1,0 +1,40 @@
+# DOX: src/telegraf-go — Telegraf Driver (Go)
+
+## Purpose
+
+Driver `protocolDriver: "TELEGRAF"`: ingestion of the JSON batches of the stock Telegraf HTTP output, from a
+managed child or from external agents. Under development: it checks configuration and maps batches, and does
+not collect or write yet. It is to replace `src/telegraf-listener`, which stays until then.
+
+## Ownership
+
+- telegraf-go owns the driver, its tests, the options schema, the input catalog and its `README.md`
+
+## Local Contracts
+
+- **Language:** Go 1.26, module `telegraf-go`, `cmd/` + `internal/` layout, listed in `src/go.work`; `src/go-common` via
+  a `replace` directive. The Telegraf agent is never imported into the binary
+- **Names:** binary `telegraf-manager(.exe)` when packaged, program `telegrafmanager`. Not yet packaged or
+  registered in the process manager
+- **Packages:** `cmd/telegrafmanager` (entry), `internal/catalog` (input profiles, `catalog.json`),
+  `internal/config` (options and connection documents), `internal/mapping` (batch decoding, identity, types,
+  `sourceDataUpdate`; no I/O), `internal/manager` (instance check)
+- **Point identity is permanent.** A change of a golden file in `internal/mapping/testdata` renames or retypes
+  points of running systems
+- **`timeTagAtSource` stays null** for collector times: both data processors would take it as a device event.
+  Collector time and owner are `sourceDataUpdate.collectorTimeTag` and `ownerGeneration`
+- **Unsupported settings are errors.** No setting may take a command, a file path or raw TOML
+- `schema/options.schema.json` and `catalog.json` are what the UI is built from: `TestSchemaDrift` compares
+  names and enums with the code, so change them together
+- Passwords never appear in errors or logs
+
+## Work Guidance
+
+## Verification
+
+- `go vet ./... && go test -race ./...`
+- After a change to decoding or mapping: `go test ./internal/mapping -run '^$' -fuzz FuzzDecodeAndMap -fuzztime 30s`
+
+## Child DOX Index
+
+None

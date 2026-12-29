@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "mode": "managed",
+  "input": {
+    "plugin": "mem",
+    "intervalMs": 10000
+  },
+  "mapping": {
+    "namespace": "SERVER_A",
+    "groups": [
+      "Infrastructure",
+      "SERVER_A"
+    ]
+  }
+}

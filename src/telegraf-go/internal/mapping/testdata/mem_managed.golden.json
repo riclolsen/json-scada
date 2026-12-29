@@ -1,0 +1,21 @@
+{
+  "Samples": [
+    {
+      "Address": "mem/available_percent",
+      "Tag": "SERVER_A~mem~available_percent",
+      "Type": "analog",
+      "ValueString": "74.05330953054107",
+      "Value": 74.05330953054107,
+      "TimeMs": 1798503208000
+    },
+    {
+      "Address": "mem/used_percent",
+      "Tag": "SERVER_A~mem~used_percent",
+      "Type": "analog",
+      "ValueString": "25.94669046945893",
+      "Value": 25.94669046945893,
+      "TimeMs": 1798503208000
+    }
+  ],
+  "Counts": {}
+}

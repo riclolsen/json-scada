@@ -1,0 +1,55 @@
+{
+  "Samples": [
+    {
+      "Address": "cpu/cpu=cpu0/usage_idle",
+      "Tag": "SERVER_A~cpu~cpu=cpu0~usage_idle",
+      "Type": "analog",
+      "ValueString": "74.46808510704173",
+      "Value": 74.46808510704173,
+      "TimeMs": 1798503208000
+    },
+    {
+      "Address": "cpu/cpu=cpu0/usage_system",
+      "Tag": "SERVER_A~cpu~cpu=cpu0~usage_system",
+      "Type": "analog",
+      "ValueString": "2",
+      "Value": 2,
+      "TimeMs": 1798503208000
+    },
+    {
+      "Address": "cpu/cpu=cpu0/usage_user",
+      "Tag": "SERVER_A~cpu~cpu=cpu0~usage_user",
+      "Type": "analog",
+      "ValueString": "3",
+      "Value": 3,
+      "TimeMs": 1798503208000
+    },
+    {
+      "Address": "cpu/cpu=cpu1/usage_idle",
+      "Tag": "SERVER_A~cpu~cpu=cpu1~usage_idle",
+      "Type": "analog",
+      "ValueString": "65.95744680785188",
+      "Value": 65.95744680785188,
+      "TimeMs": 1798503208000
+    },
+    {
+      "Address": "cpu/cpu=cpu1/usage_system",
+      "Tag": "SERVER_A~cpu~cpu=cpu1~usage_system",
+      "Type": "analog",
+      "ValueString": "1.5",
+      "Value": 1.5,
+      "TimeMs": 1798503208000
+    },
+    {
+      "Address": "cpu/cpu=cpu1/usage_user",
+      "Tag": "SERVER_A~cpu~cpu=cpu1~usage_user",
+      "Type": "analog",
+      "ValueString": "0",
+      "Value": 0,
+      "TimeMs": 1798503208000
+    }
+  ],
+  "Counts": {
+    "ignoredField": 1
+  }
+}

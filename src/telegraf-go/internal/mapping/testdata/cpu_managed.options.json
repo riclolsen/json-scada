@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "mode": "managed",
+  "input": {
+    "plugin": "cpu",
+    "intervalMs": 10000,
+    "settings": {
+      "percpu": true
+    }
+  },
+  "mapping": {
+    "namespace": "SERVER_A",
+    "groups": [
+      "Infrastructure",
+      "SERVER_A"
+    ]
+  }
+}
