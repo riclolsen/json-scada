@@ -20,7 +20,7 @@ import (
 const (
 	MaxBytes   = 1 << 20
 	MaxMetrics = 100
-	MaxFields  = 64
+	MaxFields  = 256 // the mongodb input has about 170
 )
 
 // The accepted timestamps are epoch milliseconds. Outside this range they are

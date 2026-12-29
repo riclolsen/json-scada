@@ -176,6 +176,9 @@ func (f *follower) follow(ctx context.Context) {
 						c.fail(fmt.Errorf("points not read: %w", err))
 					}
 				}
+				if f.collector != nil && m.secretsChanged() {
+					f.collector.update(m.running.Load(), true)
+				}
 			}
 		}
 	}

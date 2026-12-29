@@ -115,6 +115,7 @@ func TestExternal(t *testing.T) {
 	g.SetRoutes([]Route{
 		{Connection: config.Connection{Number: 7, Username: "u", Password: "p"}, Ingest: ingest},
 		{Connection: config.Connection{Number: 8}, Ingest: ingest},
+		{Connection: config.Connection{Number: 9, Username: "v", Password: "q"}, Ingest: ingest},
 	})
 	if got := post(g, path, body, basic("u", "p")); got != 204 {
 		t.Errorf("accepted: %d", got)
@@ -130,6 +131,10 @@ func TestExternal(t *testing.T) {
 	}
 	if got := post(g, path, body, basic("u", "p")); got != 429 {
 		t.Errorf("after failures: %d", got)
+	}
+	// agents behind one balancer share the address
+	if got := post(g, "/telegraf/v1/connections/9/write", body, basic("v", "q")); got != 204 {
+		t.Errorf("another connection of the address: %d", got)
 	}
 
 	health := func() int {

@@ -16,6 +16,7 @@ import (
 	"fmt"
 	"math"
 	"net"
+	"regexp"
 	"sort"
 	"strconv"
 )
@@ -89,12 +90,14 @@ func (f Field) Check() error {
 
 // Setting is one typed parameter of a plugin.
 type Setting struct {
-	Type     string `json:"type"` // bool, int, string, stringList
+	// Type is bool, int, string, stringList or secret. A secret is the name
+	// of a value the host administrator keeps outside the database.
+	Type     string `json:"type"`
 	Required bool   `json:"required,omitempty"`
 	Default  any    `json:"default,omitempty"`
 	Min      *int64 `json:"min,omitempty"`
 	Max      *int64 `json:"max,omitempty"`
-	Format   string `json:"format,omitempty"` // hostport
+	Format   string `json:"format,omitempty"` // hostport; of a secret: mongodbURI
 }
 
 // Profile is one supported managed input.
@@ -145,6 +148,22 @@ func Plugins() []string {
 	}
 	sort.Strings(out)
 	return out
+}
+
+// SecretFormatMongoDB is a connection string of a MongoDB server.
+const SecretFormatMongoDB = "mongodbURI"
+
+var secretName = regexp.MustCompile(`^[A-Za-z0-9_.-]{1,64}$`)
+
+// Secret gives the setting that names a secret, if the profile has one. A
+// profile has at most one.
+func (p Profile) Secret() (setting string, s Setting, ok bool) {
+	for name, s := range p.Settings {
+		if s.Type == "secret" {
+			return name, s, true
+		}
+	}
+	return "", Setting{}, false
 }
 
 // CheckSettings validates the plugin parameters of a connection and returns
@@ -208,6 +227,11 @@ func (s Setting) check(v any) (any, error) {
 			}
 			return t, nil
 		}
+	case "secret":
+		if t, ok := v.(string); ok && secretName.MatchString(t) {
+			return t, nil
+		}
+		return nil, fmt.Errorf("must be the name of a secret of the host")
 	case "stringList":
 		if a, ok := v.([]any); ok {
 			out := []string{}

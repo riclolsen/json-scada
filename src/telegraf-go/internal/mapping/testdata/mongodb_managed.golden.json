@@ -1,0 +1,1333 @@
+{
+  "Samples": [
+    {
+      "Address": "mongodb/hostname=127.0.0.1:27017/active_reads",
+      "Tag": "_SysMongoDB~mongodb~hostname=127.0.0.1:27017~active_reads",
+      "Type": "analog",
+      "ValueString": "0",
+      "Value": 0,
+      "TimeMs": 1798503208000
+    },
+    {
+      "Address": "mongodb/hostname=127.0.0.1:27017/active_writes",
+      "Tag": "_SysMongoDB~mongodb~hostname=127.0.0.1:27017~active_writes",
+      "Type": "analog",
+      "ValueString": "0",
+      "Value": 0,
+      "TimeMs": 1798503208000
+    },
+    {
+      "Address": "mongodb/hostname=127.0.0.1:27017/aggregate_command_failed",
+      "Tag": "_SysMongoDB~mongodb~hostname=127.0.0.1:27017~aggregate_command_failed",
+      "Type": "analog",
+      "ValueString": "0",
+      "Value": 0,
+      "TimeMs": 1798503208000
+    },
+    {
+      "Address": "mongodb/hostname=127.0.0.1:27017/aggregate_command_total",
+      "Tag": "_SysMongoDB~mongodb~hostname=127.0.0.1:27017~aggregate_command_total",
+      "Type": "analog",
+      "ValueString": "0",
+      "Value": 0,
+      "TimeMs": 1798503208000
+    },
+    {
+      "Address": "mongodb/hostname=127.0.0.1:27017/assert_msg",
+      "Tag": "_SysMongoDB~mongodb~hostname=127.0.0.1:27017~assert_msg",
+      "Type": "analog",
+      "ValueString": "0",
+      "Value": 0,
+      "TimeMs": 1798503208000
+    },
+    {
+      "Address": "mongodb/hostname=127.0.0.1:27017/assert_regular",
+      "Tag": "_SysMongoDB~mongodb~hostname=127.0.0.1:27017~assert_regular",
+      "Type": "analog",
+      "ValueString": "0",
+      "Value": 0,
+      "TimeMs": 1798503208000
+    },
+    {
+      "Address": "mongodb/hostname=127.0.0.1:27017/assert_rollovers",
+      "Tag": "_SysMongoDB~mongodb~hostname=127.0.0.1:27017~assert_rollovers",
+      "Type": "analog",
+      "ValueString": "0",
+      "Value": 0,
+      "TimeMs": 1798503208000
+    },
+    {
+      "Address": "mongodb/hostname=127.0.0.1:27017/assert_user",
+      "Tag": "_SysMongoDB~mongodb~hostname=127.0.0.1:27017~assert_user",
+      "Type": "analog",
+      "ValueString": "49",
+      "Value": 49,
+      "TimeMs": 1798503208000
+    },
+    {
+      "Address": "mongodb/hostname=127.0.0.1:27017/assert_warning",
+      "Tag": "_SysMongoDB~mongodb~hostname=127.0.0.1:27017~assert_warning",
+      "Type": "analog",
+      "ValueString": "0",
+      "Value": 0,
+      "TimeMs": 1798503208000
+    },
+    {
+      "Address": "mongodb/hostname=127.0.0.1:27017/available_reads",
+      "Tag": "_SysMongoDB~mongodb~hostname=127.0.0.1:27017~available_reads",
+      "Type": "analog",
+      "ValueString": "0",
+      "Value": 0,
+      "TimeMs": 1798503208000
+    },
+    {
+      "Address": "mongodb/hostname=127.0.0.1:27017/available_writes",
+      "Tag": "_SysMongoDB~mongodb~hostname=127.0.0.1:27017~available_writes",
+      "Type": "analog",
+      "ValueString": "0",
+      "Value": 0,
+      "TimeMs": 1798503208000
+    },
+    {
+      "Address": "mongodb/hostname=127.0.0.1:27017/commands",
+      "Tag": "_SysMongoDB~mongodb~hostname=127.0.0.1:27017~commands",
+      "Type": "analog",
+      "ValueString": "130",
+      "Value": 130,
+      "TimeMs": 1798503208000
+    },
+    {
+      "Address": "mongodb/hostname=127.0.0.1:27017/commands_per_sec",
+      "Tag": "_SysMongoDB~mongodb~hostname=127.0.0.1:27017~commands_per_sec",
+      "Type": "analog",
+      "ValueString": "5",
+      "Value": 5,
+      "TimeMs": 1798503208000
+    },
+    {
+      "Address": "mongodb/hostname=127.0.0.1:27017/connections_available",
+      "Tag": "_SysMongoDB~mongodb~hostname=127.0.0.1:27017~connections_available",
+      "Type": "analog",
+      "ValueString": "816",
+      "Value": 816,
+      "TimeMs": 1798503208000
+    },
+    {
+      "Address": "mongodb/hostname=127.0.0.1:27017/connections_current",
+      "Tag": "_SysMongoDB~mongodb~hostname=127.0.0.1:27017~connections_current",
+      "Type": "analog",
+      "ValueString": "3",
+      "Value": 3,
+      "TimeMs": 1798503208000
+    },
+    {
+      "Address": "mongodb/hostname=127.0.0.1:27017/connections_total_created",
+      "Tag": "_SysMongoDB~mongodb~hostname=127.0.0.1:27017~connections_total_created",
+      "Type": "analog",
+      "ValueString": "21",
+      "Value": 21,
+      "TimeMs": 1798503208000
+    },
+    {
+      "Address": "mongodb/hostname=127.0.0.1:27017/count_command_failed",
+      "Tag": "_SysMongoDB~mongodb~hostname=127.0.0.1:27017~count_command_failed",
+      "Type": "analog",
+      "ValueString": "0",
+      "Value": 0,
+      "TimeMs": 1798503208000
+    },
+    {
+      "Address": "mongodb/hostname=127.0.0.1:27017/count_command_total",
+      "Tag": "_SysMongoDB~mongodb~hostname=127.0.0.1:27017~count_command_total",
+      "Type": "analog",
+      "ValueString": "0",
+      "Value": 0,
+      "TimeMs": 1798503208000
+    },
+    {
+      "Address": "mongodb/hostname=127.0.0.1:27017/cursor_no_timeout",
+      "Tag": "_SysMongoDB~mongodb~hostname=127.0.0.1:27017~cursor_no_timeout",
+      "Type": "analog",
+      "ValueString": "0",
+      "Value": 0,
+      "TimeMs": 1798503208000
+    },
+    {
+      "Address": "mongodb/hostname=127.0.0.1:27017/cursor_no_timeout_count",
+      "Tag": "_SysMongoDB~mongodb~hostname=127.0.0.1:27017~cursor_no_timeout_count",
+      "Type": "analog",
+      "ValueString": "0",
+      "Value": 0,
+      "TimeMs": 1798503208000
+    },
+    {
+      "Address": "mongodb/hostname=127.0.0.1:27017/cursor_pinned",
+      "Tag": "_SysMongoDB~mongodb~hostname=127.0.0.1:27017~cursor_pinned",
+      "Type": "analog",
+      "ValueString": "0",
+      "Value": 0,
+      "TimeMs": 1798503208000
+    },
+    {
+      "Address": "mongodb/hostname=127.0.0.1:27017/cursor_pinned_count",
+      "Tag": "_SysMongoDB~mongodb~hostname=127.0.0.1:27017~cursor_pinned_count",
+      "Type": "analog",
+      "ValueString": "0",
+      "Value": 0,
+      "TimeMs": 1798503208000
+    },
+    {
+      "Address": "mongodb/hostname=127.0.0.1:27017/cursor_timed_out",
+      "Tag": "_SysMongoDB~mongodb~hostname=127.0.0.1:27017~cursor_timed_out",
+      "Type": "analog",
+      "ValueString": "0",
+      "Value": 0,
+      "TimeMs": 1798503208000
+    },
+    {
+      "Address": "mongodb/hostname=127.0.0.1:27017/cursor_timed_out_count",
+      "Tag": "_SysMongoDB~mongodb~hostname=127.0.0.1:27017~cursor_timed_out_count",
+      "Type": "analog",
+      "ValueString": "0",
+      "Value": 0,
+      "TimeMs": 1798503208000
+    },
+    {
+      "Address": "mongodb/hostname=127.0.0.1:27017/cursor_total",
+      "Tag": "_SysMongoDB~mongodb~hostname=127.0.0.1:27017~cursor_total",
+      "Type": "analog",
+      "ValueString": "0",
+      "Value": 0,
+      "TimeMs": 1798503208000
+    },
+    {
+      "Address": "mongodb/hostname=127.0.0.1:27017/cursor_total_count",
+      "Tag": "_SysMongoDB~mongodb~hostname=127.0.0.1:27017~cursor_total_count",
+      "Type": "analog",
+      "ValueString": "0",
+      "Value": 0,
+      "TimeMs": 1798503208000
+    },
+    {
+      "Address": "mongodb/hostname=127.0.0.1:27017/delete_command_failed",
+      "Tag": "_SysMongoDB~mongodb~hostname=127.0.0.1:27017~delete_command_failed",
+      "Type": "analog",
+      "ValueString": "0",
+      "Value": 0,
+      "TimeMs": 1798503208000
+    },
+    {
+      "Address": "mongodb/hostname=127.0.0.1:27017/delete_command_total",
+      "Tag": "_SysMongoDB~mongodb~hostname=127.0.0.1:27017~delete_command_total",
+      "Type": "analog",
+      "ValueString": "0",
+      "Value": 0,
+      "TimeMs": 1798503208000
+    },
+    {
+      "Address": "mongodb/hostname=127.0.0.1:27017/deletes",
+      "Tag": "_SysMongoDB~mongodb~hostname=127.0.0.1:27017~deletes",
+      "Type": "analog",
+      "ValueString": "0",
+      "Value": 0,
+      "TimeMs": 1798503208000
+    },
+    {
+      "Address": "mongodb/hostname=127.0.0.1:27017/deletes_per_sec",
+      "Tag": "_SysMongoDB~mongodb~hostname=127.0.0.1:27017~deletes_per_sec",
+      "Type": "analog",
+      "ValueString": "0",
+      "Value": 0,
+      "TimeMs": 1798503208000
+    },
+    {
+      "Address": "mongodb/hostname=127.0.0.1:27017/distinct_command_failed",
+      "Tag": "_SysMongoDB~mongodb~hostname=127.0.0.1:27017~distinct_command_failed",
+      "Type": "analog",
+      "ValueString": "0",
+      "Value": 0,
+      "TimeMs": 1798503208000
+    },
+    {
+      "Address": "mongodb/hostname=127.0.0.1:27017/distinct_command_total",
+      "Tag": "_SysMongoDB~mongodb~hostname=127.0.0.1:27017~distinct_command_total",
+      "Type": "analog",
+      "ValueString": "0",
+      "Value": 0,
+      "TimeMs": 1798503208000
+    },
+    {
+      "Address": "mongodb/hostname=127.0.0.1:27017/document_deleted",
+      "Tag": "_SysMongoDB~mongodb~hostname=127.0.0.1:27017~document_deleted",
+      "Type": "analog",
+      "ValueString": "0",
+      "Value": 0,
+      "TimeMs": 1798503208000
+    },
+    {
+      "Address": "mongodb/hostname=127.0.0.1:27017/document_inserted",
+      "Tag": "_SysMongoDB~mongodb~hostname=127.0.0.1:27017~document_inserted",
+      "Type": "analog",
+      "ValueString": "0",
+      "Value": 0,
+      "TimeMs": 1798503208000
+    },
+    {
+      "Address": "mongodb/hostname=127.0.0.1:27017/document_returned",
+      "Tag": "_SysMongoDB~mongodb~hostname=127.0.0.1:27017~document_returned",
+      "Type": "analog",
+      "ValueString": "40",
+      "Value": 40,
+      "TimeMs": 1798503208000
+    },
+    {
+      "Address": "mongodb/hostname=127.0.0.1:27017/document_updated",
+      "Tag": "_SysMongoDB~mongodb~hostname=127.0.0.1:27017~document_updated",
+      "Type": "analog",
+      "ValueString": "0",
+      "Value": 0,
+      "TimeMs": 1798503208000
+    },
+    {
+      "Address": "mongodb/hostname=127.0.0.1:27017/find_and_modify_command_failed",
+      "Tag": "_SysMongoDB~mongodb~hostname=127.0.0.1:27017~find_and_modify_command_failed",
+      "Type": "analog",
+      "ValueString": "0",
+      "Value": 0,
+      "TimeMs": 1798503208000
+    },
+    {
+      "Address": "mongodb/hostname=127.0.0.1:27017/find_and_modify_command_total",
+      "Tag": "_SysMongoDB~mongodb~hostname=127.0.0.1:27017~find_and_modify_command_total",
+      "Type": "analog",
+      "ValueString": "0",
+      "Value": 0,
+      "TimeMs": 1798503208000
+    },
+    {
+      "Address": "mongodb/hostname=127.0.0.1:27017/find_command_failed",
+      "Tag": "_SysMongoDB~mongodb~hostname=127.0.0.1:27017~find_command_failed",
+      "Type": "analog",
+      "ValueString": "0",
+      "Value": 0,
+      "TimeMs": 1798503208000
+    },
+    {
+      "Address": "mongodb/hostname=127.0.0.1:27017/find_command_total",
+      "Tag": "_SysMongoDB~mongodb~hostname=127.0.0.1:27017~find_command_total",
+      "Type": "analog",
+      "ValueString": "46",
+      "Value": 46,
+      "TimeMs": 1798503208000
+    },
+    {
+      "Address": "mongodb/hostname=127.0.0.1:27017/flushes",
+      "Tag": "_SysMongoDB~mongodb~hostname=127.0.0.1:27017~flushes",
+      "Type": "analog",
+      "ValueString": "0",
+      "Value": 0,
+      "TimeMs": 1798503208000
+    },
+    {
+      "Address": "mongodb/hostname=127.0.0.1:27017/flushes_per_sec",
+      "Tag": "_SysMongoDB~mongodb~hostname=127.0.0.1:27017~flushes_per_sec",
+      "Type": "analog",
+      "ValueString": "0",
+      "Value": 0,
+      "TimeMs": 1798503208000
+    },
+    {
+      "Address": "mongodb/hostname=127.0.0.1:27017/flushes_total_time_ns",
+      "Tag": "_SysMongoDB~mongodb~hostname=127.0.0.1:27017~flushes_total_time_ns",
+      "Type": "analog",
+      "ValueString": "0",
+      "Value": 0,
+      "TimeMs": 1798503208000
+    },
+    {
+      "Address": "mongodb/hostname=127.0.0.1:27017/get_more_command_failed",
+      "Tag": "_SysMongoDB~mongodb~hostname=127.0.0.1:27017~get_more_command_failed",
+      "Type": "analog",
+      "ValueString": "0",
+      "Value": 0,
+      "TimeMs": 1798503208000
+    },
+    {
+      "Address": "mongodb/hostname=127.0.0.1:27017/get_more_command_total",
+      "Tag": "_SysMongoDB~mongodb~hostname=127.0.0.1:27017~get_more_command_total",
+      "Type": "analog",
+      "ValueString": "0",
+      "Value": 0,
+      "TimeMs": 1798503208000
+    },
+    {
+      "Address": "mongodb/hostname=127.0.0.1:27017/getmores",
+      "Tag": "_SysMongoDB~mongodb~hostname=127.0.0.1:27017~getmores",
+      "Type": "analog",
+      "ValueString": "0",
+      "Value": 0,
+      "TimeMs": 1798503208000
+    },
+    {
+      "Address": "mongodb/hostname=127.0.0.1:27017/getmores_per_sec",
+      "Tag": "_SysMongoDB~mongodb~hostname=127.0.0.1:27017~getmores_per_sec",
+      "Type": "analog",
+      "ValueString": "0",
+      "Value": 0,
+      "TimeMs": 1798503208000
+    },
+    {
+      "Address": "mongodb/hostname=127.0.0.1:27017/insert_command_failed",
+      "Tag": "_SysMongoDB~mongodb~hostname=127.0.0.1:27017~insert_command_failed",
+      "Type": "analog",
+      "ValueString": "0",
+      "Value": 0,
+      "TimeMs": 1798503208000
+    },
+    {
+      "Address": "mongodb/hostname=127.0.0.1:27017/insert_command_total",
+      "Tag": "_SysMongoDB~mongodb~hostname=127.0.0.1:27017~insert_command_total",
+      "Type": "analog",
+      "ValueString": "0",
+      "Value": 0,
+      "TimeMs": 1798503208000
+    },
+    {
+      "Address": "mongodb/hostname=127.0.0.1:27017/inserts",
+      "Tag": "_SysMongoDB~mongodb~hostname=127.0.0.1:27017~inserts",
+      "Type": "analog",
+      "ValueString": "0",
+      "Value": 0,
+      "TimeMs": 1798503208000
+    },
+    {
+      "Address": "mongodb/hostname=127.0.0.1:27017/inserts_per_sec",
+      "Tag": "_SysMongoDB~mongodb~hostname=127.0.0.1:27017~inserts_per_sec",
+      "Type": "analog",
+      "ValueString": "0",
+      "Value": 0,
+      "TimeMs": 1798503208000
+    },
+    {
+      "Address": "mongodb/hostname=127.0.0.1:27017/jumbo_chunks",
+      "Tag": "_SysMongoDB~mongodb~hostname=127.0.0.1:27017~jumbo_chunks",
+      "Type": "analog",
+      "ValueString": "0",
+      "Value": 0,
+      "TimeMs": 1798503208000
+    },
+    {
+      "Address": "mongodb/hostname=127.0.0.1:27017/latency_commands",
+      "Tag": "_SysMongoDB~mongodb~hostname=127.0.0.1:27017~latency_commands",
+      "Type": "analog",
+      "ValueString": "130589",
+      "Value": 130589,
+      "TimeMs": 1798503208000
+    },
+    {
+      "Address": "mongodb/hostname=127.0.0.1:27017/latency_commands_count",
+      "Tag": "_SysMongoDB~mongodb~hostname=127.0.0.1:27017~latency_commands_count",
+      "Type": "analog",
+      "ValueString": "114",
+      "Value": 114,
+      "TimeMs": 1798503208000
+    },
+    {
+      "Address": "mongodb/hostname=127.0.0.1:27017/latency_reads",
+      "Tag": "_SysMongoDB~mongodb~hostname=127.0.0.1:27017~latency_reads",
+      "Type": "analog",
+      "ValueString": "8212",
+      "Value": 8212,
+      "TimeMs": 1798503208000
+    },
+    {
+      "Address": "mongodb/hostname=127.0.0.1:27017/latency_reads_count",
+      "Tag": "_SysMongoDB~mongodb~hostname=127.0.0.1:27017~latency_reads_count",
+      "Type": "analog",
+      "ValueString": "34",
+      "Value": 34,
+      "TimeMs": 1798503208000
+    },
+    {
+      "Address": "mongodb/hostname=127.0.0.1:27017/latency_writes",
+      "Tag": "_SysMongoDB~mongodb~hostname=127.0.0.1:27017~latency_writes",
+      "Type": "analog",
+      "ValueString": "0",
+      "Value": 0,
+      "TimeMs": 1798503208000
+    },
+    {
+      "Address": "mongodb/hostname=127.0.0.1:27017/latency_writes_count",
+      "Tag": "_SysMongoDB~mongodb~hostname=127.0.0.1:27017~latency_writes_count",
+      "Type": "analog",
+      "ValueString": "0",
+      "Value": 0,
+      "TimeMs": 1798503208000
+    },
+    {
+      "Address": "mongodb/hostname=127.0.0.1:27017/member_status",
+      "Tag": "_SysMongoDB~mongodb~hostname=127.0.0.1:27017~member_status",
+      "Type": "string",
+      "ValueString": "PRI",
+      "Value": 0,
+      "TimeMs": 1798503208000
+    },
+    {
+      "Address": "mongodb/hostname=127.0.0.1:27017/net_in_bytes",
+      "Tag": "_SysMongoDB~mongodb~hostname=127.0.0.1:27017~net_in_bytes",
+      "Type": "analog",
+      "ValueString": "1637",
+      "Value": 1637,
+      "TimeMs": 1798503208000
+    },
+    {
+      "Address": "mongodb/hostname=127.0.0.1:27017/net_in_bytes_count",
+      "Tag": "_SysMongoDB~mongodb~hostname=127.0.0.1:27017~net_in_bytes_count",
+      "Type": "analog",
+      "ValueString": "42270",
+      "Value": 42270,
+      "TimeMs": 1798503208000
+    },
+    {
+      "Address": "mongodb/hostname=127.0.0.1:27017/net_out_bytes",
+      "Tag": "_SysMongoDB~mongodb~hostname=127.0.0.1:27017~net_out_bytes",
+      "Type": "analog",
+      "ValueString": "152325",
+      "Value": 152325,
+      "TimeMs": 1798503208000
+    },
+    {
+      "Address": "mongodb/hostname=127.0.0.1:27017/net_out_bytes_count",
+      "Tag": "_SysMongoDB~mongodb~hostname=127.0.0.1:27017~net_out_bytes_count",
+      "Type": "analog",
+      "ValueString": "2616016",
+      "Value": 2616016,
+      "TimeMs": 1798503208000
+    },
+    {
+      "Address": "mongodb/hostname=127.0.0.1:27017/open_connections",
+      "Tag": "_SysMongoDB~mongodb~hostname=127.0.0.1:27017~open_connections",
+      "Type": "analog",
+      "ValueString": "3",
+      "Value": 3,
+      "TimeMs": 1798503208000
+    },
+    {
+      "Address": "mongodb/hostname=127.0.0.1:27017/operation_scan_and_order",
+      "Tag": "_SysMongoDB~mongodb~hostname=127.0.0.1:27017~operation_scan_and_order",
+      "Type": "analog",
+      "ValueString": "3",
+      "Value": 3,
+      "TimeMs": 1798503208000
+    },
+    {
+      "Address": "mongodb/hostname=127.0.0.1:27017/operation_write_conflicts",
+      "Tag": "_SysMongoDB~mongodb~hostname=127.0.0.1:27017~operation_write_conflicts",
+      "Type": "analog",
+      "ValueString": "0",
+      "Value": 0,
+      "TimeMs": 1798503208000
+    },
+    {
+      "Address": "mongodb/hostname=127.0.0.1:27017/page_faults",
+      "Tag": "_SysMongoDB~mongodb~hostname=127.0.0.1:27017~page_faults",
+      "Type": "analog",
+      "ValueString": "0",
+      "Value": 0,
+      "TimeMs": 1798503208000
+    },
+    {
+      "Address": "mongodb/hostname=127.0.0.1:27017/percent_cache_dirty",
+      "Tag": "_SysMongoDB~mongodb~hostname=127.0.0.1:27017~percent_cache_dirty",
+      "Type": "analog",
+      "ValueString": "0",
+      "Value": 0,
+      "TimeMs": 1798503208000
+    },
+    {
+      "Address": "mongodb/hostname=127.0.0.1:27017/percent_cache_used",
+      "Tag": "_SysMongoDB~mongodb~hostname=127.0.0.1:27017~percent_cache_used",
+      "Type": "analog",
+      "ValueString": "0",
+      "Value": 0,
+      "TimeMs": 1798503208000
+    },
+    {
+      "Address": "mongodb/hostname=127.0.0.1:27017/queries",
+      "Tag": "_SysMongoDB~mongodb~hostname=127.0.0.1:27017~queries",
+      "Type": "analog",
+      "ValueString": "46",
+      "Value": 46,
+      "TimeMs": 1798503208000
+    },
+    {
+      "Address": "mongodb/hostname=127.0.0.1:27017/queries_per_sec",
+      "Tag": "_SysMongoDB~mongodb~hostname=127.0.0.1:27017~queries_per_sec",
+      "Type": "analog",
+      "ValueString": "2",
+      "Value": 2,
+      "TimeMs": 1798503208000
+    },
+    {
+      "Address": "mongodb/hostname=127.0.0.1:27017/queued_reads",
+      "Tag": "_SysMongoDB~mongodb~hostname=127.0.0.1:27017~queued_reads",
+      "Type": "analog",
+      "ValueString": "0",
+      "Value": 0,
+      "TimeMs": 1798503208000
+    },
+    {
+      "Address": "mongodb/hostname=127.0.0.1:27017/queued_writes",
+      "Tag": "_SysMongoDB~mongodb~hostname=127.0.0.1:27017~queued_writes",
+      "Type": "analog",
+      "ValueString": "0",
+      "Value": 0,
+      "TimeMs": 1798503208000
+    },
+    {
+      "Address": "mongodb/hostname=127.0.0.1:27017/repl_apply_batches_num",
+      "Tag": "_SysMongoDB~mongodb~hostname=127.0.0.1:27017~repl_apply_batches_num",
+      "Type": "analog",
+      "ValueString": "0",
+      "Value": 0,
+      "TimeMs": 1798503208000
+    },
+    {
+      "Address": "mongodb/hostname=127.0.0.1:27017/repl_apply_batches_total_millis",
+      "Tag": "_SysMongoDB~mongodb~hostname=127.0.0.1:27017~repl_apply_batches_total_millis",
+      "Type": "analog",
+      "ValueString": "0",
+      "Value": 0,
+      "TimeMs": 1798503208000
+    },
+    {
+      "Address": "mongodb/hostname=127.0.0.1:27017/repl_apply_ops",
+      "Tag": "_SysMongoDB~mongodb~hostname=127.0.0.1:27017~repl_apply_ops",
+      "Type": "analog",
+      "ValueString": "0",
+      "Value": 0,
+      "TimeMs": 1798503208000
+    },
+    {
+      "Address": "mongodb/hostname=127.0.0.1:27017/repl_buffer_count",
+      "Tag": "_SysMongoDB~mongodb~hostname=127.0.0.1:27017~repl_buffer_count",
+      "Type": "analog",
+      "ValueString": "0",
+      "Value": 0,
+      "TimeMs": 1798503208000
+    },
+    {
+      "Address": "mongodb/hostname=127.0.0.1:27017/repl_buffer_size_bytes",
+      "Tag": "_SysMongoDB~mongodb~hostname=127.0.0.1:27017~repl_buffer_size_bytes",
+      "Type": "analog",
+      "ValueString": "0",
+      "Value": 0,
+      "TimeMs": 1798503208000
+    },
+    {
+      "Address": "mongodb/hostname=127.0.0.1:27017/repl_commands",
+      "Tag": "_SysMongoDB~mongodb~hostname=127.0.0.1:27017~repl_commands",
+      "Type": "analog",
+      "ValueString": "0",
+      "Value": 0,
+      "TimeMs": 1798503208000
+    },
+    {
+      "Address": "mongodb/hostname=127.0.0.1:27017/repl_commands_per_sec",
+      "Tag": "_SysMongoDB~mongodb~hostname=127.0.0.1:27017~repl_commands_per_sec",
+      "Type": "analog",
+      "ValueString": "0",
+      "Value": 0,
+      "TimeMs": 1798503208000
+    },
+    {
+      "Address": "mongodb/hostname=127.0.0.1:27017/repl_deletes",
+      "Tag": "_SysMongoDB~mongodb~hostname=127.0.0.1:27017~repl_deletes",
+      "Type": "analog",
+      "ValueString": "0",
+      "Value": 0,
+      "TimeMs": 1798503208000
+    },
+    {
+      "Address": "mongodb/hostname=127.0.0.1:27017/repl_deletes_per_sec",
+      "Tag": "_SysMongoDB~mongodb~hostname=127.0.0.1:27017~repl_deletes_per_sec",
+      "Type": "analog",
+      "ValueString": "0",
+      "Value": 0,
+      "TimeMs": 1798503208000
+    },
+    {
+      "Address": "mongodb/hostname=127.0.0.1:27017/repl_executor_pool_in_progress_count",
+      "Tag": "_SysMongoDB~mongodb~hostname=127.0.0.1:27017~repl_executor_pool_in_progress_count",
+      "Type": "analog",
+      "ValueString": "0",
+      "Value": 0,
+      "TimeMs": 1798503208000
+    },
+    {
+      "Address": "mongodb/hostname=127.0.0.1:27017/repl_executor_queues_network_in_progress",
+      "Tag": "_SysMongoDB~mongodb~hostname=127.0.0.1:27017~repl_executor_queues_network_in_progress",
+      "Type": "analog",
+      "ValueString": "0",
+      "Value": 0,
+      "TimeMs": 1798503208000
+    },
+    {
+      "Address": "mongodb/hostname=127.0.0.1:27017/repl_executor_queues_sleepers",
+      "Tag": "_SysMongoDB~mongodb~hostname=127.0.0.1:27017~repl_executor_queues_sleepers",
+      "Type": "analog",
+      "ValueString": "0",
+      "Value": 0,
+      "TimeMs": 1798503208000
+    },
+    {
+      "Address": "mongodb/hostname=127.0.0.1:27017/repl_executor_unsignaled_events",
+      "Tag": "_SysMongoDB~mongodb~hostname=127.0.0.1:27017~repl_executor_unsignaled_events",
+      "Type": "analog",
+      "ValueString": "0",
+      "Value": 0,
+      "TimeMs": 1798503208000
+    },
+    {
+      "Address": "mongodb/hostname=127.0.0.1:27017/repl_getmores",
+      "Tag": "_SysMongoDB~mongodb~hostname=127.0.0.1:27017~repl_getmores",
+      "Type": "analog",
+      "ValueString": "0",
+      "Value": 0,
+      "TimeMs": 1798503208000
+    },
+    {
+      "Address": "mongodb/hostname=127.0.0.1:27017/repl_getmores_per_sec",
+      "Tag": "_SysMongoDB~mongodb~hostname=127.0.0.1:27017~repl_getmores_per_sec",
+      "Type": "analog",
+      "ValueString": "0",
+      "Value": 0,
+      "TimeMs": 1798503208000
+    },
+    {
+      "Address": "mongodb/hostname=127.0.0.1:27017/repl_health_avg",
+      "Tag": "_SysMongoDB~mongodb~hostname=127.0.0.1:27017~repl_health_avg",
+      "Type": "analog",
+      "ValueString": "1",
+      "Value": 1,
+      "TimeMs": 1798503208000
+    },
+    {
+      "Address": "mongodb/hostname=127.0.0.1:27017/repl_inserts",
+      "Tag": "_SysMongoDB~mongodb~hostname=127.0.0.1:27017~repl_inserts",
+      "Type": "analog",
+      "ValueString": "0",
+      "Value": 0,
+      "TimeMs": 1798503208000
+    },
+    {
+      "Address": "mongodb/hostname=127.0.0.1:27017/repl_inserts_per_sec",
+      "Tag": "_SysMongoDB~mongodb~hostname=127.0.0.1:27017~repl_inserts_per_sec",
+      "Type": "analog",
+      "ValueString": "0",
+      "Value": 0,
+      "TimeMs": 1798503208000
+    },
+    {
+      "Address": "mongodb/hostname=127.0.0.1:27017/repl_lag",
+      "Tag": "_SysMongoDB~mongodb~hostname=127.0.0.1:27017~repl_lag",
+      "Type": "analog",
+      "ValueString": "0",
+      "Value": 0,
+      "TimeMs": 1798503208000
+    },
+    {
+      "Address": "mongodb/hostname=127.0.0.1:27017/repl_member_health",
+      "Tag": "_SysMongoDB~mongodb~hostname=127.0.0.1:27017~repl_member_health",
+      "Type": "analog",
+      "ValueString": "1",
+      "Value": 1,
+      "TimeMs": 1798503208000
+    },
+    {
+      "Address": "mongodb/hostname=127.0.0.1:27017/repl_network_bytes",
+      "Tag": "_SysMongoDB~mongodb~hostname=127.0.0.1:27017~repl_network_bytes",
+      "Type": "analog",
+      "ValueString": "0",
+      "Value": 0,
+      "TimeMs": 1798503208000
+    },
+    {
+      "Address": "mongodb/hostname=127.0.0.1:27017/repl_network_getmores_num",
+      "Tag": "_SysMongoDB~mongodb~hostname=127.0.0.1:27017~repl_network_getmores_num",
+      "Type": "analog",
+      "ValueString": "0",
+      "Value": 0,
+      "TimeMs": 1798503208000
+    },
+    {
+      "Address": "mongodb/hostname=127.0.0.1:27017/repl_network_getmores_total_millis",
+      "Tag": "_SysMongoDB~mongodb~hostname=127.0.0.1:27017~repl_network_getmores_total_millis",
+      "Type": "analog",
+      "ValueString": "0",
+      "Value": 0,
+      "TimeMs": 1798503208000
+    },
+    {
+      "Address": "mongodb/hostname=127.0.0.1:27017/repl_network_ops",
+      "Tag": "_SysMongoDB~mongodb~hostname=127.0.0.1:27017~repl_network_ops",
+      "Type": "analog",
+      "ValueString": "0",
+      "Value": 0,
+      "TimeMs": 1798503208000
+    },
+    {
+      "Address": "mongodb/hostname=127.0.0.1:27017/repl_oplog_window_sec",
+      "Tag": "_SysMongoDB~mongodb~hostname=127.0.0.1:27017~repl_oplog_window_sec",
+      "Type": "analog",
+      "ValueString": "235",
+      "Value": 235,
+      "TimeMs": 1798503208000
+    },
+    {
+      "Address": "mongodb/hostname=127.0.0.1:27017/repl_queries",
+      "Tag": "_SysMongoDB~mongodb~hostname=127.0.0.1:27017~repl_queries",
+      "Type": "analog",
+      "ValueString": "0",
+      "Value": 0,
+      "TimeMs": 1798503208000
+    },
+    {
+      "Address": "mongodb/hostname=127.0.0.1:27017/repl_queries_per_sec",
+      "Tag": "_SysMongoDB~mongodb~hostname=127.0.0.1:27017~repl_queries_per_sec",
+      "Type": "analog",
+      "ValueString": "0",
+      "Value": 0,
+      "TimeMs": 1798503208000
+    },
+    {
+      "Address": "mongodb/hostname=127.0.0.1:27017/repl_state",
+      "Tag": "_SysMongoDB~mongodb~hostname=127.0.0.1:27017~repl_state",
+      "Type": "analog",
+      "ValueString": "1",
+      "Value": 1,
+      "TimeMs": 1798503208000
+    },
+    {
+      "Address": "mongodb/hostname=127.0.0.1:27017/repl_updates",
+      "Tag": "_SysMongoDB~mongodb~hostname=127.0.0.1:27017~repl_updates",
+      "Type": "analog",
+      "ValueString": "0",
+      "Value": 0,
+      "TimeMs": 1798503208000
+    },
+    {
+      "Address": "mongodb/hostname=127.0.0.1:27017/repl_updates_per_sec",
+      "Tag": "_SysMongoDB~mongodb~hostname=127.0.0.1:27017~repl_updates_per_sec",
+      "Type": "analog",
+      "ValueString": "0",
+      "Value": 0,
+      "TimeMs": 1798503208000
+    },
+    {
+      "Address": "mongodb/hostname=127.0.0.1:27017/resident_megabytes",
+      "Tag": "_SysMongoDB~mongodb~hostname=127.0.0.1:27017~resident_megabytes",
+      "Type": "analog",
+      "ValueString": "218",
+      "Value": 218,
+      "TimeMs": 1798503208000
+    },
+    {
+      "Address": "mongodb/hostname=127.0.0.1:27017/state",
+      "Tag": "_SysMongoDB~mongodb~hostname=127.0.0.1:27017~state",
+      "Type": "string",
+      "ValueString": "PRIMARY",
+      "Value": 0,
+      "TimeMs": 1798503208000
+    },
+    {
+      "Address": "mongodb/hostname=127.0.0.1:27017/storage_freelist_search_bucket_exhausted",
+      "Tag": "_SysMongoDB~mongodb~hostname=127.0.0.1:27017~storage_freelist_search_bucket_exhausted",
+      "Type": "analog",
+      "ValueString": "0",
+      "Value": 0,
+      "TimeMs": 1798503208000
+    },
+    {
+      "Address": "mongodb/hostname=127.0.0.1:27017/storage_freelist_search_requests",
+      "Tag": "_SysMongoDB~mongodb~hostname=127.0.0.1:27017~storage_freelist_search_requests",
+      "Type": "analog",
+      "ValueString": "0",
+      "Value": 0,
+      "TimeMs": 1798503208000
+    },
+    {
+      "Address": "mongodb/hostname=127.0.0.1:27017/storage_freelist_search_scanned",
+      "Tag": "_SysMongoDB~mongodb~hostname=127.0.0.1:27017~storage_freelist_search_scanned",
+      "Type": "analog",
+      "ValueString": "0",
+      "Value": 0,
+      "TimeMs": 1798503208000
+    },
+    {
+      "Address": "mongodb/hostname=127.0.0.1:27017/tcmalloc_central_cache_free_bytes",
+      "Tag": "_SysMongoDB~mongodb~hostname=127.0.0.1:27017~tcmalloc_central_cache_free_bytes",
+      "Type": "analog",
+      "ValueString": "0",
+      "Value": 0,
+      "TimeMs": 1798503208000
+    },
+    {
+      "Address": "mongodb/hostname=127.0.0.1:27017/tcmalloc_current_allocated_bytes",
+      "Tag": "_SysMongoDB~mongodb~hostname=127.0.0.1:27017~tcmalloc_current_allocated_bytes",
+      "Type": "analog",
+      "ValueString": "153338768",
+      "Value": 153338768,
+      "TimeMs": 1798503208000
+    },
+    {
+      "Address": "mongodb/hostname=127.0.0.1:27017/tcmalloc_current_total_thread_cache_bytes",
+      "Tag": "_SysMongoDB~mongodb~hostname=127.0.0.1:27017~tcmalloc_current_total_thread_cache_bytes",
+      "Type": "analog",
+      "ValueString": "64976",
+      "Value": 64976,
+      "TimeMs": 1798503208000
+    },
+    {
+      "Address": "mongodb/hostname=127.0.0.1:27017/tcmalloc_heap_size",
+      "Tag": "_SysMongoDB~mongodb~hostname=127.0.0.1:27017~tcmalloc_heap_size",
+      "Type": "analog",
+      "ValueString": "165675008",
+      "Value": 165675008,
+      "TimeMs": 1798503208000
+    },
+    {
+      "Address": "mongodb/hostname=127.0.0.1:27017/tcmalloc_max_total_thread_cache_bytes",
+      "Tag": "_SysMongoDB~mongodb~hostname=127.0.0.1:27017~tcmalloc_max_total_thread_cache_bytes",
+      "Type": "analog",
+      "ValueString": "33554432",
+      "Value": 33554432,
+      "TimeMs": 1798503208000
+    },
+    {
+      "Address": "mongodb/hostname=127.0.0.1:27017/tcmalloc_pageheap_commit_count",
+      "Tag": "_SysMongoDB~mongodb~hostname=127.0.0.1:27017~tcmalloc_pageheap_commit_count",
+      "Type": "analog",
+      "ValueString": "0",
+      "Value": 0,
+      "TimeMs": 1798503208000
+    },
+    {
+      "Address": "mongodb/hostname=127.0.0.1:27017/tcmalloc_pageheap_committed_bytes",
+      "Tag": "_SysMongoDB~mongodb~hostname=127.0.0.1:27017~tcmalloc_pageheap_committed_bytes",
+      "Type": "analog",
+      "ValueString": "0",
+      "Value": 0,
+      "TimeMs": 1798503208000
+    },
+    {
+      "Address": "mongodb/hostname=127.0.0.1:27017/tcmalloc_pageheap_decommit_count",
+      "Tag": "_SysMongoDB~mongodb~hostname=127.0.0.1:27017~tcmalloc_pageheap_decommit_count",
+      "Type": "analog",
+      "ValueString": "0",
+      "Value": 0,
+      "TimeMs": 1798503208000
+    },
+    {
+      "Address": "mongodb/hostname=127.0.0.1:27017/tcmalloc_pageheap_free_bytes",
+      "Tag": "_SysMongoDB~mongodb~hostname=127.0.0.1:27017~tcmalloc_pageheap_free_bytes",
+      "Type": "analog",
+      "ValueString": "10321920",
+      "Value": 10321920,
+      "TimeMs": 1798503208000
+    },
+    {
+      "Address": "mongodb/hostname=127.0.0.1:27017/tcmalloc_pageheap_reserve_count",
+      "Tag": "_SysMongoDB~mongodb~hostname=127.0.0.1:27017~tcmalloc_pageheap_reserve_count",
+      "Type": "analog",
+      "ValueString": "0",
+      "Value": 0,
+      "TimeMs": 1798503208000
+    },
+    {
+      "Address": "mongodb/hostname=127.0.0.1:27017/tcmalloc_pageheap_scavenge_count",
+      "Tag": "_SysMongoDB~mongodb~hostname=127.0.0.1:27017~tcmalloc_pageheap_scavenge_count",
+      "Type": "analog",
+      "ValueString": "0",
+      "Value": 0,
+      "TimeMs": 1798503208000
+    },
+    {
+      "Address": "mongodb/hostname=127.0.0.1:27017/tcmalloc_pageheap_total_commit_bytes",
+      "Tag": "_SysMongoDB~mongodb~hostname=127.0.0.1:27017~tcmalloc_pageheap_total_commit_bytes",
+      "Type": "analog",
+      "ValueString": "0",
+      "Value": 0,
+      "TimeMs": 1798503208000
+    },
+    {
+      "Address": "mongodb/hostname=127.0.0.1:27017/tcmalloc_pageheap_total_decommit_bytes",
+      "Tag": "_SysMongoDB~mongodb~hostname=127.0.0.1:27017~tcmalloc_pageheap_total_decommit_bytes",
+      "Type": "analog",
+      "ValueString": "0",
+      "Value": 0,
+      "TimeMs": 1798503208000
+    },
+    {
+      "Address": "mongodb/hostname=127.0.0.1:27017/tcmalloc_pageheap_total_reserve_bytes",
+      "Tag": "_SysMongoDB~mongodb~hostname=127.0.0.1:27017~tcmalloc_pageheap_total_reserve_bytes",
+      "Type": "analog",
+      "ValueString": "0",
+      "Value": 0,
+      "TimeMs": 1798503208000
+    },
+    {
+      "Address": "mongodb/hostname=127.0.0.1:27017/tcmalloc_pageheap_unmapped_bytes",
+      "Tag": "_SysMongoDB~mongodb~hostname=127.0.0.1:27017~tcmalloc_pageheap_unmapped_bytes",
+      "Type": "analog",
+      "ValueString": "3932160",
+      "Value": 3932160,
+      "TimeMs": 1798503208000
+    },
+    {
+      "Address": "mongodb/hostname=127.0.0.1:27017/tcmalloc_spinlock_total_delay_ns",
+      "Tag": "_SysMongoDB~mongodb~hostname=127.0.0.1:27017~tcmalloc_spinlock_total_delay_ns",
+      "Type": "analog",
+      "ValueString": "0",
+      "Value": 0,
+      "TimeMs": 1798503208000
+    },
+    {
+      "Address": "mongodb/hostname=127.0.0.1:27017/tcmalloc_thread_cache_free_bytes",
+      "Tag": "_SysMongoDB~mongodb~hostname=127.0.0.1:27017~tcmalloc_thread_cache_free_bytes",
+      "Type": "analog",
+      "ValueString": "0",
+      "Value": 0,
+      "TimeMs": 1798503208000
+    },
+    {
+      "Address": "mongodb/hostname=127.0.0.1:27017/tcmalloc_total_free_bytes",
+      "Tag": "_SysMongoDB~mongodb~hostname=127.0.0.1:27017~tcmalloc_total_free_bytes",
+      "Type": "analog",
+      "ValueString": "0",
+      "Value": 0,
+      "TimeMs": 1798503208000
+    },
+    {
+      "Address": "mongodb/hostname=127.0.0.1:27017/tcmalloc_transfer_cache_free_bytes",
+      "Tag": "_SysMongoDB~mongodb~hostname=127.0.0.1:27017~tcmalloc_transfer_cache_free_bytes",
+      "Type": "analog",
+      "ValueString": "0",
+      "Value": 0,
+      "TimeMs": 1798503208000
+    },
+    {
+      "Address": "mongodb/hostname=127.0.0.1:27017/total_available",
+      "Tag": "_SysMongoDB~mongodb~hostname=127.0.0.1:27017~total_available",
+      "Type": "analog",
+      "ValueString": "0",
+      "Value": 0,
+      "TimeMs": 1798503208000
+    },
+    {
+      "Address": "mongodb/hostname=127.0.0.1:27017/total_created",
+      "Tag": "_SysMongoDB~mongodb~hostname=127.0.0.1:27017~total_created",
+      "Type": "analog",
+      "ValueString": "0",
+      "Value": 0,
+      "TimeMs": 1798503208000
+    },
+    {
+      "Address": "mongodb/hostname=127.0.0.1:27017/total_docs_scanned",
+      "Tag": "_SysMongoDB~mongodb~hostname=127.0.0.1:27017~total_docs_scanned",
+      "Type": "analog",
+      "ValueString": "40",
+      "Value": 40,
+      "TimeMs": 1798503208000
+    },
+    {
+      "Address": "mongodb/hostname=127.0.0.1:27017/total_in_use",
+      "Tag": "_SysMongoDB~mongodb~hostname=127.0.0.1:27017~total_in_use",
+      "Type": "analog",
+      "ValueString": "0",
+      "Value": 0,
+      "TimeMs": 1798503208000
+    },
+    {
+      "Address": "mongodb/hostname=127.0.0.1:27017/total_keys_scanned",
+      "Tag": "_SysMongoDB~mongodb~hostname=127.0.0.1:27017~total_keys_scanned",
+      "Type": "analog",
+      "ValueString": "0",
+      "Value": 0,
+      "TimeMs": 1798503208000
+    },
+    {
+      "Address": "mongodb/hostname=127.0.0.1:27017/total_refreshing",
+      "Tag": "_SysMongoDB~mongodb~hostname=127.0.0.1:27017~total_refreshing",
+      "Type": "analog",
+      "ValueString": "0",
+      "Value": 0,
+      "TimeMs": 1798503208000
+    },
+    {
+      "Address": "mongodb/hostname=127.0.0.1:27017/total_tickets_reads",
+      "Tag": "_SysMongoDB~mongodb~hostname=127.0.0.1:27017~total_tickets_reads",
+      "Type": "analog",
+      "ValueString": "0",
+      "Value": 0,
+      "TimeMs": 1798503208000
+    },
+    {
+      "Address": "mongodb/hostname=127.0.0.1:27017/total_tickets_writes",
+      "Tag": "_SysMongoDB~mongodb~hostname=127.0.0.1:27017~total_tickets_writes",
+      "Type": "analog",
+      "ValueString": "0",
+      "Value": 0,
+      "TimeMs": 1798503208000
+    },
+    {
+      "Address": "mongodb/hostname=127.0.0.1:27017/ttl_deletes",
+      "Tag": "_SysMongoDB~mongodb~hostname=127.0.0.1:27017~ttl_deletes",
+      "Type": "analog",
+      "ValueString": "0",
+      "Value": 0,
+      "TimeMs": 1798503208000
+    },
+    {
+      "Address": "mongodb/hostname=127.0.0.1:27017/ttl_deletes_per_sec",
+      "Tag": "_SysMongoDB~mongodb~hostname=127.0.0.1:27017~ttl_deletes_per_sec",
+      "Type": "analog",
+      "ValueString": "0",
+      "Value": 0,
+      "TimeMs": 1798503208000
+    },
+    {
+      "Address": "mongodb/hostname=127.0.0.1:27017/ttl_passes",
+      "Tag": "_SysMongoDB~mongodb~hostname=127.0.0.1:27017~ttl_passes",
+      "Type": "analog",
+      "ValueString": "1",
+      "Value": 1,
+      "TimeMs": 1798503208000
+    },
+    {
+      "Address": "mongodb/hostname=127.0.0.1:27017/ttl_passes_per_sec",
+      "Tag": "_SysMongoDB~mongodb~hostname=127.0.0.1:27017~ttl_passes_per_sec",
+      "Type": "analog",
+      "ValueString": "0",
+      "Value": 0,
+      "TimeMs": 1798503208000
+    },
+    {
+      "Address": "mongodb/hostname=127.0.0.1:27017/update_command_failed",
+      "Tag": "_SysMongoDB~mongodb~hostname=127.0.0.1:27017~update_command_failed",
+      "Type": "analog",
+      "ValueString": "0",
+      "Value": 0,
+      "TimeMs": 1798503208000
+    },
+    {
+      "Address": "mongodb/hostname=127.0.0.1:27017/update_command_total",
+      "Tag": "_SysMongoDB~mongodb~hostname=127.0.0.1:27017~update_command_total",
+      "Type": "analog",
+      "ValueString": "0",
+      "Value": 0,
+      "TimeMs": 1798503208000
+    },
+    {
+      "Address": "mongodb/hostname=127.0.0.1:27017/updates",
+      "Tag": "_SysMongoDB~mongodb~hostname=127.0.0.1:27017~updates",
+      "Type": "analog",
+      "ValueString": "0",
+      "Value": 0,
+      "TimeMs": 1798503208000
+    },
+    {
+      "Address": "mongodb/hostname=127.0.0.1:27017/updates_per_sec",
+      "Tag": "_SysMongoDB~mongodb~hostname=127.0.0.1:27017~updates_per_sec",
+      "Type": "analog",
+      "ValueString": "0",
+      "Value": 0,
+      "TimeMs": 1798503208000
+    },
+    {
+      "Address": "mongodb/hostname=127.0.0.1:27017/uptime_ns",
+      "Tag": "_SysMongoDB~mongodb~hostname=127.0.0.1:27017~uptime_ns",
+      "Type": "analog",
+      "ValueString": "81559000000",
+      "Value": 81559000000,
+      "TimeMs": 1798503208000
+    },
+    {
+      "Address": "mongodb/hostname=127.0.0.1:27017/version",
+      "Tag": "_SysMongoDB~mongodb~hostname=127.0.0.1:27017~version",
+      "Type": "string",
+      "ValueString": "8.3.18",
+      "Value": 0,
+      "TimeMs": 1798503208000
+    },
+    {
+      "Address": "mongodb/hostname=127.0.0.1:27017/vsize_megabytes",
+      "Tag": "_SysMongoDB~mongodb~hostname=127.0.0.1:27017~vsize_megabytes",
+      "Type": "analog",
+      "ValueString": "3980",
+      "Value": 3980,
+      "TimeMs": 1798503208000
+    },
+    {
+      "Address": "mongodb/hostname=127.0.0.1:27017/wt_connection_files_currently_open",
+      "Tag": "_SysMongoDB~mongodb~hostname=127.0.0.1:27017~wt_connection_files_currently_open",
+      "Type": "analog",
+      "ValueString": "32",
+      "Value": 32,
+      "TimeMs": 1798503208000
+    },
+    {
+      "Address": "mongodb/hostname=127.0.0.1:27017/wt_data_handles_currently_active",
+      "Tag": "_SysMongoDB~mongodb~hostname=127.0.0.1:27017~wt_data_handles_currently_active",
+      "Type": "analog",
+      "ValueString": "56",
+      "Value": 56,
+      "TimeMs": 1798503208000
+    },
+    {
+      "Address": "mongodb/hostname=127.0.0.1:27017/wtcache_app_threads_page_read_count",
+      "Tag": "_SysMongoDB~mongodb~hostname=127.0.0.1:27017~wtcache_app_threads_page_read_count",
+      "Type": "analog",
+      "ValueString": "54",
+      "Value": 54,
+      "TimeMs": 1798503208000
+    },
+    {
+      "Address": "mongodb/hostname=127.0.0.1:27017/wtcache_app_threads_page_read_time",
+      "Tag": "_SysMongoDB~mongodb~hostname=127.0.0.1:27017~wtcache_app_threads_page_read_time",
+      "Type": "analog",
+      "ValueString": "216",
+      "Value": 216,
+      "TimeMs": 1798503208000
+    },
+    {
+      "Address": "mongodb/hostname=127.0.0.1:27017/wtcache_app_threads_page_write_count",
+      "Tag": "_SysMongoDB~mongodb~hostname=127.0.0.1:27017~wtcache_app_threads_page_write_count",
+      "Type": "analog",
+      "ValueString": "19",
+      "Value": 19,
+      "TimeMs": 1798503208000
+    },
+    {
+      "Address": "mongodb/hostname=127.0.0.1:27017/wtcache_bytes_read_into",
+      "Tag": "_SysMongoDB~mongodb~hostname=127.0.0.1:27017~wtcache_bytes_read_into",
+      "Type": "analog",
+      "ValueString": "244067",
+      "Value": 244067,
+      "TimeMs": 1798503208000
+    },
+    {
+      "Address": "mongodb/hostname=127.0.0.1:27017/wtcache_bytes_written_from",
+      "Tag": "_SysMongoDB~mongodb~hostname=127.0.0.1:27017~wtcache_bytes_written_from",
+      "Type": "analog",
+      "ValueString": "165469",
+      "Value": 165469,
+      "TimeMs": 1798503208000
+    },
+    {
+      "Address": "mongodb/hostname=127.0.0.1:27017/wtcache_current_bytes",
+      "Tag": "_SysMongoDB~mongodb~hostname=127.0.0.1:27017~wtcache_current_bytes",
+      "Type": "analog",
+      "ValueString": "179204",
+      "Value": 179204,
+      "TimeMs": 1798503208000
+    },
+    {
+      "Address": "mongodb/hostname=127.0.0.1:27017/wtcache_internal_pages_evicted",
+      "Tag": "_SysMongoDB~mongodb~hostname=127.0.0.1:27017~wtcache_internal_pages_evicted",
+      "Type": "analog",
+      "ValueString": "0",
+      "Value": 0,
+      "TimeMs": 1798503208000
+    },
+    {
+      "Address": "mongodb/hostname=127.0.0.1:27017/wtcache_max_bytes_configured",
+      "Tag": "_SysMongoDB~mongodb~hostname=127.0.0.1:27017~wtcache_max_bytes_configured",
+      "Type": "analog",
+      "ValueString": "50074746880",
+      "Value": 50074746880,
+      "TimeMs": 1798503208000
+    },
+    {
+      "Address": "mongodb/hostname=127.0.0.1:27017/wtcache_modified_pages_evicted",
+      "Tag": "_SysMongoDB~mongodb~hostname=127.0.0.1:27017~wtcache_modified_pages_evicted",
+      "Type": "analog",
+      "ValueString": "0",
+      "Value": 0,
+      "TimeMs": 1798503208000
+    },
+    {
+      "Address": "mongodb/hostname=127.0.0.1:27017/wtcache_pages_evicted_by_app_thread",
+      "Tag": "_SysMongoDB~mongodb~hostname=127.0.0.1:27017~wtcache_pages_evicted_by_app_thread",
+      "Type": "analog",
+      "ValueString": "0",
+      "Value": 0,
+      "TimeMs": 1798503208000
+    },
+    {
+      "Address": "mongodb/hostname=127.0.0.1:27017/wtcache_pages_queued_for_eviction",
+      "Tag": "_SysMongoDB~mongodb~hostname=127.0.0.1:27017~wtcache_pages_queued_for_eviction",
+      "Type": "analog",
+      "ValueString": "0",
+      "Value": 0,
+      "TimeMs": 1798503208000
+    },
+    {
+      "Address": "mongodb/hostname=127.0.0.1:27017/wtcache_pages_read_into",
+      "Tag": "_SysMongoDB~mongodb~hostname=127.0.0.1:27017~wtcache_pages_read_into",
+      "Type": "analog",
+      "ValueString": "66",
+      "Value": 66,
+      "TimeMs": 1798503208000
+    },
+    {
+      "Address": "mongodb/hostname=127.0.0.1:27017/wtcache_pages_requested_from",
+      "Tag": "_SysMongoDB~mongodb~hostname=127.0.0.1:27017~wtcache_pages_requested_from",
+      "Type": "analog",
+      "ValueString": "2678",
+      "Value": 2678,
+      "TimeMs": 1798503208000
+    },
+    {
+      "Address": "mongodb/hostname=127.0.0.1:27017/wtcache_pages_written_from",
+      "Tag": "_SysMongoDB~mongodb~hostname=127.0.0.1:27017~wtcache_pages_written_from",
+      "Type": "analog",
+      "ValueString": "23",
+      "Value": 23,
+      "TimeMs": 1798503208000
+    },
+    {
+      "Address": "mongodb/hostname=127.0.0.1:27017/wtcache_server_evicting_pages",
+      "Tag": "_SysMongoDB~mongodb~hostname=127.0.0.1:27017~wtcache_server_evicting_pages",
+      "Type": "analog",
+      "ValueString": "0",
+      "Value": 0,
+      "TimeMs": 1798503208000
+    },
+    {
+      "Address": "mongodb/hostname=127.0.0.1:27017/wtcache_tracked_dirty_bytes",
+      "Tag": "_SysMongoDB~mongodb~hostname=127.0.0.1:27017~wtcache_tracked_dirty_bytes",
+      "Type": "analog",
+      "ValueString": "13236",
+      "Value": 13236,
+      "TimeMs": 1798503208000
+    },
+    {
+      "Address": "mongodb/hostname=127.0.0.1:27017/wtcache_unmodified_pages_evicted",
+      "Tag": "_SysMongoDB~mongodb~hostname=127.0.0.1:27017~wtcache_unmodified_pages_evicted",
+      "Type": "analog",
+      "ValueString": "0",
+      "Value": 0,
+      "TimeMs": 1798503208000
+    },
+    {
+      "Address": "mongodb/hostname=127.0.0.1:27017/wtcache_worker_thread_evictingpages",
+      "Tag": "_SysMongoDB~mongodb~hostname=127.0.0.1:27017~wtcache_worker_thread_evictingpages",
+      "Type": "analog",
+      "ValueString": "0",
+      "Value": 0,
+      "TimeMs": 1798503208000
+    }
+  ],
+  "Counts": {}
+}

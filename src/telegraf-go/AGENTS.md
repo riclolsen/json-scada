@@ -19,7 +19,7 @@ AdminUI. It is to replace `src/telegraf-listener`, which stays until then.
 - **Packages:** `cmd/telegrafmanager` (entry), `internal/catalog` (input profiles, `catalog.json`),
   `internal/config` (options and connection documents), `internal/mapping` (batch decoding, identity, types,
   `sourceDataUpdate`; no I/O), `internal/render` (TOML of the managed child), `internal/child` (executable, checks,
-  supervision), `internal/gateway` (listeners and status codes), `internal/store` (bindings, creation, conditional
+  supervision), `internal/secrets` (the secrets file of the host and its values), `internal/gateway` (listeners and status codes), `internal/store` (bindings, creation, conditional
   writes, scan suppression), `internal/manager` (instance; `ownership.go` generation and watchdog, `live.go` set in force and revocation,
   `apply.go` configuration following, `collector.go` child, `manager.go` wiring and statistics)
 - **Nothing is collected or written without a confirmed generation.** `confirmLimit` must stay well below the
@@ -38,7 +38,12 @@ AdminUI. It is to replace `src/telegraf-listener`, which stays until then.
 - **Unsupported settings are errors.** No setting may take a command, a file path or raw TOML
 - `schema/options.schema.json` and `catalog.json` are what the UI is built from: `TestSchemaDrift` compares
   names and enums with the code, so change them together
-- Passwords never appear in errors or logs
+- Passwords never appear in errors or logs. `telegraf` quotes connection strings in its errors, so every secret and
+  its password are redacted from its output and from `config check`
+- **Credentials of inputs stay on the host.** A connection names a secret; the value reaches the child only as an
+  environment variable. A secret is the whole destination, never a password put into an address from the database
+- A managed input that cannot reach its target must not end `telegraf` (`mongodb`:
+  `disconnected_servers_behavior = "skip"`), as that stops all inputs
 
 ## Work Guidance
 

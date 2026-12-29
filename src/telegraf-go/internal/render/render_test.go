@@ -30,6 +30,7 @@ func all(t *testing.T) []config.Connection {
 		managed(t, 4103, "disk", `{}`),
 		managed(t, 4102, "cpu", `{}`),
 		managed(t, 4105, "mem", `{}`),
+		managed(t, 4106, "mongodb", `{"uriSecret":"monitor"}`),
 	}
 }
 
@@ -68,6 +69,7 @@ func TestStockTelegraf(t *testing.T) {
 	for _, c := range conns {
 		env = append(env, TokenEnv(c.Number)+`=t"o\ken`)
 	}
+	env = append(env, SecretEnv(4106)+"=mongodb://mon:p%40ss@127.0.0.1:27017/?authSource=admin")
 	files, err := child.WriteConfig(t.TempDir(), file)
 	if err != nil {
 		t.Fatal(err)

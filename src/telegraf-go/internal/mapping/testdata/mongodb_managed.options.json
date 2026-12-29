@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "mode": "managed",
+  "input": {
+    "plugin": "mongodb",
+    "intervalMs": 10000,
+    "settings": {
+      "uriSecret": "monitor"
+    }
+  },
+  "mapping": {
+    "namespace": "_SysMongoDB",
+    "groups": [
+      "_SysMongoDB",
+      "127.0.0.1:27017"
+    ]
+  },
+  "limits": {}
+}

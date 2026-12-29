@@ -12,7 +12,7 @@ import (
 	"context"
 	"crypto/rand"
 	"errors"
-	"fmt"
+	"maps"
 	"os"
 	"slices"
 	"sync/atomic"
@@ -45,11 +45,40 @@ type update struct {
 	retry bool // start again a child that was given up
 }
 
+// plan is what a child runs: the connections, the configuration rendered for
+// them and the secrets it refers to.
+type plan struct {
+	conns   []config.Connection
+	file    []byte
+	secrets map[int]secret // by connection number
+}
+
+// secret is the value of a connection and what of it is removed from logs.
+type secret struct {
+	value  string
+	redact []string
+}
+
+func (p plan) same(q plan) bool {
+	return bytes.Equal(p.file, q.file) && maps.EqualFunc(p.secrets, q.secrets,
+		func(a, b secret) bool { return a.value == b.value })
+}
+
+// env is the environment of the secrets of the plan and what to redact.
+func (p plan) env(conns []config.Connection) (env, redact []string) {
+	for _, c := range conns {
+		if s, ok := p.secrets[c.Number]; ok {
+			env = append(env, render.SecretEnv(c.Number)+"="+s.value)
+			redact = append(redact, s.redact...)
+		}
+	}
+	return env, redact
+}
+
 // run is one child configuration being run.
 type run struct {
-	conns    []config.Connection
-	file     []byte
-	previous []config.Connection // to go back to if this one fails at once
+	plan
+	previous *plan // to go back to if this one fails at once
 	cancel   context.CancelCauseFunc
 	done     chan struct{}
 	gaveUp   atomic.Bool
@@ -99,32 +128,32 @@ func (c *collector) loop(ctx context.Context) {
 		case <-ctx.Done():
 			return
 		case u := <-c.updates:
-			good, file := c.candidate(ctx, u.set)
+			next := c.candidate(ctx, u.set)
 			if ctx.Err() != nil {
 				return
 			}
-			if current != nil && bytes.Equal(file, current.file) && !(u.retry && current.gaveUp.Load()) {
+			if current != nil && next.same(current.plan) && !(u.retry && current.gaveUp.Load()) {
 				c.m.setCandidateError("")
 				continue // the input of the child did not change
 			}
-			if len(good) == 0 {
+			if len(next.conns) == 0 {
 				end()
 				c.m.setCandidateError("")
 				continue
 			}
-			if len(good) > 1 {
-				if err := c.m.check(ctx, file, good); err != nil {
+			if len(next.conns) > 1 {
+				if err := c.m.check(ctx, next, next.conns); err != nil {
 					c.m.setCandidateError(err.Error())
 					continue // the running child stays
 				}
 			}
-			var previous []config.Connection
+			var previous *plan
 			if current != nil && !current.gaveUp.Load() {
-				previous = current.conns
+				previous = &current.plan
 			}
 			end()
 			c.m.setCandidateError("")
-			current = c.start(ctx, good, file, previous)
+			current = c.start(ctx, next, previous)
 		case failed := <-c.restore:
 			if failed != current {
 				continue
@@ -132,26 +161,29 @@ func (c *collector) loop(ctx context.Context) {
 			end()
 			// what was revoked meanwhile stays out
 			live := c.m.running.Load()
-			conns := slices.DeleteFunc(slices.Clone(failed.previous), func(x config.Connection) bool {
+			previous := *failed.previous
+			previous.conns = slices.DeleteFunc(slices.Clone(previous.conns), func(x config.Connection) bool {
 				return live.conns[x.Number] == nil
 			})
-			if len(conns) == 0 {
+			if len(previous.conns) == 0 {
 				continue
 			}
-			file, err := render.Config(conns, c.m.address)
+			file, err := render.Config(previous.conns, c.m.address)
 			if err != nil {
 				c.m.setCandidateError(err.Error())
 				continue
 			}
+			previous.file = file
 			c.m.setCandidateError("the new configuration ended at startup, the previous one was restored")
-			current = c.start(ctx, conns, file, nil)
+			current = c.start(ctx, previous, nil)
 		}
 	}
 }
 
-// candidate is the configuration of the managed connections of a set that
-// telegraf accepts; the others are reported and left out.
-func (c *collector) candidate(ctx context.Context, s *set) ([]config.Connection, []byte) {
+// candidate is the plan of the managed connections of a set that telegraf
+// accepts; the others are reported and left out.
+func (c *collector) candidate(ctx context.Context, s *set) plan {
+	none := plan{}
 	var managed []*connection
 	for _, x := range s.conns {
 		if x.cfg.Options.Mode == config.Managed {
@@ -159,7 +191,7 @@ func (c *collector) candidate(ctx context.Context, s *set) ([]config.Connection,
 		}
 	}
 	if len(managed) == 0 {
-		return nil, nil
+		return none
 	}
 	slices.SortFunc(managed, func(a, b *connection) int { return cmp.Compare(a.cfg.Number, b.cfg.Number) })
 	if err := c.m.locate(); err != nil {
@@ -167,48 +199,58 @@ func (c *collector) candidate(ctx context.Context, s *set) ([]config.Connection,
 		for _, x := range managed {
 			x.fail(err)
 		}
-		return nil, nil
+		return none
 	}
-	var good []config.Connection
+	next := plan{secrets: map[int]secret{}}
+	resolve := c.m.secretResolver()
 	for _, x := range managed {
 		one := []config.Connection{x.cfg}
-		file, err := render.Config(one, c.m.address)
+		sec, needed, err := resolve(x.cfg)
+		if needed && err == nil {
+			next.secrets[x.cfg.Number] = sec
+		}
+		var file []byte
 		if err == nil {
-			err = c.m.check(ctx, file, one)
+			file, err = render.Config(one, c.m.address)
+		}
+		if err == nil {
+			err = c.m.check(ctx, plan{file: file, secrets: next.secrets}, one)
 		}
 		if err != nil {
 			if ctx.Err() != nil {
-				return nil, nil
+				return none
 			}
+			delete(next.secrets, x.cfg.Number)
 			x.fail(err)
 			continue
 		}
-		good = append(good, x.cfg)
+		next.conns = append(next.conns, x.cfg)
 	}
-	if len(good) == 0 {
-		return nil, nil
+	if len(next.conns) == 0 {
+		return none
 	}
-	file, err := render.Config(good, c.m.address)
+	file, err := render.Config(next.conns, c.m.address)
 	if err != nil {
 		c.m.setCandidateError(err.Error())
-		return nil, nil
+		return none
 	}
-	return good, file
+	next.file = file
+	return next
 }
 
-// check has telegraf validate a configuration.
-func (m *Manager) check(ctx context.Context, file []byte, conns []config.Connection) error {
-	files, err := child.WriteConfig(m.stateDir, file)
+// check has telegraf validate the configuration of the connections of a plan.
+func (m *Manager) check(ctx context.Context, p plan, conns []config.Connection) error {
+	files, err := child.WriteConfig(m.stateDir, p.file)
 	if err != nil {
 		return err
 	}
 	defer func() { _ = os.RemoveAll(files.Dir) }()
-	var env []string
+	env, redact := p.env(conns)
 	for _, c := range conns {
 		env = append(env, render.TokenEnv(c.Number)+"="+rand.Text())
 	}
 	if err := child.Check(ctx, m.binary, files.Config, env); err != nil {
-		return fmt.Errorf("configuration refused: %w", err)
+		return errors.New("configuration refused: " + child.Redactor(redact).Replace(err.Error()))
 	}
 	return nil
 }
@@ -224,9 +266,10 @@ func (c *collector) failures(r *run, err error) {
 }
 
 // start runs a child until it is cancelled or given up.
-func (c *collector) start(ctx context.Context, conns []config.Connection, file []byte, previous []config.Connection) *run {
+func (c *collector) start(ctx context.Context, p plan, previous *plan) *run {
 	ctx, cancel := context.WithCancelCause(ctx)
-	r := &run{conns: conns, file: file, previous: previous, cancel: cancel, done: make(chan struct{})}
+	r := &run{plan: p, previous: previous, cancel: cancel, done: make(chan struct{})}
+	conns, file := p.conns, p.file
 	m := c.m
 	begun := time.Now()
 	sup := child.Supervisor{
@@ -234,6 +277,7 @@ func (c *collector) start(ctx context.Context, conns []config.Connection, file [
 		StateDir: m.stateDir,
 		Prepare: func() (child.Launch, error) {
 			l := child.Launch{Config: file}
+			l.Env, l.Secret = p.env(conns)
 			var routes []gateway.Route
 			for _, x := range conns {
 				token := rand.Text()

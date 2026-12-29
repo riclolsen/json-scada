@@ -47,7 +47,9 @@ const (
 	maxBytesInFlight = 16 << 20
 	// requestBudget ends a request before the sender's timeout of 5 s.
 	requestBudget = 4 * time.Second
-	// maxAuthFailures per address and minute before it has to wait.
+	// maxAuthFailures per address, connection and minute before the address
+	// has to wait. Per connection, so that one wrong agent behind a shared
+	// address, as of a load balancer, does not stop the other connections.
 	maxAuthFailures = 10
 )
 
@@ -231,7 +233,7 @@ func (g *Gateway) authorize(r *Route, sender string, req *http.Request) int {
 		g.failed(r, sender)
 		return http.StatusForbidden
 	}
-	if g.blocked(sender) {
+	if g.blocked(failureKey(sender, c.Number)) {
 		return http.StatusTooManyRequests
 	}
 	user, password, ok := req.BasicAuth()
@@ -276,14 +278,19 @@ func (g *Gateway) failed(r *Route, sender string) {
 	if len(g.failures) > 10000 { // forget rather than grow without bound
 		clear(g.failures)
 	}
-	list := append(g.failures[sender], time.Now())
-	g.failures[sender] = list[max(0, len(list)-maxAuthFailures):]
+	key := failureKey(sender, r.Connection.Number)
+	list := append(g.failures[key], time.Now())
+	g.failures[key] = list[max(0, len(list)-maxAuthFailures):]
+}
+
+func failureKey(sender string, connection int) string {
+	return sender + "/" + strconv.Itoa(connection)
 }
 
 // blocked says whether an address failed too often in the last minute.
-func (g *Gateway) blocked(sender string) bool {
+func (g *Gateway) blocked(key string) bool {
 	g.mu.Lock()
 	defer g.mu.Unlock()
-	list := g.failures[sender]
+	list := g.failures[key]
 	return len(list) >= maxAuthFailures && time.Since(list[0]) < time.Minute
 }

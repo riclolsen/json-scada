@@ -20,6 +20,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"runtime"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -143,6 +144,18 @@ type Launch struct {
 	Secret []string // values removed from the logs
 }
 
+// Redactor replaces the secret values in a text, the longest first.
+func Redactor(secret []string) *strings.Replacer {
+	secret = slices.SortedFunc(slices.Values(secret), func(a, b string) int { return len(b) - len(a) })
+	var pairs []string
+	for _, v := range secret {
+		if v != "" {
+			pairs = append(pairs, v, "***")
+		}
+	}
+	return strings.NewReplacer(pairs...)
+}
+
 // Files is a private directory with the configuration of one launch.
 type Files struct {
 	Dir, Config string
@@ -252,13 +265,7 @@ func (s *Supervisor) once(ctx context.Context, restarts int) error {
 		return ctx.Err()
 	}
 
-	var secrets []string
-	for _, v := range launch.Secret {
-		if v != "" {
-			secrets = append(secrets, v, "***")
-		}
-	}
-	redact := strings.NewReplacer(secrets...)
+	redact := Redactor(launch.Secret)
 
 	cmd := exec.Command(s.Binary, "--strict-env-handling", "--config", files.Config)
 	cmd.Env = append(BaseEnv(), launch.Env...)

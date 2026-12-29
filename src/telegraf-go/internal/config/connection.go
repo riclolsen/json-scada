@@ -35,6 +35,10 @@ type Connection struct {
 	AllowTLSv13 bool
 }
 
+// AllowPlainHTTP lets an external listener that is not on loopback serve
+// without a certificate. It is a setting of the host, set once at startup.
+var AllowPlainHTTP bool
+
 // Open reports whether an external route may accept data: it stays closed
 // while the user name or the password is empty.
 func (c Connection) Open() bool { return c.Username != "" && c.Password != "" }
@@ -104,7 +108,7 @@ func ParseConnection(doc bson.M) (Connection, error) {
 	if (c.CertFile == "") != (c.KeyFile == "") {
 		return c, errors.New("localCertFilePath and privateKeyFilePath go together")
 	}
-	if c.CertFile == "" && !ip.IsLoopback() {
+	if c.CertFile == "" && !ip.IsLoopback() && !AllowPlainHTTP {
 		return c, errors.New("a listener that is not on loopback needs a certificate and key")
 	}
 	if c.CertFile != "" && !c.AllowTLSv12 && !c.AllowTLSv13 {

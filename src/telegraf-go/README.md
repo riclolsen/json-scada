@@ -16,6 +16,8 @@ Host settings, never read from the database:
 |---|---|
 | `JS_TELEGRAF_BIN` | Absolute path of Telegraf 1.40.0 or later. Default: `telegraf` next to the manager. |
 | `JS_TELEGRAF_STATE_DIR` | Directory of the generated configurations. Default: a new temporary directory. |
+| `JS_TELEGRAF_SECRETS` | Absolute path of the secrets file, for the inputs that need one. No default. |
+| `JS_TELEGRAF_ALLOW_PLAIN_HTTP` | `true` lets an external listener off loopback serve without a certificate. Only behind a TLS proxy. |
 
 Without a usable Telegraf the external connections still work. Tested on Linux; the Windows code compiles but has not run.
 
@@ -49,7 +51,7 @@ db.protocolDriverInstances.updateOne(
 )
 ```
 
-A connection with an error is left out and reported in `stats.configError`; the others run. `telegraf` restarts only when its own input changes, and if the new one ends within 10 s of starting, the previous one is run again. `stats.configAppliedRevision` is the revision in force. A certificate replaced under the same file name needs a restart.
+A connection with an error is left out and the others run. Invalid options are reported in `stats.configError`; a missing secret or a configuration Telegraf refuses, in `stats.lastError`. `telegraf` restarts only when its own input changes, and if the new one ends within 10 s of starting, the previous one is run again. `stats.configAppliedRevision` is the revision in force. A certificate replaced under the same file name needs a restart.
 
 ## Behavior
 
@@ -117,6 +119,17 @@ A stock agent sends to an external connection with:
 
 `GET /telegraf/v1/health` on that listener answers 200 on the node that collects and 503 otherwise.
 
+### Agents and redundancy
+
+Set up either of:
+
+- **One output per node.** The agent has an `[[outputs.http]]` for each node. The standby answers 503, which the agent logs as an error, and keeps its own buffer. After a takeover, buffered samples older than `maxSampleAgeMs` are discarded.
+- **A load balancer or virtual address** that follows the health check. The certificate must name what the agents connect to. The listener sees the address of the balancer, so `ipAddresses` can then only allow the balancer, and must be restricted there instead.
+
+In tests a takeover stopped external collection for about 30 s.
+
+An address that fails to authenticate 10 times in a minute on a connection gets 429 on that connection, with the right password too. Agents that share a connection behind one address are blocked together.
+
 An external connection also uses `ipAddressLocalBind` (IP address and port), `ipAddresses` (allowed senders, empty for any), `username` and `password` (the route stays closed while one is empty), `localCertFilePath` and `privateKeyFilePath` (required off loopback), `allowTLSv12` and `allowTLSv13`. All enabled external connections of an instance must agree on the bind address and TLS settings.
 
 | Limit | Default | Meaning |
@@ -128,7 +141,36 @@ An external connection also uses `ipAddressLocalBind` (IP address and port), `ip
 
 ## Managed inputs
 
-[internal/catalog/catalog.json](internal/catalog/catalog.json) lists the supported inputs with their settings, fields and required identity tags: `cpu`, `disk`, `mem` and `net_response`. `snmp` and `mongodb` are not yet supported.
+[internal/catalog/catalog.json](internal/catalog/catalog.json) lists the supported inputs with their settings, fields and required identity tags: `cpu`, `disk`, `mem`, `mongodb` and `net_response`. `snmp` is not yet supported.
+
+### MongoDB
+
+The `mongodb` input reads the server metrics of one MongoDB server. Its only setting, `uriSecret`, names an entry of the secrets file of the host:
+
+```json
+{
+  "version": 1,
+  "mode": "managed",
+  "input": {"plugin": "mongodb", "intervalMs": 10000, "settings": {"uriSecret": "local-mongodb"}},
+  "mapping": {"namespace": "_SysMongoDB", "groups": ["_SysMongoDB", "127.0.0.1:27017"]},
+  "limits": {"maxNewPointsPerMinute": 500}
+}
+```
+
+The secrets file is a JSON object of names and connection strings, readable by its owner only (`chmod 600`), the same on every node:
+
+```json
+{"local-mongodb": "mongodb://monitor:password@127.0.0.1:27017/?directConnection=true&authSource=admin"}
+```
+
+- Give the monitoring user the role `clusterMonitor` only. The user of JSON-SCADA itself is refused.
+- Percent-encode spaces, quotes, backslashes and `$` in the user name and password.
+- The database holds the name only, so whoever edits it can neither read the string nor point it at another server.
+- A change of the file is noticed within a minute and restarts `telegraf`.
+- The points are tagged by the server address, such as `_SysMongoDB~mongodb~hostname=127.0.0.1:27017~active_reads`. There are about 170, more than the default creation rate takes in one minute.
+- An unreachable server or a refused password makes the points stale and does not stop the other inputs. The reason is in the log of the driver.
+
+The shipped Grafana dashboard `JSON SCADA Filtered Group1/2` has the selection above saved. It is loaded at installation only: on an existing system, select `_SysMongoDB`, the server and the tag in its three lists and save it.
 
 ## Mapping
 

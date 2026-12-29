@@ -38,6 +38,9 @@ const (
 // TokenEnv is the environment variable with the token of a connection.
 func TokenEnv(connection int) string { return "JS_TG_TOKEN_" + strconv.Itoa(connection) }
 
+// SecretEnv is the environment variable with the secret of a connection.
+func SecretEnv(connection int) string { return "JS_TG_SECRET_" + strconv.Itoa(connection) }
+
 type table = map[string]any
 
 // Config renders the configuration for the connections, which must all be
@@ -127,6 +130,13 @@ func input(c config.Connection) (table, error) {
 		ms, _ := s["timeoutMs"].(int64)
 		t["protocol"], t["address"] = "tcp", address
 		t["timeout"] = (time.Duration(ms) * time.Millisecond).String()
+	case "mongodb":
+		t["servers"] = []string{"${" + SecretEnv(c.Number) + "}"}
+		t["gather_cluster_status"] = false
+		t["gather_perdb_stats"] = false
+		t["gather_col_stats"] = false
+		// without this an unreachable server ends telegraf, and all inputs
+		t["disconnected_servers_behavior"] = "skip"
 	default:
 		return nil, fmt.Errorf("input %q cannot be rendered", in.Plugin)
 	}

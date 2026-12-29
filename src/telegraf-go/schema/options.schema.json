@@ -12,7 +12,7 @@
       "additionalProperties": false,
       "required": ["plugin", "intervalMs"],
       "properties": {
-        "plugin": {"enum": ["cpu", "disk", "mem", "net_response"]},
+        "plugin": {"enum": ["cpu", "disk", "mem", "mongodb", "net_response"]},
         "intervalMs": {"type": "integer", "minimum": 1000, "maximum": 3600000},
         "settings": {"type": "object"}
       }

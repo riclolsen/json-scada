@@ -44,6 +44,12 @@ const (
 	// StateDirEnv is where the configurations of the launches are written.
 	// The default is a new temporary directory.
 	StateDirEnv = "JS_TELEGRAF_STATE_DIR"
+	// SecretsEnv is the absolute path of the file with the secrets that
+	// connections name. It is read again when it changes.
+	SecretsEnv = "JS_TELEGRAF_SECRETS"
+	// PlainHTTPEnv set to "true" lets an external listener that is not on
+	// loopback serve without a certificate, behind a TLS proxy.
+	PlainHTTPEnv = "JS_TELEGRAF_ALLOW_PLAIN_HTTP"
 )
 
 // Manager runs one instance of the driver.
@@ -67,6 +73,9 @@ type Manager struct {
 	open    config.Listener // what server listens on
 	want    *config.Listener
 
+	// sum of the secrets file the collector has read last
+	secretsSum atomic.Pointer[[32]byte]
+
 	// used by the collector only
 	binary   string
 	stateDir string
@@ -76,6 +85,7 @@ type Manager struct {
 func Run(ctx context.Context, cfg jsconfig.Config, instance int) error {
 	ctx, stop := context.WithCancel(ctx)
 	defer stop()
+	allowPlainHTTP()
 
 	cli, db, err := jsmongo.ConnectAndWait(ctx, cfg)
 	if err != nil {
