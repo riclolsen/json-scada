@@ -1810,7 +1810,10 @@
         "ignoreFs": "Tipos de sistema de archivos a ignorar",
         "address": "Dirección (host:puerto)",
         "timeoutMs": "Tiempo de espera (ms)",
-        "uriSecret": "Secreto con la cadena de conexión"
+        "uriSecret": "Secreto con la cadena de conexión",
+        "secret": "Secreto con la dirección y las credenciales del agente",
+        "retries": "Reintentos",
+        "oids": "OIDs numéricos"
       },
       "limits": {
         "maxPoints": "Máximo de puntos",
@@ -1838,7 +1841,27 @@
       "copied": "Copiado",
       "validate": "Validar",
       "valid": "La conexión es válida.",
-      "loadsPending": "Un arranque o relevo del driver también carga los cambios guardados sin aplicar."
+      "loadsPending": "Un arranque o relevo del driver también carga los cambios guardados sin aplicar.",
+      "oidHint": "Un valor por entrada, como nombre=1.3.6.1…",
+      "snmpSecretHint": "Nombre de una entrada del archivo de secretos del nodo, con la dirección y las credenciales del agente",
+      "preview": {
+        "run": "Previsualizar muestra",
+        "managedHint": "El nodo activo del driver ejecuta la entrada una vez, lo que contacta el dispositivo. No se guarda nada.",
+        "externalHint": "El nodo activo del driver muestra el próximo lote que acepte la ruta, esperando hasta 60 segundos. El lote se guarda como siempre.",
+        "stale": "La conexión cambió desde esta muestra.",
+        "existing": "Existente",
+        "new": "Nuevo",
+        "conflict": "Conflicto",
+        "ignored": "Ignorado",
+        "creationOff": "La creación automática está desactivada: no se crean puntos nuevos.",
+        "unseen": "{count} puntos de la conexión no recibieron valor en esta muestra:",
+        "field": "Campo",
+        "outcome": "Resultado",
+        "point": "Punto",
+        "value": "Valor",
+        "truncated": "Solo se muestra parte de la muestra.",
+        "missing": "Campos seleccionados que no devolvieron datos: {fields}"
+      }
     }
   },
   "trendViewer": {

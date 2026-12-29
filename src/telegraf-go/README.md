@@ -65,7 +65,7 @@ A `protocolDriverInstances` document with `protocolDriver: "TELEGRAF"`. It must 
 
 ## Connections
 
-Create the instance in **Driver Instances** and its connections in **Protocol Connections**. The form lists the inputs and their settings, validates a draft, edits the mapping rules of an external connection and shows the `outputs.http` block for its agent. `commandsEnabled` must be `false`. The `options` string holds a JSON document described by [schema/options.schema.json](schema/options.schema.json). Unknown settings are errors.
+Create the instance in **Driver Instances** and its connections in **Protocol Connections**. The form lists the inputs and their settings, validates and [previews](#preview) a draft, edits the mapping rules of an external connection and shows the `outputs.http` block for its agent. `commandsEnabled` must be `false`. The `options` string holds a JSON document described by [schema/options.schema.json](schema/options.schema.json). Unknown settings are errors.
 
 Managed, with the default fields of the input:
 
@@ -136,7 +136,40 @@ An external connection also uses `ipAddressLocalBind` (IP address and port), `ip
 
 ## Managed inputs
 
-[internal/catalog/catalog.json](internal/catalog/catalog.json) lists the supported inputs with their settings, fields and required identity tags: `cpu`, `disk`, `mem`, `mongodb` and `net_response`. `snmp` is not yet supported.
+[internal/catalog/catalog.json](internal/catalog/catalog.json) lists the supported inputs with their settings, fields and required identity tags: `cpu`, `disk`, `mem`, `mongodb`, `net_response`, `snmp` and `snmp_oids`.
+
+### Secrets file
+
+The inputs that need a credential name an entry of the secrets file of the host (`JS_TELEGRAF_SECRETS`): a JSON object readable by its owner only (`chmod 600`), the same on every node. An entry is a connection string (`mongodb`) or an object (SNMP):
+
+```json
+{
+  "local-mongodb": "mongodb://monitor:password@127.0.0.1:27017/?directConnection=true&authSource=admin",
+  "core-switch": {"agent": "udp://192.0.2.10:161", "version": 3, "secName": "monitor", "authProtocol": "SHA", "authPassword": "auth-password", "privProtocol": "AES", "privPassword": "priv-password"},
+  "old-ups": {"agent": "udp://192.0.2.20:161", "version": 2, "community": "read-only-community"}
+}
+```
+
+- The entry holds the whole destination, so whoever edits the database can neither read a credential nor send it to another address.
+- A change of the file is noticed within a minute and restarts `telegraf`.
+
+### SNMP
+
+Both inputs only read. `secret` names the agent entry; `timeoutMs` (2000) and `retries` (1) are optional.
+
+- `snmp` reads the interface table (IF-MIB). Points are tagged by the agent host (`source`) and `ifName`. By default: `ifOperStatus` (digital, on = up) and the input and output byte counters.
+- `snmp_oids` reads up to 64 scalar values, listed in `oids` as `name=numeric.OID`, such as `uptime=1.3.6.1.2.1.1.3.0`. Their type follows the value.
+
+```json
+{
+  "version": 1,
+  "mode": "managed",
+  "input": {"plugin": "snmp", "intervalMs": 10000, "settings": {"secret": "core-switch"}},
+  "mapping": {"namespace": "CORE_SWITCH"}
+}
+```
+
+SNMP version 3 is preferred. Passwords and the community may not have quotes, backslashes, `$` or control characters. An agent that does not answer makes the points stale.
 
 ### MongoDB
 
@@ -152,20 +185,25 @@ The `mongodb` input reads the server metrics of one MongoDB server. Its only set
 }
 ```
 
-The secrets file is a JSON object of names and connection strings, readable by its owner only (`chmod 600`), the same on every node:
-
-```json
-{"local-mongodb": "mongodb://monitor:password@127.0.0.1:27017/?directConnection=true&authSource=admin"}
-```
+The connection string is an entry of the [secrets file](#secrets-file).
 
 - Give the monitoring user the role `clusterMonitor` only. The user of JSON-SCADA itself is refused.
 - Percent-encode spaces, quotes, backslashes and `$` in the user name and password.
-- The database holds the name only, so whoever edits it can neither read the string nor point it at another server.
-- A change of the file is noticed within a minute and restarts `telegraf`.
 - The points are tagged by the server address, such as `_SysMongoDB~mongodb~hostname=127.0.0.1:27017~active_reads`. There are about 170, more than the default creation rate takes in one minute.
 - An unreachable server or a refused password makes the points stale and does not stop the other inputs. The reason is in the log of the driver.
 
 The shipped Grafana dashboard `JSON SCADA Filtered Group1/2` has the selection above saved. It is loaded at installation only: on an existing system, select `_SysMongoDB`, the server and the tag in its three lists and save it.
+
+## Preview
+
+**Preview** of a connection form shows what the draft, saved or not, would do: each value with its point address, tag name, type and whether the point exists, would be new or conflicts with another tag. No point, value or command is written. The instance must be running.
+
+| Mode | What it reads | Time limit |
+|---|---|---|
+| Managed | Runs `telegraf --once` with the input of the draft: **the device is contacted** | 15 s |
+| External | The next batch that arrives on the route. A saved, applied and enabled connection is needed; creation of tags may be off | 60 s |
+
+The result lists selected fields that returned no data, points of the connection the sample did not have and the error lines of `telegraf`, up to 50 values and 64 KiB. One preview per instance runs at a time. It is kept in `telegrafPreviews` for two minutes, readable by the administrator who asked for it.
 
 ## Mapping
 

@@ -75,6 +75,43 @@
       }
     },
     {
+      "plugin": "snmp",
+      "measurement": "interface",
+      "platforms": ["linux", "windows"],
+      "requiredIdentityTags": ["source", "ifName"],
+      "volatileTags": [],
+      "settings": {
+        "secret": {"type": "secret", "required": true, "format": "snmpAgent"},
+        "timeoutMs": {"type": "int", "default": 2000, "min": 100, "max": 10000},
+        "retries": {"type": "int", "default": 1, "min": 0, "max": 3}
+      },
+      "defaultFields": ["ifOperStatus", "ifHCInOctets", "ifHCOutOctets"],
+      "fields": {
+        "ifOperStatus": {"type": "digital", "trueValues": [1], "stateTextTrue": "UP", "stateTextFalse": "DOWN", "alarmState": 0},
+        "ifAdminStatus": {"type": "digital", "trueValues": [1], "stateTextTrue": "UP", "stateTextFalse": "DOWN"},
+        "ifHCInOctets": {"type": "analog", "unit": "B"},
+        "ifHCOutOctets": {"type": "analog", "unit": "B"},
+        "ifInErrors": {"type": "analog"},
+        "ifOutErrors": {"type": "analog"}
+      }
+    },
+    {
+      "plugin": "snmp_oids",
+      "measurement": "snmp",
+      "platforms": ["linux", "windows"],
+      "requiredIdentityTags": ["source"],
+      "volatileTags": [],
+      "settings": {
+        "secret": {"type": "secret", "required": true, "format": "snmpAgent"},
+        "oids": {"type": "oidList", "required": true},
+        "timeoutMs": {"type": "int", "default": 2000, "min": 100, "max": 10000},
+        "retries": {"type": "int", "default": 1, "min": 0, "max": 3}
+      },
+      "fieldsSetting": "oids",
+      "defaultFields": [],
+      "fields": {}
+    },
+    {
       "plugin": "mongodb",
       "measurement": "mongodb",
       "platforms": ["linux", "windows"],

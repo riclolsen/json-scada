@@ -338,6 +338,21 @@ module.exports = function (app, accessPoint) {
     telegrafController.validate
   )
   app.post(
+    accessPoint + 'auth/previewTelegrafConnection',
+    [authJwt.isAdmin],
+    telegrafController.preview
+  )
+  app.post(
+    accessPoint + 'auth/getTelegrafPreview',
+    [authJwt.isAdmin],
+    telegrafController.getPreview
+  )
+  app.post(
+    accessPoint + 'auth/cancelTelegrafPreview',
+    [authJwt.isAdmin],
+    telegrafController.cancelPreview
+  )
+  app.post(
     accessPoint + 'auth/restartProtocolDriverInstance',
     [authJwt.isAdmin],
     processController.restartProtocolDriverInstance

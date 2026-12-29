@@ -55,6 +55,19 @@ function checkHostPort(value) {
   return port >= 1 && port <= 65535 ? { host: m[1] ?? m[2], port } : null
 }
 
+// Entries "name=1.3.6.1..." of an oidList; gives the names.
+function checkOids(v, bad) {
+  if (!Array.isArray(v) || v.length < 1 || v.length > 64) bad('takes 1 to 64 entries')
+  const names = new Set()
+  for (const entry of v) {
+    const m = isText(entry) ? /^([A-Za-z][A-Za-z0-9_]{0,63})=(\.?[0-2](?:\.[0-9]+){3,})$/.exec(entry) : null
+    if (!m || m[2].length > 256) bad(`entry "${entry}" is not name=numeric.oid`)
+    if (names.has(m[1])) bad(`name "${m[1]}" is used twice`)
+    names.add(m[1])
+  }
+  return [...names]
+}
+
 function checkSetting(name, s, v) {
   const bad = (text) => fail(`setting "${name}": ${text}`)
   switch (s.type) {
@@ -72,6 +85,9 @@ function checkSetting(name, s, v) {
       break
     case 'secret':
       if (!isText(v) || !/^[A-Za-z0-9_.-]{1,64}$/.test(v)) bad('must be the name of a secret of the host')
+      break
+    case 'oidList':
+      checkOids(v, bad)
       break
     case 'stringList':
       if (!Array.isArray(v) || v.some((x) => !isText(x) || x === '')) bad('must be a list of strings')
@@ -163,6 +179,10 @@ function checkOptions(text) {
       }
       checkSetting(name, s, settings[name])
     }
+    // the fields of the profile, or those the engineer declares
+    const declared = profile.fieldsSetting
+      ? Object.fromEntries(checkOids(settings[profile.fieldsSetting], fail).map((n) => [n, {}]))
+      : profile.fields
     rules = rules.map((r) => {
       if (r.measurement !== profile.measurement)
         fail(`input ${profile.plugin} has no measurement "${r.measurement ?? ''}"`)
@@ -174,9 +194,9 @@ function checkOptions(text) {
           fail(`tag "${t}" of ${r.measurement} changes and cannot identify a point`)
       const fields = {}
       for (const [name, f] of Object.entries(r.fields ?? {})) {
-        if (!own(profile.fields, name)) fail(`input ${profile.plugin} has no supported field "${name}"`)
+        if (!own(declared, name)) fail(`input ${profile.plugin} has no supported field "${name}"`)
         if (!isObject(f)) fail(`field ${name} of ${r.measurement} must be an object`)
-        fields[name] = merge(profile.fields[name], f)
+        fields[name] = merge(declared[name], f)
       }
       return { ...r, fields }
     })

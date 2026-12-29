@@ -4,8 +4,8 @@
  * Licensed under the GNU General Public License v3. See LICENSE in the repo root.
  */
 
-// Admin API of the TELEGRAF driver: the input catalog and the validation of a
-// connection draft.
+// Admin API of the TELEGRAF driver: the input catalog, and the validation and
+// preview of a connection draft.
 
 'use strict'
 
@@ -14,6 +14,56 @@ const db = require('../models')
 const UserActionsQueue = require('../../userActionsQueue')
 const { checkToken } = require('../middlewares/authJwt')
 const TelegrafConfig = require('../services/telegraf/config')
+const Previews = require('../services/telegraf/previews')
+
+const database = () => db.protocolConnection.db.db
+
+function audit(req, action, properties) {
+  const ck = req.token || checkToken(req)
+  UserActionsQueue.enqueue({ username: ck?.username, action, properties, timeTag: new Date() })
+  return ck?.username
+}
+
+const numbersOf = (connection) => ({
+  protocolConnectionNumber: Number(connection.protocolConnectionNumber),
+  protocolDriverInstanceNumber: Number(connection.protocolDriverInstanceNumber),
+})
+
+// An admin request of the preview API; failures are logged, not sent.
+const previewRoute = (name, run) => async (req, res) => {
+  try {
+    res.status(200).send(await run(req))
+  } catch (err) {
+    Log.log(name + ': ' + err.message)
+    res.status(200).send({ error: 'Operation failed, see the server log.' })
+  }
+}
+
+// A managed preview contacts the device, so it is asked for explicitly.
+exports.preview = previewRoute('telegraf preview', async (req) => {
+  const connection = req.body?.connection
+  if (!connection || typeof connection !== 'object') return { error: 'No connection to preview!' }
+  const stored = { ...connection, commandsEnabled: false }
+  const { errors } = TelegrafConfig.validateConnection(stored, await otherConnections(connection))
+  if (errors.length) {
+    audit(req, 'previewTelegrafConnection', { ...numbersOf(connection), outcome: 'invalid' })
+    return { error: errors.join('; ') }
+  }
+  const ck = req.token || checkToken(req)
+  const result = await Previews.submit(database(), stored, ck?.username)
+  audit(req, 'previewTelegrafConnection', { ...numbersOf(connection), outcome: result.error ? 'busy' : 'submitted' })
+  return result
+})
+
+exports.getPreview = previewRoute('telegraf preview read', (req) => {
+  const ck = req.token || checkToken(req)
+  return Previews.read(database(), req.body?.id, ck?.username)
+})
+
+exports.cancelPreview = previewRoute('telegraf preview cancel', (req) => {
+  const ck = req.token || checkToken(req)
+  return Previews.cancel(database(), req.body?.id, ck?.username)
+})
 
 exports.catalog = async (req, res) => {
   try {

@@ -193,6 +193,85 @@ func Check(ctx context.Context, bin, config string, env []string) error {
 	return err
 }
 
+// maxErrorLines bounds what Once reports.
+const maxErrorLines = 20
+
+// Once runs a configuration for a single collection and returns the error
+// lines of the process, secrets removed. The exit code says nothing about the
+// collection: telegraf ends well when a device cannot be reached.
+func Once(ctx context.Context, bin, base string, config []byte, env, secret []string) ([]string, error) {
+	files, err := WriteConfig(base, config)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = os.RemoveAll(files.Dir) }()
+	redact := Redactor(secret)
+	if err := Check(ctx, bin, files.Config, env); err != nil {
+		return nil, errors.New("configuration refused: " + redact.Replace(err.Error()))
+	}
+	cmd := exec.Command(bin, "--once", "--strict-env-handling", "--config", files.Config)
+	cmd.Env = append(BaseEnv(), env...)
+	cmd.Dir = files.Dir
+	r, w, err := os.Pipe()
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = r.Close() }()
+	cmd.Stdout, cmd.Stderr = w, w
+	prepare(cmd)
+
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+	err = cmd.Start()
+	if err != nil {
+		_ = w.Close()
+		return nil, err
+	}
+	release, err := attach(cmd)
+	_ = w.Close()
+	if err != nil {
+		kill(cmd)
+		_ = cmd.Wait()
+		return nil, err
+	}
+	defer release()
+
+	lines := []string{}
+	logged := make(chan struct{})
+	go func() {
+		defer close(logged)
+		readLines(r, func(line string) {
+			if strings.Contains(line, " E! ") && len(lines) < maxErrorLines {
+				lines = append(lines, redact.Replace(line))
+			}
+		})
+	}()
+	ended := make(chan struct{})
+	stopped := make(chan struct{})
+	go func() {
+		defer close(stopped)
+		select {
+		case <-ended:
+		case <-ctx.Done():
+			kill(cmd)
+		}
+	}()
+	err = cmd.Wait()
+	close(ended)
+	<-stopped
+	_ = r.SetReadDeadline(time.Now().Add(time.Second))
+	<-logged
+	switch {
+	case errors.Is(ctx.Err(), context.DeadlineExceeded):
+		lines = append(lines, "the collection did not end in time")
+	case ctx.Err() != nil:
+		return nil, ctx.Err()
+	case err != nil && len(lines) == 0:
+		return nil, fmt.Errorf("telegraf: %w", err)
+	}
+	return lines, nil
+}
+
 // Supervisor keeps one telegraf running.
 type Supervisor struct {
 	Binary   string

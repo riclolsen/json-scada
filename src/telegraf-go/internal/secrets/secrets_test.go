@@ -75,3 +75,44 @@ func TestMongoDBURI(t *testing.T) {
 		}
 	}
 }
+
+func TestSNMP(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "secrets.json")
+	load := func(text string) File {
+		if err := os.WriteFile(path, []byte(text), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		f, err := Load(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return f
+	}
+	f := load(`{"v3":{"agent":"udp://10.0.0.1:161","version":3,"secName":"m","authProtocol":"SHA","authPassword":"authpass123"},"text":"x"}`)
+	a, err := f.SNMP("v3")
+	if err != nil || a.Level() != "authNoPriv" {
+		t.Errorf("%+v, %v", a, err)
+	}
+	for _, name := range []string{"text", "missing"} {
+		if _, err := f.SNMP(name); err == nil {
+			t.Errorf("%s was used as an agent", name)
+		}
+	}
+	if _, err := f.Get("v3"); err == nil {
+		t.Error("an object was used as a text")
+	}
+	for _, bad := range []string{
+		`{"agent":"10.0.0.1:161","version":2,"community":"hidden1"}`,
+		`{"agent":"udp://10.0.0.1:161","version":1,"community":"hidden1"}`,
+		`{"agent":"udp://10.0.0.1:161","version":2,"community":"hidden1$X"}`,
+		`{"agent":"udp://10.0.0.1:161","version":2,"community":"hidden1","secName":"m"}`,
+		`{"agent":"udp://10.0.0.1:161","version":3,"secName":"m","privProtocol":"AES","privPassword":"hidden1"}`,
+		`{"agent":"udp://10.0.0.1:161","version":3,"secName":"m","authProtocol":"ROT13","authPassword":"hidden1"}`,
+		`{"agent":"udp://10.0.0.1:161","version":2,"community":"hidden1","extra":true}`,
+	} {
+		_, err := load(`{"a":` + bad + `}`).SNMP("a")
+		if err == nil || strings.Contains(err.Error(), "hidden1") {
+			t.Errorf("%s: %v", bad, err)
+		}
+	}
+}

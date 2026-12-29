@@ -91,14 +91,14 @@ func (f Field) Check() error {
 
 // Setting is one typed parameter of a plugin.
 type Setting struct {
-	// Type is bool, int, string, stringList or secret. A secret is the name
+	// Type is bool, int, string, stringList, oidList or secret. A secret is the name
 	// of a value the host administrator keeps outside the database.
 	Type     string `json:"type"`
 	Required bool   `json:"required,omitempty"`
 	Default  any    `json:"default,omitempty"`
 	Min      *int64 `json:"min,omitempty"`
 	Max      *int64 `json:"max,omitempty"`
-	Format   string `json:"format,omitempty"` // hostport; of a secret: mongodbURI
+	Format   string `json:"format,omitempty"` // hostport; of a secret: mongodbURI, snmpAgent
 }
 
 // Profile is one supported managed input.
@@ -111,6 +111,9 @@ type Profile struct {
 	Settings             map[string]Setting `json:"settings"`
 	DefaultFields        []string           `json:"defaultFields"`
 	Fields               map[string]Field   `json:"fields"`
+	// FieldsSetting names the oidList setting that declares the fields, of a
+	// profile whose fields the engineer defines.
+	FieldsSetting string `json:"fieldsSetting,omitempty"`
 }
 
 type file struct {
@@ -151,8 +154,48 @@ func Plugins() []string {
 	return out
 }
 
-// SecretFormatMongoDB is a connection string of a MongoDB server.
-const SecretFormatMongoDB = "mongodbURI"
+// Formats of secrets.
+const (
+	// SecretFormatMongoDB is a connection string of a MongoDB server.
+	SecretFormatMongoDB = "mongodbURI"
+	// SecretFormatSNMP is the address and credentials of an SNMP agent.
+	SecretFormatSNMP = "snmpAgent"
+)
+
+// MaxOIDs bounds the fields an oidList declares.
+const MaxOIDs = 64
+
+const maxOIDLength = 256
+
+var (
+	oidName   = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9_]{0,63}$`)
+	numberOID = regexp.MustCompile(`^\.?[0-2](\.[0-9]+){3,}$`)
+)
+
+// OID is one read-only value of an oidList, written "name=1.3.6.1...".
+type OID struct{ Name, OID string }
+
+// OIDs parses the entries of an oidList. OIDs are numeric, so that no MIB is
+// needed and nothing can be addressed by a text of its own.
+func OIDs(entries []string) ([]OID, error) {
+	if len(entries) == 0 || len(entries) > MaxOIDs {
+		return nil, fmt.Errorf("takes 1 to %d entries", MaxOIDs)
+	}
+	seen := map[string]bool{}
+	var out []OID
+	for _, e := range entries {
+		name, oid, ok := strings.Cut(e, "=")
+		if !ok || !oidName.MatchString(name) || len(oid) > maxOIDLength || !numberOID.MatchString(oid) {
+			return nil, fmt.Errorf("entry %q is not name=numeric.oid", e)
+		}
+		if seen[name] {
+			return nil, fmt.Errorf("name %q is used twice", name)
+		}
+		seen[name] = true
+		out = append(out, OID{name, "." + strings.TrimPrefix(oid, ".")})
+	}
+	return out, nil
+}
 
 var secretName = regexp.MustCompile(`^[A-Za-z0-9_.-]{1,64}$`)
 
@@ -237,6 +280,21 @@ func (s Setting) check(v any) (any, error) {
 			return t, nil
 		}
 		return nil, fmt.Errorf("must be the name of a secret of the host")
+	case "oidList":
+		if a, ok := v.([]any); ok {
+			var out []string
+			for _, x := range a {
+				t, ok := x.(string)
+				if !ok {
+					return nil, fmt.Errorf("must be a list of strings")
+				}
+				out = append(out, t)
+			}
+			if _, err := OIDs(out); err != nil {
+				return nil, err
+			}
+			return out, nil
+		}
 	case "stringList":
 		if a, ok := v.([]any); ok {
 			out := []string{}

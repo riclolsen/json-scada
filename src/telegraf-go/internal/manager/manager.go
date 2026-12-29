@@ -76,7 +76,10 @@ type Manager struct {
 	// sum of the secrets file the collector has read last
 	secretsSum atomic.Pointer[[32]byte]
 
-	// used by the collector only
+	capture atomic.Pointer[capture] // of the preview that waits for a batch
+
+	// set once by locate, which the collector and the previews call
+	locating sync.Mutex
 	binary   string
 	stateDir string
 }
@@ -184,6 +187,7 @@ func Run(ctx context.Context, cfg jsconfig.Config, instance int) error {
 	watched.Go(func() { m.own.watch(wctx) })
 	wg.Go(func() { follow.follow(ctx) })
 	wg.Go(func() { ctl.Run(ctx) })
+	wg.Go(func() { m.previews(ctx, db) })
 	wg.Wait()
 	unwatch()
 	watched.Wait()
@@ -326,6 +330,8 @@ func listen(c config.Listener) (net.Listener, error) {
 
 // locate finds telegraf, checks its version and prepares the state directory.
 func (m *Manager) locate() error {
+	m.locating.Lock()
+	defer m.locating.Unlock()
 	if m.binary != "" {
 		return nil
 	}
@@ -374,6 +380,7 @@ func (m *Manager) ingest(number int) gateway.Ingest {
 			c.fail(err)
 			return err
 		}
+		m.capture.Load().offer(number, batch)
 		_, err = c.store.Write(ctx, res.Samples, float64(g), now)
 
 		c.mu.Lock()

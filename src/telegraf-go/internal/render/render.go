@@ -20,7 +20,9 @@ import (
 	"strings"
 	"time"
 
+	"telegraf-go/internal/catalog"
 	"telegraf-go/internal/config"
+	"telegraf-go/internal/secrets"
 
 	"github.com/BurntSushi/toml"
 )
@@ -38,15 +40,32 @@ const (
 // TokenEnv is the environment variable with the token of a connection.
 func TokenEnv(connection int) string { return "JS_TG_TOKEN_" + strconv.Itoa(connection) }
 
-// SecretEnv is the environment variable with the secret of a connection.
-func SecretEnv(connection int) string { return "JS_TG_SECRET_" + strconv.Itoa(connection) }
+// SecretEnv is the environment variable with the secret of a connection, or
+// with one part of it.
+func SecretEnv(connection int, part ...string) string {
+	name := "JS_TG_SECRET_" + strconv.Itoa(connection)
+	for _, p := range part {
+		name += "_" + p
+	}
+	return name
+}
+
+// Parts of an SNMP secret in the environment.
+const (
+	PartAgent     = "AGENT"
+	PartCommunity = "COMMUNITY"
+	PartName      = "NAME"
+	PartAuth      = "AUTH"
+	PartPriv      = "PRIV"
+)
 
 type table = map[string]any
 
 // Config renders the configuration for the connections, which must all be
-// managed. address is the host and port of the loopback listener. The same
-// input gives the same bytes.
-func Config(conns []config.Connection, address string) ([]byte, error) {
+// managed. address is the host and port of the loopback listener. snmp holds
+// the agent of each SNMP connection, of which only what is not secret is
+// written. The same input gives the same bytes.
+func Config(conns []config.Connection, address string, snmp map[int]secrets.SNMPAgent) ([]byte, error) {
 	if len(conns) == 0 {
 		return nil, errors.New("no managed connection")
 	}
@@ -56,11 +75,14 @@ func Config(conns []config.Connection, address string) ([]byte, error) {
 	inputs := map[string][]table{}
 	var outputs []table
 	for _, c := range conns {
-		in, err := input(c)
+		in, err := input(c, snmp)
 		if err != nil {
 			return nil, fmt.Errorf("connection %d: %w", c.Number, err)
 		}
 		plugin := c.Options.Input.Plugin
+		if plugin == "snmp_oids" {
+			plugin = "snmp" // two profiles of one input
+		}
 		inputs[plugin] = append(inputs[plugin], in)
 		outputs = append(outputs, output(c, address))
 	}
@@ -83,7 +105,7 @@ func Config(conns []config.Connection, address string) ([]byte, error) {
 	return b.Bytes(), nil
 }
 
-func input(c config.Connection) (table, error) {
+func input(c config.Connection, snmp map[int]secrets.SNMPAgent) (table, error) {
 	in := c.Options.Input
 	if c.Options.Mode != config.Managed || in == nil {
 		return nil, errors.New("not a managed connection")
@@ -137,10 +159,81 @@ func input(c config.Connection) (table, error) {
 		t["gather_col_stats"] = false
 		// without this an unreachable server ends telegraf, and all inputs
 		t["disconnected_servers_behavior"] = "skip"
+	case "snmp", "snmp_oids":
+		a, ok := snmp[c.Number]
+		if !ok {
+			return nil, errors.New("no SNMP agent")
+		}
+		if err := snmpInput(t, c, a, fields); err != nil {
+			return nil, err
+		}
 	default:
 		return nil, fmt.Errorf("input %q cannot be rendered", in.Plugin)
 	}
 	return t, nil
+}
+
+// ifColumns are the columns of the interface table (IF-MIB) a connection can
+// select. ifName names the rows.
+var ifColumns = map[string]string{
+	"ifAdminStatus": ".1.3.6.1.2.1.2.2.1.7",
+	"ifOperStatus":  ".1.3.6.1.2.1.2.2.1.8",
+	"ifInErrors":    ".1.3.6.1.2.1.2.2.1.14",
+	"ifOutErrors":   ".1.3.6.1.2.1.2.2.1.20",
+	"ifHCInOctets":  ".1.3.6.1.2.1.31.1.1.1.6",
+	"ifHCOutOctets": ".1.3.6.1.2.1.31.1.1.1.10",
+}
+
+const ifNameOID = ".1.3.6.1.2.1.31.1.1.1.1"
+
+// snmpInput adds the agent, the credentials and the selected OIDs.
+func snmpInput(t table, c config.Connection, a secrets.SNMPAgent, fields []string) error {
+	env := func(part string) string { return "${" + SecretEnv(c.Number, part) + "}" }
+	s := c.Options.Input.Settings
+	ms, _ := s["timeoutMs"].(int64)
+	retries, _ := s["retries"].(int64)
+	t["agents"] = []string{env(PartAgent)}
+	t["agent_host_tag"] = "source"
+	t["version"] = a.Version
+	t["timeout"] = (time.Duration(ms) * time.Millisecond).String()
+	t["retries"] = retries
+	if a.Version == 2 {
+		t["community"] = env(PartCommunity)
+	} else {
+		t["sec_name"], t["sec_level"] = env(PartName), a.Level()
+		if a.AuthPassword != "" {
+			t["auth_protocol"], t["auth_password"] = a.AuthProtocol, env(PartAuth)
+		}
+		if a.PrivPassword != "" {
+			t["priv_protocol"], t["priv_password"] = a.PrivProtocol, env(PartPriv)
+		}
+	}
+	selected := slices.Compact(slices.Clone(fields))
+	if c.Options.Input.Plugin == "snmp_oids" {
+		list, _ := s["oids"].([]string)
+		oids, err := catalog.OIDs(list)
+		if err != nil {
+			return err
+		}
+		var values []table
+		for _, x := range oids {
+			if slices.Contains(selected, x.Name) {
+				values = append(values, table{"name": x.Name, "oid": x.OID})
+			}
+		}
+		t["field"] = values
+		return nil
+	}
+	columns := []table{{"name": "ifName", "oid": ifNameOID, "is_tag": true}}
+	for _, name := range selected {
+		oid, ok := ifColumns[name]
+		if !ok {
+			return fmt.Errorf("no OID for field %q", name)
+		}
+		columns = append(columns, table{"name": name, "oid": oid})
+	}
+	t["table"] = []table{{"name": "interface", "field": columns}}
+	return nil
 }
 
 func output(c config.Connection, address string) table {

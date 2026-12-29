@@ -762,6 +762,13 @@ db.processInstances.createIndex(
   { name: "processInstancesIndex", unique: true },
 );
 
+// Preview jobs of TELEGRAF connections: short lived, not part of backups
+db.createCollection("telegrafPreviews");
+db.telegrafPreviews.createIndex(
+  { expiresAt: 1 },
+  { expireAfterSeconds: 0 }
+);
+
 db.createCollection("protocolConnections", {
   validationLevel: validationLevel,
   validationAction: validationAction,

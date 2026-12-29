@@ -21,9 +21,9 @@ It is to replace `src/telegraf-listener`, which stays until then.
 - **Packages:** `cmd/telegrafmanager` (entry), `internal/catalog` (input profiles, `catalog.json`),
   `internal/config` (options and connection documents), `internal/mapping` (batch decoding, identity, types,
   `sourceDataUpdate`; no I/O), `internal/render` (TOML of the managed child), `internal/child` (executable, checks,
-  supervision), `internal/secrets` (the secrets file of the host and its values), `internal/gateway` (listeners and status codes), `internal/store` (bindings, creation, conditional
+  supervision, `Once` for previews), `internal/preview` (rows of a sample), `internal/secrets` (the secrets file of the host and its values), `internal/gateway` (listeners and status codes), `internal/store` (bindings, creation, conditional
   writes, scan suppression), `internal/manager` (instance; `ownership.go` generation and watchdog, `live.go` set in force and revocation,
-  `apply.go` configuration following, `collector.go` child, `manager.go` wiring and statistics)
+  `apply.go` configuration following, `collector.go` child, `preview.go` preview jobs, `manager.go` wiring and statistics)
 - **Nothing is collected or written without a confirmed generation.** `confirmLimit` must stay well below the
   takeover time of `jsredundancy`
 - **A set in force is replaced, never changed.** Only revocations take effect without a new revision
@@ -44,6 +44,9 @@ It is to replace `src/telegraf-listener`, which stays until then.
   its password are redacted from its output and from `config check`
 - **Credentials of inputs stay on the host.** A connection names a secret; the value reaches the child only as an
   environment variable. A secret is the whole destination, never a password put into an address from the database
+- **A preview writes no point, value or command:** bindings are only read (`store.Inspect`), a managed one has its own
+  gateway, token and configuration, and only its job document is written. `telegraf --once` ends with 0 when the device
+  is unreachable, so the result is judged by the metrics and `E!` lines
 - A managed input that cannot reach its target must not end `telegraf` (`mongodb`:
   `disconnected_servers_behavior = "skip"`), as that stops all inputs
 

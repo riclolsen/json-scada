@@ -1810,7 +1810,10 @@
         "ignoreFs": "Tipi di file system da ignorare",
         "address": "Indirizzo (host:porta)",
         "timeoutMs": "Timeout (ms)",
-        "uriSecret": "Segreto con la stringa di connessione"
+        "uriSecret": "Segreto con la stringa di connessione",
+        "secret": "Segreto con indirizzo e credenziali dell'agente",
+        "retries": "Tentativi",
+        "oids": "OID numerici"
       },
       "limits": {
         "maxPoints": "Numero massimo di punti",
@@ -1838,7 +1841,27 @@
       "copied": "Copiato",
       "validate": "Convalida",
       "valid": "La connessione è valida.",
-      "loadsPending": "Un avvio o un subentro del driver carica anche le modifiche salvate non applicate."
+      "loadsPending": "Un avvio o un subentro del driver carica anche le modifiche salvate non applicate.",
+      "oidHint": "Un valore per voce, come nome=1.3.6.1…",
+      "snmpSecretHint": "Nome di una voce del file dei segreti del nodo, con indirizzo e credenziali dell'agente",
+      "preview": {
+        "run": "Anteprima del campione",
+        "managedHint": "Il nodo attivo del driver esegue l'ingresso una volta, contattando il dispositivo. Nulla viene salvato.",
+        "externalHint": "Il nodo attivo del driver mostra il prossimo lotto accettato dalla route, attendendo fino a 60 secondi. Il lotto viene salvato come al solito.",
+        "stale": "La connessione è cambiata da questo campione.",
+        "existing": "Esistente",
+        "new": "Nuovo",
+        "conflict": "Conflitto",
+        "ignored": "Ignorato",
+        "creationOff": "La creazione automatica è disattivata: i nuovi punti non vengono creati.",
+        "unseen": "{count} punti della connessione non hanno ricevuto valori da questo campione:",
+        "field": "Campo",
+        "outcome": "Esito",
+        "point": "Punto",
+        "value": "Valore",
+        "truncated": "È mostrata solo una parte del campione.",
+        "missing": "Campi selezionati che non hanno restituito dati: {fields}"
+      }
     }
   },
   "trendViewer": {

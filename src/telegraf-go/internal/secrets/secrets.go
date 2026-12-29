@@ -10,6 +10,7 @@
 package secrets
 
 import (
+	"bytes"
 	"crypto/sha256"
 	"encoding/json"
 	"errors"
@@ -19,15 +20,17 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"unicode"
 )
 
 const maxFile = 1 << 20
 
-// File is the content of the secrets file: a JSON object of names and texts.
+// File is the content of the secrets file: a JSON object of names and texts,
+// or objects for secrets with several parts.
 type File struct {
-	values map[string]string
+	values map[string]json.RawMessage
 	// Sum changes when the file does.
 	Sum [sha256.Size]byte
 }
@@ -62,17 +65,24 @@ func Load(path string) (File, error) {
 		return f, errors.New("secrets file is too large")
 	}
 	// a decoding error could quote the content
+	bad := errors.New("secrets file is not a JSON object of texts and objects")
 	if json.Unmarshal(text, &f.values) != nil {
-		return f, errors.New("secrets file is not a JSON object of texts")
+		return f, bad
+	}
+	for _, v := range f.values {
+		if len(v) == 0 || (v[0] != '"' && v[0] != '{') {
+			f.values = nil
+			return f, bad
+		}
 	}
 	f.Sum = sha256.Sum256(text)
 	return f, nil
 }
 
-// Get gives the value of a name.
+// Get gives the text of a name.
 func (f File) Get(name string) (string, error) {
-	v := f.values[name]
-	if v == "" {
+	var v string
+	if json.Unmarshal(f.values[name], &v) != nil || v == "" {
 		return "", fmt.Errorf("this host has no secret %q", name)
 	}
 	return v, nil
@@ -127,4 +137,94 @@ func user(uri string) string {
 		return decoded
 	}
 	return name
+}
+
+// SNMPAgent is one SNMP agent and how to authenticate to it. The address is
+// part of the secret, so that the database cannot have a community or a
+// password sent to another host.
+type SNMPAgent struct {
+	Agent        string `json:"agent"` // udp://host:port or tcp://host:port
+	Version      int    `json:"version"`
+	Community    string `json:"community,omitempty"`
+	SecName      string `json:"secName,omitempty"`
+	AuthProtocol string `json:"authProtocol,omitempty"`
+	AuthPassword string `json:"authPassword,omitempty"`
+	PrivProtocol string `json:"privProtocol,omitempty"`
+	PrivPassword string `json:"privPassword,omitempty"`
+}
+
+var (
+	authProtocols = []string{"MD5", "SHA", "SHA224", "SHA256", "SHA384", "SHA512"}
+	privProtocols = []string{"DES", "AES", "AES192", "AES256", "AES192C", "AES256C"}
+)
+
+// Level is the SNMPv3 security level the credentials give.
+func (a SNMPAgent) Level() string {
+	switch {
+	case a.PrivPassword != "":
+		return "authPriv"
+	case a.AuthPassword != "":
+		return "authNoPriv"
+	}
+	return "noAuthNoPriv"
+}
+
+// Redact are the texts that must not appear in logs.
+func (a SNMPAgent) Redact() []string {
+	return []string{a.Community, a.AuthPassword, a.PrivPassword}
+}
+
+// SNMP gives the SNMP agent of a name. No error quotes a value.
+func (f File) SNMP(name string) (SNMPAgent, error) {
+	var a SNMPAgent
+	raw, ok := f.values[name]
+	if !ok {
+		return a, fmt.Errorf("this host has no secret %q", name)
+	}
+	d := json.NewDecoder(bytes.NewReader(raw))
+	d.DisallowUnknownFields()
+	if d.Decode(&a) != nil {
+		return SNMPAgent{}, fmt.Errorf("secret %q is not an SNMP agent object", name)
+	}
+	if err := a.check(); err != nil {
+		return SNMPAgent{}, fmt.Errorf("secret %q: %w", name, err)
+	}
+	return a, nil
+}
+
+func (a SNMPAgent) check() error {
+	for _, v := range []string{a.Agent, a.Community, a.SecName, a.AuthPassword, a.PrivPassword} {
+		// telegraf expands the environment inside a text of the configuration
+		if strings.ContainsFunc(v, func(r rune) bool {
+			return unicode.IsControl(r) || strings.ContainsRune(`"'\$`, r)
+		}) {
+			return errors.New("a value has a quote, backslash, $ or control character")
+		}
+	}
+	u, err := url.Parse(a.Agent)
+	if err != nil || (u.Scheme != "udp" && u.Scheme != "tcp") || u.Hostname() == "" || u.Port() == "" || u.Path != "" || u.User != nil {
+		return errors.New("agent must be udp://host:port or tcp://host:port")
+	}
+	switch a.Version {
+	case 2:
+		if a.Community == "" || a.SecName+a.AuthProtocol+a.AuthPassword+a.PrivProtocol+a.PrivPassword != "" {
+			return errors.New("version 2 takes a community and nothing of version 3")
+		}
+	case 3:
+		switch {
+		case a.Community != "" || a.SecName == "":
+			return errors.New("version 3 takes a secName and no community")
+		case (a.AuthProtocol == "") != (a.AuthPassword == ""), (a.PrivProtocol == "") != (a.PrivPassword == ""):
+			return errors.New("a protocol and its password go together")
+		case a.PrivPassword != "" && a.AuthPassword == "":
+			return errors.New("privacy needs authentication")
+		case a.AuthProtocol != "" && !slices.Contains(authProtocols, a.AuthProtocol):
+			return errors.New("unknown authProtocol")
+		case a.PrivProtocol != "" && !slices.Contains(privProtocols, a.PrivProtocol):
+			return errors.New("unknown privProtocol")
+		}
+	default:
+		return errors.New("version must be 2 or 3")
+	}
+	return nil
 }

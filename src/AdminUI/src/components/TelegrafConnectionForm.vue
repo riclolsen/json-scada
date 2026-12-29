@@ -47,16 +47,18 @@
           <v-switch v-if="setting.type === 'bool'" inset color="primary" hide-details
             :model-value="settingValue(name, setting)" :label="$t('admin.telegraf.settings.' + name)"
             @update:model-value="(v) => edit((o) => setSetting(o, name, v))"></v-switch>
-          <v-combobox v-else-if="setting.type === 'stringList'" multiple chips closable-chips
+          <v-combobox v-else-if="setting.type === 'stringList' || setting.type === 'oidList'" multiple chips closable-chips
             :model-value="settingValue(name, setting) || []" :label="$t('admin.telegraf.settings.' + name)"
+            :hint="setting.type === 'oidList' ? $t('admin.telegraf.oidHint') : ''" persistent-hint
             @update:model-value="(v) => edit((o) => setSetting(o, name, v))"></v-combobox>
           <v-text-field v-else :type="setting.type === 'int' ? 'number' : 'text'"
             :model-value="options.input.settings?.[name] ?? ''" :placeholder="String(setting.default ?? '')"
             persistent-placeholder :label="$t('admin.telegraf.settings.' + name)"
-            :hint="setting.type === 'secret' ? $t('admin.telegraf.secretHint') : ''" persistent-hint
+            :hint="setting.type !== 'secret' ? '' : $t('admin.telegraf.' + (setting.format === 'snmpAgent' ? 'snmpSecretHint' : 'secretHint'))"
+            persistent-hint
             @update:model-value="(v) => edit((o) => setSetting(o, name, setting.type === 'int' && v !== '' ? Number(v) : v))"></v-text-field>
         </template>
-        <v-autocomplete v-if="profile" multiple chips closable-chips :items="Object.keys(profile.fields)"
+        <v-autocomplete v-if="profile && !profile.fieldsSetting" multiple chips closable-chips :items="Object.keys(profile.fields)"
           :model-value="selectedFields(options, profile)" :label="$t('admin.telegraf.fields')"
           @update:model-value="(v) => edit((o) => setFields(o, profile, v))"></v-autocomplete>
       </template>
@@ -170,6 +172,8 @@
         <div v-for="m in [...result.errors, ...result.warnings]" :key="m">{{ m }}</div>
         <div v-if="!result.errors.length && !result.warnings.length">{{ $t('admin.telegraf.valid') }}</div>
       </v-alert>
+      <TelegrafPreview :connection="connection" :managed="options.mode === 'managed'" />
+
       <details class="mt-3 mb-3">
         <summary>options (JSON)</summary>
         <pre class="agent-output">{{ JSON.stringify(options, null, 2) }}</pre>
@@ -182,6 +186,7 @@
   import { ref, reactive, computed, watch, onMounted, onUnmounted } from 'vue'
   import { useI18n } from 'vue-i18n'
   import { postJson } from '../lib/adminList'
+  import TelegrafPreview from './TelegrafPreview.vue'
   import {
     DEFAULT_OPTIONS, parseOptions, setMode, setPlugin, profileOf, setSetting, selectedFields, setFields,
     newRule, parseTrueValues, agentOutput,

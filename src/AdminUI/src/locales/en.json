@@ -1810,7 +1810,10 @@
         "ignoreFs": "File system types to ignore",
         "address": "Address (host:port)",
         "timeoutMs": "Timeout (ms)",
-        "uriSecret": "Secret with the connection string"
+        "uriSecret": "Secret with the connection string",
+        "secret": "Secret with the agent address and credentials",
+        "retries": "Retries",
+        "oids": "Numeric OIDs"
       },
       "limits": {
         "maxPoints": "Maximum points",
@@ -1838,7 +1841,27 @@
       "copied": "Copied",
       "validate": "Validate",
       "valid": "The connection is valid.",
-      "loadsPending": "A start or takeover of the driver also loads saved changes that were not applied."
+      "loadsPending": "A start or takeover of the driver also loads saved changes that were not applied.",
+      "oidHint": "One value per entry, as name=1.3.6.1…",
+      "snmpSecretHint": "Name of an entry of the secrets file of the node, with the address and the credentials of the agent",
+      "preview": {
+        "run": "Preview sample",
+        "managedHint": "The active driver node runs the input once, which contacts the device. Nothing is stored.",
+        "externalHint": "The active driver node shows the next batch the route accepts, for up to 60 seconds. It is stored as usual.",
+        "stale": "The connection changed since this sample.",
+        "existing": "Existing",
+        "new": "New",
+        "conflict": "Conflict",
+        "ignored": "Ignored",
+        "creationOff": "Automatic creation is off: new points are not created.",
+        "unseen": "{count} points of the connection got no value from this sample:",
+        "field": "Field",
+        "outcome": "Outcome",
+        "point": "Point",
+        "value": "Value",
+        "truncated": "Only part of the sample is shown.",
+        "missing": "Selected fields that returned no data: {fields}"
+      }
     }
   },
   "trendViewer": {

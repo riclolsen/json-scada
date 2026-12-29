@@ -186,10 +186,23 @@ func (o *Options) managed() error {
 		return err
 	}
 	in.Settings = settings
+	fields, defaults := p.Fields, p.DefaultFields
+	if p.FieldsSetting != "" {
+		list, _ := settings[p.FieldsSetting].([]string)
+		oids, err := catalog.OIDs(list)
+		if err != nil {
+			return fmt.Errorf("setting %q: %w", p.FieldsSetting, err)
+		}
+		fields, defaults = map[string]catalog.Field{}, nil
+		for _, x := range oids {
+			fields[x.Name] = catalog.Field{}
+			defaults = append(defaults, x.Name)
+		}
+	}
 
 	if len(o.Mapping.Rules) == 0 {
 		r := Rule{Measurement: p.Measurement, IdentityTags: p.RequiredIdentityTags, Fields: map[string]catalog.Field{}}
-		for _, name := range p.DefaultFields {
+		for _, name := range defaults {
 			r.Fields[name] = catalog.Field{}
 		}
 		o.Mapping.Rules = []Rule{r}
@@ -209,7 +222,7 @@ func (o *Options) managed() error {
 			}
 		}
 		for name, f := range r.Fields {
-			base, ok := p.Fields[name]
+			base, ok := fields[name]
 			if !ok {
 				return fmt.Errorf("input %s has no supported field %q", p.Plugin, name)
 			}

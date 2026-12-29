@@ -43,7 +43,7 @@ export function setPlugin(options, plugin, catalog) {
   const profile = profileOf(catalog, plugin)
   const settings = {}
   for (const [name, s] of Object.entries(profile?.settings || {}))
-    if (s.required) settings[name] = ''
+    if (s.required) settings[name] = s.type === 'oidList' ? [] : ''
   if (Object.keys(settings).length) options.input.settings = settings
 }
 

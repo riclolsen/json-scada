@@ -1,50 +1,567 @@
 [
-  {"name": "mem with defaults", "valid": true, "connection": {"protocolConnectionNumber": 1, "commandsEnabled": false, "options": "{\"version\": 1, \"mode\": \"managed\", \"input\": {\"plugin\": \"mem\", \"intervalMs\": 10000}, \"mapping\": {\"namespace\": \"N\"}, \"limits\": {}}"}},
-  {"name": "cpu", "valid": true, "connection": {"protocolConnectionNumber": 1, "commandsEnabled": false, "options": "{\"version\": 1, \"mode\": \"managed\", \"input\": {\"plugin\": \"cpu\", \"intervalMs\": 10000, \"settings\": {}}, \"mapping\": {\"namespace\": \"N\"}, \"limits\": {}}"}},
-  {"name": "disk", "valid": true, "connection": {"protocolConnectionNumber": 1, "commandsEnabled": false, "options": "{\"version\": 1, \"mode\": \"managed\", \"input\": {\"plugin\": \"disk\", \"intervalMs\": 10000, \"settings\": {\"ignoreFs\": [\"tmpfs\"]}}, \"mapping\": {\"namespace\": \"N\"}, \"limits\": {}}"}},
-  {"name": "net_response", "valid": true, "connection": {"protocolConnectionNumber": 1, "commandsEnabled": false, "options": "{\"version\": 1, \"mode\": \"managed\", \"input\": {\"plugin\": \"net_response\", \"intervalMs\": 10000, \"settings\": {\"address\": \"10.0.0.1:502\", \"timeoutMs\": 500}}, \"mapping\": {\"namespace\": \"N\"}, \"limits\": {}}"}},
-  {"name": "mongodb", "valid": true, "connection": {"protocolConnectionNumber": 1, "commandsEnabled": false, "options": "{\"version\": 1, \"mode\": \"managed\", \"input\": {\"plugin\": \"mongodb\", \"intervalMs\": 10000, \"settings\": {\"uriSecret\": \"monitor\"}}, \"mapping\": {\"namespace\": \"N\"}, \"limits\": {}}"}},
-  {"name": "state texts of a profile digital", "valid": true, "connection": {"protocolConnectionNumber": 1, "commandsEnabled": false, "options": "{\"version\": 1, \"mode\": \"managed\", \"input\": {\"plugin\": \"net_response\", \"intervalMs\": 10000, \"settings\": {\"address\": \"h:1\"}}, \"mapping\": {\"namespace\": \"N\", \"rules\": [{\"measurement\": \"net_response\", \"identityTags\": [\"server\", \"port\", \"protocol\"], \"fields\": {\"result_code\": {\"stateTextTrue\": \"UP\"}}}]}, \"limits\": {}}"}},
-  {"name": "external", "valid": true, "connection": {"protocolConnectionNumber": 1, "commandsEnabled": false, "ipAddressLocalBind": "127.0.0.1:51940", "options": "{\"version\": 1, \"mode\": \"external\", \"mapping\": {\"namespace\": \"N\", \"rules\": [{\"measurement\": \"m\", \"identityTags\": [], \"fields\": {\"f\": {}}}]}, \"limits\": {}}"}},
-  {"name": "external any field", "valid": true, "connection": {"protocolConnectionNumber": 1, "commandsEnabled": false, "ipAddressLocalBind": "127.0.0.1:51940", "options": "{\"version\": 1, \"mode\": \"external\", \"mapping\": {\"namespace\": \"N\", \"rules\": [{\"measurement\": \"m\", \"identityTags\": [], \"fields\": {\"*\": {}}}]}, \"limits\": {}}"}},
-  {"name": "external TLS off loopback", "valid": true, "connection": {"protocolConnectionNumber": 1, "commandsEnabled": false, "ipAddressLocalBind": "0.0.0.0:51940", "localCertFilePath": "c", "privateKeyFilePath": "k", "options": "{\"version\": 1, \"mode\": \"external\", \"mapping\": {\"namespace\": \"N\", \"rules\": [{\"measurement\": \"m\", \"identityTags\": [], \"fields\": {\"f\": {}}}]}, \"limits\": {}}"}},
-  {"name": "empty options", "valid": false, "connection": {"protocolConnectionNumber": 1, "commandsEnabled": false, "options": ""}},
-  {"name": "not JSON", "valid": false, "connection": {"protocolConnectionNumber": 1, "commandsEnabled": false, "options": "{"}},
-  {"name": "unknown version", "valid": false, "connection": {"protocolConnectionNumber": 1, "commandsEnabled": false, "options": "{\"version\": 2, \"mode\": \"managed\", \"input\": {\"plugin\": \"mem\", \"intervalMs\": 10000}, \"mapping\": {\"namespace\": \"N\"}, \"limits\": {}}"}},
-  {"name": "unknown option", "valid": false, "connection": {"protocolConnectionNumber": 1, "commandsEnabled": false, "options": "{\"version\": 1, \"mode\": \"managed\", \"input\": {\"plugin\": \"mem\", \"intervalMs\": 10000}, \"mapping\": {\"namespace\": \"N\"}, \"limits\": {}, \"command\": \"x\"}"}},
-  {"name": "unknown mode", "valid": false, "connection": {"protocolConnectionNumber": 1, "commandsEnabled": false, "options": "{\"version\": 1, \"mode\": \"other\", \"input\": {\"plugin\": \"mem\", \"intervalMs\": 10000}, \"mapping\": {\"namespace\": \"N\"}, \"limits\": {}}"}},
-  {"name": "unknown plugin", "valid": false, "connection": {"protocolConnectionNumber": 1, "commandsEnabled": false, "options": "{\"version\": 1, \"mode\": \"managed\", \"input\": {\"plugin\": \"exec\", \"intervalMs\": 10000}, \"mapping\": {\"namespace\": \"N\"}, \"limits\": {}}"}},
-  {"name": "managed without input", "valid": false, "connection": {"protocolConnectionNumber": 1, "commandsEnabled": false, "options": "{\"version\": 1, \"mode\": \"managed\", \"mapping\": {\"namespace\": \"N\"}, \"limits\": {}}"}},
-  {"name": "interval too short", "valid": false, "connection": {"protocolConnectionNumber": 1, "commandsEnabled": false, "options": "{\"version\": 1, \"mode\": \"managed\", \"input\": {\"plugin\": \"mem\", \"intervalMs\": 500}, \"mapping\": {\"namespace\": \"N\"}, \"limits\": {}}"}},
-  {"name": "interval not whole", "valid": false, "connection": {"protocolConnectionNumber": 1, "commandsEnabled": false, "options": "{\"version\": 1, \"mode\": \"managed\", \"input\": {\"plugin\": \"mem\", \"intervalMs\": 1000.5}, \"mapping\": {\"namespace\": \"N\"}, \"limits\": {}}"}},
-  {"name": "stale below three intervals", "valid": false, "connection": {"protocolConnectionNumber": 1, "commandsEnabled": false, "options": "{\"version\": 1, \"mode\": \"managed\", \"input\": {\"plugin\": \"mem\", \"intervalMs\": 30000}, \"mapping\": {\"namespace\": \"N\"}, \"limits\": {}}"}},
-  {"name": "unknown setting", "valid": false, "connection": {"protocolConnectionNumber": 1, "commandsEnabled": false, "options": "{\"version\": 1, \"mode\": \"managed\", \"input\": {\"plugin\": \"mem\", \"intervalMs\": 10000, \"settings\": {\"files\": [\"/etc/passwd\"]}}, \"mapping\": {\"namespace\": \"N\"}, \"limits\": {}}"}},
-  {"name": "missing required setting", "valid": false, "connection": {"protocolConnectionNumber": 1, "commandsEnabled": false, "options": "{\"version\": 1, \"mode\": \"managed\", \"input\": {\"plugin\": \"net_response\", \"intervalMs\": 10000}, \"mapping\": {\"namespace\": \"N\"}, \"limits\": {}}"}},
-  {"name": "bad address", "valid": false, "connection": {"protocolConnectionNumber": 1, "commandsEnabled": false, "options": "{\"version\": 1, \"mode\": \"managed\", \"input\": {\"plugin\": \"net_response\", \"intervalMs\": 10000, \"settings\": {\"address\": \"nohost\"}}, \"mapping\": {\"namespace\": \"N\"}, \"limits\": {}}"}},
-  {"name": "environment reference", "valid": false, "connection": {"protocolConnectionNumber": 1, "commandsEnabled": false, "options": "{\"version\": 1, \"mode\": \"managed\", \"input\": {\"plugin\": \"net_response\", \"intervalMs\": 10000, \"settings\": {\"address\": \"${HOME}:80\"}}, \"mapping\": {\"namespace\": \"N\"}, \"limits\": {}}"}},
-  {"name": "timeout out of range", "valid": false, "connection": {"protocolConnectionNumber": 1, "commandsEnabled": false, "options": "{\"version\": 1, \"mode\": \"managed\", \"input\": {\"plugin\": \"net_response\", \"intervalMs\": 10000, \"settings\": {\"address\": \"h:1\", \"timeoutMs\": 1}}, \"mapping\": {\"namespace\": \"N\"}, \"limits\": {}}"}},
-  {"name": "secret value instead of name", "valid": false, "connection": {"protocolConnectionNumber": 1, "commandsEnabled": false, "options": "{\"version\": 1, \"mode\": \"managed\", \"input\": {\"plugin\": \"mongodb\", \"intervalMs\": 10000, \"settings\": {\"uriSecret\": \"mongodb://a:b@h\"}}, \"mapping\": {\"namespace\": \"N\"}, \"limits\": {}}"}},
-  {"name": "no namespace", "valid": false, "connection": {"protocolConnectionNumber": 1, "commandsEnabled": false, "options": "{\"version\": 1, \"mode\": \"managed\", \"input\": {\"plugin\": \"mem\", \"intervalMs\": 10000}, \"mapping\": {\"namespace\": \"\"}, \"limits\": {}}"}},
-  {"name": "four groups", "valid": false, "connection": {"protocolConnectionNumber": 1, "commandsEnabled": false, "options": "{\"version\": 1, \"mode\": \"managed\", \"input\": {\"plugin\": \"mem\", \"intervalMs\": 10000}, \"mapping\": {\"namespace\": \"N\", \"groups\": [\"a\", \"b\", \"c\", \"d\"]}, \"limits\": {}}"}},
-  {"name": "other measurement", "valid": false, "connection": {"protocolConnectionNumber": 1, "commandsEnabled": false, "options": "{\"version\": 1, \"mode\": \"managed\", \"input\": {\"plugin\": \"mem\", \"intervalMs\": 10000}, \"mapping\": {\"namespace\": \"N\", \"rules\": [{\"measurement\": \"cpu\", \"identityTags\": [], \"fields\": {\"used_percent\": {}}}]}, \"limits\": {}}"}},
-  {"name": "unsupported field", "valid": false, "connection": {"protocolConnectionNumber": 1, "commandsEnabled": false, "options": "{\"version\": 1, \"mode\": \"managed\", \"input\": {\"plugin\": \"mem\", \"intervalMs\": 10000}, \"mapping\": {\"namespace\": \"N\", \"rules\": [{\"measurement\": \"mem\", \"identityTags\": [], \"fields\": {\"nope\": {}}}]}, \"limits\": {}}"}},
-  {"name": "missing identity tag", "valid": false, "connection": {"protocolConnectionNumber": 1, "commandsEnabled": false, "options": "{\"version\": 1, \"mode\": \"managed\", \"input\": {\"plugin\": \"cpu\", \"intervalMs\": 10000}, \"mapping\": {\"namespace\": \"N\", \"rules\": [{\"measurement\": \"cpu\", \"identityTags\": [], \"fields\": {\"usage_idle\": {}}}]}, \"limits\": {}}"}},
-  {"name": "volatile identity tag", "valid": false, "connection": {"protocolConnectionNumber": 1, "commandsEnabled": false, "options": "{\"version\": 1, \"mode\": \"managed\", \"input\": {\"plugin\": \"disk\", \"intervalMs\": 10000}, \"mapping\": {\"namespace\": \"N\", \"rules\": [{\"measurement\": \"disk\", \"identityTags\": [\"path\", \"mode\"], \"fields\": {\"free\": {}}}]}, \"limits\": {}}"}},
-  {"name": "any field on managed", "valid": false, "connection": {"protocolConnectionNumber": 1, "commandsEnabled": false, "options": "{\"version\": 1, \"mode\": \"managed\", \"input\": {\"plugin\": \"mem\", \"intervalMs\": 10000}, \"mapping\": {\"namespace\": \"N\", \"rules\": [{\"measurement\": \"mem\", \"identityTags\": [], \"fields\": {\"*\": {}}}]}, \"limits\": {}}"}},
-  {"name": "external without rules", "valid": false, "connection": {"protocolConnectionNumber": 1, "commandsEnabled": false, "ipAddressLocalBind": "127.0.0.1:51940", "options": "{\"version\": 1, \"mode\": \"external\", \"mapping\": {\"namespace\": \"N\", \"rules\": []}, \"limits\": {}}"}},
-  {"name": "external with input", "valid": false, "connection": {"protocolConnectionNumber": 1, "commandsEnabled": false, "ipAddressLocalBind": "127.0.0.1:51940", "options": "{\"version\": 1, \"mode\": \"external\", \"mapping\": {\"namespace\": \"N\", \"rules\": [{\"measurement\": \"m\", \"identityTags\": [], \"fields\": {\"f\": {}}}]}, \"limits\": {}, \"input\": {\"plugin\": \"mem\", \"intervalMs\": 10000}}"}},
-  {"name": "reserved tag", "valid": false, "connection": {"protocolConnectionNumber": 1, "commandsEnabled": false, "ipAddressLocalBind": "127.0.0.1:51940", "options": "{\"version\": 1, \"mode\": \"external\", \"mapping\": {\"namespace\": \"N\", \"rules\": [{\"measurement\": \"m\", \"identityTags\": [\"js_connection\"], \"fields\": {\"f\": {}}}]}, \"limits\": {}}"}},
-  {"name": "repeated measurement", "valid": false, "connection": {"protocolConnectionNumber": 1, "commandsEnabled": false, "ipAddressLocalBind": "127.0.0.1:51940", "options": "{\"version\": 1, \"mode\": \"external\", \"mapping\": {\"namespace\": \"N\", \"rules\": [{\"measurement\": \"m\", \"identityTags\": [], \"fields\": {\"f\": {}}}, {\"measurement\": \"m\", \"identityTags\": [], \"fields\": {\"f\": {}}}]}, \"limits\": {}}"}},
-  {"name": "rule without fields", "valid": false, "connection": {"protocolConnectionNumber": 1, "commandsEnabled": false, "ipAddressLocalBind": "127.0.0.1:51940", "options": "{\"version\": 1, \"mode\": \"external\", \"mapping\": {\"namespace\": \"N\", \"rules\": [{\"measurement\": \"m\", \"identityTags\": [], \"fields\": {}}]}, \"limits\": {}}"}},
-  {"name": "unit of a digital", "valid": false, "connection": {"protocolConnectionNumber": 1, "commandsEnabled": false, "ipAddressLocalBind": "127.0.0.1:51940", "options": "{\"version\": 1, \"mode\": \"external\", \"mapping\": {\"namespace\": \"N\", \"rules\": [{\"measurement\": \"m\", \"identityTags\": [], \"fields\": {\"f\": {\"type\": \"digital\", \"unit\": \"V\"}}}]}, \"limits\": {}}"}},
-  {"name": "mixed true values", "valid": false, "connection": {"protocolConnectionNumber": 1, "commandsEnabled": false, "ipAddressLocalBind": "127.0.0.1:51940", "options": "{\"version\": 1, \"mode\": \"external\", \"mapping\": {\"namespace\": \"N\", \"rules\": [{\"measurement\": \"m\", \"identityTags\": [], \"fields\": {\"f\": {\"type\": \"digital\", \"trueValues\": [1, \"on\"]}}}]}, \"limits\": {}}"}},
-  {"name": "alarm state out of range", "valid": false, "connection": {"protocolConnectionNumber": 1, "commandsEnabled": false, "ipAddressLocalBind": "127.0.0.1:51940", "options": "{\"version\": 1, \"mode\": \"external\", \"mapping\": {\"namespace\": \"N\", \"rules\": [{\"measurement\": \"m\", \"identityTags\": [], \"fields\": {\"f\": {\"type\": \"digital\", \"alarmState\": 4}}}]}, \"limits\": {}}"}},
-  {"name": "limit out of range", "valid": false, "connection": {"protocolConnectionNumber": 1, "commandsEnabled": false, "options": "{\"version\": 1, \"mode\": \"managed\", \"input\": {\"plugin\": \"mem\", \"intervalMs\": 10000}, \"mapping\": {\"namespace\": \"N\"}, \"limits\": {\"maxPoints\": 200000}}"}},
-  {"name": "commands enabled", "valid": false, "connection": {"protocolConnectionNumber": 1, "commandsEnabled": true, "options": "{\"version\": 1, \"mode\": \"managed\", \"input\": {\"plugin\": \"mem\", \"intervalMs\": 10000}, \"mapping\": {\"namespace\": \"N\"}, \"limits\": {}}"}},
-  {"name": "no connection number", "valid": false, "connection": {"protocolConnectionNumber": 0, "commandsEnabled": false, "options": "{\"version\": 1, \"mode\": \"managed\", \"input\": {\"plugin\": \"mem\", \"intervalMs\": 10000}, \"mapping\": {\"namespace\": \"N\"}, \"limits\": {}}"}},
-  {"name": "external without bind", "valid": false, "connection": {"protocolConnectionNumber": 1, "commandsEnabled": false, "options": "{\"version\": 1, \"mode\": \"external\", \"mapping\": {\"namespace\": \"N\", \"rules\": [{\"measurement\": \"m\", \"identityTags\": [], \"fields\": {\"f\": {}}}]}, \"limits\": {}}"}},
-  {"name": "bind is a name", "valid": false, "connection": {"protocolConnectionNumber": 1, "commandsEnabled": false, "ipAddressLocalBind": "localhost:51940", "options": "{\"version\": 1, \"mode\": \"external\", \"mapping\": {\"namespace\": \"N\", \"rules\": [{\"measurement\": \"m\", \"identityTags\": [], \"fields\": {\"f\": {}}}]}, \"limits\": {}}"}},
-  {"name": "certificate without key", "valid": false, "connection": {"protocolConnectionNumber": 1, "commandsEnabled": false, "localCertFilePath": "c", "ipAddressLocalBind": "127.0.0.1:51940", "options": "{\"version\": 1, \"mode\": \"external\", \"mapping\": {\"namespace\": \"N\", \"rules\": [{\"measurement\": \"m\", \"identityTags\": [], \"fields\": {\"f\": {}}}]}, \"limits\": {}}"}},
-  {"name": "bad sender address", "valid": false, "connection": {"protocolConnectionNumber": 1, "commandsEnabled": false, "ipAddresses": ["10.0.0"], "ipAddressLocalBind": "127.0.0.1:51940", "options": "{\"version\": 1, \"mode\": \"external\", \"mapping\": {\"namespace\": \"N\", \"rules\": [{\"measurement\": \"m\", \"identityTags\": [], \"fields\": {\"f\": {}}}]}, \"limits\": {}}"}},
-  {"name": "no TLS version", "valid": false, "connection": {"protocolConnectionNumber": 1, "commandsEnabled": false, "localCertFilePath": "c", "privateKeyFilePath": "k", "allowTLSv12": false, "allowTLSv13": false, "ipAddressLocalBind": "127.0.0.1:51940", "options": "{\"version\": 1, \"mode\": \"external\", \"mapping\": {\"namespace\": \"N\", \"rules\": [{\"measurement\": \"m\", \"identityTags\": [], \"fields\": {\"f\": {}}}]}, \"limits\": {}}"}}
+  {
+    "name": "mem with defaults",
+    "valid": true,
+    "connection": {
+      "protocolConnectionNumber": 1,
+      "commandsEnabled": false,
+      "options": "{\"version\": 1, \"mode\": \"managed\", \"input\": {\"plugin\": \"mem\", \"intervalMs\": 10000}, \"mapping\": {\"namespace\": \"N\"}, \"limits\": {}}"
+    }
+  },
+  {
+    "name": "cpu",
+    "valid": true,
+    "connection": {
+      "protocolConnectionNumber": 1,
+      "commandsEnabled": false,
+      "options": "{\"version\": 1, \"mode\": \"managed\", \"input\": {\"plugin\": \"cpu\", \"intervalMs\": 10000, \"settings\": {}}, \"mapping\": {\"namespace\": \"N\"}, \"limits\": {}}"
+    }
+  },
+  {
+    "name": "disk",
+    "valid": true,
+    "connection": {
+      "protocolConnectionNumber": 1,
+      "commandsEnabled": false,
+      "options": "{\"version\": 1, \"mode\": \"managed\", \"input\": {\"plugin\": \"disk\", \"intervalMs\": 10000, \"settings\": {\"ignoreFs\": [\"tmpfs\"]}}, \"mapping\": {\"namespace\": \"N\"}, \"limits\": {}}"
+    }
+  },
+  {
+    "name": "net_response",
+    "valid": true,
+    "connection": {
+      "protocolConnectionNumber": 1,
+      "commandsEnabled": false,
+      "options": "{\"version\": 1, \"mode\": \"managed\", \"input\": {\"plugin\": \"net_response\", \"intervalMs\": 10000, \"settings\": {\"address\": \"10.0.0.1:502\", \"timeoutMs\": 500}}, \"mapping\": {\"namespace\": \"N\"}, \"limits\": {}}"
+    }
+  },
+  {
+    "name": "mongodb",
+    "valid": true,
+    "connection": {
+      "protocolConnectionNumber": 1,
+      "commandsEnabled": false,
+      "options": "{\"version\": 1, \"mode\": \"managed\", \"input\": {\"plugin\": \"mongodb\", \"intervalMs\": 10000, \"settings\": {\"uriSecret\": \"monitor\"}}, \"mapping\": {\"namespace\": \"N\"}, \"limits\": {}}"
+    }
+  },
+  {
+    "name": "state texts of a profile digital",
+    "valid": true,
+    "connection": {
+      "protocolConnectionNumber": 1,
+      "commandsEnabled": false,
+      "options": "{\"version\": 1, \"mode\": \"managed\", \"input\": {\"plugin\": \"net_response\", \"intervalMs\": 10000, \"settings\": {\"address\": \"h:1\"}}, \"mapping\": {\"namespace\": \"N\", \"rules\": [{\"measurement\": \"net_response\", \"identityTags\": [\"server\", \"port\", \"protocol\"], \"fields\": {\"result_code\": {\"stateTextTrue\": \"UP\"}}}]}, \"limits\": {}}"
+    }
+  },
+  {
+    "name": "external",
+    "valid": true,
+    "connection": {
+      "protocolConnectionNumber": 1,
+      "commandsEnabled": false,
+      "ipAddressLocalBind": "127.0.0.1:51940",
+      "options": "{\"version\": 1, \"mode\": \"external\", \"mapping\": {\"namespace\": \"N\", \"rules\": [{\"measurement\": \"m\", \"identityTags\": [], \"fields\": {\"f\": {}}}]}, \"limits\": {}}"
+    }
+  },
+  {
+    "name": "external any field",
+    "valid": true,
+    "connection": {
+      "protocolConnectionNumber": 1,
+      "commandsEnabled": false,
+      "ipAddressLocalBind": "127.0.0.1:51940",
+      "options": "{\"version\": 1, \"mode\": \"external\", \"mapping\": {\"namespace\": \"N\", \"rules\": [{\"measurement\": \"m\", \"identityTags\": [], \"fields\": {\"*\": {}}}]}, \"limits\": {}}"
+    }
+  },
+  {
+    "name": "external TLS off loopback",
+    "valid": true,
+    "connection": {
+      "protocolConnectionNumber": 1,
+      "commandsEnabled": false,
+      "ipAddressLocalBind": "0.0.0.0:51940",
+      "localCertFilePath": "c",
+      "privateKeyFilePath": "k",
+      "options": "{\"version\": 1, \"mode\": \"external\", \"mapping\": {\"namespace\": \"N\", \"rules\": [{\"measurement\": \"m\", \"identityTags\": [], \"fields\": {\"f\": {}}}]}, \"limits\": {}}"
+    }
+  },
+  {
+    "name": "empty options",
+    "valid": false,
+    "connection": {
+      "protocolConnectionNumber": 1,
+      "commandsEnabled": false,
+      "options": ""
+    }
+  },
+  {
+    "name": "not JSON",
+    "valid": false,
+    "connection": {
+      "protocolConnectionNumber": 1,
+      "commandsEnabled": false,
+      "options": "{"
+    }
+  },
+  {
+    "name": "unknown version",
+    "valid": false,
+    "connection": {
+      "protocolConnectionNumber": 1,
+      "commandsEnabled": false,
+      "options": "{\"version\": 2, \"mode\": \"managed\", \"input\": {\"plugin\": \"mem\", \"intervalMs\": 10000}, \"mapping\": {\"namespace\": \"N\"}, \"limits\": {}}"
+    }
+  },
+  {
+    "name": "unknown option",
+    "valid": false,
+    "connection": {
+      "protocolConnectionNumber": 1,
+      "commandsEnabled": false,
+      "options": "{\"version\": 1, \"mode\": \"managed\", \"input\": {\"plugin\": \"mem\", \"intervalMs\": 10000}, \"mapping\": {\"namespace\": \"N\"}, \"limits\": {}, \"command\": \"x\"}"
+    }
+  },
+  {
+    "name": "unknown mode",
+    "valid": false,
+    "connection": {
+      "protocolConnectionNumber": 1,
+      "commandsEnabled": false,
+      "options": "{\"version\": 1, \"mode\": \"other\", \"input\": {\"plugin\": \"mem\", \"intervalMs\": 10000}, \"mapping\": {\"namespace\": \"N\"}, \"limits\": {}}"
+    }
+  },
+  {
+    "name": "unknown plugin",
+    "valid": false,
+    "connection": {
+      "protocolConnectionNumber": 1,
+      "commandsEnabled": false,
+      "options": "{\"version\": 1, \"mode\": \"managed\", \"input\": {\"plugin\": \"exec\", \"intervalMs\": 10000}, \"mapping\": {\"namespace\": \"N\"}, \"limits\": {}}"
+    }
+  },
+  {
+    "name": "managed without input",
+    "valid": false,
+    "connection": {
+      "protocolConnectionNumber": 1,
+      "commandsEnabled": false,
+      "options": "{\"version\": 1, \"mode\": \"managed\", \"mapping\": {\"namespace\": \"N\"}, \"limits\": {}}"
+    }
+  },
+  {
+    "name": "interval too short",
+    "valid": false,
+    "connection": {
+      "protocolConnectionNumber": 1,
+      "commandsEnabled": false,
+      "options": "{\"version\": 1, \"mode\": \"managed\", \"input\": {\"plugin\": \"mem\", \"intervalMs\": 500}, \"mapping\": {\"namespace\": \"N\"}, \"limits\": {}}"
+    }
+  },
+  {
+    "name": "interval not whole",
+    "valid": false,
+    "connection": {
+      "protocolConnectionNumber": 1,
+      "commandsEnabled": false,
+      "options": "{\"version\": 1, \"mode\": \"managed\", \"input\": {\"plugin\": \"mem\", \"intervalMs\": 1000.5}, \"mapping\": {\"namespace\": \"N\"}, \"limits\": {}}"
+    }
+  },
+  {
+    "name": "stale below three intervals",
+    "valid": false,
+    "connection": {
+      "protocolConnectionNumber": 1,
+      "commandsEnabled": false,
+      "options": "{\"version\": 1, \"mode\": \"managed\", \"input\": {\"plugin\": \"mem\", \"intervalMs\": 30000}, \"mapping\": {\"namespace\": \"N\"}, \"limits\": {}}"
+    }
+  },
+  {
+    "name": "unknown setting",
+    "valid": false,
+    "connection": {
+      "protocolConnectionNumber": 1,
+      "commandsEnabled": false,
+      "options": "{\"version\": 1, \"mode\": \"managed\", \"input\": {\"plugin\": \"mem\", \"intervalMs\": 10000, \"settings\": {\"files\": [\"/etc/passwd\"]}}, \"mapping\": {\"namespace\": \"N\"}, \"limits\": {}}"
+    }
+  },
+  {
+    "name": "missing required setting",
+    "valid": false,
+    "connection": {
+      "protocolConnectionNumber": 1,
+      "commandsEnabled": false,
+      "options": "{\"version\": 1, \"mode\": \"managed\", \"input\": {\"plugin\": \"net_response\", \"intervalMs\": 10000}, \"mapping\": {\"namespace\": \"N\"}, \"limits\": {}}"
+    }
+  },
+  {
+    "name": "bad address",
+    "valid": false,
+    "connection": {
+      "protocolConnectionNumber": 1,
+      "commandsEnabled": false,
+      "options": "{\"version\": 1, \"mode\": \"managed\", \"input\": {\"plugin\": \"net_response\", \"intervalMs\": 10000, \"settings\": {\"address\": \"nohost\"}}, \"mapping\": {\"namespace\": \"N\"}, \"limits\": {}}"
+    }
+  },
+  {
+    "name": "environment reference",
+    "valid": false,
+    "connection": {
+      "protocolConnectionNumber": 1,
+      "commandsEnabled": false,
+      "options": "{\"version\": 1, \"mode\": \"managed\", \"input\": {\"plugin\": \"net_response\", \"intervalMs\": 10000, \"settings\": {\"address\": \"${HOME}:80\"}}, \"mapping\": {\"namespace\": \"N\"}, \"limits\": {}}"
+    }
+  },
+  {
+    "name": "timeout out of range",
+    "valid": false,
+    "connection": {
+      "protocolConnectionNumber": 1,
+      "commandsEnabled": false,
+      "options": "{\"version\": 1, \"mode\": \"managed\", \"input\": {\"plugin\": \"net_response\", \"intervalMs\": 10000, \"settings\": {\"address\": \"h:1\", \"timeoutMs\": 1}}, \"mapping\": {\"namespace\": \"N\"}, \"limits\": {}}"
+    }
+  },
+  {
+    "name": "secret value instead of name",
+    "valid": false,
+    "connection": {
+      "protocolConnectionNumber": 1,
+      "commandsEnabled": false,
+      "options": "{\"version\": 1, \"mode\": \"managed\", \"input\": {\"plugin\": \"mongodb\", \"intervalMs\": 10000, \"settings\": {\"uriSecret\": \"mongodb://a:b@h\"}}, \"mapping\": {\"namespace\": \"N\"}, \"limits\": {}}"
+    }
+  },
+  {
+    "name": "no namespace",
+    "valid": false,
+    "connection": {
+      "protocolConnectionNumber": 1,
+      "commandsEnabled": false,
+      "options": "{\"version\": 1, \"mode\": \"managed\", \"input\": {\"plugin\": \"mem\", \"intervalMs\": 10000}, \"mapping\": {\"namespace\": \"\"}, \"limits\": {}}"
+    }
+  },
+  {
+    "name": "four groups",
+    "valid": false,
+    "connection": {
+      "protocolConnectionNumber": 1,
+      "commandsEnabled": false,
+      "options": "{\"version\": 1, \"mode\": \"managed\", \"input\": {\"plugin\": \"mem\", \"intervalMs\": 10000}, \"mapping\": {\"namespace\": \"N\", \"groups\": [\"a\", \"b\", \"c\", \"d\"]}, \"limits\": {}}"
+    }
+  },
+  {
+    "name": "other measurement",
+    "valid": false,
+    "connection": {
+      "protocolConnectionNumber": 1,
+      "commandsEnabled": false,
+      "options": "{\"version\": 1, \"mode\": \"managed\", \"input\": {\"plugin\": \"mem\", \"intervalMs\": 10000}, \"mapping\": {\"namespace\": \"N\", \"rules\": [{\"measurement\": \"cpu\", \"identityTags\": [], \"fields\": {\"used_percent\": {}}}]}, \"limits\": {}}"
+    }
+  },
+  {
+    "name": "unsupported field",
+    "valid": false,
+    "connection": {
+      "protocolConnectionNumber": 1,
+      "commandsEnabled": false,
+      "options": "{\"version\": 1, \"mode\": \"managed\", \"input\": {\"plugin\": \"mem\", \"intervalMs\": 10000}, \"mapping\": {\"namespace\": \"N\", \"rules\": [{\"measurement\": \"mem\", \"identityTags\": [], \"fields\": {\"nope\": {}}}]}, \"limits\": {}}"
+    }
+  },
+  {
+    "name": "missing identity tag",
+    "valid": false,
+    "connection": {
+      "protocolConnectionNumber": 1,
+      "commandsEnabled": false,
+      "options": "{\"version\": 1, \"mode\": \"managed\", \"input\": {\"plugin\": \"cpu\", \"intervalMs\": 10000}, \"mapping\": {\"namespace\": \"N\", \"rules\": [{\"measurement\": \"cpu\", \"identityTags\": [], \"fields\": {\"usage_idle\": {}}}]}, \"limits\": {}}"
+    }
+  },
+  {
+    "name": "volatile identity tag",
+    "valid": false,
+    "connection": {
+      "protocolConnectionNumber": 1,
+      "commandsEnabled": false,
+      "options": "{\"version\": 1, \"mode\": \"managed\", \"input\": {\"plugin\": \"disk\", \"intervalMs\": 10000}, \"mapping\": {\"namespace\": \"N\", \"rules\": [{\"measurement\": \"disk\", \"identityTags\": [\"path\", \"mode\"], \"fields\": {\"free\": {}}}]}, \"limits\": {}}"
+    }
+  },
+  {
+    "name": "any field on managed",
+    "valid": false,
+    "connection": {
+      "protocolConnectionNumber": 1,
+      "commandsEnabled": false,
+      "options": "{\"version\": 1, \"mode\": \"managed\", \"input\": {\"plugin\": \"mem\", \"intervalMs\": 10000}, \"mapping\": {\"namespace\": \"N\", \"rules\": [{\"measurement\": \"mem\", \"identityTags\": [], \"fields\": {\"*\": {}}}]}, \"limits\": {}}"
+    }
+  },
+  {
+    "name": "external without rules",
+    "valid": false,
+    "connection": {
+      "protocolConnectionNumber": 1,
+      "commandsEnabled": false,
+      "ipAddressLocalBind": "127.0.0.1:51940",
+      "options": "{\"version\": 1, \"mode\": \"external\", \"mapping\": {\"namespace\": \"N\", \"rules\": []}, \"limits\": {}}"
+    }
+  },
+  {
+    "name": "external with input",
+    "valid": false,
+    "connection": {
+      "protocolConnectionNumber": 1,
+      "commandsEnabled": false,
+      "ipAddressLocalBind": "127.0.0.1:51940",
+      "options": "{\"version\": 1, \"mode\": \"external\", \"mapping\": {\"namespace\": \"N\", \"rules\": [{\"measurement\": \"m\", \"identityTags\": [], \"fields\": {\"f\": {}}}]}, \"limits\": {}, \"input\": {\"plugin\": \"mem\", \"intervalMs\": 10000}}"
+    }
+  },
+  {
+    "name": "reserved tag",
+    "valid": false,
+    "connection": {
+      "protocolConnectionNumber": 1,
+      "commandsEnabled": false,
+      "ipAddressLocalBind": "127.0.0.1:51940",
+      "options": "{\"version\": 1, \"mode\": \"external\", \"mapping\": {\"namespace\": \"N\", \"rules\": [{\"measurement\": \"m\", \"identityTags\": [\"js_connection\"], \"fields\": {\"f\": {}}}]}, \"limits\": {}}"
+    }
+  },
+  {
+    "name": "repeated measurement",
+    "valid": false,
+    "connection": {
+      "protocolConnectionNumber": 1,
+      "commandsEnabled": false,
+      "ipAddressLocalBind": "127.0.0.1:51940",
+      "options": "{\"version\": 1, \"mode\": \"external\", \"mapping\": {\"namespace\": \"N\", \"rules\": [{\"measurement\": \"m\", \"identityTags\": [], \"fields\": {\"f\": {}}}, {\"measurement\": \"m\", \"identityTags\": [], \"fields\": {\"f\": {}}}]}, \"limits\": {}}"
+    }
+  },
+  {
+    "name": "rule without fields",
+    "valid": false,
+    "connection": {
+      "protocolConnectionNumber": 1,
+      "commandsEnabled": false,
+      "ipAddressLocalBind": "127.0.0.1:51940",
+      "options": "{\"version\": 1, \"mode\": \"external\", \"mapping\": {\"namespace\": \"N\", \"rules\": [{\"measurement\": \"m\", \"identityTags\": [], \"fields\": {}}]}, \"limits\": {}}"
+    }
+  },
+  {
+    "name": "unit of a digital",
+    "valid": false,
+    "connection": {
+      "protocolConnectionNumber": 1,
+      "commandsEnabled": false,
+      "ipAddressLocalBind": "127.0.0.1:51940",
+      "options": "{\"version\": 1, \"mode\": \"external\", \"mapping\": {\"namespace\": \"N\", \"rules\": [{\"measurement\": \"m\", \"identityTags\": [], \"fields\": {\"f\": {\"type\": \"digital\", \"unit\": \"V\"}}}]}, \"limits\": {}}"
+    }
+  },
+  {
+    "name": "mixed true values",
+    "valid": false,
+    "connection": {
+      "protocolConnectionNumber": 1,
+      "commandsEnabled": false,
+      "ipAddressLocalBind": "127.0.0.1:51940",
+      "options": "{\"version\": 1, \"mode\": \"external\", \"mapping\": {\"namespace\": \"N\", \"rules\": [{\"measurement\": \"m\", \"identityTags\": [], \"fields\": {\"f\": {\"type\": \"digital\", \"trueValues\": [1, \"on\"]}}}]}, \"limits\": {}}"
+    }
+  },
+  {
+    "name": "alarm state out of range",
+    "valid": false,
+    "connection": {
+      "protocolConnectionNumber": 1,
+      "commandsEnabled": false,
+      "ipAddressLocalBind": "127.0.0.1:51940",
+      "options": "{\"version\": 1, \"mode\": \"external\", \"mapping\": {\"namespace\": \"N\", \"rules\": [{\"measurement\": \"m\", \"identityTags\": [], \"fields\": {\"f\": {\"type\": \"digital\", \"alarmState\": 4}}}]}, \"limits\": {}}"
+    }
+  },
+  {
+    "name": "limit out of range",
+    "valid": false,
+    "connection": {
+      "protocolConnectionNumber": 1,
+      "commandsEnabled": false,
+      "options": "{\"version\": 1, \"mode\": \"managed\", \"input\": {\"plugin\": \"mem\", \"intervalMs\": 10000}, \"mapping\": {\"namespace\": \"N\"}, \"limits\": {\"maxPoints\": 200000}}"
+    }
+  },
+  {
+    "name": "commands enabled",
+    "valid": false,
+    "connection": {
+      "protocolConnectionNumber": 1,
+      "commandsEnabled": true,
+      "options": "{\"version\": 1, \"mode\": \"managed\", \"input\": {\"plugin\": \"mem\", \"intervalMs\": 10000}, \"mapping\": {\"namespace\": \"N\"}, \"limits\": {}}"
+    }
+  },
+  {
+    "name": "no connection number",
+    "valid": false,
+    "connection": {
+      "protocolConnectionNumber": 0,
+      "commandsEnabled": false,
+      "options": "{\"version\": 1, \"mode\": \"managed\", \"input\": {\"plugin\": \"mem\", \"intervalMs\": 10000}, \"mapping\": {\"namespace\": \"N\"}, \"limits\": {}}"
+    }
+  },
+  {
+    "name": "external without bind",
+    "valid": false,
+    "connection": {
+      "protocolConnectionNumber": 1,
+      "commandsEnabled": false,
+      "options": "{\"version\": 1, \"mode\": \"external\", \"mapping\": {\"namespace\": \"N\", \"rules\": [{\"measurement\": \"m\", \"identityTags\": [], \"fields\": {\"f\": {}}}]}, \"limits\": {}}"
+    }
+  },
+  {
+    "name": "bind is a name",
+    "valid": false,
+    "connection": {
+      "protocolConnectionNumber": 1,
+      "commandsEnabled": false,
+      "ipAddressLocalBind": "localhost:51940",
+      "options": "{\"version\": 1, \"mode\": \"external\", \"mapping\": {\"namespace\": \"N\", \"rules\": [{\"measurement\": \"m\", \"identityTags\": [], \"fields\": {\"f\": {}}}]}, \"limits\": {}}"
+    }
+  },
+  {
+    "name": "certificate without key",
+    "valid": false,
+    "connection": {
+      "protocolConnectionNumber": 1,
+      "commandsEnabled": false,
+      "localCertFilePath": "c",
+      "ipAddressLocalBind": "127.0.0.1:51940",
+      "options": "{\"version\": 1, \"mode\": \"external\", \"mapping\": {\"namespace\": \"N\", \"rules\": [{\"measurement\": \"m\", \"identityTags\": [], \"fields\": {\"f\": {}}}]}, \"limits\": {}}"
+    }
+  },
+  {
+    "name": "bad sender address",
+    "valid": false,
+    "connection": {
+      "protocolConnectionNumber": 1,
+      "commandsEnabled": false,
+      "ipAddresses": [
+        "10.0.0"
+      ],
+      "ipAddressLocalBind": "127.0.0.1:51940",
+      "options": "{\"version\": 1, \"mode\": \"external\", \"mapping\": {\"namespace\": \"N\", \"rules\": [{\"measurement\": \"m\", \"identityTags\": [], \"fields\": {\"f\": {}}}]}, \"limits\": {}}"
+    }
+  },
+  {
+    "name": "no TLS version",
+    "valid": false,
+    "connection": {
+      "protocolConnectionNumber": 1,
+      "commandsEnabled": false,
+      "localCertFilePath": "c",
+      "privateKeyFilePath": "k",
+      "allowTLSv12": false,
+      "allowTLSv13": false,
+      "ipAddressLocalBind": "127.0.0.1:51940",
+      "options": "{\"version\": 1, \"mode\": \"external\", \"mapping\": {\"namespace\": \"N\", \"rules\": [{\"measurement\": \"m\", \"identityTags\": [], \"fields\": {\"f\": {}}}]}, \"limits\": {}}"
+    }
+  },
+  {
+    "name": "snmp interfaces",
+    "valid": true,
+    "connection": {
+      "protocolConnectionNumber": 1,
+      "commandsEnabled": false,
+      "options": "{\"version\": 1, \"mode\": \"managed\", \"input\": {\"plugin\": \"snmp\", \"intervalMs\": 10000, \"settings\": {\"secret\": \"switch\"}}, \"mapping\": {\"namespace\": \"N\"}, \"limits\": {}}"
+    }
+  },
+  {
+    "name": "snmp without secret",
+    "valid": false,
+    "connection": {
+      "protocolConnectionNumber": 1,
+      "commandsEnabled": false,
+      "options": "{\"version\": 1, \"mode\": \"managed\", \"input\": {\"plugin\": \"snmp\", \"intervalMs\": 10000, \"settings\": {}}, \"mapping\": {\"namespace\": \"N\"}, \"limits\": {}}"
+    }
+  },
+  {
+    "name": "snmp address instead of a secret",
+    "valid": false,
+    "connection": {
+      "protocolConnectionNumber": 1,
+      "commandsEnabled": false,
+      "options": "{\"version\": 1, \"mode\": \"managed\", \"input\": {\"plugin\": \"snmp\", \"intervalMs\": 10000, \"settings\": {\"secret\": \"udp://10.0.0.1:161\"}}, \"mapping\": {\"namespace\": \"N\"}, \"limits\": {}}"
+    }
+  },
+  {
+    "name": "snmp retries out of range",
+    "valid": false,
+    "connection": {
+      "protocolConnectionNumber": 1,
+      "commandsEnabled": false,
+      "options": "{\"version\": 1, \"mode\": \"managed\", \"input\": {\"plugin\": \"snmp\", \"intervalMs\": 10000, \"settings\": {\"secret\": \"s\", \"retries\": 9}}, \"mapping\": {\"namespace\": \"N\"}, \"limits\": {}}"
+    }
+  },
+  {
+    "name": "snmp interface without its name tag",
+    "valid": false,
+    "connection": {
+      "protocolConnectionNumber": 1,
+      "commandsEnabled": false,
+      "options": "{\"version\": 1, \"mode\": \"managed\", \"input\": {\"plugin\": \"snmp\", \"intervalMs\": 10000, \"settings\": {\"secret\": \"s\"}}, \"mapping\": {\"namespace\": \"N\", \"rules\": [{\"measurement\": \"interface\", \"identityTags\": [\"source\"], \"fields\": {\"ifOperStatus\": {}}}]}, \"limits\": {}}"
+    }
+  },
+  {
+    "name": "snmp oids",
+    "valid": true,
+    "connection": {
+      "protocolConnectionNumber": 1,
+      "commandsEnabled": false,
+      "options": "{\"version\": 1, \"mode\": \"managed\", \"input\": {\"plugin\": \"snmp_oids\", \"intervalMs\": 10000, \"settings\": {\"secret\": \"s\", \"oids\": [\"charge=1.3.6.1.2.1.33.1.2.4.0\", \"load=.1.3.6.1.2.1.33.1.2.4.0\"]}}, \"mapping\": {\"namespace\": \"N\"}, \"limits\": {}}"
+    }
+  },
+  {
+    "name": "snmp oids with a declared status",
+    "valid": true,
+    "connection": {
+      "protocolConnectionNumber": 1,
+      "commandsEnabled": false,
+      "options": "{\"version\": 1, \"mode\": \"managed\", \"input\": {\"plugin\": \"snmp_oids\", \"intervalMs\": 10000, \"settings\": {\"secret\": \"s\", \"oids\": [\"state=1.3.6.1.2.1.33.1.2.4.0\"]}}, \"mapping\": {\"namespace\": \"N\", \"rules\": [{\"measurement\": \"snmp\", \"identityTags\": [\"source\"], \"fields\": {\"state\": {\"type\": \"digital\", \"trueValues\": [2]}}}]}, \"limits\": {}}"
+    }
+  },
+  {
+    "name": "snmp oids missing",
+    "valid": false,
+    "connection": {
+      "protocolConnectionNumber": 1,
+      "commandsEnabled": false,
+      "options": "{\"version\": 1, \"mode\": \"managed\", \"input\": {\"plugin\": \"snmp_oids\", \"intervalMs\": 10000, \"settings\": {\"secret\": \"s\"}}, \"mapping\": {\"namespace\": \"N\"}, \"limits\": {}}"
+    }
+  },
+  {
+    "name": "snmp oids empty",
+    "valid": false,
+    "connection": {
+      "protocolConnectionNumber": 1,
+      "commandsEnabled": false,
+      "options": "{\"version\": 1, \"mode\": \"managed\", \"input\": {\"plugin\": \"snmp_oids\", \"intervalMs\": 10000, \"settings\": {\"secret\": \"s\", \"oids\": []}}, \"mapping\": {\"namespace\": \"N\"}, \"limits\": {}}"
+    }
+  },
+  {
+    "name": "snmp symbolic oid",
+    "valid": false,
+    "connection": {
+      "protocolConnectionNumber": 1,
+      "commandsEnabled": false,
+      "options": "{\"version\": 1, \"mode\": \"managed\", \"input\": {\"plugin\": \"snmp_oids\", \"intervalMs\": 10000, \"settings\": {\"secret\": \"s\", \"oids\": [\"up=sysUpTime.0\"]}}, \"mapping\": {\"namespace\": \"N\"}, \"limits\": {}}"
+    }
+  },
+  {
+    "name": "snmp oid name twice",
+    "valid": false,
+    "connection": {
+      "protocolConnectionNumber": 1,
+      "commandsEnabled": false,
+      "options": "{\"version\": 1, \"mode\": \"managed\", \"input\": {\"plugin\": \"snmp_oids\", \"intervalMs\": 10000, \"settings\": {\"secret\": \"s\", \"oids\": [\"a=1.3.6.1.2.1.33.1.2.4.0\", \"a=1.3.6.1.2.1.33.1.2.4.0\"]}}, \"mapping\": {\"namespace\": \"N\"}, \"limits\": {}}"
+    }
+  },
+  {
+    "name": "snmp rule field that no oid declares",
+    "valid": false,
+    "connection": {
+      "protocolConnectionNumber": 1,
+      "commandsEnabled": false,
+      "options": "{\"version\": 1, \"mode\": \"managed\", \"input\": {\"plugin\": \"snmp_oids\", \"intervalMs\": 10000, \"settings\": {\"secret\": \"s\", \"oids\": [\"a=1.3.6.1.2.1.33.1.2.4.0\"]}}, \"mapping\": {\"namespace\": \"N\", \"rules\": [{\"measurement\": \"snmp\", \"identityTags\": [\"source\"], \"fields\": {\"b\": {}}}]}, \"limits\": {}}"
+    }
+  }
 ]

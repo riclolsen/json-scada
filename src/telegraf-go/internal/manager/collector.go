@@ -22,6 +22,7 @@ import (
 	"telegraf-go/internal/config"
 	"telegraf-go/internal/gateway"
 	"telegraf-go/internal/render"
+	"telegraf-go/internal/secrets"
 
 	"github.com/riclolsen/json-scada/src/go-common/jslog"
 )
@@ -53,26 +54,42 @@ type plan struct {
 	secrets map[int]secret // by connection number
 }
 
-// secret is the value of a connection and what of it is removed from logs.
+// secret is what of a connection comes from the host: its values by the
+// environment variable, what is removed from logs, and of an SNMP input the
+// agent.
 type secret struct {
-	value  string
+	env    map[string]string
 	redact []string
+	snmp   *secrets.SNMPAgent
 }
 
 func (p plan) same(q plan) bool {
 	return bytes.Equal(p.file, q.file) && maps.EqualFunc(p.secrets, q.secrets,
-		func(a, b secret) bool { return a.value == b.value })
+		func(a, b secret) bool { return maps.Equal(a.env, b.env) })
 }
 
 // env is the environment of the secrets of the plan and what to redact.
 func (p plan) env(conns []config.Connection) (env, redact []string) {
 	for _, c := range conns {
 		if s, ok := p.secrets[c.Number]; ok {
-			env = append(env, render.SecretEnv(c.Number)+"="+s.value)
+			for _, name := range slices.Sorted(maps.Keys(s.env)) {
+				env = append(env, name+"="+s.env[name])
+			}
 			redact = append(redact, s.redact...)
 		}
 	}
 	return env, redact
+}
+
+// agents are the SNMP agents of the plan, which the renderer needs.
+func (p plan) agents() map[int]secrets.SNMPAgent {
+	out := map[int]secrets.SNMPAgent{}
+	for n, s := range p.secrets {
+		if s.snmp != nil {
+			out[n] = *s.snmp
+		}
+	}
+	return out
 }
 
 // run is one child configuration being run.
@@ -168,7 +185,7 @@ func (c *collector) loop(ctx context.Context) {
 			if len(previous.conns) == 0 {
 				continue
 			}
-			file, err := render.Config(previous.conns, c.m.address)
+			file, err := render.Config(previous.conns, c.m.address, previous.agents())
 			if err != nil {
 				c.m.setCandidateError(err.Error())
 				continue
@@ -202,7 +219,7 @@ func (c *collector) candidate(ctx context.Context, s *set) plan {
 		return none
 	}
 	next := plan{secrets: map[int]secret{}}
-	resolve := c.m.secretResolver()
+	resolve := c.m.secretResolver(true)
 	for _, x := range managed {
 		one := []config.Connection{x.cfg}
 		sec, needed, err := resolve(x.cfg)
@@ -211,7 +228,7 @@ func (c *collector) candidate(ctx context.Context, s *set) plan {
 		}
 		var file []byte
 		if err == nil {
-			file, err = render.Config(one, c.m.address)
+			file, err = render.Config(one, c.m.address, next.agents())
 		}
 		if err == nil {
 			err = c.m.check(ctx, plan{file: file, secrets: next.secrets}, one)
@@ -229,7 +246,7 @@ func (c *collector) candidate(ctx context.Context, s *set) plan {
 	if len(next.conns) == 0 {
 		return none
 	}
-	file, err := render.Config(next.conns, c.m.address)
+	file, err := render.Config(next.conns, c.m.address, next.agents())
 	if err != nil {
 		c.m.setCandidateError(err.Error())
 		return none
