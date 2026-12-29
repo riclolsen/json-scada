@@ -33,6 +33,7 @@ import (
 var (
 	ErrUnavailable = errors.New("not collecting on this node")
 	ErrBusy        = errors.New("too many batches waiting")
+	ErrGone        = errors.New("unknown route") // the connection was closed
 )
 
 const (
@@ -187,6 +188,8 @@ func (g *Gateway) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 		w.WriteHeader(http.StatusNoContent)
 	case errors.Is(err, ErrBusy):
 		http.Error(w, ErrBusy.Error(), http.StatusTooManyRequests)
+	case errors.Is(err, ErrGone):
+		http.Error(w, err.Error(), http.StatusNotFound)
 	case errors.Is(err, mapping.ErrReservedTag):
 		http.Error(w, err.Error(), http.StatusUnprocessableEntity)
 	case errors.Is(err, mapping.ErrRoute), errors.Is(err, mapping.ErrEnvelope):

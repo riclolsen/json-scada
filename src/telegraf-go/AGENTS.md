@@ -3,8 +3,8 @@
 ## Purpose
 
 Driver `protocolDriver: "TELEGRAF"`: ingestion of the JSON batches of the stock Telegraf HTTP output, from a
-managed child or from external agents. Under development: a single-node pilot that collects and stores, not
-packaged, not in the AdminUI, without configuration apply or a redundancy watchdog. It is to replace `src/telegraf-listener`, which stays until then.
+managed child or from external agents. Under development: a pilot, not packaged and not in the
+AdminUI. It is to replace `src/telegraf-listener`, which stays until then.
 
 ## Ownership
 
@@ -20,7 +20,11 @@ packaged, not in the AdminUI, without configuration apply or a redundancy watchd
   `internal/config` (options and connection documents), `internal/mapping` (batch decoding, identity, types,
   `sourceDataUpdate`; no I/O), `internal/render` (TOML of the managed child), `internal/child` (executable, checks,
   supervision), `internal/gateway` (listeners and status codes), `internal/store` (bindings, creation, conditional
-  writes, scan suppression), `internal/manager` (instance, ownership generation, sessions, statistics)
+  writes, scan suppression), `internal/manager` (instance; `ownership.go` generation and watchdog, `live.go` set in force and revocation,
+  `apply.go` configuration following, `collector.go` child, `manager.go` wiring and statistics)
+- **Nothing is collected or written without a confirmed generation.** `confirmLimit` must stay well below the
+  takeover time of `jsredundancy`
+- **A set in force is replaced, never changed.** Only revocations take effect without a new revision
 - **2xx only after confirmed writes.** A batch that may not be stored gets 429 or 503
 - **Writes are conditional** on `ownerGeneration` and `collectorTimeTag`; after creation the driver writes only
   `sourceDataUpdate` of a point
@@ -42,6 +46,7 @@ packaged, not in the AdminUI, without configuration apply or a redundancy watchd
 
 - `go vet ./... && go test -race ./...`; `GOOS=windows go vet ./...` for `internal/child`
 - With a server and the stock agent: `JS_TG_TEST_MONGO=<uri> JS_TELEGRAF_BIN=<absolute path> go test ./...`
+- After a change to ownership, apply or the child: two managers on one replica set, kill and freeze the active one
 - After a change to the render output: `go test ./internal/render -run TestGolden -update` and review
 - After a change to decoding or mapping: `go test ./internal/mapping -run '^$' -fuzz FuzzDecodeAndMap -fuzztime 30s`
 
