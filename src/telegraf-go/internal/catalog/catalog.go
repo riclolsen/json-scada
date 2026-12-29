@@ -22,6 +22,12 @@ import (
 	"strings"
 )
 
+// Policy says which plugins and settings may be used without a profile. Package
+// plugins applies it.
+//
+//go:embed policy.json
+var Policy []byte
+
 //go:embed catalog.json
 var raw []byte
 

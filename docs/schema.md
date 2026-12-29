@@ -21,6 +21,7 @@ The JSON-SCADA MongoDB database is comprised of the following collections.
 * _iec61131Projects_, _iec61131ProjectHistory_ and _iec61131Retain_ - IEC 61131-3 soft-PLC projects (working copy and `deployed` copy, one document per project `name`), one document per deploy (for rollback), and the retained variables of each IEC61131 connection (`_id` = connection number, sequence-guarded). Written by the _IEC61131_ driver and its `iec61131-runtime` command-line tool; see the [IEC61131 README](../src/iec61131-go/README.md).
 * _systemSettings_ - Settings documents told apart by `key`. The document `key: "global"` holds runtime toggles (`autoManageServices`, `autoRestartOnConnectionChange`) and the data retentions in days (`soeRetentionDays`, `alarmsRetentionDays`, `secEventsRetentionDays`, `histRetentionDays`; whole numbers 1 to 36500, 60 when absent; edited in the Admin UI, Admin / System), created on demand by _server_realtime_auth_; not created by the seed script. See [Data retention](#data-retention). The document `key: "mcpServer"` holds the HTTP settings of the MCP server (`ipBind`, `httpPort`, `allowedHosts`, `logLevel`, `adminTools`, `adminUsername` and the stored sign-in password, `adminUrl`, `cimEmsTools`), edited in the Admin UI and read by `src/mcp-json-scada-db` at startup in HTTP mode. The document `key: "grafanaMcp"` holds `tokenSecrets`, the Grafana service account tokens (`mcp-json-scada`, Editor) that the MCP server creates for its Grafana tools when no token is configured, newest first, at most 10 (one per Grafana instance sharing the database); treat it as sensitive. The document with key `ldap` holds the Admin UI directory settings (`enabled`, `url`, `bindDN`, `bindCredentials` or `useStartupPassword`, `searchBase`, `searchFilter`, `attributes`, `groupSearchBase`, `groups` as DN and role pairs, `defaultRole`, `rejectUnauthorized` and `maxSessionHours`). Treat this document and backups as sensitive. See [LDAP authentication](../src/server_realtime_auth/README.md#ldap-authentication-configuration).
 * _telegrafPreviews_ - Short lived preview jobs of the _TELEGRAF_ driver. See [_telegrafPreviews_ collection](#telegrafpreviews-collection).
+* _telegrafPluginJobs_ - Questions about the plugins of the installed Telegraf. See [_telegrafPluginJobs_ collection](#telegrafpluginjobs-collection).
 * _replicationPointRevisions_, _replicationUdpReceipts_, _replicationSourcePoints_ and _backfillData_ - Bookkeeping of the 1-way replication modules, created by the modules themselves (not by the seed script): _mongowr_ records the revision of every replicated point (`replicationPointRevisions`, to reject older writes and deletions) and the UDP packets already applied (`replicationUdpReceipts`, with a TTL index, for authentication and replay protection); _mongofw_ records the point ids it published (`replicationSourcePoints`, to send deletions) and keeps the live values to resend after a link outage in the time series collection `backfillData` (expires after `BACKFILL_EXPIRATION`, 7 days by default). See the [mongowr](../src/mongowr/README.md) and [mongofw](../src/mongofw/README.md) READMEs.
 
 Collections, validation and indexes are created by [mongo_seed/b_create-db.js](../mongo_seed/b_create-db.js), which is the authoritative definition when this document and the script differ:
@@ -32,6 +33,7 @@ Collections, validation and indexes are created by [mongo_seed/b_create-db.js](.
 | protocolConnections | normal | `$jsonSchema`, strict / error | `protocolConnectionNumber` (unique) |
 | processInstances | normal | `$jsonSchema`, strict / error | `processName + processInstanceNumber` (unique) |
 | telegrafPreviews | normal, TTL on `expiresAt` | none | `expiresAt` (TTL); `protocolDriverInstanceNumber`, unique for `status` pending or running (created by the server) |
+| telegrafPluginJobs | normal, TTL on `expiresAt` | none | `expiresAt` (TTL) |
 | commandsQueue | normal, no automatic expiry | none | none (watched by change streams) |
 | soeData | normal, `soeRetentionDays` (60) | none | `timeTag`; `timeTagAtSource`; `group1`; `ack` |
 | alarmsData | normal, `alarmsRetentionDays` (60), acknowledged and inactive alarms only | none | `timeTag` (`alarmsTimeTagIndex`); `pointKey + active` (`alarmsPointActiveIndex`); `ack + timeTag` (`alarmsAckIndex`); `active + timeTag` (`alarmsActiveIndex`); `group1` (`alarmsGroup1Index`) |
@@ -893,7 +895,21 @@ Jobs of the preview of a [_TELEGRAF_ driver](../src/telegraf-go/README.md#previe
 | `status` | `pending`, `running`, `done`, `failed` or `cancelled` |
 | `claimedBy`, `generation` | Node and ownership generation that run it |
 | `error` | Reason of a failure |
-| `result` | Of a `done` job: `rows`, `counts`, `unseen`, `missing`, `errors` and `truncated` |
+| `result` | Of a `done` job: `rows`, `counts`, `unseen`, `missing`, `errors` and `truncated`; of an output connection `tags` and `tagCount` |
+
+## _telegrafPluginJobs_ collection
+
+Questions of the server about the [plugins](../src/telegraf-go/README.md#any-telegraf-plugin) of the Telegraf an instance runs. The server inserts a `pending` job, the active driver node answers it and the server removes it; one left behind expires in 30 seconds. It is not part of backups.
+
+| Field | Meaning |
+|---|---|
+| `protocolDriverInstanceNumber` | Instance that answers |
+| `kind`, `plugin` | `inputs` or `outputs`, and the plugin to describe, empty for the list |
+| `createdAt`, `expiresAt` | Times |
+| `status` | `pending`, `running`, `done` or `failed` |
+| `claimedBy` | Node that answers |
+| `error` | Reason of a failure |
+| `result` | `version`, `plugins` and `refused` (how many are not allowed), or the `summary`, `service` and `settings` of a plugin |
 
 ## _hist_ collection
 

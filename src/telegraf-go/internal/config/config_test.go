@@ -208,8 +208,8 @@ func TestSchemaDrift(t *testing.T) {
 			t.Errorf("%s: %v, code has %v", path, got, want)
 		}
 	}
-	same("properties.input.properties.plugin.enum", catalog.Plugins()...)
-	same("properties.mode.enum", Managed, External)
+	same("$defs.profile.enum", catalog.Plugins()...)
+	same("properties.mode.enum", Managed, External, Output)
 	same("properties.mapping.properties.quality.enum", QualityAssumeGood)
 	same("$defs.field.properties.type.enum", catalog.Analog, catalog.Digital, catalog.String)
 	keys := func(v any) (out []string) {
@@ -222,7 +222,7 @@ func TestSchemaDrift(t *testing.T) {
 		return
 	}
 	one, two := 1, "x"
-	same("properties", keys(Options{Input: &Input{}})...)
+	same("properties", keys(Options{Input: &Input{}, Output: &Target{}, Source: &Source{}})...)
 	same("properties.limits.properties", keys(Limits{})...)
 	same("properties.mapping.properties", keys(Mapping{})...)
 	same("$defs.rule.properties", keys(Rule{})...)

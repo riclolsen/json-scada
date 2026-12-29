@@ -209,10 +209,26 @@ func Check(ctx context.Context, bin, config string, env []string) error {
 // maxErrorLines bounds what Once reports.
 const maxErrorLines = 20
 
+// Run gives what a command of telegraf prints that needs no configuration.
+func Run(ctx context.Context, bin string, args ...string) (string, error) {
+	ctx, cancel := context.WithTimeout(ctx, checkTimeout)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, bin, args...)
+	cmd.Env = BaseEnv()
+	cmd.WaitDelay = time.Second
+	var stderr strings.Builder
+	cmd.Stderr = &stderr
+	out, err := cmd.Output()
+	if err != nil {
+		return "", fmt.Errorf("%w: %s", err, lastLines(stderr.String(), 3))
+	}
+	return string(out), nil
+}
+
 // Once runs a configuration for a single collection and returns the error
 // lines of the process, secrets removed. The exit code says nothing about the
 // collection: telegraf ends well when a device cannot be reached.
-func Once(ctx context.Context, bin, base string, config []byte, env, secret []string) ([]string, error) {
+func Once(ctx context.Context, bin, base string, config []byte, env, secret []string, args ...string) ([]string, error) {
 	files, err := WriteConfig(base, config)
 	if err != nil {
 		return nil, err
@@ -222,7 +238,7 @@ func Once(ctx context.Context, bin, base string, config []byte, env, secret []st
 	if err := Check(ctx, bin, files.Config, env); err != nil {
 		return nil, errors.New("configuration refused: " + redact.Replace(err.Error()))
 	}
-	cmd := exec.Command(bin, "--once", "--strict-env-handling", "--config", files.Config)
+	cmd := exec.Command(bin, append([]string{"--once", "--strict-env-handling", "--config", files.Config}, args...)...)
 	cmd.Env = append(BaseEnv(), env...)
 	cmd.Dir = files.Dir
 	r, w, err := os.Pipe()

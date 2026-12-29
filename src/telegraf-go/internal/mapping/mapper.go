@@ -90,12 +90,24 @@ func Map(c config.Connection, batch []Metric, now time.Time) (Result, error) {
 	for _, m := range batch {
 		rule, ok := rules[m.Name]
 		if !ok {
+			rule, ok = rules[config.Any]
+		}
+		if !ok {
 			res.Counts[IgnoredMeasurement] += len(m.Fields)
 			continue
 		}
 		parts := []string{escape(m.Name)}
 		missing := false
-		for _, k := range rule.IdentityTags {
+		identity := rule.IdentityTags
+		if len(identity) == 1 && identity[0] == config.Any {
+			identity = nil
+			for _, k := range slices.Sorted(maps.Keys(m.Tags)) {
+				if k != config.RouteTag && m.Tags[k] != "" {
+					identity = append(identity, k)
+				}
+			}
+		}
+		for _, k := range identity {
 			v := m.Tags[k]
 			missing = missing || v == ""
 			parts = append(parts, escape(k)+"="+escape(v))

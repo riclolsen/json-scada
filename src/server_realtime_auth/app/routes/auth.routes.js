@@ -333,6 +333,11 @@ module.exports = function (app, accessPoint) {
     telegrafController.catalog
   )
   app.post(
+    accessPoint + 'auth/telegrafPlugins',
+    [authJwt.isAdmin],
+    telegrafController.plugins
+  )
+  app.post(
     accessPoint + 'auth/validateTelegrafConnection',
     [authJwt.isAdmin],
     telegrafController.validate

@@ -33,6 +33,7 @@ type tally struct {
 	expired      int64
 	authFailures int64
 	latency      time.Duration
+	lastReport   time.Time // of an error telegraf told
 }
 
 // connection is one connection as configured now. It does not change; a new
@@ -52,6 +53,14 @@ func (c *connection) fail(err error) {
 	}
 }
 
+// reported takes an error from the log of the telegraf of the connection,
+// where it was written already.
+func (c *connection) reported(text string) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.lastError, c.lastReport = text, time.Now()
+}
+
 // set is the configuration in force. It is replaced, never changed.
 type set struct {
 	conns    map[int]*connection
@@ -60,10 +69,18 @@ type set struct {
 	revision float64 // configuration revision applied
 }
 
-// managed says whether a connection is in the set and collected by the child.
-func (s *set) managed(number int) bool {
+// unitKey is the unit whose telegraf works for a connection.
+func unitKey(c config.Connection) int {
+	if c.Options.Own() {
+		return c.Number
+	}
+	return 0
+}
+
+// runs says whether a connection is in the set and in the telegraf of a unit.
+func (s *set) runs(number, unit int) bool {
 	c := s.conns[number]
-	return c != nil && c.cfg.Options.Mode == config.Managed
+	return c != nil && c.cfg.Options.Child() && unitKey(c.cfg) == unit
 }
 
 // build makes the set of the connection documents. A connection that did not

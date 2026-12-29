@@ -47,6 +47,8 @@ const (
 	maxBytesInFlight = 16 << 20
 	// requestBudget ends a request before the sender's timeout of 5 s.
 	requestBudget = 4 * time.Second
+	// exportBudget ends a reading of tags before the write timeout.
+	exportBudget = 8 * time.Second
 	// maxAuthFailures per address, connection and minute before the address
 	// has to wait. Per connection, so that one wrong agent behind a shared
 	// address, as of a load balancer, does not stop the other connections.
@@ -61,6 +63,9 @@ type Route struct {
 	Connection config.Connection
 	Token      string // loopback listener; empty closes the route
 	Ingest     Ingest
+	// Export, of an output connection on the loopback listener, gives the
+	// values telegraf asks for. sent is called when it has them.
+	Export func(ctx context.Context) (body []byte, sent func(), err error)
 
 	slots  chan struct{} // one batch is written at a time
 	queued *atomic.Int32 // batches that wait or are being written
@@ -125,15 +130,21 @@ func (g *Gateway) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 	}
 
 	name, ok := strings.CutPrefix(req.URL.Path, pathPrefix)
+	name, export := strings.CutSuffix(name, "/tags")
 	name, ok2 := strings.CutSuffix(name, "/write")
+	ok2 = ok2 != export
 	n, err := strconv.Atoi(name)
 	if !ok || !ok2 || err != nil || strconv.Itoa(n) != name {
 		http.Error(w, "unknown route", http.StatusNotFound)
 		return
 	}
 	r := (*g.routes.Load())[n]
-	if r == nil {
+	if r == nil || export == (r.Export == nil) {
 		http.Error(w, "unknown route", http.StatusNotFound)
+		return
+	}
+	if export {
+		g.export(w, req, r, sender)
 		return
 	}
 	if req.Method != http.MethodPost {
@@ -200,6 +211,34 @@ func (g *Gateway) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 		http.Error(w, err.Error(), http.StatusServiceUnavailable)
 	default: // the reason stays in the log of this host
 		http.Error(w, "not written, send again", http.StatusServiceUnavailable)
+	}
+}
+
+// export answers telegraf with the values to publish.
+func (g *Gateway) export(w http.ResponseWriter, req *http.Request, r *Route, sender string) {
+	if req.Method != http.MethodGet {
+		http.Error(w, "use GET", http.StatusMethodNotAllowed)
+		return
+	}
+	if code := g.authorize(r, sender, req); code != 0 {
+		http.Error(w, http.StatusText(code), code)
+		return
+	}
+	if !g.Ready() {
+		http.Error(w, ErrUnavailable.Error(), http.StatusServiceUnavailable)
+		return
+	}
+	ctx, cancel := context.WithTimeout(req.Context(), exportBudget)
+	defer cancel()
+	body, sent, err := r.Export(ctx)
+	if err != nil {
+		http.Error(w, "the tags were not read", http.StatusServiceUnavailable)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Content-Length", strconv.Itoa(len(body)))
+	if _, err := w.Write(body); err == nil && http.NewResponseController(w).Flush() == nil {
+		sent()
 	}
 }
 

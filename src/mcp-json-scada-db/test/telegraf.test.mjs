@@ -38,6 +38,7 @@ test('findings tell what keeps a connection from collecting', () => {
   assert.deepEqual(telegrafFindings(instance, conn, true), ['Configuration not applied: bad namespace'])
   const external = { enabled: true, autoCreateTags: false, options: '{"mode":"external"}', username: 'u', password: '', stats: null }
   assert.match(telegrafFindings({}, external, true).join(), /route .* closed.*autoCreateTags is off/)
+  assert.deepEqual(telegrafFindings({}, { ...external, options: '{"mode":"output"}' }, true), [])
 })
 
 test('the catalog is listed without the field lists', () => {
@@ -46,6 +47,13 @@ test('the catalog is listed without the field lists', () => {
   assert.ok(JSON.stringify(list).length < 8000)
   assert.equal(telegrafInputs(catalog.profiles, 'mem').fields.used_percent.unit, '%')
   assert.equal(telegrafInputs(catalog.profiles, 'nope'), undefined)
+})
+
+test('the plugins are asked of the driver instance', async () => {
+  const { tools, calls } = toolsWith({ telegrafPlugins: { error: false, version: '1.41.0', plugins: ['modbus'], refused: 3 } })
+  const r = await tools.telegraf_list_plugins({ kind: 'inputs', protocolDriverInstanceNumber: 2 })
+  assert.deepEqual(JSON.parse(textOf(r)), { version: '1.41.0', plugins: ['modbus'], refused: 3 })
+  assert.deepEqual(calls, [['telegrafPlugins', { kind: 'inputs', plugin: undefined, protocolDriverInstanceNumber: 2 }]])
 })
 
 test('a draft keeps the identity and revision of the stored connection', async () => {

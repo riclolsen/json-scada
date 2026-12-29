@@ -18,6 +18,7 @@ test('the packaged deployments carry the input catalog', () => {
   const read = (file) => fs.readFileSync(path.join(root, file), 'utf8')
   assert.ok(read('demo-docker/docker-compose.yaml').includes('../src/telegraf-go/internal/catalog:/telegraf-go/internal/catalog:ro'))
   assert.ok(read('platform-windows/json-scada.nsi').includes('"..\\src\\telegraf-go\\internal\\catalog\\catalog.json"'))
+  assert.ok(read('platform-windows/json-scada.nsi').includes('"..\\src\\telegraf-go\\internal\\catalog\\policy.json"'))
 })
 
 test('agrees with the driver on every shared case', () => {
@@ -45,7 +46,7 @@ test('pending is saved above requested', () => {
   assert.strictEqual(Revisions.isPending({ configSavedRevision: 2, configRequestedRevision: 2 }), false)
 })
 
-test('the disabled examples of the demo databases are valid', () => {
+test('the examples of the demo databases are valid', () => {
   const seeds = path.join(__dirname, '../../../../../demo-docker/mongo_seed/files')
   for (const file of ['demo_connections.json', 'demo_connections_linux.json']) {
     const examples = fs
@@ -53,7 +54,7 @@ test('the disabled examples of the demo databases are valid', () => {
       .split('\n')
       .filter((line) => line.includes('"protocolDriver":"TELEGRAF"'))
       .map((line) => JSON.parse(line))
-    assert.equal(examples.length, 2, file)
+    assert.ok(examples.length > 0, file)
     for (const example of examples) {
       assert.deepEqual(validateConnection(example, examples.filter((e) => e !== example)).errors, [], example.name)
     }

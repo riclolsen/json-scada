@@ -61,13 +61,12 @@ type Manager struct {
 	own        *ownership
 	readyEpoch atomic.Uint64 // ownership whose configuration is loaded
 	running    atomic.Pointer[set]
-	child      atomic.Pointer[map[int]*connection] // what the child collects with
-	childUp    atomic.Bool
-	restarts   atomic.Int64
-	candidate  atomic.Pointer[string] // why the latest configuration does not run
+	db         *mongo.Database
 
-	loopback *gateway.Gateway
-	address  string // of the loopback listener
+	unit                 // the telegraf that the inputs of the catalog share
+	changes atomic.Int64 // of what the children collect with
+	units   sync.Mutex
+	singles map[int]*unit // by connection, for those with a telegraf of their own
 
 	outside *gateway.Gateway
 	mu      sync.Mutex // guards the external listener
@@ -83,7 +82,10 @@ type Manager struct {
 	// set once by locate, which the collector and the previews call
 	locating sync.Mutex
 	binary   string
+	version  string
 	stateDir string
+
+	described descriptions
 }
 
 // Run collects until ctx ends.
@@ -125,17 +127,16 @@ func Run(ctx context.Context, cfg jsconfig.Config, instance int) error {
 		return err
 	}
 
-	m := &Manager{cfg: cfg, instance: instance, own: newOwnership(db, cfg.NodeName, instance)}
-	m.loopback = gateway.New(false, m.ready)
-	m.loopback.AuthFailed = m.authFailed
+	m := &Manager{cfg: cfg, instance: instance, db: db, own: newOwnership(db, cfg.NodeName, instance)}
 	m.outside = gateway.New(true, m.ready)
 	m.outside.AuthFailed = m.authFailed
 
-	cleanup, err := m.listenLoopback()
+	defer m.cleanup()
+	closeUnit, err := m.listenLoopback(&m.unit)
 	if err != nil {
 		return err
 	}
-	defer cleanup()
+	defer closeUnit()
 
 	follow := &follower{m: m, db: db}
 	first, err := m.read(ctx, db)
@@ -149,7 +150,7 @@ func Run(ctx context.Context, cfg jsconfig.Config, instance int) error {
 
 	var loader jsscan.Loader
 	var loaded *set // the set the loader was given
-	var loadedChild *map[int]*connection
+	var loadedChanges int64
 	loader.Apply = func(now time.Time, docs []bson.M) {
 		for _, c := range m.collecting() {
 			c.store.Suppress(now, docs)
@@ -174,10 +175,10 @@ func Run(ctx context.Context, cfg jsconfig.Config, instance int) error {
 				stop()
 				return
 			}
-			if s, ch := m.running.Load(), m.child.Load(); s != loaded || ch != loadedChild {
+			if s, ch := m.running.Load(), m.changes.Load(); s != loaded || ch != loadedChanges {
 				// new stores have to be told the suppressed points
 				loader.Tick(db, inst, false)
-				loaded, loadedChild, loader.Connections = s, ch, nil
+				loaded, loadedChanges, loader.Connections = s, ch, nil
 				for n := range s.conns {
 					loader.Connections = append(loader.Connections, n)
 				}
@@ -206,6 +207,7 @@ func Run(ctx context.Context, cfg jsconfig.Config, instance int) error {
 	wg.Go(func() { follow.follow(ctx) })
 	wg.Go(func() { ctl.Run(ctx) })
 	wg.Go(func() { m.previews(ctx, db) })
+	wg.Go(func() { m.pluginJobs(ctx, db) })
 	wg.Wait()
 	unwatch()
 	watched.Wait()
@@ -235,8 +237,8 @@ func (m *Manager) publish(s *set) {
 	m.retryListener()
 }
 
-func (m *Manager) setCandidateError(text string) {
-	if old := m.candidate.Swap(&text); text != "" && (old == nil || *old != text) {
+func (u *unit) setCandidateError(text string) {
+	if old := u.candidate.Swap(&text); text != "" && (old == nil || *old != text) {
 		jslog.Log(jslog.LevelNoLog, "Config - %s", text)
 	}
 }
@@ -267,27 +269,30 @@ func shutdown(s *http.Server) {
 	}
 }
 
-// listenLoopback opens the listener of the child, which stays open, and gives
-// the function that closes all listeners.
-func (m *Manager) listenLoopback() (func(), error) {
+// listenLoopback opens the listener of the child of a unit, which stays open,
+// and gives the function that closes it.
+func (m *Manager) listenLoopback(u *unit) (func(), error) {
+	u.loopback = gateway.New(false, m.ready)
+	u.loopback.AuthFailed = m.authFailed
 	l, err := net.Listen("tcp4", "127.0.0.1:0")
 	if err != nil {
 		return nil, err
 	}
-	m.address = l.Addr().String()
-	s := m.loopback.Server()
+	u.address = l.Addr().String()
+	s := u.loopback.Server()
 	serve(s, l)
-	return func() {
-		shutdown(s)
-		m.mu.Lock()
-		defer m.mu.Unlock()
-		if m.server != nil {
-			shutdown(m.server)
-		}
-		if m.stateDir != "" && os.Getenv(StateDirEnv) == "" {
-			_ = os.RemoveAll(m.stateDir)
-		}
-	}, nil
+	return func() { shutdown(s) }, nil
+}
+
+func (m *Manager) cleanup() {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.server != nil {
+		shutdown(m.server)
+	}
+	if m.stateDir != "" && os.Getenv(StateDirEnv) == "" {
+		_ = os.RemoveAll(m.stateDir)
+	}
 }
 
 // retryListener brings the external listener in step with the configuration.
@@ -376,7 +381,7 @@ func (m *Manager) locate() error {
 	if err != nil {
 		return err
 	}
-	m.binary, m.stateDir = bin, dir
+	m.binary, m.version, m.stateDir = bin, v, dir
 	jslog.Log(jslog.LevelNoLog, "Telegraf %s: %s", v, bin)
 	return nil
 }
@@ -385,14 +390,14 @@ func (m *Manager) locate() error {
 // managed ones as the child was started with them.
 func (m *Manager) collecting() map[int]*connection {
 	s := m.running.Load()
-	ch := m.child.Load()
-	if ch == nil {
-		return s.conns
-	}
 	out := maps.Clone(s.conns)
-	for n, c := range *ch {
-		if s.managed(n) {
-			out[n] = c
+	for _, u := range m.allUnits() {
+		if ch := u.child.Load(); ch != nil {
+			for n, c := range *ch {
+				if s.runs(n, u.key) {
+					out[n] = c
+				}
+			}
 		}
 	}
 	return out
@@ -406,9 +411,9 @@ func (m *Manager) ingest(number int) gateway.Ingest {
 // ingestChild maps and stores the batches of the child with what it was
 // started with, as long as the connection is in force and managed: one that
 // became external takes the batches of its agent only.
-func (m *Manager) ingestChild(number int, bound *atomic.Pointer[map[int]*connection]) gateway.Ingest {
+func (m *Manager) ingestChild(unit, number int, bound *atomic.Pointer[map[int]*connection]) gateway.Ingest {
 	return m.ingestWith(number, func() *connection {
-		if !m.running.Load().managed(number) {
+		if !m.running.Load().runs(number, unit) {
 			return nil
 		}
 		return (*bound.Load())[number]
@@ -465,18 +470,24 @@ func (m *Manager) ingestWith(number int, find func() *connection) gateway.Ingest
 // entries are the statistics of the connections.
 func (m *Manager) entries(l *jsscan.Loader) []jsstats.Entry {
 	s := m.running.Load()
-	candidate := ""
-	if p := m.candidate.Load(); p != nil {
-		candidate = *p
-	}
 	var out []jsstats.Entry
 	for n, c := range m.collecting() {
 		t := c.store.Totals()
-		managed := c.cfg.Options.Mode == config.Managed
+		var u *unit // whose telegraf works for the connection
+		if c.cfg.Options.Child() {
+			u = m.unitOf(unitKey(c.cfg))
+		}
+		stale := time.Duration(c.cfg.Options.Limits.StaleAfterMs) * time.Millisecond
+		publishes := c.cfg.Options.Mode == config.Output
+		if publishes {
+			stale = max(stale, 3*time.Duration(c.cfg.Options.Source.IntervalMs)*time.Millisecond)
+		}
 		c.mu.Lock()
 		connected := !c.lastMetric.IsZero() &&
-			time.Since(c.lastMetric) <= time.Duration(c.cfg.Options.Limits.StaleAfterMs)*time.Millisecond &&
-			(!managed || m.childUp.Load())
+			time.Since(c.lastMetric) <= stale &&
+			(!c.cfg.Options.Child() || u != nil && u.childUp.Load()) &&
+			// an output that fails says so at each attempt
+			(!publishes || time.Since(c.lastReport) > reportLife)
 		st := bson.M{
 			"lastMetricAt":    c.lastMetric,
 			"lastWriteAt":     c.lastWrite,
@@ -497,9 +508,15 @@ func (m *Manager) entries(l *jsscan.Loader) []jsstats.Entry {
 		}
 		c.mu.Unlock()
 		st["configAppliedRevision"], st["configError"] = s.revision, ""
-		if managed {
-			st["childRestarts"] = float64(m.restarts.Load())
-			st["configError"] = candidate
+		if u != nil {
+			st["childRestarts"] = float64(u.restarts.Load())
+			if p := u.candidate.Load(); p != nil {
+				st["configError"] = *p
+			}
+		}
+		if publishes {
+			st["valuesPublished"] = st["metricsReceived"]
+			delete(st, "metricsReceived")
 		}
 		c.store.ScanStats(st, l)
 		out = append(out, jsstats.Entry{ConnectionNumber: n, Label: c.cfg.Name, Stats: st, IsConnected: jsstats.Bool(connected)})

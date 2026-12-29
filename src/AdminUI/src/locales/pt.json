@@ -1860,7 +1860,31 @@
         "point": "Ponto",
         "value": "Valor",
         "truncated": "Apenas parte da amostra é mostrada.",
-        "missing": "Campos selecionados que não retornaram dados: {fields}"
+        "missing": "Campos selecionados que não retornaram dados: {fields}",
+        "outputHint": "O nó ativo do driver verifica a configuração e mostra os valores que enviaria. Nada é enviado."
+      },
+      "plugins": {
+        "search": "Buscar configurações",
+        "addEntry": "Adicionar item",
+        "secretHint": "Nome de uma entrada do arquivo de segredos do nó, nunca o valor. Em uma lista, escreva {'@'}secret:name",
+        "more": "Mostrar mais {count} configurações",
+        "less": "Mostrar menos configurações",
+        "otherSetting": "Outra configuração, pelo nome no Telegraf",
+        "add": "Adicionar",
+        "numbersOnly": "Somente números são aceitos aqui.",
+        "notDescribed": "As configurações deste plugin não puderam ser lidas do Telegraf; ainda podem ser adicionadas pelo nome.",
+        "retry": "Tentar novamente",
+        "docs": "Documentação",
+        "output": "Saída",
+        "source": "Tags a publicar",
+        "sourceHint": "Tags destes grupos e as tags indicadas aqui. Com ambos vazios, todas as tags são publicadas.",
+        "tags": "Tags",
+        "sendInterval": "Enviar mudanças a cada (s)",
+        "notListed": "Os plugins do Telegraf não puderam ser listados.",
+        "rulesHint": "Sem regras, cada campo vira um ponto, identificado por todas as suas tags. Uma prévia pode preencher as regras.",
+        "profile": "predefinido",
+        "outputMode": "Saída: publicar tags pelo Telegraf",
+        "useRules": "Usar como regras de mapeamento"
       }
     }
   },

@@ -1860,7 +1860,31 @@
         "point": "Punkt",
         "value": "Wert",
         "truncated": "Nur ein Teil der Probe wird angezeigt.",
-        "missing": "Ausgewählte Felder ohne Daten: {fields}"
+        "missing": "Ausgewählte Felder ohne Daten: {fields}",
+        "outputHint": "Der aktive Treiberknoten prüft die Konfiguration und zeigt die Werte, die er senden würde. Es wird nichts gesendet."
+      },
+      "plugins": {
+        "search": "Einstellungen suchen",
+        "addEntry": "Eintrag hinzufügen",
+        "secretHint": "Name eines Eintrags der Geheimnisdatei des Knotens, nie der Wert. In einer Liste {'@'}secret:name schreiben",
+        "more": "{count} weitere Einstellungen zeigen",
+        "less": "Weniger Einstellungen zeigen",
+        "otherSetting": "Andere Einstellung, mit ihrem Telegraf-Namen",
+        "add": "Hinzufügen",
+        "numbersOnly": "Hier sind nur Zahlen erlaubt.",
+        "notDescribed": "Die Einstellungen dieses Plugins konnten nicht aus Telegraf gelesen werden; sie können mit ihrem Namen hinzugefügt werden.",
+        "retry": "Erneut versuchen",
+        "docs": "Dokumentation",
+        "output": "Ausgang",
+        "source": "Zu veröffentlichende Tags",
+        "sourceHint": "Tags dieser Gruppen und die hier genannten Tags. Sind beide leer, werden alle Tags veröffentlicht.",
+        "tags": "Tags",
+        "sendInterval": "Änderungen senden alle (s)",
+        "notListed": "Die Plugins von Telegraf konnten nicht aufgelistet werden.",
+        "rulesHint": "Ohne Regeln wird jedes Feld ein Punkt, der durch alle seine Tags bestimmt ist. Eine Vorschau kann die Regeln ausfüllen.",
+        "profile": "vorgefertigt",
+        "outputMode": "Ausgang: Tags über Telegraf veröffentlichen",
+        "useRules": "Als Zuordnungsregeln verwenden"
       }
     }
   },

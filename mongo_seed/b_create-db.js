@@ -768,6 +768,13 @@ db.telegrafPreviews.createIndex(
   { expireAfterSeconds: 0 }
 );
 
+// Questions about the plugins of the installed Telegraf: short lived too
+db.createCollection("telegrafPluginJobs");
+db.telegrafPluginJobs.createIndex(
+  { expiresAt: 1 },
+  { expireAfterSeconds: 0 }
+);
+
 db.createCollection("protocolConnections", {
   validationLevel: validationLevel,
   validationAction: validationAction,

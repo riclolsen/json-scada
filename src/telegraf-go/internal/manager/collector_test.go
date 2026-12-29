@@ -55,14 +55,15 @@ func collecting(t *testing.T, docs ...bson.M) *bench {
 	if err := os.WriteFile(bin, []byte(fake), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	b.m = &Manager{binary: bin, stateDir: t.TempDir(), address: "127.0.0.1:1"}
+	b.m = &Manager{binary: bin, stateDir: t.TempDir()}
+	b.m.address = "127.0.0.1:1"
 	b.m.loopback = gateway.New(false, func() bool { return true })
 	b.m.running.Store(build(docs, nil, false, newStore))
 	return b
 }
 
 func (b *bench) start() {
-	b.c = b.m.startCollector(context.Background())
+	b.c = b.m.startCollector(context.Background(), &b.m.unit)
 	b.Cleanup(b.c.stop)
 	b.c.update(b.m.running.Load(), false)
 }

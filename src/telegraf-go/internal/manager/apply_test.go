@@ -86,7 +86,7 @@ func TestChildBatchesKeepTheirMapping(t *testing.T) {
 	defer m.own.release(nil, "")
 
 	batch := []mapping.Metric{{Name: "mem", Tags: map[string]string{config.RouteTag: "5"}, Fields: map[string]any{"used_percent": json.Number("1.5")}, Timestamp: time.Now().UnixMilli()}}
-	if err := m.ingestChild(5, &bound)(ctx, "local", batch); err != nil {
+	if err := m.ingestChild(0, 5, &bound)(ctx, "local", batch); err != nil {
 		t.Fatal(err)
 	}
 	var d bson.M
@@ -103,7 +103,7 @@ func TestChildBatchesKeepTheirMapping(t *testing.T) {
 	// once it is external, only its agent may feed it
 	external := with(externalDoc(5), "ipAddressLocalBind", "127.0.0.1:0")
 	m.running.Store(build([]bson.M{external}, old, false, newStore))
-	if err := m.ingestChild(5, &bound)(ctx, "local", batch); !errors.Is(err, gateway.ErrGone) {
+	if err := m.ingestChild(0, 5, &bound)(ctx, "local", batch); !errors.Is(err, gateway.ErrGone) {
 		t.Errorf("the child still feeds an external connection: %v", err)
 	}
 }

@@ -19,6 +19,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"regexp"
 	"runtime"
 	"slices"
 	"strings"
@@ -87,6 +88,48 @@ func (f File) Get(name string) (string, error) {
 	}
 	return v, nil
 }
+
+// Value gives the text of a secret that the settings of a connection may use:
+// {"value": "text"}. A plain text is not given, as a connection could send it
+// to an address of its own. manager is the connection string of JSON-SCADA
+// itself, whose user is refused. No error quotes the value.
+func (f File) Value(name, manager string) (value string, redact []string, err error) {
+	raw, ok := f.values[name]
+	if !ok {
+		return "", nil, fmt.Errorf("this host has no secret %q", name)
+	}
+	var v struct {
+		Value string `json:"value"`
+	}
+	d := json.NewDecoder(bytes.NewReader(raw))
+	d.DisallowUnknownFields()
+	if d.Decode(&v) != nil || v.Value == "" {
+		return "", nil, fmt.Errorf("secret %q is not for the settings of a connection: it must be {\"value\": \"text\"}", name)
+	}
+	if strings.ContainsFunc(v.Value, unicode.IsControl) {
+		return "", nil, fmt.Errorf("secret %q has a control character", name)
+	}
+	redact = []string{v.Value}
+	if u, err := url.Parse(v.Value); err == nil && u.User != nil {
+		if strings.HasPrefix(u.Scheme, "mongodb") && u.User.Username() != "" && u.User.Username() == user(manager) {
+			return "", nil, fmt.Errorf("secret %q has the user of JSON-SCADA: create another user", name)
+		}
+	}
+	// the password alone, as errors may quote an address in another form
+	for _, m := range password.FindAllStringSubmatch(v.Value, -1) {
+		for _, p := range m[1:] {
+			if p != "" {
+				redact = append(redact, p)
+				if decoded, err := url.PathUnescape(p); err == nil {
+					redact = append(redact, decoded)
+				}
+			}
+		}
+	}
+	return v.Value, redact, nil
+}
+
+var password = regexp.MustCompile(`(?i)(?:^|//)[^/\s?#:@]*:([^/\s@]+)@|(?:password|pwd)\s*=\s*([^\s;&]+)`)
 
 // MongoDBURI checks a connection string and returns the texts that must not
 // appear in logs. manager is the connection string of JSON-SCADA itself: its

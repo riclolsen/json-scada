@@ -18,9 +18,11 @@ import (
 	"telegraf-go/internal/config"
 	"telegraf-go/internal/gateway"
 	"telegraf-go/internal/mapping"
+	"telegraf-go/internal/plugins"
 	"telegraf-go/internal/preview"
 	"telegraf-go/internal/render"
 	"telegraf-go/internal/store"
+	"telegraf-go/internal/tagfeed"
 
 	"github.com/riclolsen/json-scada/src/go-common/jslog"
 
@@ -38,7 +40,9 @@ const (
 	// managedBudget bounds a one-shot collection, externalWait the wait for
 	// the next batch of an agent.
 	managedBudget = 15 * time.Second
-	externalWait  = 60 * time.Second
+	// pushWait is how many seconds an input that is sent its data waits for it.
+	pushWait     = "8"
+	externalWait = 60 * time.Second
 	// resultLife is how long a finished job stays.
 	resultLife = 2 * time.Minute
 	maxMetrics = 2000
@@ -157,6 +161,9 @@ func (m *Manager) sample(ctx context.Context, db *mongo.Database, doc bson.M) (p
 	if err != nil {
 		return none, err
 	}
+	if c.Options.Mode == config.Output {
+		return m.sampleTags(ctx, db, c)
+	}
 	var metrics []mapping.Metric
 	var lines []string
 	if c.Options.Mode == config.Managed {
@@ -186,15 +193,6 @@ func (m *Manager) collectOnce(ctx context.Context, c config.Connection) ([]mappi
 	if err := m.locate(); err != nil {
 		return nil, nil, err
 	}
-	sec, needed, err := m.secretResolver(false)(c)
-	if err != nil {
-		return nil, nil, err
-	}
-	p := plan{secrets: map[int]secret{}}
-	if needed {
-		p.secrets[c.Number] = sec
-	}
-
 	var mu sync.Mutex
 	var metrics []mapping.Metric
 	g := gateway.New(false, func() bool { return true })
@@ -214,21 +212,58 @@ func (m *Manager) collectOnce(ctx context.Context, c config.Connection) ([]mappi
 			return nil
 		}}})
 
-	file, err := render.Config([]config.Connection{c}, l.Addr().String(), p.agents())
+	file, sec, err := m.one(ctx, c, l.Addr().String(), m.secretsFile(false))
 	if err != nil {
 		return nil, nil, err
 	}
+	p := plan{secrets: map[int]secret{c.Number: sec}}
 	env, redact := p.env([]config.Connection{c})
 	env = append(env, render.TokenEnv(c.Number)+"="+token)
 	ctx, cancel := context.WithTimeout(ctx, managedBudget)
 	defer cancel()
-	lines, err := child.Once(ctx, m.binary, m.stateDir, file, env, append(redact, token))
+	redact = append(redact, token)
+	lines, err := child.Once(ctx, m.binary, m.stateDir, file, env, redact)
 	if err != nil {
 		return nil, nil, err
 	}
-	mu.Lock()
-	defer mu.Unlock()
-	return metrics, lines, nil
+	taken := func() []mapping.Metric {
+		mu.Lock()
+		defer mu.Unlock()
+		return metrics
+	}
+	if len(taken()) > 0 || len(lines) > 0 || !c.Options.Own() {
+		return taken(), lines, nil
+	}
+	if d, err := m.describe(ctx, plugins.Inputs, c.Options.Input.Plugin); err == nil && d.Service {
+		// a plugin that waits for data gets some time to receive it; telegraf
+		// counts among these some that ask for it, which had their turn
+		lines, err = child.Once(ctx, m.binary, m.stateDir, file, env, redact, "--test-wait", pushWait)
+		if err != nil {
+			return nil, nil, err
+		}
+	}
+	return taken(), lines, nil
+}
+
+// sampleTags shows the values an output connection would send. Telegraf only
+// checks the configuration: nothing is sent.
+func (m *Manager) sampleTags(ctx context.Context, db *mongo.Database, c config.Connection) (preview.Result, error) {
+	var none preview.Result
+	if err := m.locate(); err != nil {
+		return none, err
+	}
+	file, sec, err := m.one(ctx, c, "127.0.0.1:1", m.secretsFile(false))
+	if err != nil {
+		return none, err
+	}
+	if err := m.check(ctx, plan{file: file, secrets: map[int]secret{c.Number: sec}}, []config.Connection{c}); err != nil {
+		return none, err
+	}
+	values, err := tagfeed.New(db, *c.Options.Source).Snapshot(ctx)
+	if err != nil {
+		return none, err
+	}
+	return preview.Tags(values), nil
 }
 
 // awaitBatch waits for the next batch the route of an external connection

@@ -22,6 +22,7 @@ import (
 	"telegraf-go/internal/config"
 	"telegraf-go/internal/mapping"
 	"telegraf-go/internal/store"
+	"telegraf-go/internal/tagfeed"
 )
 
 const (
@@ -69,6 +70,27 @@ type Result struct {
 	Missing []string `bson:"missing" json:"missing"`
 	// Errors are the error lines of telegraf, secrets removed.
 	Errors []string `bson:"errors" json:"errors"`
+	// Tags are the first values of an output connection, of TagCount.
+	Tags     []tagfeed.Value `bson:"tags,omitempty" json:"tags,omitempty"`
+	TagCount int             `bson:"tagCount,omitempty" json:"tagCount,omitempty"`
+}
+
+// Tags gives the result of an output connection.
+func Tags(values []tagfeed.Value) Result {
+	res := Result{Counts: map[string]int{}, Rows: []Row{}, Unseen: []string{}, Missing: []string{}, Errors: []string{}}
+	res.TagCount = len(values)
+	res.Truncated = len(values) > MaxRows
+	for _, v := range values[:min(len(values), MaxRows)] {
+		if v.Text != nil {
+			text := short(*v.Text)
+			v.Text = &text
+		}
+		res.Tags = append(res.Tags, v)
+	}
+	if len(values) == 0 {
+		res.Errors = []string{"the source selects no tag with a value"}
+	}
+	return res
 }
 
 func short(s string) string {
@@ -131,7 +153,7 @@ func Build(ctx context.Context, st *store.Store, c config.Connection, metrics []
 		}
 		for _, r := range c.Options.Mapping.Rules {
 			for _, name := range slices.Sorted(maps.Keys(r.Fields)) {
-				if !got[r.Measurement+"."+name] && len(res.Missing) < MaxRows {
+				if name != config.AnyField && r.Measurement != config.Any && !got[r.Measurement+"."+name] && len(res.Missing) < MaxRows {
 					res.Missing = append(res.Missing, name)
 				}
 			}

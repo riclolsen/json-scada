@@ -3,24 +3,47 @@
   "title": "TELEGRAF connection options (protocolConnections.options)",
   "type": "object",
   "additionalProperties": false,
-  "required": ["version", "mode", "mapping"],
+  "required": ["version", "mode"],
   "properties": {
     "version": {"const": 1},
-    "mode": {"enum": ["managed", "external"]},
+    "mode": {"enum": ["managed", "external", "output"]},
     "input": {
       "type": "object",
       "additionalProperties": false,
       "required": ["plugin", "intervalMs"],
       "properties": {
-        "plugin": {"enum": ["cpu", "disk", "mem", "mongodb", "net_response", "snmp", "snmp_oids"]},
+        "plugin": {"$ref": "#/$defs/plugin"},
         "intervalMs": {"type": "integer", "minimum": 1000, "maximum": 3600000},
-        "settings": {"type": "object"}
+        "settings": {"type": "object"},
+        "config": {"$ref": "#/$defs/config"}
+      },
+      "if": {"required": ["config"]},
+      "then": {"not": {"required": ["settings"]}},
+      "else": {"properties": {"plugin": {"$ref": "#/$defs/profile"}}}
+    },
+    "output": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["plugin"],
+      "properties": {
+        "plugin": {"$ref": "#/$defs/plugin"},
+        "config": {"$ref": "#/$defs/config"}
+      }
+    },
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["intervalMs"],
+      "properties": {
+        "group1": {"type": "array", "maxItems": 200, "items": {"type": "string", "minLength": 1}},
+        "tags": {"type": "array", "maxItems": 1000, "items": {"type": "string", "minLength": 1}},
+        "intervalMs": {"type": "integer", "minimum": 1000, "maximum": 3600000},
+        "measurement": {"type": "string", "pattern": "^([A-Za-z][A-Za-z0-9_.-]{0,63})?$"}
       }
     },
     "mapping": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["namespace"],
       "properties": {
         "namespace": {"type": "string", "minLength": 1},
         "groups": {"type": "array", "maxItems": 3, "items": {"type": "string"}},
@@ -39,13 +62,39 @@
       }
     }
   },
-  "if": {"properties": {"mode": {"const": "managed"}}},
-  "then": {"required": ["input"]},
-  "else": {
-    "not": {"required": ["input"]},
-    "properties": {"mapping": {"required": ["rules"], "properties": {"rules": {"minItems": 1}}}}
-  },
+  "allOf": [
+    {
+      "if": {"properties": {"mode": {"const": "managed"}}},
+      "then": {"required": ["input", "mapping"]},
+      "else": {"not": {"required": ["input"]}}
+    },
+    {
+      "if": {"properties": {"mode": {"const": "external"}}},
+      "then": {
+        "required": ["mapping"],
+        "properties": {"mapping": {"required": ["namespace", "rules"], "properties": {"rules": {"minItems": 1}}}}
+      }
+    },
+    {
+      "if": {"properties": {"mode": {"const": "output"}}},
+      "then": {"required": ["output", "source"], "properties": {"mapping": {"maxProperties": 0}}},
+      "else": {
+        "properties": {"mapping": {"required": ["namespace"]}},
+        "allOf": [{"not": {"required": ["output"]}}, {"not": {"required": ["source"]}}]
+      }
+    }
+  ],
   "$defs": {
+    "profile": {"enum": ["cpu", "disk", "mem", "mongodb", "net_response", "snmp", "snmp_oids"]},
+    "plugin": {
+      "description": "A plugin of the installed Telegraf that internal/catalog/policy.json does not refuse",
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]{0,63}$"
+    },
+    "config": {
+      "description": "Telegraf settings of the plugin by name. A credential is {\"@secret\": \"name\"}, an entry of the secrets file of the host",
+      "type": "object"
+    },
     "rule": {
       "type": "object",
       "additionalProperties": false,

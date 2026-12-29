@@ -1860,7 +1860,31 @@
         "point": "点",
         "value": "值",
         "truncated": "仅显示部分样本。",
-        "missing": "所选字段未返回数据：{fields}"
+        "missing": "所选字段未返回数据：{fields}",
+        "outputHint": "驱动的活动节点检查配置并显示将要发送的值。不会发送任何内容。"
+      },
+      "plugins": {
+        "search": "搜索设置",
+        "addEntry": "添加条目",
+        "secretHint": "节点密钥文件中条目的名称，而不是其值。在列表中写作 {'@'}secret:name",
+        "more": "显示另外 {count} 项设置",
+        "less": "显示较少设置",
+        "otherSetting": "其他设置（使用 Telegraf 中的名称）",
+        "add": "添加",
+        "numbersOnly": "此处只接受数字。",
+        "notDescribed": "无法从 Telegraf 读取此插件的设置；仍可按名称添加。",
+        "retry": "重试",
+        "docs": "文档",
+        "output": "输出",
+        "source": "要发布的标签",
+        "sourceHint": "这些组的标签以及此处指定的标签。两者都为空时发布所有标签。",
+        "tags": "标签",
+        "sendInterval": "发送变化的间隔（秒）",
+        "notListed": "无法列出 Telegraf 的插件。",
+        "rulesHint": "没有规则时，每个字段成为一个点，由其所有 Telegraf 标签标识。可以用预览来填写规则。",
+        "profile": "预置",
+        "outputMode": "输出：通过 Telegraf 发布标签",
+        "useRules": "用作映射规则"
       }
     }
   },

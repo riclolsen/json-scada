@@ -61,9 +61,10 @@ export function telegrafFindings(instance: Doc, conn: Doc, alive: boolean): stri
   else if (instance && alive && !telegrafSettled(instance, conn))
     findings.push('The requested configuration is not in force yet: in progress, or see the driver log')
   if (stats?.lastError && stats.lastError !== stats.configError) findings.push(`Last error of the driver: ${stats.lastError}`)
-  if (telegrafOptions(conn)['mode'] === 'external' && !(conn?.['username'] && conn?.['password']))
+  const mode = telegrafOptions(conn)['mode']
+  if (mode === 'external' && !(conn?.['username'] && conn?.['password']))
     findings.push('The route of this external connection stays closed while its username or password is empty')
-  if (conn?.['autoCreateTags'] !== true)
+  if (mode !== 'output' && conn?.['autoCreateTags'] !== true)
     findings.push('autoCreateTags is off: only fields that already have a point are stored')
   return findings
 }

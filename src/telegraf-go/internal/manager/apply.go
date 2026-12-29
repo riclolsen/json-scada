@@ -74,7 +74,7 @@ type follower struct {
 	db        *mongo.Database
 	requested float64 // revision asked for when the set was built
 	epoch     uint64  // ownership the collector runs under
-	collector *collector
+	collector *collectors
 	deferred  float64         // saved revision that holds a request back
 	timeouts  map[int]float64 // point timeouts written, by connection
 }
@@ -176,7 +176,7 @@ func (f *follower) follow(ctx context.Context) {
 		}
 		f.epoch = epoch
 		m.readyEpoch.Store(epoch)
-		f.collector = f.m.startCollector(owned)
+		f.collector = f.m.startCollectors(owned)
 		f.collector.update(m.running.Load(), false)
 	}
 

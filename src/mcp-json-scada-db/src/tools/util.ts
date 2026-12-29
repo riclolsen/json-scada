@@ -62,6 +62,7 @@ const CONFIDENTIAL_COLLECTIONS = [
   'fileRequests',
   // readable by the administrator who asked for the preview only
   'telegrafPreviews',
+  'telegrafPluginJobs',
 ]
 
 export function isConfidentialCollection(name: string): boolean {

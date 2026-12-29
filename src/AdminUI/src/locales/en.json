@@ -1860,7 +1860,31 @@
         "point": "Point",
         "value": "Value",
         "truncated": "Only part of the sample is shown.",
-        "missing": "Selected fields that returned no data: {fields}"
+        "missing": "Selected fields that returned no data: {fields}",
+        "outputHint": "The active driver node checks the configuration and shows the values it would send. Nothing is sent."
+      },
+      "plugins": {
+        "search": "Search settings",
+        "addEntry": "Add entry",
+        "secretHint": "Name of an entry of the secrets file of the node, never the value. In a list, write {'@'}secret:name",
+        "more": "Show {count} more settings",
+        "less": "Show fewer settings",
+        "otherSetting": "Other setting, by its Telegraf name",
+        "add": "Add",
+        "numbersOnly": "Only numbers are taken here.",
+        "notDescribed": "The settings of this plugin could not be read from Telegraf; they can still be added by name.",
+        "retry": "Retry",
+        "docs": "Documentation",
+        "output": "Output",
+        "source": "Tags to publish",
+        "sourceHint": "Tags of these groups, and the tags named here. With both empty, all tags are published.",
+        "tags": "Tags",
+        "sendInterval": "Send changes every (s)",
+        "notListed": "The plugins of Telegraf could not be listed.",
+        "rulesHint": "Without rules, every field becomes a point, identified by all its tags. A preview can fill in the rules.",
+        "profile": "ready-made",
+        "outputMode": "Output: publish tags through Telegraf",
+        "useRules": "Use as mapping rules"
       }
     }
   },

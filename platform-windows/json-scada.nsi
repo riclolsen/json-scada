@@ -515,6 +515,7 @@ SetRegView 64
   ; the input catalog of the TELEGRAF driver, which the server reads
   SetOutPath $INSTDIR\src\telegraf-go\internal\catalog
   File /a "..\src\telegraf-go\internal\catalog\catalog.json"
+  File /a "..\src\telegraf-go\internal\catalog\policy.json"
 
   SetOutPath $INSTDIR\src\updateUser
   File /a /r ${ExcludeJsMaps} "..\src\updateUser\*.*"

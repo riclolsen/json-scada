@@ -16,7 +16,7 @@
  */
 
 // Tools of the TELEGRAF driver, through the AdminUI API: its input catalog, the
-// check and preview of a connection draft and the request to apply what is
+// plugins of the installed Telegraf, the check and preview of a connection draft and the request to apply what is
 // saved. Connections are saved with the protocol connection tools.
 
 import { z } from 'zod'
@@ -86,9 +86,9 @@ export function registerTelegrafTools(server: McpServer, api: AdminApiClient) {
     {
       title: 'List Telegraf Inputs',
       description:
-        'List the inputs that a managed connection of the TELEGRAF driver can collect (cpu, mem, disk, ' +
+        'List the ready-made inputs of a managed connection of the TELEGRAF driver (cpu, mem, disk, ' +
         'net_response, snmp, mongodb, ...) with their settings and default fields. With plugin, one input ' +
-        'with every field, its type and unit. A setting of type secret takes the name of an entry in the ' +
+        'with every field, its type and unit. For any other plugin see telegraf_list_plugins. A setting of type secret takes the name of an entry in the ' +
         'secrets file of the node, never the credential.',
       inputSchema: z.object({ plugin: z.string().optional() }),
       annotations: { readOnlyHint: true },
@@ -101,6 +101,32 @@ export function registerTelegrafTools(server: McpServer, api: AdminApiClient) {
         return jsonResult(inputs)
       } catch (e) {
         return errorResult('Error reading the Telegraf inputs', e)
+      }
+    }
+  )
+
+  server.registerTool(
+    'telegraf_list_plugins',
+    {
+      title: 'List Telegraf Plugins',
+      description:
+        'List all input or output plugins of the Telegraf that a TELEGRAF driver instance runs or, with plugin, ' +
+        'the settings of one: name, type, documentation and sample, read from the executable. Use them in ' +
+        'options as input.config or output.config. A setting marked secret takes {"@secret": "name"}, an entry ' +
+        'of the secrets file of the node, never the credential. The instance must be running.',
+      inputSchema: z.object({
+        kind: z.enum(['inputs', 'outputs']),
+        plugin: z.string().optional(),
+        protocolDriverInstanceNumber: z.number().int().min(1).default(1),
+      }),
+      annotations: { readOnlyHint: true },
+    },
+    async ({ kind, plugin, protocolDriverInstanceNumber }) => {
+      try {
+        const { error, ...answer } = await api.call('telegrafPlugins', { protocolDriverInstanceNumber, kind, plugin })
+        return jsonResult(answer)
+      } catch (e) {
+        return errorResult('Error reading the Telegraf plugins', e)
       }
     }
   )
@@ -134,7 +160,8 @@ export function registerTelegrafTools(server: McpServer, api: AdminApiClient) {
         'Show the values a TELEGRAF connection, saved or drafted, would store: point address, tag name, type, ' +
         'value and whether the point exists, would be new or conflicts. No point or value is written. The ' +
         'driver instance must be running. A managed input is run once, so its device IS CONTACTED (up to 15 s); ' +
-        'an external connection must be saved, applied and enabled, and its next batch is shown (up to 60 s).',
+        'an external connection must be saved, applied and enabled, and its next batch is shown (up to 60 s). For ' +
+        'an output, Telegraf checks the configuration and the values it would send are shown; NOTHING IS SENT.',
       inputSchema: z.object({
         ...draftShape,
         waitSeconds: z.number().int().min(5).max(110).optional().default(75),

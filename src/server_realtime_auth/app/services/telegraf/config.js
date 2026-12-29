@@ -14,6 +14,7 @@
 const fs = require('node:fs')
 const net = require('node:net')
 const path = require('node:path')
+const Policy = require('./policy')
 
 const CATALOG_FILE = path.join(
   __dirname, '..', '..', '..', '..', 'telegraf-go', 'internal', 'catalog', 'catalog.json'
@@ -30,6 +31,7 @@ const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v)
 const isText = (v) => typeof v === 'string'
 
 const ROUTE_TAG = 'js_connection'
+const ANY = '*'
 const FIELD_KEYS = ['type', 'unit', 'trueValues', 'stateTextTrue', 'stateTextFalse', 'alarmState']
 const LIMITS = {
   maxPoints: [1, 100000],
@@ -126,6 +128,28 @@ function merge(base, f) {
   return out
 }
 
+// A connection that publishes tags through an output plugin.
+function checkOutput(o, mapping) {
+  if (o.input != null || mapping.namespace || mapping.quality || mapping.groups?.length || mapping.rules?.length)
+    fail('an output connection has no input and no mapping')
+  const { output, source } = o
+  if (output == null || source == null) fail('an output connection needs output and source')
+  keys(output, ['plugin', 'config'], 'output')
+  if (output.config != null && !isObject(output.config)) fail('output.config must be an object')
+  Policy.checkConfig('outputs', output.plugin, output.config ?? {}, fail)
+  keys(source, ['group1', 'tags', 'intervalMs', 'measurement'], 'source')
+  if (!Number.isInteger(source.intervalMs) || source.intervalMs < 1000 || source.intervalMs > 3600000)
+    fail('source.intervalMs must be from 1000 to 3600000')
+  for (const [k, most] of [['group1', 200], ['tags', 1000]]) {
+    const list = source[k] ?? []
+    if (!Array.isArray(list) || list.length > most || list.some((x) => !isText(x) || x === ''))
+      fail(`source.${k} must be a list of at most ${most} names`)
+  }
+  const name = source.measurement || 'jsonscada'
+  if (!isText(name) || !/^[A-Za-z][A-Za-z0-9_.-]{0,63}$/.test(name))
+    fail('source.measurement takes letters, digits, and _ . - after the first letter')
+}
+
 // Throws Invalid on the first error of the options document.
 function checkOptions(text) {
   if (!isText(text) || text.trim() === '') fail('options is empty')
@@ -135,7 +159,7 @@ function checkOptions(text) {
   } catch {
     fail('options is not valid JSON')
   }
-  keys(o, ['version', 'mode', 'input', 'mapping', 'limits'], 'options')
+  keys(o, ['version', 'mode', 'input', 'output', 'source', 'mapping', 'limits'], 'options')
   if (o.version !== 1) fail(`unsupported options version ${o.version}`)
 
   const limits = o.limits ?? {}
@@ -151,6 +175,11 @@ function checkOptions(text) {
 
   const mapping = o.mapping ?? {}
   keys(mapping, ['namespace', 'groups', 'quality', 'rules'], 'mapping')
+  if (o.mode === 'output') {
+    checkOutput(o, mapping)
+    return o
+  }
+  if (o.output != null || o.source != null) fail('output and source are only for an output connection')
   if (!isText(mapping.namespace) || mapping.namespace === '') fail('mapping.namespace is required')
   const groups = mapping.groups ?? []
   if (!Array.isArray(groups) || groups.length > 3 || groups.some((g) => !isText(g)))
@@ -160,16 +189,26 @@ function checkOptions(text) {
   if (!Array.isArray(rules)) fail('mapping.rules must be a list')
   for (const r of rules) keys(r, ['measurement', 'identityTags', 'fields'], 'a mapping rule')
 
+  let open = false // an input without a profile: nothing is known of its metrics
   if (o.mode === 'managed') {
     const input = o.input
     if (!input) fail('a managed connection needs an input')
-    keys(input, ['plugin', 'intervalMs', 'settings'], 'input')
+    keys(input, ['plugin', 'intervalMs', 'settings', 'config'], 'input')
+    open = input.config != null
     const profile = loadCatalog().profiles.find((p) => p.plugin === input.plugin)
-    if (!profile) fail(`unsupported input plugin "${input.plugin ?? ''}"`)
+    if (!open && !profile) fail(`unsupported input plugin "${input.plugin ?? ''}" without a config`)
     if (!Number.isInteger(input.intervalMs) || input.intervalMs < 1000 || input.intervalMs > 3600000)
       fail('input.intervalMs must be from 1000 to 3600000')
     if (l.staleAfterMs < 3 * input.intervalMs)
       fail('limits.staleAfterMs must be at least three times input.intervalMs')
+  }
+  if (open) {
+    if (o.input.settings != null) fail('input takes settings or config, not both')
+    if (!isObject(o.input.config)) fail('input.config must be an object')
+    Policy.checkConfig('inputs', o.input.plugin, o.input.config, fail)
+  } else if (o.mode === 'managed') {
+    const input = o.input
+    const profile = loadCatalog().profiles.find((p) => p.plugin === input.plugin)
     const settings = input.settings ?? {}
     keys(settings, Object.keys(profile.settings), 'settings of input ' + profile.plugin)
     for (const [name, s] of Object.entries(profile.settings)) {
@@ -213,11 +252,14 @@ function checkOptions(text) {
     const tags = r.identityTags ?? []
     if (!Array.isArray(tags) || tags.some((t) => !isText(t) || t === '') || new Set(tags).size !== tags.length)
       fail(`measurement ${r.measurement}: empty or repeated identity tag`)
+    if (r.measurement === ANY && !open) fail('a mapping rule for any measurement needs an input with a config')
+    if (tags.includes(ANY) && (!open || tags.length > 1))
+      fail(`measurement ${r.measurement}: identity tag "${ANY}" stands alone and needs an input with a config`)
     if (tags.includes(ROUTE_TAG)) fail(`tag "${ROUTE_TAG}" is reserved`)
     const fields = isObject(r.fields) ? Object.entries(r.fields) : []
     if (fields.length === 0) fail(`measurement ${r.measurement} has no fields`)
     for (const [name, f] of fields) {
-      if (name === '' || (name === '*' && o.mode !== 'external'))
+      if (name === '' || (name === ANY && o.mode !== 'external' && !open))
         fail(`measurement ${r.measurement}: unsupported field name "${name}"`)
       checkField(f, `field ${name} of ${r.measurement}`)
     }
@@ -275,7 +317,7 @@ function validateConnection(connection, others = []) {
       }
     }
     for (const other of others) {
-      if (namespaceOf(other) === o.mapping.namespace)
+      if (o.mapping?.namespace && namespaceOf(other) === o.mapping.namespace)
         warnings.push(`Connection "${other.name}" uses the same namespace "${o.mapping.namespace}".`)
     }
   } catch (err) {

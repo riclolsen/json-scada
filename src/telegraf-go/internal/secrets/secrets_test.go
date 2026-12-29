@@ -116,3 +116,34 @@ func TestSNMP(t *testing.T) {
 		}
 	}
 }
+
+func TestValue(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "secrets.json")
+	text := `{"ok":{"value":"p$w\"1"},"dsn":{"value":"postgres://u:p%40s@h/db"},"kv":{"value":"Server=h;Password=abc;"},
+		"text":"plain","more":{"value":"a","agent":"b"},"empty":{"value":""},"line":{"value":"a\nb"},
+		"self":{"value":"mongodb://json_scada:pw@h/"}}`
+	if err := os.WriteFile(path, []byte(text), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	f, err := Load(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const manager = "mongodb://json_scada:x@a:1/json_scada"
+	for name, want := range map[string][]string{"ok": {`p$w"1`}, "dsn": {"p%40s", "p@s"}, "kv": {"abc"}} {
+		v, redact, err := f.Value(name, manager)
+		if err != nil || !slices.Contains(redact, v) {
+			t.Errorf("%s: %q, %v", name, v, err)
+		}
+		for _, w := range want {
+			if !slices.Contains(redact, w) {
+				t.Errorf("%s: %q is not redacted: %v", name, w, redact)
+			}
+		}
+	}
+	for _, name := range []string{"text", "more", "empty", "line", "self", "none"} {
+		if v, _, err := f.Value(name, manager); err == nil || v != "" || strings.Contains(err.Error(), "pw") {
+			t.Errorf("%s: %q, %v", name, v, err)
+		}
+	}
+}

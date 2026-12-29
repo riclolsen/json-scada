@@ -563,5 +563,637 @@
       "commandsEnabled": false,
       "options": "{\"version\": 1, \"mode\": \"managed\", \"input\": {\"plugin\": \"snmp_oids\", \"intervalMs\": 10000, \"settings\": {\"secret\": \"s\", \"oids\": [\"a=1.3.6.1.2.1.33.1.2.4.0\"]}}, \"mapping\": {\"namespace\": \"N\", \"rules\": [{\"measurement\": \"snmp\", \"identityTags\": [\"source\"], \"fields\": {\"b\": {}}}]}, \"limits\": {}}"
     }
+  },
+  {
+    "name": "any input",
+    "valid": true,
+    "connection": {
+      "protocolConnectionNumber": 1,
+      "commandsEnabled": false,
+      "options": "{\"version\": 1, \"mode\": \"managed\", \"input\": {\"plugin\": \"modbus\", \"intervalMs\": 10000, \"config\": {\"name\": \"D\", \"controller\": \"tcp://10.0.0.1:502\", \"holding_registers\": [{\"name\": \"a\", \"address\": [1], \"scale\": 0.1}]}}, \"mapping\": {\"namespace\": \"N\"}}"
+    }
+  },
+  {
+    "name": "any input without settings",
+    "valid": true,
+    "connection": {
+      "protocolConnectionNumber": 1,
+      "commandsEnabled": false,
+      "options": "{\"version\": 1, \"mode\": \"managed\", \"input\": {\"plugin\": \"system\", \"intervalMs\": 10000, \"config\": {}}, \"mapping\": {\"namespace\": \"N\"}}"
+    }
+  },
+  {
+    "name": "any input of a catalog plugin",
+    "valid": true,
+    "connection": {
+      "protocolConnectionNumber": 1,
+      "commandsEnabled": false,
+      "options": "{\"version\": 1, \"mode\": \"managed\", \"input\": {\"plugin\": \"mongodb\", \"intervalMs\": 10000, \"config\": {\"servers\": [{\"@secret\": \"x\"}]}}, \"mapping\": {\"namespace\": \"N\"}}"
+    }
+  },
+  {
+    "name": "any input, serial port",
+    "valid": true,
+    "connection": {
+      "protocolConnectionNumber": 1,
+      "commandsEnabled": false,
+      "options": "{\"version\": 1, \"mode\": \"managed\", \"input\": {\"plugin\": \"modbus\", \"intervalMs\": 10000, \"config\": {\"controller\": \"file:///dev/ttyUSB0\"}}, \"mapping\": {\"namespace\": \"N\"}}"
+    }
+  },
+  {
+    "name": "any input, other device file",
+    "valid": false,
+    "connection": {
+      "protocolConnectionNumber": 1,
+      "commandsEnabled": false,
+      "options": "{\"version\": 1, \"mode\": \"managed\", \"input\": {\"plugin\": \"modbus\", \"intervalMs\": 10000, \"config\": {\"controller\": \"file:///dev/../etc/passwd\"}}, \"mapping\": {\"namespace\": \"N\"}}"
+    }
+  },
+  {
+    "name": "any input with rules",
+    "valid": true,
+    "connection": {
+      "protocolConnectionNumber": 1,
+      "commandsEnabled": false,
+      "options": "{\"version\": 1, \"mode\": \"managed\", \"input\": {\"plugin\": \"modbus\", \"intervalMs\": 10000, \"config\": {}}, \"mapping\": {\"namespace\": \"N\", \"rules\": [{\"measurement\": \"*\", \"identityTags\": [\"*\"], \"fields\": {\"*\": {}}}, {\"measurement\": \"m\", \"identityTags\": [\"a\"], \"fields\": {\"f\": {\"type\": \"analog\", \"unit\": \"V\"}, \"*\": {}}}]}}"
+    }
+  },
+  {
+    "name": "any input, any tag with others",
+    "valid": false,
+    "connection": {
+      "protocolConnectionNumber": 1,
+      "commandsEnabled": false,
+      "options": "{\"version\": 1, \"mode\": \"managed\", \"input\": {\"plugin\": \"modbus\", \"intervalMs\": 10000, \"config\": {}}, \"mapping\": {\"namespace\": \"N\", \"rules\": [{\"measurement\": \"m\", \"identityTags\": [\"*\", \"a\"], \"fields\": {\"f\": {}}}]}}"
+    }
+  },
+  {
+    "name": "any measurement of a catalog input",
+    "valid": false,
+    "connection": {
+      "protocolConnectionNumber": 1,
+      "commandsEnabled": false,
+      "options": "{\"version\": 1, \"mode\": \"managed\", \"input\": {\"plugin\": \"mem\", \"intervalMs\": 10000}, \"mapping\": {\"namespace\": \"N\", \"rules\": [{\"measurement\": \"*\", \"identityTags\": [], \"fields\": {\"used\": {}}}]}}"
+    }
+  },
+  {
+    "name": "any measurement of an external connection",
+    "valid": false,
+    "connection": {
+      "protocolConnectionNumber": 1,
+      "commandsEnabled": false,
+      "options": "{\"version\": 1, \"mode\": \"external\", \"mapping\": {\"namespace\": \"N\", \"rules\": [{\"measurement\": \"*\", \"identityTags\": [], \"fields\": {\"f\": {}}}]}}",
+      "ipAddressLocalBind": "127.0.0.1:51940"
+    }
+  },
+  {
+    "name": "any tag of an external connection",
+    "valid": false,
+    "connection": {
+      "protocolConnectionNumber": 1,
+      "commandsEnabled": false,
+      "options": "{\"version\": 1, \"mode\": \"external\", \"mapping\": {\"namespace\": \"N\", \"rules\": [{\"measurement\": \"m\", \"identityTags\": [\"*\"], \"fields\": {\"f\": {}}}]}}",
+      "ipAddressLocalBind": "127.0.0.1:51940"
+    }
+  },
+  {
+    "name": "settings and config",
+    "valid": false,
+    "connection": {
+      "protocolConnectionNumber": 1,
+      "commandsEnabled": false,
+      "options": "{\"version\": 1, \"mode\": \"managed\", \"input\": {\"plugin\": \"mem\", \"intervalMs\": 10000, \"config\": {}, \"settings\": {}}, \"mapping\": {\"namespace\": \"N\"}}"
+    }
+  },
+  {
+    "name": "unknown plugin without config",
+    "valid": false,
+    "connection": {
+      "protocolConnectionNumber": 1,
+      "commandsEnabled": false,
+      "options": "{\"version\": 1, \"mode\": \"managed\", \"input\": {\"plugin\": \"modbus\", \"intervalMs\": 10000}, \"mapping\": {\"namespace\": \"N\"}}"
+    }
+  },
+  {
+    "name": "refused input 'exec'",
+    "valid": false,
+    "connection": {
+      "protocolConnectionNumber": 1,
+      "commandsEnabled": false,
+      "options": "{\"version\": 1, \"mode\": \"managed\", \"input\": {\"plugin\": \"exec\", \"intervalMs\": 10000, \"config\": {}}, \"mapping\": {\"namespace\": \"N\"}}"
+    }
+  },
+  {
+    "name": "refused input 'execd'",
+    "valid": false,
+    "connection": {
+      "protocolConnectionNumber": 1,
+      "commandsEnabled": false,
+      "options": "{\"version\": 1, \"mode\": \"managed\", \"input\": {\"plugin\": \"execd\", \"intervalMs\": 10000, \"config\": {}}, \"mapping\": {\"namespace\": \"N\"}}"
+    }
+  },
+  {
+    "name": "refused input 'file'",
+    "valid": false,
+    "connection": {
+      "protocolConnectionNumber": 1,
+      "commandsEnabled": false,
+      "options": "{\"version\": 1, \"mode\": \"managed\", \"input\": {\"plugin\": \"file\", \"intervalMs\": 10000, \"config\": {}}, \"mapping\": {\"namespace\": \"N\"}}"
+    }
+  },
+  {
+    "name": "refused input 'tail'",
+    "valid": false,
+    "connection": {
+      "protocolConnectionNumber": 1,
+      "commandsEnabled": false,
+      "options": "{\"version\": 1, \"mode\": \"managed\", \"input\": {\"plugin\": \"tail\", \"intervalMs\": 10000, \"config\": {}}, \"mapping\": {\"namespace\": \"N\"}}"
+    }
+  },
+  {
+    "name": "refused input '../exec'",
+    "valid": false,
+    "connection": {
+      "protocolConnectionNumber": 1,
+      "commandsEnabled": false,
+      "options": "{\"version\": 1, \"mode\": \"managed\", \"input\": {\"plugin\": \"../exec\", \"intervalMs\": 10000, \"config\": {}}, \"mapping\": {\"namespace\": \"N\"}}"
+    }
+  },
+  {
+    "name": "refused input 'Exec'",
+    "valid": false,
+    "connection": {
+      "protocolConnectionNumber": 1,
+      "commandsEnabled": false,
+      "options": "{\"version\": 1, \"mode\": \"managed\", \"input\": {\"plugin\": \"Exec\", \"intervalMs\": 10000, \"config\": {}}, \"mapping\": {\"namespace\": \"N\"}}"
+    }
+  },
+  {
+    "name": "refused input ''",
+    "valid": false,
+    "connection": {
+      "protocolConnectionNumber": 1,
+      "commandsEnabled": false,
+      "options": "{\"version\": 1, \"mode\": \"managed\", \"input\": {\"plugin\": \"\", \"intervalMs\": 10000, \"config\": {}}, \"mapping\": {\"namespace\": \"N\"}}"
+    }
+  },
+  {
+    "name": "refused input 'smart'",
+    "valid": false,
+    "connection": {
+      "protocolConnectionNumber": 1,
+      "commandsEnabled": false,
+      "options": "{\"version\": 1, \"mode\": \"managed\", \"input\": {\"plugin\": \"smart\", \"intervalMs\": 10000, \"config\": {}}, \"mapping\": {\"namespace\": \"N\"}}"
+    }
+  },
+  {
+    "name": "refused output 'exec'",
+    "valid": false,
+    "connection": {
+      "protocolConnectionNumber": 1,
+      "commandsEnabled": false,
+      "options": "{\"version\": 1, \"mode\": \"output\", \"output\": {\"plugin\": \"exec\", \"config\": {}}, \"source\": {\"intervalMs\": 5000}}"
+    }
+  },
+  {
+    "name": "refused output 'execd'",
+    "valid": false,
+    "connection": {
+      "protocolConnectionNumber": 1,
+      "commandsEnabled": false,
+      "options": "{\"version\": 1, \"mode\": \"output\", \"output\": {\"plugin\": \"execd\", \"config\": {}}, \"source\": {\"intervalMs\": 5000}}"
+    }
+  },
+  {
+    "name": "refused output 'file'",
+    "valid": false,
+    "connection": {
+      "protocolConnectionNumber": 1,
+      "commandsEnabled": false,
+      "options": "{\"version\": 1, \"mode\": \"output\", \"output\": {\"plugin\": \"file\", \"config\": {}}, \"source\": {\"intervalMs\": 5000}}"
+    }
+  },
+  {
+    "name": "refused output 'remotefile'",
+    "valid": false,
+    "connection": {
+      "protocolConnectionNumber": 1,
+      "commandsEnabled": false,
+      "options": "{\"version\": 1, \"mode\": \"output\", \"output\": {\"plugin\": \"remotefile\", \"config\": {}}, \"source\": {\"intervalMs\": 5000}}"
+    }
+  },
+  {
+    "name": "refused setting alias",
+    "valid": false,
+    "connection": {
+      "protocolConnectionNumber": 1,
+      "commandsEnabled": false,
+      "options": "{\"version\": 1, \"mode\": \"managed\", \"input\": {\"plugin\": \"system\", \"intervalMs\": 10000, \"config\": {\"alias\": \"x\"}}, \"mapping\": {\"namespace\": \"N\"}}"
+    }
+  },
+  {
+    "name": "refused setting interval",
+    "valid": false,
+    "connection": {
+      "protocolConnectionNumber": 1,
+      "commandsEnabled": false,
+      "options": "{\"version\": 1, \"mode\": \"managed\", \"input\": {\"plugin\": \"system\", \"intervalMs\": 10000, \"config\": {\"interval\": \"x\"}}, \"mapping\": {\"namespace\": \"N\"}}"
+    }
+  },
+  {
+    "name": "refused setting tags",
+    "valid": false,
+    "connection": {
+      "protocolConnectionNumber": 1,
+      "commandsEnabled": false,
+      "options": "{\"version\": 1, \"mode\": \"managed\", \"input\": {\"plugin\": \"system\", \"intervalMs\": 10000, \"config\": {\"tags\": \"x\"}}, \"mapping\": {\"namespace\": \"N\"}}"
+    }
+  },
+  {
+    "name": "refused setting NamePass",
+    "valid": false,
+    "connection": {
+      "protocolConnectionNumber": 1,
+      "commandsEnabled": false,
+      "options": "{\"version\": 1, \"mode\": \"managed\", \"input\": {\"plugin\": \"system\", \"intervalMs\": 10000, \"config\": {\"NamePass\": \"x\"}}, \"mapping\": {\"namespace\": \"N\"}}"
+    }
+  },
+  {
+    "name": "refused setting Tag_Exclude",
+    "valid": false,
+    "connection": {
+      "protocolConnectionNumber": 1,
+      "commandsEnabled": false,
+      "options": "{\"version\": 1, \"mode\": \"managed\", \"input\": {\"plugin\": \"system\", \"intervalMs\": 10000, \"config\": {\"Tag_Exclude\": \"x\"}}, \"mapping\": {\"namespace\": \"N\"}}"
+    }
+  },
+  {
+    "name": "refused setting metric_buffer_limit",
+    "valid": false,
+    "connection": {
+      "protocolConnectionNumber": 1,
+      "commandsEnabled": false,
+      "options": "{\"version\": 1, \"mode\": \"managed\", \"input\": {\"plugin\": \"system\", \"intervalMs\": 10000, \"config\": {\"metric_buffer_limit\": \"x\"}}, \"mapping\": {\"namespace\": \"N\"}}"
+    }
+  },
+  {
+    "name": "refused setting use_sudo",
+    "valid": false,
+    "connection": {
+      "protocolConnectionNumber": 1,
+      "commandsEnabled": false,
+      "options": "{\"version\": 1, \"mode\": \"managed\", \"input\": {\"plugin\": \"system\", \"intervalMs\": 10000, \"config\": {\"use_sudo\": \"x\"}}, \"mapping\": {\"namespace\": \"N\"}}"
+    }
+  },
+  {
+    "name": "refused setting pid_file",
+    "valid": false,
+    "connection": {
+      "protocolConnectionNumber": 1,
+      "commandsEnabled": false,
+      "options": "{\"version\": 1, \"mode\": \"managed\", \"input\": {\"plugin\": \"system\", \"intervalMs\": 10000, \"config\": {\"pid_file\": \"x\"}}, \"mapping\": {\"namespace\": \"N\"}}"
+    }
+  },
+  {
+    "name": "refused setting PIDFile",
+    "valid": false,
+    "connection": {
+      "protocolConnectionNumber": 1,
+      "commandsEnabled": false,
+      "options": "{\"version\": 1, \"mode\": \"managed\", \"input\": {\"plugin\": \"system\", \"intervalMs\": 10000, \"config\": {\"PIDFile\": \"x\"}}, \"mapping\": {\"namespace\": \"N\"}}"
+    }
+  },
+  {
+    "name": "refused setting pidfile",
+    "valid": false,
+    "connection": {
+      "protocolConnectionNumber": 1,
+      "commandsEnabled": false,
+      "options": "{\"version\": 1, \"mode\": \"managed\", \"input\": {\"plugin\": \"system\", \"intervalMs\": 10000, \"config\": {\"pidfile\": \"x\"}}, \"mapping\": {\"namespace\": \"N\"}}"
+    }
+  },
+  {
+    "name": "refused setting query_script",
+    "valid": false,
+    "connection": {
+      "protocolConnectionNumber": 1,
+      "commandsEnabled": false,
+      "options": "{\"version\": 1, \"mode\": \"managed\", \"input\": {\"plugin\": \"system\", \"intervalMs\": 10000, \"config\": {\"query_script\": \"x\"}}, \"mapping\": {\"namespace\": \"N\"}}"
+    }
+  },
+  {
+    "name": "refused setting files",
+    "valid": false,
+    "connection": {
+      "protocolConnectionNumber": 1,
+      "commandsEnabled": false,
+      "options": "{\"version\": 1, \"mode\": \"managed\", \"input\": {\"plugin\": \"system\", \"intervalMs\": 10000, \"config\": {\"files\": \"x\"}}, \"mapping\": {\"namespace\": \"N\"}}"
+    }
+  },
+  {
+    "name": "a driver setting as a name inside a table",
+    "valid": true,
+    "connection": {
+      "protocolConnectionNumber": 1,
+      "commandsEnabled": false,
+      "options": "{\"version\": 1, \"mode\": \"managed\", \"input\": {\"plugin\": \"http_response\", \"intervalMs\": 10000, \"config\": {\"default_tags\": {\"interval\": \"x\"}}}, \"mapping\": {\"namespace\": \"N\"}}"
+    }
+  },
+  {
+    "name": "a file setting inside a table",
+    "valid": false,
+    "connection": {
+      "protocolConnectionNumber": 1,
+      "commandsEnabled": false,
+      "options": "{\"version\": 1, \"mode\": \"managed\", \"input\": {\"plugin\": \"sql\", \"intervalMs\": 10000, \"config\": {\"query\": [{\"query_script\": \"/x.sql\"}]}}, \"mapping\": {\"namespace\": \"N\"}}"
+    }
+  },
+  {
+    "name": "password in plain text",
+    "valid": false,
+    "connection": {
+      "protocolConnectionNumber": 1,
+      "commandsEnabled": false,
+      "options": "{\"version\": 1, \"mode\": \"managed\", \"input\": {\"plugin\": \"mqtt_consumer\", \"intervalMs\": 10000, \"config\": {\"password\": \"x\"}}, \"mapping\": {\"namespace\": \"N\"}}"
+    }
+  },
+  {
+    "name": "empty password",
+    "valid": true,
+    "connection": {
+      "protocolConnectionNumber": 1,
+      "commandsEnabled": false,
+      "options": "{\"version\": 1, \"mode\": \"managed\", \"input\": {\"plugin\": \"mqtt_consumer\", \"intervalMs\": 10000, \"config\": {\"password\": \"\"}}, \"mapping\": {\"namespace\": \"N\"}}"
+    }
+  },
+  {
+    "name": "password as a secret",
+    "valid": true,
+    "connection": {
+      "protocolConnectionNumber": 1,
+      "commandsEnabled": false,
+      "options": "{\"version\": 1, \"mode\": \"managed\", \"input\": {\"plugin\": \"mqtt_consumer\", \"intervalMs\": 10000, \"config\": {\"servers\": [\"tcp://h:1883\"], \"password\": {\"@secret\": \"x\"}}}, \"mapping\": {\"namespace\": \"N\"}}"
+    }
+  },
+  {
+    "name": "token spelled otherwise",
+    "valid": false,
+    "connection": {
+      "protocolConnectionNumber": 1,
+      "commandsEnabled": false,
+      "options": "{\"version\": 1, \"mode\": \"managed\", \"input\": {\"plugin\": \"http\", \"intervalMs\": 10000, \"config\": {\"Bearer-Token\": \"x\"}}, \"mapping\": {\"namespace\": \"N\"}}"
+    }
+  },
+  {
+    "name": "header credential",
+    "valid": false,
+    "connection": {
+      "protocolConnectionNumber": 1,
+      "commandsEnabled": false,
+      "options": "{\"version\": 1, \"mode\": \"managed\", \"input\": {\"plugin\": \"http\", \"intervalMs\": 10000, \"config\": {\"headers\": {\"Authorization\": \"Basic x\"}}}, \"mapping\": {\"namespace\": \"N\"}}"
+    }
+  },
+  {
+    "name": "credential in an address",
+    "valid": false,
+    "connection": {
+      "protocolConnectionNumber": 1,
+      "commandsEnabled": false,
+      "options": "{\"version\": 1, \"mode\": \"managed\", \"input\": {\"plugin\": \"http\", \"intervalMs\": 10000, \"config\": {\"urls\": [\"http://h\", \"http://u:p@h/\"]}}, \"mapping\": {\"namespace\": \"N\"}}"
+    }
+  },
+  {
+    "name": "credential in a connection string",
+    "valid": false,
+    "connection": {
+      "protocolConnectionNumber": 1,
+      "commandsEnabled": false,
+      "options": "{\"version\": 1, \"mode\": \"managed\", \"input\": {\"plugin\": \"sqlserver\", \"intervalMs\": 10000, \"config\": {\"servers\": [\"Server=h;User Id=u;Password=p;\"]}}, \"mapping\": {\"namespace\": \"N\"}}"
+    }
+  },
+  {
+    "name": "credential of an address with a user only",
+    "valid": true,
+    "connection": {
+      "protocolConnectionNumber": 1,
+      "commandsEnabled": false,
+      "options": "{\"version\": 1, \"mode\": \"managed\", \"input\": {\"plugin\": \"http\", \"intervalMs\": 10000, \"config\": {\"urls\": [\"http://u@h:80/a:b\"]}}, \"mapping\": {\"namespace\": \"N\"}}"
+    }
+  },
+  {
+    "name": "bad secret",
+    "valid": false,
+    "connection": {
+      "protocolConnectionNumber": 1,
+      "commandsEnabled": false,
+      "options": "{\"version\": 1, \"mode\": \"managed\", \"input\": {\"plugin\": \"http\", \"intervalMs\": 10000, \"config\": {\"password\": {\"@secret\": \"a b\"}}}, \"mapping\": {\"namespace\": \"N\"}}"
+    }
+  },
+  {
+    "name": "secret with more keys",
+    "valid": false,
+    "connection": {
+      "protocolConnectionNumber": 1,
+      "commandsEnabled": false,
+      "options": "{\"version\": 1, \"mode\": \"managed\", \"input\": {\"plugin\": \"http\", \"intervalMs\": 10000, \"config\": {\"password\": {\"@secret\": \"a\", \"b\": 1}}}, \"mapping\": {\"namespace\": \"N\"}}"
+    }
+  },
+  {
+    "name": "secret for a limited setting",
+    "valid": false,
+    "connection": {
+      "protocolConnectionNumber": 1,
+      "commandsEnabled": false,
+      "options": "{\"version\": 1, \"mode\": \"managed\", \"input\": {\"plugin\": \"ping\", \"intervalMs\": 10000, \"config\": {\"method\": {\"@secret\": \"x\"}}}, \"mapping\": {\"namespace\": \"N\"}}"
+    }
+  },
+  {
+    "name": "ping by command",
+    "valid": false,
+    "connection": {
+      "protocolConnectionNumber": 1,
+      "commandsEnabled": false,
+      "options": "{\"version\": 1, \"mode\": \"managed\", \"input\": {\"plugin\": \"ping\", \"intervalMs\": 10000, \"config\": {\"method\": \"exec\"}}, \"mapping\": {\"namespace\": \"N\"}}"
+    }
+  },
+  {
+    "name": "ping native",
+    "valid": true,
+    "connection": {
+      "protocolConnectionNumber": 1,
+      "commandsEnabled": false,
+      "options": "{\"version\": 1, \"mode\": \"managed\", \"input\": {\"plugin\": \"ping\", \"intervalMs\": 10000, \"config\": {\"urls\": [\"h\"], \"method\": \"native\"}}, \"mapping\": {\"namespace\": \"N\"}}"
+    }
+  },
+  {
+    "name": "local database file",
+    "valid": false,
+    "connection": {
+      "protocolConnectionNumber": 1,
+      "commandsEnabled": false,
+      "options": "{\"version\": 1, \"mode\": \"managed\", \"input\": {\"plugin\": \"sql\", \"intervalMs\": 10000, \"config\": {\"driver\": \"sqlite\", \"dsn\": {\"@secret\": \"x\"}}}, \"mapping\": {\"namespace\": \"N\"}}"
+    }
+  },
+  {
+    "name": "SQL text with a $",
+    "valid": true,
+    "connection": {
+      "protocolConnectionNumber": 1,
+      "commandsEnabled": false,
+      "options": "{\"version\": 1, \"mode\": \"managed\", \"input\": {\"plugin\": \"sql\", \"intervalMs\": 10000, \"config\": {\"driver\": \"postgres\", \"dsn\": {\"@secret\": \"x\"}, \"query\": [{\"query\": \"select $1, a from t\"}]}}, \"mapping\": {\"namespace\": \"N\"}}"
+    }
+  },
+  {
+    "name": "file address",
+    "valid": false,
+    "connection": {
+      "protocolConnectionNumber": 1,
+      "commandsEnabled": false,
+      "options": "{\"version\": 1, \"mode\": \"managed\", \"input\": {\"plugin\": \"x\", \"intervalMs\": 10000, \"config\": {\"address\": \" FILE:///etc/passwd\"}}, \"mapping\": {\"namespace\": \"N\"}}"
+    }
+  },
+  {
+    "name": "name with a $",
+    "valid": false,
+    "connection": {
+      "protocolConnectionNumber": 1,
+      "commandsEnabled": false,
+      "options": "{\"version\": 1, \"mode\": \"managed\", \"input\": {\"plugin\": \"x\", \"intervalMs\": 10000, \"config\": {\"a$b\": 1}}, \"mapping\": {\"namespace\": \"N\"}}"
+    }
+  },
+  {
+    "name": "null setting",
+    "valid": false,
+    "connection": {
+      "protocolConnectionNumber": 1,
+      "commandsEnabled": false,
+      "options": "{\"version\": 1, \"mode\": \"managed\", \"input\": {\"plugin\": \"x\", \"intervalMs\": 10000, \"config\": {\"a\": null}}, \"mapping\": {\"namespace\": \"N\"}}"
+    }
+  },
+  {
+    "name": "setting twice",
+    "valid": false,
+    "connection": {
+      "protocolConnectionNumber": 1,
+      "commandsEnabled": false,
+      "options": "{\"version\": 1, \"mode\": \"managed\", \"input\": {\"plugin\": \"x\", \"intervalMs\": 10000, \"config\": {\"a_b\": 1, \"ab\": 2}}, \"mapping\": {\"namespace\": \"N\"}}"
+    }
+  },
+  {
+    "name": "too deep",
+    "valid": false,
+    "connection": {
+      "protocolConnectionNumber": 1,
+      "commandsEnabled": false,
+      "options": "{\"version\": 1, \"mode\": \"managed\", \"input\": {\"plugin\": \"x\", \"intervalMs\": 10000, \"config\": {\"a\": {\"a\": {\"a\": {\"a\": {\"a\": {\"a\": {\"a\": {\"a\": {\"a\": 1}}}}}}}}}}, \"mapping\": {\"namespace\": \"N\"}}"
+    }
+  },
+  {
+    "name": "deep enough",
+    "valid": true,
+    "connection": {
+      "protocolConnectionNumber": 1,
+      "commandsEnabled": false,
+      "options": "{\"version\": 1, \"mode\": \"managed\", \"input\": {\"plugin\": \"x\", \"intervalMs\": 10000, \"config\": {\"a\": {\"a\": {\"a\": {\"a\": {\"a\": {\"a\": {\"a\": {\"a\": 1}}}}}}}}}, \"mapping\": {\"namespace\": \"N\"}}"
+    }
+  },
+  {
+    "name": "lists too deep",
+    "valid": false,
+    "connection": {
+      "protocolConnectionNumber": 1,
+      "commandsEnabled": false,
+      "options": "{\"version\": 1, \"mode\": \"managed\", \"input\": {\"plugin\": \"x\", \"intervalMs\": 10000, \"config\": {\"a\": [[[[[[[[[1]]]]]]]]]}}, \"mapping\": {\"namespace\": \"N\"}}"
+    }
+  },
+  {
+    "name": "output",
+    "valid": true,
+    "connection": {
+      "protocolConnectionNumber": 1,
+      "commandsEnabled": false,
+      "options": "{\"version\": 1, \"mode\": \"output\", \"output\": {\"plugin\": \"mqtt\", \"config\": {\"servers\": [\"h:1883\"], \"topic\": \"a/{{ .Name }}\", \"password\": {\"@secret\": \"x\"}}}, \"source\": {\"intervalMs\": 5000, \"group1\": [\"A\"], \"tags\": [\"T\"], \"measurement\": \"m.a-b\"}}"
+    }
+  },
+  {
+    "name": "output without config",
+    "valid": true,
+    "connection": {
+      "protocolConnectionNumber": 1,
+      "commandsEnabled": false,
+      "options": "{\"version\": 1, \"mode\": \"output\", \"output\": {\"plugin\": \"discard\"}, \"source\": {\"intervalMs\": 1000}, \"mapping\": {}, \"limits\": {}}"
+    }
+  },
+  {
+    "name": "output without source",
+    "valid": false,
+    "connection": {
+      "protocolConnectionNumber": 1,
+      "commandsEnabled": false,
+      "options": "{\"version\": 1, \"mode\": \"output\", \"output\": {\"plugin\": \"discard\"}}"
+    }
+  },
+  {
+    "name": "output with an input",
+    "valid": false,
+    "connection": {
+      "protocolConnectionNumber": 1,
+      "commandsEnabled": false,
+      "options": "{\"version\": 1, \"mode\": \"output\", \"output\": {\"plugin\": \"mqtt\", \"config\": {}}, \"source\": {\"intervalMs\": 5000}, \"input\": {\"plugin\": \"mem\", \"intervalMs\": 10000}}"
+    }
+  },
+  {
+    "name": "output with a namespace",
+    "valid": false,
+    "connection": {
+      "protocolConnectionNumber": 1,
+      "commandsEnabled": false,
+      "options": "{\"version\": 1, \"mode\": \"output\", \"output\": {\"plugin\": \"mqtt\", \"config\": {}}, \"source\": {\"intervalMs\": 5000}, \"mapping\": {\"namespace\": \"N\"}}"
+    }
+  },
+  {
+    "name": "output interval",
+    "valid": false,
+    "connection": {
+      "protocolConnectionNumber": 1,
+      "commandsEnabled": false,
+      "options": "{\"version\": 1, \"mode\": \"output\", \"output\": {\"plugin\": \"mqtt\", \"config\": {}}, \"source\": {\"intervalMs\": 10}}"
+    }
+  },
+  {
+    "name": "output with an empty group",
+    "valid": false,
+    "connection": {
+      "protocolConnectionNumber": 1,
+      "commandsEnabled": false,
+      "options": "{\"version\": 1, \"mode\": \"output\", \"output\": {\"plugin\": \"mqtt\", \"config\": {}}, \"source\": {\"intervalMs\": 5000, \"group1\": [\"\"]}}"
+    }
+  },
+  {
+    "name": "output measurement",
+    "valid": false,
+    "connection": {
+      "protocolConnectionNumber": 1,
+      "commandsEnabled": false,
+      "options": "{\"version\": 1, \"mode\": \"output\", \"output\": {\"plugin\": \"mqtt\", \"config\": {}}, \"source\": {\"intervalMs\": 5000, \"measurement\": \"a b\"}}"
+    }
+  },
+  {
+    "name": "output unknown source key",
+    "valid": false,
+    "connection": {
+      "protocolConnectionNumber": 1,
+      "commandsEnabled": false,
+      "options": "{\"version\": 1, \"mode\": \"output\", \"output\": {\"plugin\": \"mqtt\", \"config\": {}}, \"source\": {\"intervalMs\": 5000, \"filter\": \"x\"}}"
+    }
+  },
+  {
+    "name": "input with a source",
+    "valid": false,
+    "connection": {
+      "protocolConnectionNumber": 1,
+      "commandsEnabled": false,
+      "options": "{\"version\": 1, \"mode\": \"managed\", \"input\": {\"plugin\": \"system\", \"intervalMs\": 10000, \"config\": {}}, \"mapping\": {\"namespace\": \"N\"}, \"source\": {\"intervalMs\": 5000}}"
+    }
   }
 ]

@@ -3,7 +3,7 @@
 <template>
   <div class="mt-4">
     <div class="text-body-small text-medium-emphasis mb-2">
-      {{ $t(managed ? 'admin.telegraf.preview.managedHint' : 'admin.telegraf.preview.externalHint') }}
+      {{ $t(`admin.telegraf.preview.${mode}Hint`) }}
     </div>
     <v-btn variant="tonal" prepend-icon="mdi-eye-outline" :loading="!!job" @click="run">
       {{ $t('admin.telegraf.preview.run') }}
@@ -67,6 +67,32 @@
           </tr>
         </tbody>
       </v-table>
+      <v-btn v-if="canMap && result.rows.some((r) => r.type)" variant="tonal" size="small" class="mt-2"
+        @click="$emit('rules', result.rows)">{{ $t('admin.telegraf.plugins.useRules') }}</v-btn>
+      <v-table v-if="result.tags?.length" density="compact" class="mt-2">
+        <thead>
+          <tr>
+            <th>{{ $t('admin.telegraf.preview.point') }} ({{ result.tagCount }})</th>
+            <th>{{ $t('admin.telegraf.preview.value') }}</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr v-for="v in result.tags" :key="v.tag">
+            <td>
+              <div>{{ v.tag }}</div>
+              <div class="text-body-small text-medium-emphasis">
+                {{ [v.group1, v.group2, v.group3].filter(Boolean).join(' / ') }}
+              </div>
+            </td>
+            <td>
+              {{ v.text ?? v.value }}
+              <div class="text-body-small text-medium-emphasis">
+                {{ [v.invalid ? 'invalid' : 'good', new Date(Number(v.time)).toLocaleString()].join(' · ') }}
+              </div>
+            </td>
+          </tr>
+        </tbody>
+      </v-table>
       <div v-if="result.truncated" class="text-body-small mt-1">{{ $t('admin.telegraf.preview.truncated') }}</div>
     </template>
   </div>
@@ -79,8 +105,10 @@
 
   const props = defineProps({
     connection: { type: Object, required: true },
-    managed: { type: Boolean, required: true },
+    mode: { type: String, required: true },
+    canMap: Boolean, // the rows can become mapping rules
   })
+  defineEmits(['rules'])
   const { t } = useI18n()
   const COLORS = { existing: 'blue', new: 'green', conflict: 'red', ignored: 'grey' }
 

@@ -4,8 +4,8 @@
  * Licensed under the GNU General Public License v3. See LICENSE in the repo root.
  */
 
-// Admin API of the TELEGRAF driver: the input catalog, and the validation and
-// preview of a connection draft.
+// Admin API of the TELEGRAF driver: the input catalog, the plugins of the
+// installed Telegraf, and the validation and preview of a connection draft.
 
 'use strict'
 
@@ -15,6 +15,7 @@ const UserActionsQueue = require('../../userActionsQueue')
 const { checkToken } = require('../middlewares/authJwt')
 const TelegrafConfig = require('../services/telegraf/config')
 const Previews = require('../services/telegraf/previews')
+const PluginJobs = require('../services/telegraf/pluginJobs')
 
 const database = () => db.protocolConnection.db.db
 
@@ -29,7 +30,7 @@ const numbersOf = (connection) => ({
   protocolDriverInstanceNumber: Number(connection.protocolDriverInstanceNumber),
 })
 
-// An admin request of the preview API; failures are logged, not sent.
+// An admin request that a driver node answers; failures are logged, not sent.
 const previewRoute = (name, run) => async (req, res) => {
   try {
     res.status(200).send(await run(req))
@@ -64,6 +65,15 @@ exports.cancelPreview = previewRoute('telegraf preview cancel', (req) => {
   const ck = req.token || checkToken(req)
   return Previews.cancel(database(), req.body?.id, ck?.username)
 })
+
+// The plugins of the Telegraf of an instance, or the settings of one of them.
+exports.plugins = previewRoute('telegraf plugins', (req) =>
+  PluginJobs.ask(database(), {
+    instance: req.body?.protocolDriverInstanceNumber,
+    kind: req.body?.kind,
+    plugin: req.body?.plugin,
+  })
+)
 
 exports.catalog = async (req, res) => {
   try {

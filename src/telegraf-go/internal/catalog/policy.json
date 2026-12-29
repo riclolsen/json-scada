@@ -1,0 +1,82 @@
+{
+  "version": 1,
+  "denied": {
+    "inputs": {
+      "amd_rocm_smi": "command",
+      "ceph": "command",
+      "cgroup": "file",
+      "directory_monitor": "file",
+      "dmcache": "command",
+      "exec": "command",
+      "execd": "command",
+      "fail2ban": "command",
+      "file": "file",
+      "filecount": "file",
+      "filestat": "file",
+      "intel_baseband": "file",
+      "intel_pmt": "file",
+      "intel_pmu": "file",
+      "intel_rdt": "command",
+      "ipmi_sensor": "command",
+      "ipset": "command",
+      "iptables": "command",
+      "leofs": "command",
+      "lvm": "command",
+      "multifile": "file",
+      "nftables": "command",
+      "nsd": "command",
+      "ntpq": "command",
+      "nvidia_smi": "command",
+      "openntpd": "command",
+      "opensmtpd": "command",
+      "passenger": "command",
+      "pf": "command",
+      "postfix": "file",
+      "puppetagent": "file",
+      "ras": "file",
+      "sensors": "command",
+      "slab": "command",
+      "smart": "command",
+      "smartctl": "command",
+      "sysstat": "command",
+      "tail": "file",
+      "turbostat": "command",
+      "unbound": "command",
+      "varnish": "command"
+    },
+    "outputs": {
+      "exec": "command",
+      "execd": "command",
+      "file": "file",
+      "parquet": "file",
+      "remotefile": "file"
+    }
+  },
+  "ownedSettings": [
+    "alias", "always_include_local_tags", "buffer_directory", "buffer_disk_sync", "buffer_strategy",
+    "buffer_strategy_keep", "collection_jitter", "collection_offset", "drop", "drop_original", "fieldexclude", "fieldinclude", "fielddrop", "fieldpass",
+    "flush_interval", "flush_jitter", "interval", "log_level", "metric_batch_size", "metric_buffer_limit",
+    "metricpass", "name_override", "name_prefix", "name_suffix", "namedrop", "namedrop_separator", "namepass",
+    "namepass_separator", "pass", "precision", "startup_error_behavior", "tagdrop", "tagexclude", "taginclude", "tagpass",
+    "tags", "time_source"
+  ],
+  "deniedSettings": [
+    "adm_binary", "bcachePath", "bin_path", "binary", "cache_path", "db_path", "dirs", "file", "file_name", "files",
+    "host_proc", "host_sys", "kstatPath", "log_file_path", "mds_procfiles", "mgs_procfiles", "ost_procfiles",
+    "persistence_dir", "pid_file", "private_enterprise_number_files", "proc_net_netstat", "proc_net_snmp",
+    "proc_net_snmp6", "query_script", "queue_directory", "use_sudo", "yang_model_paths"
+  ],
+  "secretSettings": "(password|passwd|passphrase|pwd|secret|token|tokenstring|apikey|accesskey|accesskeyid|accesskeysecret|accountkey|secretkey|insightskey|instrumentationkey|licensekey|applicationkey|appkey|userkey|sharedkey|privatekeyfile|serviceaccountprivatekey|community|credential|credentials|credentialsfile|credentialfile|applicationcredentials|tokenfile|connectionstring|dsn|datasourcename|kubeconfig|nkeyseed|keytabpath|authorization|cookie|cookieauthbody)$",
+  "secretTexts": [
+    "(^|//|[\"' ,])[^/\\s?#:@\"',=;]+:[^/\\s?#@\"',]+@",
+    "(^|[\\s;&?])(password|passwd|pwd|secret|token|access_token|api_?key|accesskey|sharedaccesskey|accountkey)\\s*=\\s*[^\\s;&]"
+  ],
+  "values": {
+    "inputs.modbus": {"controller": {"pattern": "^((tcp|udp|rtuovertcp|asciiovertcp|rtu|ascii)://|file:///dev/(tty|cu[.])[a-z0-9_-]*$|file:///dev/serial/by-(id|path)/[a-z0-9_:.-]+$|com[0-9]+$|[^:/]+:[0-9]+$)"}},
+    "inputs.ping": {"method": {"pattern": "^native$", "default": "native"}},
+    "inputs.procstat": {"pid_finder": {"pattern": "^native$", "default": "native"}},
+    "inputs.sql": {"driver": {"pattern": "^(clickhouse|cockroach|flightsql|go-hdb|hana|maria|mssql|mysql|nzgo|oracle|pgx|postgres|snowflake|sqlserver|tidb|vertica)$"}},
+    "inputs.x509_cert": {"sources": {"pattern": "^(https|tcp|tcp4|tcp6|udp|udp4|udp6|smtp|wincertstore)://"}},
+    "outputs.sql": {"driver": {"pattern": "^(clickhouse|cockroach|flightsql|go-hdb|hana|maria|mssql|mysql|nzgo|oracle|pgx|postgres|snowflake|sqlserver|tidb|vertica)$"}}
+  }
+}
