@@ -14,6 +14,9 @@ const ProtocolDriverInstance = mongoose.model(
     activeNodeKeepAliveTimeTag: {type: Date, default: null},
     softwareVersion: {type: String, default: ""},
     stats: {type: Object, default: null},
+    // TELEGRAF: configuration saved and asked to run (services/telegraf/revisions.js)
+    configSavedRevision: { type: Double },
+    configRequestedRevision: { type: Double },
     // OS service (process) management options (optional, backward compatible)
     processManagement: {
       managed: { type: Boolean, default: true },

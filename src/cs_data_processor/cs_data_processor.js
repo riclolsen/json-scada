@@ -770,7 +770,7 @@ const pipeline = [
                             'MQTT-SPARKPLUG-B',
                             'OPC-UA',
                             'OPC-DA',
-                            'TELEGRAF-LISTENER',
+                            'TELEGRAF',
                             'PLCTAG',
                             'PLC4X',
                             'MODBUS',

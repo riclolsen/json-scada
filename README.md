@@ -90,7 +90,7 @@ All major utility, industrial, and IIoT protocols run as modular, redundancy-awa
 | **IIoT** | MQTT | [Client](https://github.com/riclolsen/json-scada/blob/master/src/mqtt-go/README.md) | Go, TCP/TLS/WebSocket, JSONPath, scripts, OPC UA PubSub (JSON and UADP, receive and publish), files, auto-tags, tag publishing, commands |
 | **IIoT** | Sparkplug B | [Primary host, application, edge node](https://github.com/riclolsen/json-scada/blob/master/src/sparkplugb-go/README.md) | Go, Sparkplug 3.0 over TCP/TLS/WebSocket, births & auto-tags, several brokers, commands |
 | **IIoT** | MQTT Unified Namespace | [Publisher](https://github.com/riclolsen/json-scada/blob/master/src/uns-publisher/README.md) | Equipment models as ISA-95 topics and JSON, store-and-forward, TLS |
-| **IIoT, Video** | Telegraf / ONVIF | [Telegraf](https://github.com/riclolsen/json-scada/blob/master/src/telegraf-listener/README.md) · [ONVIF Camera](https://github.com/riclolsen/json-scada/blob/master/src/camera-onvif/README.md) | SNMP/APIs/DBs. PTZ & RTSP video |
+| **IIoT, Video** | Telegraf / ONVIF | [Telegraf](https://github.com/riclolsen/json-scada/blob/master/src/telegraf-go/README.md) · [ONVIF Camera](https://github.com/riclolsen/json-scada/blob/master/src/camera-onvif/README.md) | SNMP/APIs/DBs. PTZ & RTSP video |
 | **Power & Utility** | CIM/CGMES-EMS | [CIM-EMS](https://github.com/riclolsen/json-scada/blob/master/src/cim-ems/README.md) | CIM/CGMES-EMS studies |
 
 ## Modules

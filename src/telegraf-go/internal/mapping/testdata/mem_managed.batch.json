@@ -1,0 +1,15 @@
+{
+  "metrics": [
+    {
+      "fields": {
+        "available_percent": 74.05330953054107,
+        "used_percent": 25.94669046945893
+      },
+      "name": "mem",
+      "tags": {
+        "js_connection": "4101"
+      },
+      "timestamp": 1798503208000
+    }
+  ]
+}

@@ -1,0 +1,35 @@
+{
+  "metrics": [
+    {
+      "fields": {
+        "response_time": 0.000173419,
+        "result_code": 0,
+        "result_type": "success"
+      },
+      "name": "net_response",
+      "tags": {
+        "js_connection": "4101",
+        "server": "127.0.0.1",
+        "port": "35955",
+        "protocol": "tcp",
+        "result": "success"
+      },
+      "timestamp": 1798503208000
+    },
+    {
+      "fields": {
+        "result_code": 2,
+        "result_type": "connection_failed"
+      },
+      "name": "net_response",
+      "tags": {
+        "js_connection": "4101",
+        "server": "127.0.0.1",
+        "port": "1",
+        "protocol": "tcp",
+        "result": "connection_failed"
+      },
+      "timestamp": 1798503208000
+    }
+  ]
+}

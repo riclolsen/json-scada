@@ -212,11 +212,19 @@ const SETUP: Record<ProtocolDriverName, DriverSetup> = {
       'Use TAG_NAME|PLC4X_ADDRESS|ENDIANNESS entries in topics. Verify array indexing, data types and byte order against a known PLC value.',
     ],
   },
-  'TELEGRAF-LISTENER': {
-    focus: 'Telegraf JSON metrics over UDP',
+  TELEGRAF: {
+    focus:
+      'metrics of any input plugin of a Telegraf that JSON-SCADA manages, with ready-made host, network, SNMP and MongoDB inputs, metrics from remote Telegraf agents over HTTP, and tags published through any Telegraf output plugin',
     checks: [
-      'Point the Telegraf JSON socket output at the port in ipAddressLocalBind. Check the permitted source addresses in ipAddresses and the UDP listener’s network restrictions.',
-      'Verify that one known measurement produces the expected tag and fields. The UDP source IP filter provides no sender authentication.',
+      'Choose the mode in options, a JSON string. managed: the driver runs one input. Prefer one of telegraf_list_inputs (cpu, disk, mem, mongodb, net_response, snmp, snmp_oids), with input.settings; for any other plugin of telegraf_list_plugins use input.config with its Telegraf settings. external: a Telegraf agent elsewhere posts metrics, and mapping.rules lists the measurements, identityTags and fields to accept. output: tags are published through output.plugin with output.config; source has group1, tags (neither: all tags), intervalMs and measurement, and there is no mapping. One connection has one input, route or output; Telegraf 1.40.0 or later is required.',
+      'Give every connection a mapping.namespace of its own: it begins the names of its tags, and the point address is measurement/tag=value/.../field. Set mapping.groups for group1 to group3. Points are supervised only: commandsEnabled must be false.',
+      'For input.config and output.config read the settings with telegraf_list_plugins (kind and plugin); never guess them. Without mapping.rules every field becomes a point identified by all its tags: preview, then write rules with the tags that identify a point. Plugins that run commands or read files of the host, such as exec and tail, are refused.',
+      'Never put a credential in options. In input.config and output.config a credential is {"@secret": "name"}, for an entry {"value": "text"} of the secrets file. The mongodb, snmp and snmp_oids inputs name an entry of the secrets file of the node (telegraf-secrets.json next to json-scada.json), which holds the destination and credentials. Ask the site administrator to add the entry on every node.',
+      'An external connection needs ipAddressLocalBind (IP address and port), username and password, and off loopback also localCertFilePath and privateKeyFilePath. The external connections of an instance share the bind address and TLS settings. Give the agent the outputs.http block of the driver reference.',
+      'Check a draft with telegraf_check_connection, then see its values and tag names with telegraf_preview_connection. The preview of a managed input contacts the device; that of an output sends nothing. An enabled connection that does not validate is refused on save.',
+      'Turn on autoCreateTags to create the points: at most limits.maxPoints (500), limits.maxNewPointsPerMinute (100) at a time. Without it, only existing points are updated.',
+      'The driver applies saved changes itself, without a restart: a few seconds after a save when automatic restart on connection change is on, else with telegraf_apply_configuration, which applies every saved change of the instance. diagnose_connection reports the revisions, configError and lastError.',
+      'Each node of a redundant pair needs Telegraf, the secrets file and the certificates. Only the active node collects, and the others answer agents with 503. A status change raises an alarm but no SOE record.',
     ],
   },
   'NODE-RED': {

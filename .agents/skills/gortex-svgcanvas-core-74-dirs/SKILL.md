@@ -244,7 +244,6 @@ Use this skill when working on files in:
 - `src/svgedit/tests/unit/utilities-performance.test.js`
 - `src/svgedit/tests/unit/utilities.test.js`
 - `src/svgedit/vite.config.mjs`
-- `src/telegraf-listener/index.js`
 - `src/updateUser/load-config.js`
 
 ## Key Files
@@ -485,7 +484,6 @@ Use this skill when working on files in:
 | `src/svgedit/tests/unit/utilities-performance.test.js` | fillDocumentByCloningElement, mockCreateSVGElement, mockaddSVGElementsFromJson, mockPathActions.resetOrientation |
 | `src/svgedit/tests/unit/utilities.test.js` | getBBoxOfElementAsPath, numFromAttr, calcBBox, mockCreateSVGElement, mockaddSVGElementsFromJson |
 | `src/svgedit/vite.config.mjs` | plugins.generateBundle |
-| `src/telegraf-listener/index.js` | updateConnectionStats, ProcessRedundancy |
 | `src/updateUser/load-config.js` | getMongoConnectionOptions |
 
 ## Entry Points

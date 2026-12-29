@@ -45,6 +45,9 @@ services:
     volumes:
       - ./mongors1/files:/files
       - ./mongo_seed/files:/docker-entrypoint-initdb.d
+      - ./bin:/app/json-scada/bin:ro
+      - ./conf/json-scada.json:/app/json-scada/conf/json-scada.json:ro
+      - ../src/iec61131-go/examples/level_control:/app/json-scada/src/iec61131-go/examples/level_control:ro
     environment:
       - MONGO_INITDB_DATABASE=json_scada
     # to export mongodb port on main host!
@@ -393,6 +396,8 @@ services:
       - JS_N8N_SERVER=http://n8n:5678/
     volumes:
       - ../src/server_realtime_auth:/server_realtime_auth
+      # the input catalog of the TELEGRAF driver, which the server reads
+      - ../src/telegraf-go/internal/catalog:/telegraf-go/internal/catalog:ro
       - ../src/AdminUI:/AdminUI
       - ../src/custom-developments:/custom-developments
       - ../svg:/svg
@@ -542,32 +547,21 @@ services:
     container_name: jsdemo_sparkplugbclient
     command: sh -c "sleep 70 && ./sparkplugb-client 1 1"
 
-  telegraf_listener:
-    image: node:22-alpine
-    container_name: jsdemo_telegraf_listener
-    command:  sh -c "cd /telegraf-listener && sleep 50 && node index.js"
-    restart: unless-stopped
-    volumes:
-      - ../src/telegraf-listener:/telegraf-listener
-      - ./conf:/conf
-      - ./log:/log
-    links:
-      - jsdemo_mongorsn1
-    networks:
-      - jsdemo_net
+  # The MongoDB seed deploys the level_control project for LEVELDEMO (61131).
+  iec61131runtime:
+    <<: *go-driver
+    container_name: jsdemo_iec61131runtime
+    command: sh -c "sleep 70 && exec ./iec61131-runtime 1 1"
 
-  telegraf_tool:
-    image: telegraf:alpine
-    container_name: jsdemo_telegraf_tool
-    restart: unless-stopped
-    volumes:
-      - ./conf/telegraf.conf:/etc/telegraf/telegraf.conf
-      - ./log:/log
-    links:
-      - jsdemo_mongorsn1
-      - telegraf_listener
-    networks:
-      - jsdemo_net
+  # TELEGRAFHOST (2005) collects memory metrics and creates its tags automatically.
+  telegraf_manager:
+    <<: *go-driver
+    image: telegraf:latest
+    container_name: jsdemo_telegraf_manager
+    entrypoint: []
+    command: sh -c "sleep 70 && ./telegraf-manager 1 1"
+    environment:
+      - JS_TELEGRAF_BIN=/usr/bin/telegraf
 
   # NODE-RED integration driver: WebSocket JSON server (port 51931 on the docker network)
   # that Node-RED flows connect to with the node-red-contrib-jsonscada palette.

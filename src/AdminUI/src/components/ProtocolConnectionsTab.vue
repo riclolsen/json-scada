@@ -266,7 +266,7 @@
 
         <v-switch
           v-if="
-            !['TELEGRAF-LISTENER', 'CIM-EMS', 'MQTT-UNS', 'FTP_SFTP'].includes(
+            !['TELEGRAF', 'CIM-EMS', 'MQTT-UNS', 'FTP_SFTP'].includes(
               editedConnection.protocolDriver
             )
           "
@@ -296,7 +296,7 @@
             'OPC-UA',
             'MQTT-SPARKPLUG-B',
             'MQTT',
-            'TELEGRAF-LISTENER',
+            'TELEGRAF',
             'IEC61850',
             'PLC4X',
             'MODBUS',
@@ -352,7 +352,12 @@
           "
         ></v-switch>
 
-        <v-card class="mt-n4" tile variant="outlined">
+        <TelegrafConnectionForm
+          v-if="editedConnection.protocolDriver === 'TELEGRAF'"
+          v-model="editedConnection"
+        />
+
+        <v-card class="mt-n4" tile variant="outlined" v-if="editedConnection.protocolDriver !== 'TELEGRAF'">
           <v-card-title>
             <span class="text-headline-small">
               {{ $t('admin.protocolConnections.protocolConnectionParameters') }}
@@ -2228,7 +2233,6 @@
               'IEC61850_SERVER',
               'I104M',
               'PLCTAG',
-              'TELEGRAF-LISTENER',
               'NODE-RED',
               'N8N',
               'OPC-UA_SERVER',
@@ -2254,7 +2258,6 @@
                   'IEC61850_SERVER',
                   'I104M',
                   'MODBUS_SERVER',
-                  'TELEGRAF-LISTENER',
                   'NODE-RED',
                   'N8N',
                   'OPC-UA_SERVER',
@@ -2306,7 +2309,6 @@
                   'MODBUS',
                   'SUNSPEC',
                   'MODBUS_SERVER',
-                  'TELEGRAF-LISTENER',
                   'NODE-RED',
                   'N8N',
                   'OPC-UA_SERVER',
@@ -5427,6 +5429,7 @@
   import { call as suppressionCall } from '../lib/suppression'
   import AdminSummary from './AdminSummary.vue'
   import FileTransferSettings from './FileTransferSettings.vue'
+  import TelegrafConnectionForm from './TelegrafConnectionForm.vue'
 
   const props = defineProps({
     // the section is shown (auto refresh runs only then)
@@ -5873,7 +5876,7 @@
     'OPC-DA_SERVER',
     'PLCTAG',
     'PLC4X',
-    'TELEGRAF-LISTENER',
+    'TELEGRAF',
     'I104M',
     'ICCP',
     'ICCP_SERVER',
@@ -6061,11 +6064,15 @@
         notify(t('common.error') + ' ' + json.error, 'error')
         return
       }
+      // what the driver would refuse, or what to watch out for
+      if (json.warnings?.length) notify(json.warnings.join(' '), 'warning')
       dialogEditConnection.value = false
     } catch (err) {
       console.warn(err)
+      return
     }
     fetchProtocolConnections()
+    return true
   }
 
   const createProtocolConnection = async () => {
@@ -6085,8 +6092,8 @@
         return
       }
       editedConnection.value._id = json._id
-      await updateProtocolConnection()
-      dialogEditConnection.value = false
+      // a refused save keeps the form open: the next one updates it
+      if (!(await updateProtocolConnection())) return
     } catch (err) {
       console.warn(err)
     }
@@ -6274,7 +6281,7 @@
   }
 
   // copy of a connection as a new one (next free number, name + _COPY);
-  // runtime statistics are left out
+  // runtime statistics and the revision of saves are left out
   const openCloneProtocolConnectionDialog = async (item) => {
     await fetchProtocolDriverInstancesByType()
     try {
@@ -6285,7 +6292,8 @@
         return
       }
       const copy = JSON.parse(JSON.stringify(item))
-      for (const f of ['_id', 'id', 'stats', 'protocolConnectionNumber']) delete copy[f]
+      for (const f of ['_id', 'id', 'stats', 'configRevision', 'protocolConnectionNumber'])
+        delete copy[f]
       const model = { ...json.protocolConnection }
       delete model._id
       editedConnection.value = { ...model, ...copy, name: (item.name || '') + '_COPY' }

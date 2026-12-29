@@ -15,7 +15,7 @@ var protocolDriverNames = [
   "OPC-UA_SERVER",
   "OPC-DA",
   "OPC-DA_SERVER",
-  "TELEGRAF-LISTENER",
+  "TELEGRAF",
   "MODBUS",
   "SUNSPEC",
   "IEC61131",
@@ -761,6 +761,20 @@ db.processInstances.createIndex(
   { name: "processInstancesIndex", unique: true },
 );
 
+// Preview jobs of TELEGRAF connections: short lived, not part of backups
+db.createCollection("telegrafPreviews");
+db.telegrafPreviews.createIndex(
+  { expiresAt: 1 },
+  { expireAfterSeconds: 0 }
+);
+
+// Questions about the plugins of the installed Telegraf: short lived too
+db.createCollection("telegrafPluginJobs");
+db.telegrafPluginJobs.createIndex(
+  { expiresAt: 1 },
+  { expireAfterSeconds: 0 }
+);
+
 db.createCollection("protocolConnections", {
   validationLevel: validationLevel,
   validationAction: validationAction,
@@ -914,3 +928,27 @@ db.sensorFindings.createIndex(
     validationAction: validationAction,
   });
 });
+
+// Upgrades: the TELEGRAF-LISTENER driver (Telegraf over UDP) was removed. Its instances and
+// connections are disabled and its points marked invalid, so that no last value looks current.
+// Nothing is converted or deleted: create TELEGRAF connections and delete the old records.
+(function () {
+  var filter = { protocolDriver: "TELEGRAF-LISTENER" };
+  var bypass = { bypassDocumentValidation: true };
+  var report = function (text) {
+    print("RETIRED" + " TELEGRAF-LISTENER " + text);
+  };
+  db.protocolDriverInstances.find(filter).forEach(function (i) {
+    db.protocolDriverInstances.updateOne({ _id: i._id }, { $set: { enabled: false } }, bypass);
+    report("instance " + Number(i.protocolDriverInstanceNumber) + ": disabled, delete it");
+  });
+  db.protocolConnections.find(filter).forEach(function (c) {
+    var number = Number(c.protocolConnectionNumber);
+    db.protocolConnections.updateOne({ _id: c._id }, { $set: { enabled: false } }, bypass);
+    var points = db.realtimeData.updateMany(
+      { protocolSourceConnectionNumber: number },
+      { $set: { invalid: true } },
+    ).matchedCount;
+    report("connection " + number + " (" + c.name + "): disabled, " + points + " points marked invalid");
+  });
+})();

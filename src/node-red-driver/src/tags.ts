@@ -17,7 +17,7 @@
 
 // Tag identity helpers: auto-creation of supervised and command tags, key
 // allocation, and value routing (analog/digital/string/json). The key scheme
-// (_id = connectionNumber*MULT + seq) matches telegraf-listener / DNP3 / IEC.
+// (_id = connectionNumber*MULT + seq) matches DNP3 / IEC.
 
 import { Double, type Collection, type Filter, type Document } from 'mongodb'
 import Log from './log.js'
@@ -97,7 +97,7 @@ function safeParse(v: unknown): unknown {
 }
 
 // Splits an address using the '~' grouping separator into group1/2/3 + description,
-// mirroring the telegraf-listener convention. Extra segments are folded into group3.
+// Extra segments are folded into group3.
 function deriveGroups(
   address: string,
   sep: string,

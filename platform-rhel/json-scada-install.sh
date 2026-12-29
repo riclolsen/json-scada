@@ -201,12 +201,17 @@ sudo dnf -y install mongodb-org mongodb-mongosh-shared-openssl3
 js_install_config mongod.conf /etc/mongod.conf
 sudo systemctl enable mongod
 
+# Telegraf, run by the TELEGRAF driver of JSON-SCADA (1.40.0 or later). A telegraf service installed
+# before is left as it is.
+JS_HAD_TELEGRAF=0
+! command -v telegraf >/dev/null 2>&1 || JS_HAD_TELEGRAF=1
 sudo dnf -y install telegraf
-for JS_F in telegraf-*.conf; do js_install_config $JS_F /etc/telegraf/telegraf.d/$JS_F; done
-sudo systemctl enable telegraf
+[ "$JS_HAD_TELEGRAF" = 0 ] || sudo dnf -y upgrade telegraf
+[ "$JS_HAD_TELEGRAF" = 1 ] || sudo systemctl disable --now telegraf
 
 sudo dnf -y install supervisor
 # grafana.ini is Grafana's own config, not a supervisor program
+js_retire_telegraf_listener
 js_install_inis . /etc/supervisord.d grafana.ini
 js_install_config supervisord.conf /etc/supervisord.conf
 JS_SUPCONF_RC=$?
@@ -247,9 +252,11 @@ else
 fi
 js_pg_retention
 
+JS_SEED_LEVEL_CONTROL=0
 if js_mongo_has_data; then
     js_mongo_upgrade
 else
+    JS_SEED_LEVEL_CONTROL=1
     mongosh json_scada < ../mongo_seed/a_rs-init.js
     mongosh json_scada < ../mongo_seed/b_create-db.js
     mongoimport --db json_scada --collection protocolDriverInstances --type json --file ../demo-docker/mongo_seed/files/demo_instances.json 
@@ -283,10 +290,13 @@ sudo -u $JS_USERNAME sh -c 'cd .. && { [ -f conf/node-red-settings.js ] || cp co
 cd ../platform-linux 
 sudo -u $JS_USERNAME env JAVA_HOME=/usr/lib/jvm/java-21-openjdk sh -c 'source ~/.bashrc; export PATH="$JAVA_HOME/bin:$PATH"; ./build.sh'
 
+if [ "$JS_SEED_LEVEL_CONTROL" = 1 ]; then
+    sudo -u "$JS_USERNAME" ../bin/iec61131-runtime push --dir ../src/iec61131-go/examples/level_control --deploy --comment "level control demo" --config ../conf/json-scada.json || exit 1
+fi
+
 sudo systemctl restart php-fpm
 sudo systemctl restart nginx
 sudo systemctl start supervisord
-sudo systemctl restart telegraf
 
 sleep 10
 [ "$JS_IS_UPGRADE" = 1 ] || sudo supervisorctl status

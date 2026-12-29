@@ -106,6 +106,11 @@ cd ../s7-go
 go mod tidy
 go build -ldflags="-s -w" -o ../../bin/s7-client ./cmd/s7client
 
+# TELEGRAF driver (service telegraf_manager). It runs the telegraf of the system.
+cd ../telegraf-go
+go mod tidy
+go build -ldflags="-s -w" -o ../../bin/telegraf-manager ./cmd/telegrafmanager
+
 # MQTT driver (service mqttclient).
 cd ../mqtt-go
 go mod tidy
@@ -224,8 +229,6 @@ npm install
 cd ../oshmi_sync
 npm install
 cd ../alarm_beep
-npm install
-cd ../telegraf-listener
 npm install
 cd ../process_pg_sql
 npm install

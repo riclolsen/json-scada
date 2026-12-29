@@ -310,7 +310,7 @@ async function watchCommands(cmdCollection, myConnections, sendToDevice) {
 
 Reusable helper modules exist in most Node drivers: `load-config.js` (args + json-scada.json +
 Mongo TLS options), `simple-logger.js`, `redundancy.js`, `app-defs.js` (driver name/version
-constants). Copy them from `src/n8n-client/` or `src/telegraf-listener/`.
+constants). Copy them from `src/n8n-client/`.
 
 ### C#/.NET 8 (see src/lib60870.netcore/iec104client — canonical C# client)
 
@@ -430,7 +430,7 @@ must keep `ServicesResourceTransformer` so PLC4X driver discovery works in the f
 | PLC4X client | `src/plc4x-client` | Go | Multi-protocol (Modbus/S7/AB...) |
 | PLC4J client | `src/plc4j-client` | Java | Same catalog name "PLC4X", drop-in |
 | libplctag client | `src/libplctag/PLCTagsClient` | C# | Allen-Bradley/Modbus tags |
-| Telegraf listener | `src/telegraf-listener` | Node.js | UDP ingest, auto-tag, simplest Node client |
+| Telegraf driver | `src/telegraf-go` | Go | Runs Telegraf as a managed child or takes metrics of external agents over HTTP, input catalog, secrets file per host, auto-tags with quotas, preview jobs, applies configuration changes without a restart, ownership generations |
 | N8N driver | `src/n8n-client` | Node.js | Webhooks out / HTTP listener in — cleanest small modern Node.js driver |
 | I104M, MongoFW/MongoWR | `src/i104m`, `src/mongofw`, `src/mongowr` | Go | UDP legacy protocol; database replication drivers |
 | ONVIF camera | `src/camera-onvif` | Node.js | Media/event protocol example |
@@ -442,7 +442,7 @@ to understand the minimal data path, and for testing without real devices.
 
 Creating `src/<my-driver>/` with working code is only half the job. To make the driver a
 first-class citizen, wire it into (grep for an existing name like `"N8N"` or
-`"TELEGRAF-LISTENER"` to find every spot):
+`"MODBUS"` to find every spot):
 
 1. **Driver name** — pick a unique `protocolDriver` string (UPPERCASE, e.g. `MY_PROTOCOL`,
    suffix `_SERVER` for server drivers).
@@ -464,6 +464,9 @@ first-class citizen, wire it into (grep for an existing name like `"N8N"` or
      defaultStartMode: 'manual',
    },
    ```
+   Changing a connection restarts the driver. A driver that follows the
+   `configSavedRevision` / `configRequestedRevision` counters of its instance sets
+   `appliesOwnConfig: true` instead (see `TELEGRAF` and `src/telegraf-go/README.md`).
 4. **Demo/seed configs** — add disabled example instance + connection docs to
    `demo-docker/mongo_seed/files/demo_instances.json`, `demo_connections.json` and
    `demo_connections_linux.json` (unique `$oid`s and `protocolConnectionNumber`).

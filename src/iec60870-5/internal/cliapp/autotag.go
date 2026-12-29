@@ -52,7 +52,8 @@ func GetNextAutoKey(srv *Conn, colRt *mongo.Collection) float64 {
 		defer cancel()
 		var res bson.M
 		err := colRt.FindOne(ctx,
-			bson.M{"_id": bson.M{"$gt": baseKey, "$lt": topKey}},
+			// baseKey itself may be the only key taken
+			bson.M{"_id": bson.M{"$gte": baseKey, "$lt": topKey}},
 			options.FindOne().SetSort(bson.M{"_id": -1}),
 		).Decode(&res)
 		if err == nil {

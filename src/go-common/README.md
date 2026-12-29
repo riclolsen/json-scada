@@ -169,6 +169,9 @@ missing the per-connection loop in each `cmd/*/main.go`.
 cd src && ./go-check.sh
 ```
 
+The key allocation test of `jstags` needs a disposable MongoDB server in `JS_TEST_MONGO_URI` and is
+skipped without it.
+
 `src/` is not a module, so `go test ./...` from the workspace root does not work; the script loops
 over the modules in `go.work`. The workspace declares `go 1.27` (the modules themselves declare
 Go 1.26.x), so the script needs a Go 1.27 toolchain; a module built alone with `GOWORK=off` needs only

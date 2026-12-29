@@ -38,7 +38,7 @@ fi
 DRIVER_KEYS="iec104client iec104server iec101client iec101server dnp3client dnp3server \
 iec61850client iec61850server iccpclient iccpserver iccp_client iccp_server \
 mqttsparkplugclient mqtt-sparkplug opcuaclient opcuaserver opcua_client opcua_server \
-opcdaclient plctags plc4xclient plc4jclient telegraf-listener telegraf_listener \
+opcdaclient plctags plc4xclient plc4jclient telegraf_manager \
 i104m onvif modbusclient modbusserver sunspecclient bacnetclient s7client mqttclient sparkplugbclient ftpsftpclient iec61131runtime nodered_driver n8nclient unspublisher alarm_analytics"
 
 echo "Migrating legacy supervisor driver files:"

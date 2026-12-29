@@ -300,6 +300,69 @@ js_install_inis() {
     done
 }
 
+# js_retire_telegraf_listener : on upgrades, remove the Telegraf UDP listener of earlier versions, the
+# Telegraf examples and UDP output installed for it, and the service that ran them. Telegraf
+# configuration that was changed locally is kept. Run it from the platform folder.
+js_retire_telegraf_listener() {
+    [ "$JS_IS_UPGRADE" = 1 ] || return 0
+    for JS_DEST in "$JS_SUP_DIR"/telegraf_listener*.ini "$JS_SUP_DIR"/telegraf-listener*.ini \
+        "$JS_ROOT"/conf/supervisor.d/telegraf_listener*.ini "$JS_ROOT"/conf/supervisor.d/telegraf-listener*.ini; do
+        [ -f "$JS_DEST" ] || continue
+        js_backup_file "$JS_DEST"
+        for JS_P in $(sudo sed -n 's/^[[:space:]]*\[program:\([^]]*\)\].*/\1/p' "$JS_DEST"); do
+            sudo sed -i "/^$JS_P\$/d" "$JS_RUNNING_FILE" 2>/dev/null
+            sudo supervisorctl stop "$JS_P" >/dev/null 2>&1 || true
+        done
+        sudo rm -f "$JS_DEST"
+        js_forget "$JS_DEST"
+        js_log "Removed $JS_DEST (the TELEGRAF-LISTENER driver no longer exists)"
+    done
+    # the program was a shell that started node later: stopping it leaves node behind.
+    # The bracket keeps the pattern from matching the sudo that runs pkill.
+    sudo pkill -f 'src/telegraf-listener/index[.]js' && js_log 'Stopped the running TELEGRAF-LISTENER process'
+    # the supervisor program of the standalone telegraf of the Docker images, if ever installed
+    JS_DEST=$JS_SUP_DIR/telegraf.ini
+    if [ -f "$JS_DEST" ] && js_unmodified telegraf.ini "$JS_DEST" na; then
+        js_backup_file "$JS_DEST"
+        sudo rm -f "$JS_DEST"
+        js_forget "$JS_DEST"
+        sudo sed -i '/^telegraf$/d' "$JS_RUNNING_FILE" 2>/dev/null
+        js_log "Removed $JS_DEST"
+    fi
+
+    JS_REMOVED_OUTPUT=0
+    for JS_F in telegraf-output-json-scada.conf telegraf-input-opcua.conf telegraf-input-mqtt.conf telegraf-input-mongodb.conf; do
+        JS_DEST=${JS_TELEGRAF_DIR:-/etc/telegraf}/telegraf.d/$JS_F
+        sudo rm -f "$JS_DEST.jsnew"
+        sudo test -f "$JS_DEST" || continue
+        js_backup_file "$JS_DEST"
+        if js_unmodified "$JS_F" "$JS_DEST"; then
+            sudo rm -f "$JS_DEST"
+            js_forget "$JS_DEST"
+            js_log "Removed $JS_DEST"
+            [ "$JS_F" != telegraf-output-json-scada.conf ] || JS_REMOVED_OUTPUT=1
+        else
+            js_warn "$JS_DEST has local changes and was kept. JSON-SCADA no longer listens on UDP: create a TELEGRAF connection and use outputs.http"
+        fi
+    done
+    [ "$JS_REMOVED_OUTPUT" = 1 ] || return 0
+    # the telegraf service is stopped only when nothing but the package default is left to run
+    if [ -z "$(sudo ls "${JS_TELEGRAF_DIR:-/etc/telegraf}"/telegraf.d/*.conf 2>/dev/null)" ] && js_telegraf_conf_is_default; then
+        sudo systemctl disable --now telegraf && js_log 'Disabled the telegraf service: the TELEGRAF driver runs its own'
+    else
+        js_warn 'The telegraf service was left enabled, as it has other configuration. JSON-SCADA no longer uses it'
+    fi
+}
+
+# true when /etc/telegraf/telegraf.conf is as the package installed it
+js_telegraf_conf_is_default() {
+    if [ "$JS_DISTRO" = debian ]; then
+        ! sudo dpkg --verify telegraf 2>/dev/null | grep -q ' /etc/telegraf/telegraf.conf$'
+    else
+        ! sudo rpm -V telegraf 2>/dev/null | grep -q ' /etc/telegraf/telegraf.conf$'
+    fi
+}
+
 # ---------------------------------------------------------------------------------------------------
 # Processes
 
@@ -383,6 +446,8 @@ js_mongo_upgrade() {
     JS_OUT=$(mongosh --quiet json_scada < "$JS_ROOT/mongo_seed/b_create-db.js" 2>&1)
     JS_ERR=$(echo "$JS_OUT" | grep 'Error' | grep -v 'already exists\|NamespaceExists')
     if [ -n "$JS_ERR" ]; then js_warn "MongoDB schema update reported: $JS_ERR"; else js_log 'MongoDB schema updated (collections, indexes, validators)'; fi
+    # records of removed drivers that the script disabled
+    echo "$JS_OUT" | grep -o 'RETIRED .*' | while read -r JS_L; do js_warn "$JS_L"; done
 }
 
 # ---------------------------------------------------------------------------------------------------

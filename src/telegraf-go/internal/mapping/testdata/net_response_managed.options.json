@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "mode": "managed",
+  "input": {
+    "plugin": "net_response",
+    "intervalMs": 10000,
+    "settings": {
+      "address": "127.0.0.1:35955"
+    }
+  },
+  "mapping": {
+    "namespace": "LINKS",
+    "groups": [
+      "Infrastructure",
+      "LINKS"
+    ]
+  }
+}

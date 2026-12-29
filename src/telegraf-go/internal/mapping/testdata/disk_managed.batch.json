@@ -1,0 +1,34 @@
+{
+  "metrics": [
+    {
+      "fields": {
+        "free": 187875053568,
+        "total": 507813089280,
+        "used": 310230167552,
+        "used_percent": 62.28205495506371,
+        "inodes_free": 0
+      },
+      "name": "disk",
+      "tags": {
+        "js_connection": "4101",
+        "device": "sda2",
+        "fstype": "ext4",
+        "mode": "rw",
+        "path": "/"
+      },
+      "timestamp": 1798503208000
+    },
+    {
+      "fields": {
+        "free": 1,
+        "used_percent": 99
+      },
+      "name": "disk",
+      "tags": {
+        "js_connection": "4101",
+        "path": "/var/a~b=c%d"
+      },
+      "timestamp": 1798503208000
+    }
+  ]
+}

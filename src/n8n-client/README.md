@@ -7,7 +7,7 @@ and the [n8n](https://n8n.io) workflow-automation platform.
   `realtimeData`, and optionally `soeData` events) and POSTs batched JSON envelopes to one
   or more n8n **Webhook** URLs.
 - **Inbound (n8n → SCADA)**: runs an HTTP listener where n8n workflows push values
-  (creating/updating supervised tags owned by this connection, like the telegraf-listener)
+  (creating/updating supervised tags owned by this connection)
   and — with an explicit double opt-in — issue commands.
 
 Operator-style supervision from n8n (commands with RBAC, alarm/event acknowledgement,

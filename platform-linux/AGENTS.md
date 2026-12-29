@@ -37,6 +37,7 @@ Cross-distribution Linux scripts for building, exporting, and managing JSON-SCAD
 - Assume `supervisorctl` for process management
 - Detect distribution at runtime for package-appropriate behavior
 - Installer rules for clean upgrades (all `platform-ubuntu`/`platform-rhel` installers): copy system config files only with `js_install_config`/`js_install_inis`, never plain `cp`; database initialization and demo imports only in the "no data" branch; appends through `js_append_once`; services started with `systemctl restart` (package upgrades leave the old daemon running); `mkdir -p`; `gpg --dearmor --yes`; keep the user's files in `conf/` (copy templates only when missing)
+- `js_retire_telegraf_listener` removes what earlier versions installed for the removed UDP listener, keeps locally changed Telegraf files and stops the `telegraf` service only when nothing but the package configuration is left. `js_mongo_upgrade` reports the `RETIRED` lines of `b_create-db.js`
 
 ## Verification
 

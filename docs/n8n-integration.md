@@ -28,7 +28,7 @@ This guide covers the bidirectional integration between JSON-SCADA and the
 - **(A) SCADA → n8n**: driver batches value changes / SOE events / integrity snapshots /
   heartbeats and POSTs them to the webhook URLs in the connection's `endpointURLs`.
 - **(B1) n8n → SCADA (data)**: workflows POST values to the driver listener; tags are
-  updated/auto-created under the N8N connection (like the telegraf-listener).
+  updated/auto-created under the N8N connection.
 - **(B2) n8n → SCADA (supervision)**: the action node talks to `server_realtime_auth`
   `/Invoke` with a JWT — reads, browse, commands (RBAC-enforced, audited), alarm/event ack.
 

@@ -143,6 +143,11 @@ cd %SRCPATH%\s7-go
 go mod tidy
 go build -ldflags="-s -w" -o %BINPATH%\s7-client.exe .\cmd\s7client
 
+rem TELEGRAF driver (service telegraf_manager). It runs platform-windows\telegraf-runtime\telegraf.exe.
+cd %SRCPATH%\telegraf-go
+go mod tidy
+go build -ldflags="-s -w" -o %BINPATH%\telegraf-manager.exe .\cmd\telegrafmanager
+
 rem MQTT driver (service mqttclient).
 cd %SRCPATH%\mqtt-go
 go mod tidy
@@ -266,9 +271,6 @@ call %NPM% install
 call %NPM% run build
 
 cd %SRCPATH%\grafana_alert2event
-call %NPM% install
-
-cd %SRCPATH%\telegraf-listener
 call %NPM% install
 
 cd %SRCPATH%\process_pg_sql

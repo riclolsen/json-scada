@@ -1,0 +1,31 @@
+{
+  "metrics": [
+    {
+      "fields": {
+        "usage_idle": 65.95744680785188,
+        "usage_system": 1.5,
+        "usage_user": 0,
+        "usage_nice": 0
+      },
+      "name": "cpu",
+      "tags": {
+        "js_connection": "4101",
+        "cpu": "cpu1"
+      },
+      "timestamp": 1798503208000
+    },
+    {
+      "fields": {
+        "usage_idle": 74.46808510704173,
+        "usage_system": 2,
+        "usage_user": 3
+      },
+      "name": "cpu",
+      "tags": {
+        "js_connection": "4101",
+        "cpu": "cpu0"
+      },
+      "timestamp": 1798503208000
+    }
+  ]
+}

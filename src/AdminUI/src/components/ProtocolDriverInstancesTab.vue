@@ -136,13 +136,23 @@
           <v-chip size="x-small" label variant="tonal" :color="serviceStateColor(statusOf(item).state, statusOf(item).installed)">
             {{ serviceStateLabel(statusOf(item)) }}
           </v-chip>
-          <v-chip v-if="statusOf(item).restartPending" size="x-small" label variant="tonal" color="orange" class="ms-1">
+          <v-chip v-if="statusOf(item).restartPending && item.protocolDriver !== 'TELEGRAF'" size="x-small" label variant="tonal" color="orange" class="ms-1">
             {{ $t('admin.protocolDriverInstances.serviceStates.restartPending') }}
           </v-chip>
         </template>
       </template>
       <template #[`item.process`]="{ item }">
         <div class="d-flex align-center">
+          <v-btn
+            v-if="applyPending(item)"
+            size="x-small"
+            variant="tonal"
+            color="orange"
+            class="me-1"
+            @click="applyProtocolDriverInstance(item)"
+          >
+            {{ $t('admin.telegraf.apply') }}
+          </v-btn>
           <v-progress-circular v-if="busyKey === keyOf(item)" indeterminate size="18" width="2" class="mx-2" />
           <template v-else>
             <v-btn
@@ -499,7 +509,7 @@
     'OPC-DA_SERVER',
     'PLCTAG',
     'PLC4X',
-    'TELEGRAF-LISTENER',
+    'TELEGRAF',
     'NODE-RED',
     'N8N',
     'ALARM-ANALYTICS',
@@ -804,6 +814,22 @@
     driverProcessAction(item, 'startProtocolDriverInstance', 'admin.protocolDriverInstances.actionResults.started')
   const stopProtocolDriverInstance = (item) =>
     driverProcessAction(item, 'stopProtocolDriverInstance', 'admin.protocolDriverInstances.actionResults.stopped')
+  // saved changes of a driver that applies them itself, known from the
+  // instance document and so on every server
+  const applyPending = (item) =>
+    item.protocolDriver === 'TELEGRAF' && (item.configSavedRevision || 0) > (item.configRequestedRevision || 0)
+
+  async function applyProtocolDriverInstance(item) {
+    try {
+      const json = await postJson('/Invoke/auth/applyProtocolDriverInstance', { _id: item._id })
+      if (json.error) showSnack(t('common.error') + ' ' + json.error, 'error')
+    } catch (err) {
+      showSnack(t('common.error') + ' ' + err.message, 'error')
+    }
+    fetchProtocolDriverInstances(true)
+    fetchDriverProcessStatus()
+  }
+
   const restartProtocolDriverInstance = (item) =>
     driverProcessAction(item, 'restartProtocolDriverInstance', 'admin.protocolDriverInstances.actionResults.restarted')
 

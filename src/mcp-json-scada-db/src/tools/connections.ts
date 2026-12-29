@@ -20,6 +20,7 @@ import type { McpServer } from '@modelcontextprotocol/server'
 import { AdminApiClient } from '../jsonscada/admin-api.js'
 import { ConnectionManager } from '../jsonscada/connection-manager.js'
 import { PROTOCOL_DRIVER_NAMES } from '../jsonscada/drivers.js'
+import { TELEGRAF } from '../jsonscada/telegraf.js'
 import { findDriverInstance } from './drivers.js'
 import {
   errorResult,
@@ -30,7 +31,7 @@ import {
 } from './util.js'
 
 // Identity and driver-maintained fields that settings may not overwrite
-const PROTECTED_FIELDS = ['_id', '__v', 'protocolConnectionNumber', 'stats']
+const PROTECTED_FIELDS = ['_id', '__v', 'protocolConnectionNumber', 'stats', 'configRevision']
 
 const settingsSchema = z
   .record(z.string(), z.any())
@@ -48,10 +49,13 @@ const commonFields = {
   commandsEnabled: z.boolean().optional(),
 }
 
-function cleanSettings(settings: Record<string, any> | undefined) {
+export function cleanSettings(settings: Record<string, any> | undefined) {
   const clean: Record<string, any> = { ...(settings || {}) }
   for (const f of [...PROTECTED_FIELDS, 'protocolDriver', 'protocolDriverInstanceNumber'])
     delete clean[f]
+  // stored as text; drivers with JSON options are easier to give as an object
+  if (clean['options'] && typeof clean['options'] === 'object')
+    clean['options'] = JSON.stringify(clean['options'])
   return clean
 }
 
@@ -60,19 +64,32 @@ function stripProtected(doc: Record<string, any>) {
   return rest
 }
 
-async function findConnection(api: AdminApiClient, connNumber: number) {
+export async function findConnection(api: AdminApiClient, connNumber: number) {
   const list: any[] = await api.call('listProtocolConnections')
   return list.find(
     (c) => Math.trunc(Number(c.protocolConnectionNumber)) === connNumber
   )
 }
 
-function restartNote(r: any) {
+function restartNote(r: any, protocolDriver: string) {
+  const notes: string[] = []
+  // this driver applies its configuration itself
+  const telegraf = protocolDriver === TELEGRAF
   if (r?.restartScheduled)
-    return 'Driver restart scheduled to apply the change.'
+    notes.push(
+      telegraf
+        ? 'The driver applies the change in a few seconds, without a restart; confirm it with diagnose_connection.'
+        : 'Driver restart scheduled to apply the change.'
+    )
   if (r?.restartPending)
-    return 'Driver restart pending: automatic restart is off, use control_driver_process to restart the driver.'
-  return undefined
+    notes.push(
+      telegraf
+        ? 'Saved but not applied: automatic restart is off, use telegraf_apply_configuration.'
+        : 'Driver restart pending: automatic restart is off, use control_driver_process to restart the driver.'
+    )
+  // what the server's validation says about a connection it saved
+  if (r?.warnings?.length) notes.push('Warnings: ' + r.warnings.join('; '))
+  return notes.join(' ') || undefined
 }
 
 // Read-only connection detail; works without the admin API
@@ -201,7 +218,7 @@ export function registerConnectionTools(server: McpServer, api: AdminApiClient) 
             protocolDriver,
             protocolDriverInstanceNumber,
           },
-          note: restartNote(r),
+          note: restartNote(r, protocolDriver),
           warning: instance
             ? undefined
             : `No driver instance ${protocolDriver} #${protocolDriverInstanceNumber} exists; create it with create_driver_instance.`,
@@ -246,7 +263,7 @@ export function registerConnectionTools(server: McpServer, api: AdminApiClient) 
         })
         return jsonResult({
           updated: { protocolConnectionNumber, name: defined['name'] ?? conn.name },
-          note: restartNote(r),
+          note: restartNote(r, conn.protocolDriver),
         })
       } catch (e) {
         return errorResult('Error updating protocol connection', e)
@@ -283,7 +300,7 @@ export function registerConnectionTools(server: McpServer, api: AdminApiClient) 
         return jsonResult({
           deleted: { protocolConnectionNumber, name: conn.name },
           tagsDeleted: deleteTags,
-          note: restartNote(r),
+          note: restartNote(r, conn.protocolDriver),
         })
       } catch (e) {
         return errorResult('Error deleting protocol connection', e)

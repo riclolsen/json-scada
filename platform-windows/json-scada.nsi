@@ -343,7 +343,6 @@ SetRegView 64
 
   SetOutPath $INSTDIR\platform-windows\telegraf-runtime
   File /a "..\platform-windows\telegraf-runtime\telegraf.exe"
-  File /a "..\platform-windows\telegraf-runtime\*.conf"
 
   SetOutPath $INSTDIR\docs
   File /a /r ${ExcludeJsMaps} "..\docs\*.*"
@@ -420,7 +419,6 @@ SetRegView 64
   !insertmacro CleanNodeModules "config_server_for_excel"
   !insertmacro CleanNodeModules "server_realtime_auth"
   !insertmacro CleanNodeModules "updateUser"
-  !insertmacro CleanNodeModules "telegraf-listener"
   !insertmacro CleanNodeModules "process_pg_sql"
   !insertmacro CleanNodeModules "mqtt-sparkplug"
   !insertmacro CleanNodeModules "OPC-UA-Server"
@@ -514,12 +512,16 @@ SetRegView 64
 
   SetOutPath $INSTDIR\src\server_realtime_auth
   File /a /r ${ExcludeJsMaps} "..\src\server_realtime_auth\*.*"
+  ; the input catalog of the TELEGRAF driver, which the server reads
+  SetOutPath $INSTDIR\src\telegraf-go\internal\catalog
+  File /a "..\src\telegraf-go\internal\catalog\catalog.json"
+  File /a "..\src\telegraf-go\internal\catalog\policy.json"
 
   SetOutPath $INSTDIR\src\updateUser
   File /a /r ${ExcludeJsMaps} "..\src\updateUser\*.*"
 
-  SetOutPath $INSTDIR\src\telegraf-listener
-  File /a /r ${ExcludeJsMaps} "..\src\telegraf-listener\*.*"
+  ; removed driver of earlier versions (its services are removed by upgrade.ps1)
+  RMDir /r "$INSTDIR\src\telegraf-listener"
 
   SetOutPath $INSTDIR\src\process_pg_sql
   File /a /r ${ExcludeJsMaps} "..\src\process_pg_sql\*.*"
@@ -654,7 +656,6 @@ SetRegView 64
   File /a "..\conf-templates\nginx_https.conf"  
   File /a "..\conf-templates\json-scada.json"
   File /a "..\conf-templates\Opc.Ua.DefaultClient.Config.xml"
-  File /a "..\conf-templates\telegraf.conf"
   File /a "..\conf-templates\json-scada-config.xlsm"
   File /a "..\conf-templates\log.io-file.json"
   File /a "..\conf-templates\nginx.crt"
@@ -898,6 +899,11 @@ Section "Uninstall"
   ExecWait `"${SC}" stop "JSON_SCADA_iccpserver"`
   Sleep 50
   ExecWait `"${SC}" delete "JSON_SCADA_iccpserver"`
+  ClearErrors
+
+  ExecWait `"${SC}" stop "JSON_SCADA_telegraf_manager"`
+  Sleep 50
+  ExecWait `"${SC}" delete "JSON_SCADA_telegraf_manager"`
   ClearErrors
 
   ExecWait `"${SC}" stop "JSON_SCADA_telegraf_listener"`
