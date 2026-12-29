@@ -24,6 +24,7 @@ import type { McpServer } from '@modelcontextprotocol/server'
 import { ConnectionManager } from '../jsonscada/connection-manager.js'
 import { aliveInfo, isFresh } from './status.js'
 import { isRotatedLog, listLogFiles, logBaseName, logDir, logFileHint, scanLog } from './logs.js'
+import { TELEGRAF, telegrafFindings, telegrafRevisions } from '../jsonscada/telegraf.js'
 import { errorResult, jsonResult, notConnectedResult, redactSensitive } from './util.js'
 
 // Service (and log file) base name of each managed driver, instance 1; other
@@ -443,6 +444,9 @@ export function registerHealthTools(server: McpServer, mgr: ConnectionManager) {
         const statsAge = ageS(stats?.timeTag, now)
         if (statsAge !== null && statsAge > 60 && driver?.['alive']) findings.push(`Connection statistics not updated for ${statsAge} s`)
 
+        const isTelegraf = conn.protocolDriver === TELEGRAF
+        if (isTelegraf) findings.push(...telegrafFindings(drv, conn, driver?.['alive'] === true))
+
         const rtd = mgr.getRealtimeDataCollection()
         const ps: any = (await pointStatsByConnection(mgr, { protocolSourceConnectionNumber: connectionNumber }))[0]
         const proj = { _id: 1, tag: 1, type: 1, value: 1, invalid: 1, timeTag: 1, timeTagAtSource: 1, protocolSourceCommonAddress: 1, protocolSourceObjectAddress: 1, protocolSourceASDU: 1, invalidDetectTimeout: 1 }
@@ -499,6 +503,7 @@ export function registerHealthTools(server: McpServer, mgr: ConnectionManager) {
           config: redactSensitive(config),
           stats: stats ? { ...stats, ageSeconds: statsAge } : null,
           driver,
+          ...(isTelegraf && drv ? { configRevisions: telegrafRevisions(drv) } : {}),
           points: ps
             ? { ...ps, newestUpdateAgeSeconds: ageS(ps.newestUpdate, now), oldestUpdateAgeSeconds: ageS(ps.oldestUpdate, now), byType: Object.fromEntries(byType.map((t: any) => [t._id, t.n])) }
             : { points: 0 },

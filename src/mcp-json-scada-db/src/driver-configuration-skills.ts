@@ -213,11 +213,17 @@ const SETUP: Record<ProtocolDriverName, DriverSetup> = {
     ],
   },
   TELEGRAF: {
-    focus: 'metrics from a Telegraf that JSON-SCADA manages, or from remote Telegraf agents',
+    focus:
+      'host, network, SNMP and MongoDB metrics from a Telegraf that JSON-SCADA manages, or any metrics from remote Telegraf agents over HTTP',
     checks: [
-      'options is a JSON string: mode managed (input plugin, interval, settings, fields) or external (mapping rules), with a mapping.namespace and limits. Credentials of an input are names of entries in the secrets file of the node, never values. An enabled connection that does not validate is refused.',
-      'An external connection needs ipAddressLocalBind, and a user name, password, TLS certificate and key for agents on other hosts. Creation of tags stays off unless autoCreateTags is asked for.',
-      'Saved changes are applied by the driver itself. Confirm in the connection statistics that configAppliedRevision follows the saved one and that configError is empty.',
+      'Choose the mode in options, a JSON string. managed: the driver runs one input, picked with telegraf_list_inputs (cpu, disk, mem, mongodb, net_response, snmp, snmp_oids). external: a Telegraf agent elsewhere posts metrics, and mapping.rules lists the measurements, identityTags and fields to accept. One connection has one input or one route; Telegraf 1.40.0 or later is required.',
+      'Give every connection a mapping.namespace of its own: it begins the names of its tags, and the point address is measurement/tag=value/.../field. Set mapping.groups for group1 to group3. Points are supervised only: commandsEnabled must be false.',
+      'Never put a credential in options. The mongodb, snmp and snmp_oids inputs name an entry of the secrets file of the node (telegraf-secrets.json next to json-scada.json), which holds the destination and credentials. Ask the site administrator to add the entry on every node.',
+      'An external connection needs ipAddressLocalBind (IP address and port), username and password, and off loopback also localCertFilePath and privateKeyFilePath. The external connections of an instance share the bind address and TLS settings. Give the agent the outputs.http block of the driver reference.',
+      'Check a draft with telegraf_check_connection, then see its values and tag names with telegraf_preview_connection. The preview of a managed input contacts the device. An enabled connection that does not validate is refused on save.',
+      'Turn on autoCreateTags to create the points: at most limits.maxPoints (500), limits.maxNewPointsPerMinute (100) at a time. Without it, only existing points are updated.',
+      'The driver applies saved changes itself, without a restart: a few seconds after a save when automatic restart on connection change is on, else with telegraf_apply_configuration, which applies every saved change of the instance. diagnose_connection reports the revisions, configError and lastError.',
+      'Each node of a redundant pair needs Telegraf, the secrets file and the certificates. Only the active node collects, and the others answer agents with 503. A status change raises an alarm but no SOE record.',
     ],
   },
   'NODE-RED': {

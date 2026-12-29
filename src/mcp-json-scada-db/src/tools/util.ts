@@ -60,6 +60,8 @@ const CONFIDENTIAL_COLLECTIONS = [
   'cimStudyRequests',
   'fileRecords',
   'fileRequests',
+  // readable by the administrator who asked for the preview only
+  'telegrafPreviews',
 ]
 
 export function isConfidentialCollection(name: string): boolean {

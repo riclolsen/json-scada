@@ -2,7 +2,7 @@
 
 Go protocol driver (`protocolDriver: "TELEGRAF"`) that receives the metrics of [Telegraf](https://github.com/influxdata/telegraf) over HTTP, from an agent it runs itself (`managed`) or from agents installed elsewhere (`external`).
 
-It replaces the `TELEGRAF-LISTENER` UDP driver of earlier versions. Qualified on Linux x86-64 only: see [support](#support-and-restrictions) and [measured limits](#measured-limits).
+Qualified on Linux x86-64 only: see [support](#support-and-restrictions) and [measured limits](#measured-limits).
 
 ## Installation
 
@@ -67,17 +67,6 @@ The child keeps the mapping it was started with until the new one replaces it, s
 The server raises that revision. Every save raises `configSavedRevision`, before and after it is written; `configRequestedRevision` follows it after a few seconds when "restart drivers on connection change" is on in the system settings, else when **Apply** is selected in the AdminUI. Starting or restarting the service also applies. The driver is not restarted to apply a change.
 
 A connection with an error is left out and the others run. Invalid options are reported in `stats.configError`; a missing secret or a configuration Telegraf refuses, in `stats.lastError`. `telegraf` restarts only when its own input changes, and if the new one ends within 10 s of starting, the previous one is run again until another change is applied. A connection that became external is not collected by it. `stats.configAppliedRevision` is the revision in force. A certificate replaced under the same file name needs a restart.
-
-## Replacing the UDP listener
-
-Upgrading disables the `TELEGRAF-LISTENER` instances and connections, marks their points invalid and prints their numbers. Nothing is converted or deleted.
-
-1. Before upgrading, back up the database (`mongodump`; the installers back up `conf/` but not the data), export the project and note which displays, calculations and alarm rules use the points of the listener.
-2. Upgrade. Create a new connection with a new number and namespace for each sender. Preview it.
-3. On each sender, replace the `[[outputs.socket_writer]]` output by the `outputs.http` block of its connection. Metrics of the server itself are better collected by a managed connection, such as the `mongodb` input for the MongoDB dashboards of Grafana.
-4. Point displays and rules to the new tags, then delete the old records and points.
-
-Tag names, addresses and history series differ from those of the listener. To go back, reinstall the previous version and restore that dump and `conf/`.
 
 ## Behavior
 
@@ -275,7 +264,6 @@ One active node and a three-member MongoDB 8.3 replica set on one Xeon E5-2666 v
 - A state change raises an alarm but no SOE record.
 - Commands are not supported.
 - A manager killed by force leaves its `jsonscada-telegraf-*` directory, readable by its user only, in the temporary directory.
-- Returning to a release that had the UDP listener: stop the driver, remove the `telegraf_manager` program, install that release, then restore the database dump and `conf/`.
 
 ## Test
 

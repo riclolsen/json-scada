@@ -20,6 +20,7 @@ Requires Node.js 22.24.0 or newer.
 - **Calculated Tags**: guide and formula catalog of the compiled calculations engine, design checks with a value preview, an audit of all calculated points; with the admin tools, checked creation and changes.
 - **IEC 61131-3 soft-PLC** (admin tools): list, read, compile-check, save and deploy (or roll back) the projects of the `IEC61131` driver, and report which nodes run which version.
 - **Grafana**: the tools of Grafana's own MCP server (`mcp-grafana`) proxied as `grafana_*` tools: dashboards, panels, datasource queries, alerting, annotations and more. On by default with a per-installation service account token; read-only unless the admin tools or Grafana writes are enabled.
+- **Telegraf** (admin tools): list the inputs of the `TELEGRAF` driver, check and preview a connection before saving it, and apply the saved configuration.
 - **CIM-EMS network analysis**: decoded load flow, state estimation and contingency results with limit checks; with the admin tools, model import/activation, binding review and study runs.
 - **Configuration & Process Management** (optional, see below): create/update/delete protocol driver instances, protocol connections and tags; start/stop/restart driver services; change process management settings; users and roles; project export/import.
 
@@ -253,6 +254,17 @@ Registered with the admin tools. They use only the `iec61131/*` routes of `serve
 - `iec61131_check`: compiles a saved or given project without saving it; returns the diagnostics (source, line) and the global variables.
 - `iec61131_save_project`: saves a new version (`create: true` for a new name), even with errors; it never changes what the PLCs run.
 - `iec61131_deploy`: deploys the saved version, or `rollbackVersion`. A dry run unless `confirm: true`: it reports the version, the changes against the deployed copy, the affected connections and the diagnostics. A deployment needs `confirm: true` and `version` set to the version the dry run reported; a project saved again since then is refused. A project with errors is never deployed.
+
+### Telegraf Tools
+
+Registered with the admin tools, for the connections of the [TELEGRAF driver](../telegraf-go/README.md). Connections are created and changed with the protocol connection tools, which take `settings.options` as JSON text or as an object.
+
+- `telegraf_list_inputs`: The inputs a managed connection can collect, with their settings and default fields. With `plugin`, every field of one input with its type and unit.
+- `telegraf_check_connection`: Validates a saved connection (`protocolConnectionNumber`), a changed one (with `settings`) or a new draft with the rules of the server and the driver. Nothing is saved and no device is contacted.
+- `telegraf_preview_connection`: Shows the values, point addresses and tag names the connection or draft would store, on the running driver. A managed input contacts its device; an external connection shows the next batch of its agent. No point or value is written. One preview per instance runs at a time.
+- `telegraf_apply_configuration`: Asks the instance to run everything saved, without a restart, and reports the revision in force and the problems of each connection.
+
+`diagnose_connection` adds the configuration revisions and the errors of the driver for these connections. Preview jobs (`telegrafPreviews`) are readable only by the administrator who asked for them, so the generic collection tools refuse that collection.
 
 ### CIM-EMS Tools
 
