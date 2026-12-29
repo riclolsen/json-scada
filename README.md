@@ -90,7 +90,8 @@ All major utility, industrial, and IIoT protocols run as modular, redundancy-awa
 | **IIoT** | MQTT | [Client](https://github.com/riclolsen/json-scada/blob/master/src/mqtt-go/README.md) | Go, TCP/TLS/WebSocket, JSONPath, scripts, OPC UA PubSub (JSON and UADP, receive and publish), files, auto-tags, tag publishing, commands |
 | **IIoT** | Sparkplug B | [Primary host, application, edge node](https://github.com/riclolsen/json-scada/blob/master/src/sparkplugb-go/README.md) | Go, Sparkplug 3.0 over TCP/TLS/WebSocket, births & auto-tags, several brokers, commands |
 | **IIoT** | MQTT Unified Namespace | [Publisher](https://github.com/riclolsen/json-scada/blob/master/src/uns-publisher/README.md) | Equipment models as ISA-95 topics and JSON, store-and-forward, TLS |
-| **IIoT, Video** | Telegraf / ONVIF | [Telegraf](https://github.com/riclolsen/json-scada/blob/master/src/telegraf-go/README.md) · [ONVIF Camera](https://github.com/riclolsen/json-scada/blob/master/src/camera-onvif/README.md) | SNMP/APIs/DBs. PTZ & RTSP video |
+| **IIoT** | Telegraf | [Telegraf manager](https://github.com/riclolsen/json-scada/blob/master/src/telegraf-go/README.md) | Go, runs Telegraf: SNMP, CPU, disk, memory, network and MongoDB inputs, any other input or output plugin, external agents over HTTPS, preview before saving |
+| **Video** | ONVIF | [Camera](https://github.com/riclolsen/json-scada/blob/master/src/camera-onvif/README.md) | PTZ & RTSP video |
 | **Power & Utility** | CIM/CGMES-EMS | [CIM-EMS](https://github.com/riclolsen/json-scada/blob/master/src/cim-ems/README.md) | CIM/CGMES-EMS studies |
 
 ## Modules
@@ -208,6 +209,20 @@ Field files, such as COMTRADE disturbance records, are moved between devices and
 - **Serve and receive.** IEC 61850, DNP3 and IEC 60870-5-101/104 servers can offer published files and, when allowed per connection, receive uploads into quarantine.
 
 [File transfer data and settings](docs/schema.md#file-transfer) · [FTP/FTPS/SFTP driver](src/ftp-sftp-go/README.md)
+
+</details>
+
+<details>
+<summary><strong>Telegraf</strong> — Collect infrastructure metrics and publish tags through Telegraf plugins</summary>
+
+The TELEGRAF driver runs [Telegraf](https://github.com/influxdata/telegraf) for you and turns its metrics into tags, so servers, network equipment and databases can be monitored next to the process data. It can also send tag values to other systems through any Telegraf output.
+
+- **Collect.** Ready-made forms cover CPU, disk, memory, network response, SNMP and MongoDB. Any other input plugin of the installed Telegraf is configured in AdminUI from the list of its plugins, and **Preview** shows the tags a draft would create before anything is saved.
+- **Publish.** A connection in output mode sends chosen tag groups through an output plugin, such as MQTT.
+- **Receive from agents.** Telegraf agents on other hosts send their metrics over HTTPS, with a user name, a password and an optional list of allowed addresses.
+- **Stay safe.** Plugins that run commands or use files of the host are refused, and credentials stay in a secrets file on each node, not in the database. A state change raises an alarm but no SOE record, and commands are not supported. The driver is qualified on Linux x86-64 only.
+
+[Settings, redundancy and measured limits](src/telegraf-go/README.md)
 
 </details>
 
