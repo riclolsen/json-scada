@@ -514,6 +514,41 @@ export interface CommandResult {
   commandHandle: string
 }
 
+/**
+ * Points of a live subscription: tag names, or a station and bay and/or the active alarms.
+ *
+ * @property {string[]} variables - Tag names, up to 10,000. Cannot be combined with the other fields.
+ * @property {string} group1 - Station name. Required without variables, unless onlyAlarms is set.
+ * @property {string} group2 - Bay name.
+ * @property {boolean} onlyAlarms - Only points in alarm or out of their normal state.
+ */
+export interface RealtimeSubscription {
+  variables?: string[]
+  group1?: string
+  group2?: string
+  onlyAlarms?: boolean
+}
+
+/**
+ * State of a live subscription after a change.
+ *
+ * @property {DataPoint[]} points - Every current point: in the order of variables, or by station and bay with later arrivals last.
+ * @property {DataPoint[]} changed - The points that are new or changed in this update.
+ * @property {string[]} removed - Names of the points that left (deleted, moved to another station, no longer in alarm).
+ * @property {Date} time - Server time of the update.
+ * @property {boolean} snapshot - True for the full read after each connection: replace what was known.
+ */
+export interface RealtimeUpdate {
+  points: DataPoint[]
+  changed: DataPoint[]
+  removed: string[]
+  time: Date
+  snapshot: boolean
+}
+
+/** 'live' after a snapshot, 'error' while the connection is down: the values shown are old. */
+export type RealtimeStatus = 'connecting' | 'live' | 'error'
+
 // A date of a response, null when absent or not a date
 function toDate(value: any): Date | null {
   if (value === null || value === undefined) return null
@@ -907,6 +942,153 @@ async function readTags(
   } catch (error) {
     return []
   }
+}
+
+/**
+ * Subscribes to live changes by WebSocket, as an option to polling with getRealTimeData or
+ * getRealtimeFilteredData. The first update has every point; the next ones come only when something
+ * changed, at most about 25 per second for tag names and 5 per second for a station or the alarms.
+ * Fast changes are merged: only the last value is sent. Points have the descriptive properties of
+ * getPointsInfo; priority and timeTagAlarm come only for a station or the alarms. Tags that do not
+ * exist, or that the user may not see, are absent.
+ * Reconnects by itself, with a new snapshot. When the session ended, goes to the login page.
+ * Each subscription uses a connection: make one for the page, not one per component. To change
+ * the selection, end it and subscribe again.
+ * @param {RealtimeSubscription} request the points to follow
+ * @param {(update: RealtimeUpdate) => void} onUpdate called with the snapshot and each change
+ * @param {(status: RealtimeStatus) => void} onStatus called when the connection status changes
+ * @returns {() => void} a function that ends the subscription: call it on unmount
+ */
+export function subscribeRealtimeData(
+  request: RealtimeSubscription,
+  onUpdate: (update: RealtimeUpdate) => void,
+  onStatus?: (status: RealtimeStatus) => void
+): () => void {
+  const { variables, group1 = '', group2 = '', onlyAlarms = false } = request
+  if (variables ? group1 || group2 || onlyAlarms : !group1 && !onlyAlarms)
+    throw new Error('Subscribe to variables, or to a group1 and/or onlyAlarms')
+
+  const message = JSON.stringify(
+    variables ? { keys: variables } : { filter: { group1, group2, alarms: onlyAlarms } }
+  )
+  const order = new Map((variables ?? []).map((name, i) => [name, i]))
+  let stopped = false
+  let status: RealtimeStatus | undefined
+  let socket: WebSocket | undefined
+  let timer: number | undefined
+  let retryMs = 1000
+
+  function setStatus(next: RealtimeStatus) {
+    if (next === status) return
+    status = next
+    onStatus?.(next)
+  }
+
+  function connect() {
+    if (stopped) return
+    const points = new Map<number, DataPoint>()
+    const url = new URL('/Invoke/display', window.location.href)
+    url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:'
+    const ws = new WebSocket(url)
+    socket = ws
+
+    const lost = () => {
+      if (stopped || socket !== ws) return
+      socket = undefined
+      window.clearTimeout(timer)
+      ws.close()
+      setStatus('error')
+      timer = window.setTimeout(async () => {
+        if (await checkSession()) connect()
+      }, retryMs * (1 + Math.random() / 2))
+      retryMs = Math.min(retryMs * 2, 15000)
+    }
+    // The server sends at least a heartbeat every 10 s.
+    const watch = () => {
+      window.clearTimeout(timer)
+      timer = window.setTimeout(lost, 25000)
+    }
+
+    watch()
+    ws.onopen = () => ws.send(message)
+    ws.onclose = ws.onerror = lost
+    ws.onmessage = ({ data }) => {
+      if (stopped || socket !== ws) return
+      watch()
+      const msg = JSON.parse(data)
+      if (msg.type !== 'snapshot' && msg.type !== 'delta') return
+      const changed: DataPoint[] = []
+      for (const elem of msg.points) {
+        const point = toDataPoint(elem)
+        points.set(elem._Properties._id, point)
+        changed.push(point)
+      }
+      const removed: string[] = []
+      for (const id of msg.removed ?? []) {
+        const point = points.get(id)
+        if (point) removed.push(point.name)
+        points.delete(id)
+      }
+      const list = [...points.values()]
+      if (variables)
+        list.sort((a, b) => (order.get(a.name) ?? order.size) - (order.get(b.name) ?? order.size))
+      retryMs = 1000
+      setStatus('live')
+      if (stopped) return // ended by onStatus
+      onUpdate({ points: list, changed, removed, time: new Date(msg.time), snapshot: msg.type === 'snapshot' })
+    }
+  }
+
+  // After the return, so that callbacks can use the function that ends it.
+  timer = window.setTimeout(() => {
+    setStatus('connecting')
+    if (!variables || variables.length > 0) return connect()
+    setStatus('live')
+    onUpdate({ points: [], changed: [], removed: [], time: new Date(), snapshot: true })
+  })
+
+  return () => {
+    stopped = true
+    window.clearTimeout(timer)
+    socket?.close()
+  }
+}
+
+// Goes to the login page and returns false when the session ended. The server refuses the
+// WebSocket of an ended session without telling the reason. A read of nothing does.
+async function checkSession(): Promise<boolean> {
+  const req: OpcRequest = {
+    ServiceId: OpcServiceCode.ReadRequest,
+    Body: {
+      RequestHeader: {
+        Timestamp: new Date().toISOString(),
+        RequestHandle: Math.floor(Math.random() * 100000000),
+        TimeoutHint: 1500,
+        ReturnDiagnostics: OpcDiagnosticInfoMask.LocalizedText,
+        AuthenticationToken: null,
+      },
+    },
+  }
+  try {
+    const response = await fetch('/Invoke/', {
+      method: 'POST',
+      body: JSON.stringify(req),
+      headers: { 'Content-Type': 'application/json' },
+      signal: AbortSignal.timeout(5000),
+    })
+    const result = (await response.json()).Body?.ResponseHeader?.ServiceResult
+    if (
+      result === OpcStatusCodes.BadIdentityTokenInvalid ||
+      result === OpcStatusCodes.BadIdentityTokenRejected
+    ) {
+      window.onbeforeunload = null
+      window.location.href = '/'
+      return false
+    }
+  } catch (error) {
+    // the server is not available: try again
+  }
+  return true
 }
 
 /**

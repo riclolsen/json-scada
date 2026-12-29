@@ -78,6 +78,7 @@ Default section order:
 
 When the user requests a durable behavior change, record it here or in the relevant child AGENTS.md
 
+- Track shared Gortex and agent files: `.gortex.yaml` and `.gortexignore` (when used), MCP client configs (`.mcp.json`, `opencode.json`, `.gemini/settings.json` and equivalents), `.claude/settings.json`, `CLAUDE.md`, `AGENTS.md`, `GEMINI.md` and generated skills. Never track local state: `.gortex/`, `.claude/settings.local.json` or anything under `~/.gortex/`.
 - Markdown links (including Child DOX Index entries) may only point to files committed to the repository: not untracked, gitignored (`*_PLAN.md`, `/conf`, `/demo-docker/*`) or local-only material. Run `node docs/check-links.mjs` after editing Markdown or renaming files/headings.
 - Literal JSON examples in docs, READMEs and skills (fenced `json` blocks, inline `{...}` snippets) must be strict JSON that parses as written: no trailing commas, comments or unquoted keys. Parse them after editing.
 
@@ -92,8 +93,12 @@ All protocol drivers, web UI, data processors, and tools. Contains its own child
 - [src/dnp3-go/](src/dnp3-go/AGENTS.md) — DNP3 client/server (Go, drop-in replacement; the services run it)
 - [src/modbus-go/](src/modbus-go/AGENTS.md) — SunSpec client and Modbus client/server (Go, drop-in replacement; the services run it)
 - [src/bacnet-go/](src/bacnet-go/AGENTS.md) — BACnet/IP client (Go)
+- [src/s7-go/](src/s7-go/AGENTS.md) — Siemens S7 client (Go)
+- [src/mqtt-go/](src/mqtt-go/AGENTS.md) — MQTT client without Sparkplug B: values, JSONPath, scripts, OPC UA PubSub, files, published tags, commands (Go)
+- [src/sparkplugb-go/](src/sparkplugb-go/AGENTS.md) — Sparkplug B primary host, application and edge node (Go)
+- [src/ftp-sftp-go/](src/ftp-sftp-go/AGENTS.md) — FTP/FTPS/SFTP file transfer client (Go)
 - [src/iec61131-go/](src/iec61131-go/AGENTS.md) — IEC 61131-3 soft-PLC driver (Go, nautilus engine)
-- [src/mqtt-sparkplug/](src/mqtt-sparkplug/AGENTS.md) — MQTT/Sparkplug B (Node.js)
+- [src/mqtt-sparkplug/](src/mqtt-sparkplug/AGENTS.md) — MQTT/Sparkplug B, deprecated (Node.js)
 - [src/uns-publisher/](src/uns-publisher/AGENTS.md) — MQTT Unified Namespace publisher of the equipment models (Node.js)
 - [src/server_realtime_auth/](src/server_realtime_auth/AGENTS.md) — Realtime WebSocket server (Node.js)
 - [src/calculations/](src/calculations/AGENTS.md) — Calculations engine (Go)
@@ -111,7 +116,7 @@ All protocol drivers, web UI, data processors, and tools. Contains its own child
 - [src/iec61850/iec61850_client/](src/iec61850/iec61850_client/AGENTS.md) — IEC 61850 MMS client (Go)
 - [src/iec61850/iec61850_server/](src/iec61850/iec61850_server/AGENTS.md) — IEC 61850 MMS server (Go)
 - [src/iccp/](src/iccp/AGENTS.md) — ICCP TASE.2 client/server drivers (Go)
-- [src/telegraf-listener/](src/telegraf-listener/AGENTS.md) — Telegraf listener (Node.js)
+- [src/telegraf-go/](src/telegraf-go/AGENTS.md) — TELEGRAF driver: any Telegraf input or output plugin in managed processes, and external agents over HTTP (Go)
 - [src/n8n-client/](src/n8n-client/AGENTS.md) — n8n workflow-automation driver (Node.js)
 - [src/plc4j-client/](src/plc4j-client/AGENTS.md) — Various PLC protocols client via PLC4X (Java)
 - [src/camera-onvif/](src/camera-onvif/AGENTS.md) — ONVIF camera (Node.js)

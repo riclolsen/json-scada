@@ -131,6 +131,31 @@ RUN cd src/bacnet-go && \
     go mod tidy && \
     go build -ldflags="-s -w" -o /app/json-scada/bin/bacnet-client ./cmd/bacnetclient
 
+# Build the Siemens S7 client in Go (service s7client)
+RUN cd src/s7-go && \
+    go mod tidy && \
+    go build -ldflags="-s -w" -o /app/json-scada/bin/s7-client ./cmd/s7client
+
+# Build the TELEGRAF driver in Go (service telegraf_manager); it runs the telegraf of the image
+RUN cd src/telegraf-go && \
+    go mod tidy && \
+    go build -ldflags="-s -w" -o /app/json-scada/bin/telegraf-manager ./cmd/telegrafmanager
+
+# Build the MQTT driver in Go (service mqttclient)
+RUN cd src/mqtt-go && \
+    go mod tidy && \
+    go build -ldflags="-s -w" -o /app/json-scada/bin/mqtt-client ./cmd/mqttclient
+
+# Build the Sparkplug B driver in Go (service sparkplugbclient)
+RUN cd src/sparkplugb-go && \
+    go mod tidy && \
+    go build -ldflags="-s -w" -o /app/json-scada/bin/sparkplugb-client ./cmd/sparkplugbclient
+
+# Build the FTP/FTPS/SFTP file transfer client in Go (service ftpsftpclient)
+RUN cd src/ftp-sftp-go && \
+    go mod tidy && \
+    go build -ldflags="-s -w" -o /app/json-scada/bin/ftp-sftp-client ./cmd/ftpsftpclient
+
 # Build the IEC 61131-3 soft-PLC driver in Go (service iec61131runtime)
 RUN cd src/iec61131-go && \
     go mod tidy && \
@@ -192,7 +217,6 @@ RUN cd src/cs_data_processor && npm install \
     && cd ../server_realtime_auth && npm install \
     && cd ../camera-onvif && npm install \
     && cd ../oshmi2json && npm install \
-    && cd ../telegraf-listener && npm install \
     && cd ../process_pg_sql && npm install \
     && cd ../OPC-UA-Server && npm install \
     && cd ../mqtt-sparkplug && npm install \
@@ -387,8 +411,7 @@ RUN mkdir -p /var/log/supervisor \
     && mkdir -p /var/log/grafana \
     && mkdir -p /var/log/nginx \
     && mkdir -p /var/log/mongodb \
-    && mkdir -p /var/log/postgresql \
-    && mkdir -p /var/log/telegraf
+    && mkdir -p /var/log/postgresql
 
 # ==============================================================================
 # PROJECT FILES (built in the builder stage) AND DATA
@@ -429,10 +452,6 @@ ENV PGPORT=5432
 
 COPY ./platform-ubuntu/postgresql.conf /etc/postgresql/18/main/postgresql.conf
 COPY ./platform-ubuntu/pg_hba.conf /etc/postgresql/18/main/pg_hba.conf
-COPY ./platform-ubuntu/telegraf-input-opcua.conf /etc/telegraf/telegraf.d/telegraf-input-opcua.conf
-COPY ./platform-ubuntu/telegraf-input-mqtt.conf /etc/telegraf/telegraf.d/telegraf-input-mqtt.conf
-COPY ./platform-ubuntu/telegraf-input-mongodb.conf /etc/telegraf/telegraf.d/telegraf-input-mongodb.conf
-COPY ./platform-ubuntu/telegraf-output-json-scada.conf /etc/telegraf/telegraf.d/telegraf-output-json-scada.conf
 
 COPY ./platform-ubuntu/alarm_analytics.ini /etc/supervisor/conf.d/alarm_analytics.ini
 COPY ./platform-ubuntu/calculations.ini /etc/supervisor/conf.d/calculations.ini
@@ -446,6 +465,8 @@ COPY ./platform-ubuntu/iccp_server.ini /etc/supervisor/conf.d/iccp_server.ini
 COPY ./platform-ubuntu/iec103client.ini /etc/supervisor/conf.d/iec103client.ini
 COPY ./platform-ubuntu/iec104client.ini /etc/supervisor/conf.d/iec104client.ini
 COPY ./platform-ubuntu/iec61131runtime.ini /etc/supervisor/conf.d/iec61131runtime.ini
+# The demo connection and its deployed project must be seeded before the PLC starts.
+RUN sed -i 's|^command=\(.*\)|command=/bin/sh -c "until test -f /app/db_initialized; do sleep 2; done; exec \1"|' /etc/supervisor/conf.d/iec61131runtime.ini
 COPY ./platform-ubuntu/iec104server.ini /etc/supervisor/conf.d/iec104server.ini
 COPY ./platform-ubuntu/iec101client.ini /etc/supervisor/conf.d/iec101client.ini
 COPY ./platform-ubuntu/iec101server.ini /etc/supervisor/conf.d/iec101server.ini
@@ -466,6 +487,10 @@ COPY ./platform-ubuntu/mcp_server.ini /etc/supervisor/conf.d/mcp_server.ini
 COPY ./platform-ubuntu/modbusclient.ini /etc/supervisor/conf.d/modbusclient.ini
 COPY ./platform-ubuntu/sunspecclient.ini /etc/supervisor/conf.d/sunspecclient.ini
 COPY ./platform-ubuntu/bacnetclient.ini /etc/supervisor/conf.d/bacnetclient.ini
+COPY ./platform-ubuntu/s7client.ini /etc/supervisor/conf.d/s7client.ini
+COPY ./platform-ubuntu/mqttclient.ini /etc/supervisor/conf.d/mqttclient.ini
+COPY ./platform-ubuntu/sparkplugbclient.ini /etc/supervisor/conf.d/sparkplugbclient.ini
+COPY ./platform-ubuntu/ftpsftpclient.ini /etc/supervisor/conf.d/ftpsftpclient.ini
 COPY ./platform-ubuntu/modbusserver.ini /etc/supervisor/conf.d/modbusserver.ini
 COPY ./platform-ubuntu/mongofw.ini /etc/supervisor/conf.d/mongofw.ini
 COPY ./platform-ubuntu/mongowr.ini /etc/supervisor/conf.d/mongowr.ini
@@ -489,8 +514,7 @@ COPY ./platform-ubuntu/start_server_realtime_auth.sh /app/json-scada/platform-ub
 # Launcher that gives the Node-RED runtime a credential secret unique to this
 # container instead of the public default from the repository (see the script).
 COPY ./platform-ubuntu/start_nodered_runtime.sh /app/json-scada/platform-ubuntu/start_nodered_runtime.sh
-COPY ./platform-ubuntu/telegraf_listener.ini /etc/supervisor/conf.d/telegraf_listener.ini
-COPY ./platform-ubuntu/telegraf.ini /etc/supervisor/conf.d/telegraf.ini
+COPY ./platform-ubuntu/telegraf_manager.ini /etc/supervisor/conf.d/telegraf_manager.ini
 COPY ./platform-ubuntu/nginx.conf /etc/nginx/nginx.conf
 COPY ./platform-ubuntu/json_scada_http_open.conf /etc/nginx/conf.d/json_scada_http.conf
 COPY ./platform-ubuntu/json_scada_https.conf /etc/nginx/conf.d/json_scada_https.conf

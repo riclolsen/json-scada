@@ -39,11 +39,13 @@ import (
 	"iec60870-5/internal/cliapp"
 	"iec60870-5/internal/conv"
 	"iec60870-5/internal/cs101util"
+	"iec60870-5/internal/files"
 	"iec60870-5/internal/iecsec"
 	"iec60870-5/internal/jscfg"
 	"iec60870-5/internal/model"
 	"iec60870-5/internal/mongoutil"
 
+	"github.com/riclolsen/json-scada/src/go-common/jsfiles"
 	"github.com/riclolsen/json-scada/src/go-common/jslog"
 	"github.com/riclolsen/json-scada/src/go-common/jsmongo"
 	"github.com/riclolsen/json-scada/src/go-common/jsredundancy"
@@ -62,6 +64,7 @@ var redundancy = &jsredundancy.Controller{}
 type conn101 struct {
 	cfg     model.ConnCfg
 	engConn *cliapp.Conn
+	files   *files.Station // file transfer, nil when off
 	params  asdu.Params
 	config  cs101.Config
 	// disp delivers go-iecp5's security events of every client this
@@ -82,6 +85,14 @@ func (c *conn101) client() *cs101.Client {
 	return c.cli
 }
 
+// fileLink returns the client when its link is active, or nil.
+func (c *conn101) fileLink() asdu.Connect {
+	if cli := c.client(); cli != nil && cli.IsLinkActive() {
+		return cli
+	}
+	return nil
+}
+
 // cliHandler adapts the go-iecp5 cs101 client callbacks to the shared engine.
 // The cs101 client routes by cause of transmission: interrogation-caused
 // data lands in InterrogationHandler, counter data in
@@ -95,6 +106,9 @@ func (h *cliHandler) decode(pack *asdu.ASDU) error {
 	connNumber := int(h.c.cfg.ProtocolConnectionNumber)
 	if jslog.Level() >= jslog.LevelDetailed { // formatting the ASDU is not free
 		jslog.Log(jslog.LevelDetailed, "%s - %s", h.c.cfg.Name, pack.String())
+	}
+	if cli := h.c.client(); cli != nil && h.c.files.Handle(cli, pack) {
+		return nil
 	}
 	res := conv.Decode(pack, connNumber)
 	h.e.EnqueueValues(res.Values)
@@ -167,6 +181,7 @@ func startClient(c *conn101, e *cliapp.Engine) error {
 	cli.SetConnectionLostHandler(func(cl *cs101.Client, err error) {
 		jslog.Log(jslog.LevelBasic, "%s - Connection lost: %v", c.cfg.Name, err)
 		c.engConn.ConnectionLost()
+		c.files.Abort()
 		go e.InvalidateConnPoints(int(c.cfg.ProtocolConnectionNumber))
 	})
 	cli.SetConnectErrorHandler(func(cl *cs101.Client, err error) {
@@ -184,6 +199,7 @@ func stopClient(c *conn101) {
 	cli := c.cli
 	c.cli = nil
 	c.mu.Unlock()
+	c.files.Abort()
 	if cli != nil {
 		_ = cli.Close()
 	}
@@ -320,7 +336,7 @@ func main() {
 	go secWriter.Run(context.Background(), cfg)
 	var conns []*conn101
 	for _, cc := range connCfgs {
-		c := &conn101{cfg: cc}
+		c := &conn101{cfg: cc, files: files.NewStation(&cc)}
 		c.params = cs101util.BuildParams(&c.cfg)
 		c.config, err = cs101util.BuildConfig(&c.cfg, false)
 		if err != nil {
@@ -379,6 +395,14 @@ func main() {
 	redundancy.OnTick = statsFn
 	redundancy.OnInstance = engine.ScanInstance // suppressed points
 	go redundancy.Run(context.Background())
+
+	var fileConns []*jsfiles.Connection
+	for _, c := range conns {
+		if c.files != nil {
+			fileConns = append(fileConns, c.files.Connection(int(c.cfg.ProtocolConnectionNumber), c.fileLink))
+		}
+	}
+	go files.Run(context.Background(), cfg, protocolDriverName, instanceNumber, redundancy.Active, fileConns)
 
 	go engine.RunMongoWriter()
 	go engine.RunScanGate(context.Background())

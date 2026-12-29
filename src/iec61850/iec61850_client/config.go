@@ -24,6 +24,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/riclolsen/json-scada/src/go-common/jsfiles"
 	"github.com/riclolsen/json-scada/src/go-common/jsmongo"
 	"github.com/riclolsen/json-scada/src/go-common/jstags"
 
@@ -138,6 +139,9 @@ type Iec61850Connection struct {
 	// retryRCBs are the report blocks skipped on this association, to try
 	// again every rcbRetryInterval: reference -> buffered.
 	retryRCBs map[string]bool
+	// File transfer (files.go).
+	Files     jsfiles.Settings
+	fileNames fileNames
 	// asked are the addresses to read once (scangate.go).
 	asked map[string]bool
 }
@@ -395,6 +399,7 @@ func connectionFromDoc(doc bson.M) *Iec61850Connection {
 		InsertedTags:                  map[string]bool{},
 		RcbByRptID:                    map[string]*rcbState{},
 		RcbByDataSet:                  map[string]*rcbState{},
+		Files:                         jsfiles.ParseSettings(doc),
 	}
 	if id, ok := doc["_id"].(bson.ObjectID); ok {
 		c.ID = id

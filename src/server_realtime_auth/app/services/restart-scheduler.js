@@ -24,6 +24,8 @@
 
 const db = require('../models')
 const ProcessManager = require('./process-manager')
+const { getCatalogEntry } = require('./process-manager/driver-catalog')
+const Revisions = require('./telegraf/revisions')
 const Log = require('../../simple-logger')
 
 const ProtocolDriverInstance = db.protocolDriverInstance
@@ -55,6 +57,10 @@ async function scheduleRestart(driver, instanceNumber, autoRestart) {
   const inst = await loadInstance(driver, instanceNumber)
   if (!inst) return { skipped: true, reason: 'instance not found' }
 
+  // the driver applies on request, on whatever node it is running
+  if (getCatalogEntry(driver)?.appliesOwnConfig)
+    return scheduleApply(key, inst, autoRestart)
+
   const m = ProcessManager.isManageable(inst)
   if (!m.manageable) return { skipped: true, reason: m.reason }
   if (inst.enabled === false) return { skipped: true, reason: 'instance disabled' }
@@ -74,6 +80,29 @@ async function scheduleRestart(driver, instanceNumber, autoRestart) {
       timers.delete(key)
       pending.delete(key)
       fireRestart(driver, instanceNumber)
+    }, DEBOUNCE_MS)
+  )
+  return { scheduled: true, delayMs: DEBOUNCE_MS }
+}
+
+// Counts the saved change and, when applying is automatic, requests it after
+// the same debounce. What is pending is read from the counters, so it survives
+// a restart of this server.
+async function scheduleApply(key, inst, autoRestart) {
+  const col = ProtocolDriverInstance.collection
+  const filter = { _id: inst._id }
+  await Revisions.markSaved(col, filter)
+  if (inst.processManagement?.autoRestartOnConfigChange === false || !autoRestart)
+    return { pending: true }
+
+  if (timers.has(key)) clearTimeout(timers.get(key))
+  timers.set(
+    key,
+    setTimeout(() => {
+      timers.delete(key)
+      Revisions.apply(col, filter).catch((err) =>
+        Log.log('Auto-apply error of ' + key + ': ' + err.message)
+      )
     }, DEBOUNCE_MS)
   )
   return { scheduled: true, delayMs: DEBOUNCE_MS }

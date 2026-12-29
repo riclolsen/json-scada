@@ -7,7 +7,7 @@ and the [n8n](https://n8n.io) workflow-automation platform.
   `realtimeData`, and optionally `soeData` events) and POSTs batched JSON envelopes to one
   or more n8n **Webhook** URLs.
 - **Inbound (n8n → SCADA)**: runs an HTTP listener where n8n workflows push values
-  (creating/updating supervised tags owned by this connection, like the telegraf-listener)
+  (creating/updating supervised tags owned by this connection)
   and — with an explicit double opt-in — issue commands.
 
 Operator-style supervision from n8n (commands with RBAC, alarm/event acknowledgement,
@@ -195,7 +195,7 @@ instance — see [docs/n8n-integration.md](../../docs/n8n-integration.md).
 
 - **n8n → SCADA now**: n8n HTTP Request node → `POST /Invoke/auth/signin` then `POST /Invoke`
   (example below; the `n8n-nodes-jsonscada` action node does the same automatically).
-- **SCADA → n8n now**: MQTT-Sparkplug-B driver + n8n MQTT Trigger node.
+- **SCADA → n8n now**: MQTT driver + n8n MQTT Trigger node.
 - **Direct DB**: n8n MongoDB node against a read-only `realtimeData` user.
 
 ### Calling the realtime API without the custom nodes

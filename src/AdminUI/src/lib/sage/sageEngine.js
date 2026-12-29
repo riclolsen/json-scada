@@ -2,7 +2,7 @@
  * SAGE Display Viewer engine — native rewrite of the core of websage.js.
  *
  * Parses SAGE/Inkscape-tagged SVG screens (inkscape:label JSON tag-objects),
- * collects referenced points, polls realtime data via the shared opcClient, and
+ * collects referenced points, subscribes to realtime changes, and
  * animates the SVG each refresh (color/bar/rotate/opac/slider/get-text/text-map/
  * tooltips), plus point-access click wiring, zoom/pan, blink and beep status.
  *
@@ -13,6 +13,8 @@
  * {json:scada} - Copyright 2020-2026 - Ricardo L. Olsen
  */
 
+import { SageUpdates } from './sageUpdates'
+import { displayStream } from './displayStream'
 import * as opc from '../opcClient'
 import { Flags, OpcNamespaceMongodb, OpcStatusCodes, OpcValueTypes } from '../opcCodes'
 import { buildColorTable, traduzCor } from './sageColors'
@@ -89,9 +91,12 @@ export class SageEngine {
     this.substitutedText = substitutedText || '' // tooltip of the substitution badge
     this.colorTable = buildColorTable(cfg)
 
+    this.retryStreamAt = 0
+    this.stream = null
     this.screenQueries = new Map() // recent request shapes only, never point values or DOM
     this.svgEl = null
     this.bindings = []
+    this.updates = null
     this.liveBindings = []
     this.plotBindings = []
     this.annotEls = [] // elements anchoring a pinned-annotation badge
@@ -151,6 +156,7 @@ export class SageEngine {
         {},
         {
           get: (_t, k) => {
+            this.updates?.read(k)
             const st = byKey(k)
             return st ? pick(st) : pick(null)
           },
@@ -363,6 +369,7 @@ export class SageEngine {
     const stale = () => this.disposed || seq !== this.loadSeq
     this.stop()
     this.bindings = []
+    this.updates = null
     this.liveBindings = []
     this.plotBindings = []
     this.annotEls = []
@@ -389,7 +396,7 @@ export class SageEngine {
     this.editorPreview = !!opts.previewSvg
     // On revisits overlap a fresh full read with fetching and parsing the SVG.
     // A superseded load may never await the speculative request.
-    const previous = !this.editorPreview && !this.timeMachine && this.screenQueries.get(svgUrl)
+    const previous = !this.editorPreview && !this.timeMachine && Date.now() < this.retryStreamAt && this.screenQueries.get(svgUrl)
     const started = performance.now()
     const pending = previous && this.readDisplay(previous.keys, true, previous.jsonKeys)
     if (pending) pending.catch(() => {})
@@ -840,8 +847,8 @@ export class SageEngine {
     }
   }
 
-  updateDynamicTooltips() {
-    for (const t of this.dynTooltips) {
+  updateDynamicTooltips(tips = this.dynTooltips) {
+    for (const t of tips) {
       const txt = this.evalInline(t.template, t.el)
       if (t.titleEl.textContent !== txt) t.titleEl.textContent = txt
     }
@@ -1327,17 +1334,29 @@ export class SageEngine {
   // inhibited (gray); hide it otherwise. Port of websage.js visibEtiq. A point
   // whose command is blocked shows a lock instead of the tag, and a value
   // substituted by the operator a pointing hand, beside the other badge if any.
-  updateAnnotations() {
+  updateAnnotations(elements = this.annotEls) {
     const now = Date.now()
-    for (const el of this.annotEls) {
+    for (const el of elements) {
       const st = this.getState(el._annotTag)
-      if (!st) continue
+      if (!st) {
+        if (el._badgeState) {
+          this.hideBadge(el._annotBadge)
+          this.hideBadge(el._substBadge)
+          el._badgeState = null
+        }
+        continue
+      }
       const note = st.annotation || ''
       const inhibited = (st.flags & 0x400) !== 0 && this.inhibitedShown(this.resolveKey(el._annotTag), now)
       // same rule as the server: an annotation blocks the command
       const locked = st.hasCommand && (st.commandBlocked || note.trim() !== '')
       const pinned = locked || note !== '' || inhibited
-      if ((st.flags & Flags.SUBSTITUTED) !== 0) {
+      const substituted = (st.flags & Flags.SUBSTITUTED) !== 0
+      const last = el._badgeState
+      if (last && last.note === note && last.locked === locked && last.pinned === pinned &&
+          last.substituted === substituted && last.text === this.substitutedText) continue
+      el._badgeState = { note, locked, pinned, substituted, text: this.substitutedText }
+      if (substituted) {
         const hand = this.ensureBadge(el, '_substBadge')
         if (hand) {
           hand.setAttributeNS(null, 'd', mdiHandPointingLeft)
@@ -1390,6 +1409,7 @@ export class SageEngine {
   }
 
   getState(tag) {
+    this.updates?.read(tag)
     const t = parseInt(tag)
     if (!isNaN(t)) return this.valueByKey.get(t)
     const s = String(tag).trim()
@@ -1410,6 +1430,7 @@ export class SageEngine {
 
   // Resolve a tag/number/special-code to a value (ports valorTagueado).
   valorTagueado(tag, obj) {
+    this.updates?.read(tag)
     if (tag === '' || tag === undefined) return RETNOK
     const t = parseInt(tag)
     if (!isNaN(t) && String(tag).indexOf('!') !== 0) {
@@ -1445,6 +1466,7 @@ export class SageEngine {
 
     const sub = (n) => {
       let x = s.substr(n).trim()
+      this.updates?.read(x)
       if (isNaN(parseInt(x))) x = this.keyByTag.get(x)
       else x = parseInt(x)
       return x
@@ -1527,6 +1549,51 @@ export class SageEngine {
     ])
   }
 
+  stopStream() {
+    this.stream?.stop()
+    this.stream = null
+  }
+
+  async subscribe(keys, stale) {
+    if (this.editorPreview || !keys.length || Date.now() < this.retryStreamAt) return
+    if (this.stream?.count === keys.length && this.stream.jsonCount === this.jsonKeys.size) return
+    this.stopStream()
+    try {
+      const stream = displayStream(keys, this.jsonKeys, this.cfg, (points, removed, time, initial) => {
+        if (stale()) return
+        if (initial) {
+          this.valueByKey.clear()
+          this.keyByTag.clear()
+        }
+        const changed = new Set()
+        for (const key of removed) {
+          const tag = this.valueByKey.get(key)?.tag
+          this.keyByTag.delete(tag)
+          this.valueByKey.delete(key)
+          changed.add(key).add(tag)
+        }
+        this.ingest(points, true, initial ? undefined : changed)
+        this.onUpdateTime(new Date(time))
+        if (initial) this.applyBindings()
+        else this.applyChanges(changed)
+      }, () => {
+        if (stale()) return
+        this.stream = null
+        this.retryStreamAt = Date.now() + 3000
+        this.onStatus('Server error')
+        clearTimeout(this.refreshTimer)
+        this.refresh()
+      })
+      this.stream = stream
+      const ready = await stream.initial
+      if (ready || stale() || this.stream !== stream) return
+    } catch {
+      // Older servers and standalone MongoDB installations still support reads.
+    }
+    this.stopStream()
+    this.retryStreamAt = Date.now() + 30000
+  }
+
   async refresh(previous, pending) {
     const seq = this.loadSeq
     const historySeq = this.historySeq
@@ -1534,18 +1601,23 @@ export class SageEngine {
     if (stale()) return
     try {
       const keys = [...this.queryKeys]
+      await this.subscribe(keys, stale)
+      if (stale()) return
+      const live = this.stream
       const full = this.pass === 0
       // Scripts and edited SVGs can change the request even at the same URL.
-      const matches = full && previous && previous.keys.length === keys.length &&
+      const matches = !live && full && previous && previous.keys.length === keys.length &&
         keys.every((key, i) => previous.keys[i] === key) &&
         previous.jsonKeys.size === this.jsonKeys.size &&
         [...this.jsonKeys].every((key) => previous.jsonKeys.has(key))
       const [points, beep] = await (matches
         ? pending
-        : this.readDisplay(keys, full, this.jsonKeys))
+        : this.readDisplay(live ? [] : keys, full, this.jsonKeys))
       if (stale()) return
-      if (keys.length > 0) {
-        this.ingest(points, full)
+      if (live !== this.stream) return
+      const changed = new Set()
+      if (!live && keys.length > 0) {
+        this.ingest(points, full, changed)
         // report the server's data timestamp so the display clock updates only
         // on a real data update, using the server time (not the client clock)
         if (points.serverTime) this.onUpdateTime(new Date(points.serverTime))
@@ -1557,9 +1629,13 @@ export class SageEngine {
       }
       // beep status
       this.onAlarmBeep(beep.length && beep[0].valueRaw ? 1 : 0)
-      this.applyBindings()
-      if (full) this.revealInhibited() // screen (re)loaded: show the gray badges briefly
-      this.updateAnnotations()
+      // The socket already painted the snapshot. Keep the periodic tick for
+      // clock-dependent scripts and plots even when no points change.
+      if (full || this.editorPreview) {
+        if (!live) this.applyBindings()
+        if (full) this.revealInhibited()
+        this.updateAnnotations()
+      } else this.applyChanges(changed, true)
       this.refreshAlarmBox() // fire-and-forget; current alarms for the #set_filter group1
       this.pass++
       this.onStatus(this.editorPreview && keys.length && !points.length ? 'No point data received' : '')
@@ -1612,6 +1688,7 @@ export class SageEngine {
   // --- Time Machine (historical replay) --------------------------------------
   // Enter pauses realtime polling so historical snapshots aren't overwritten.
   enterTimeMachine() {
+    this.stopStream()
     this.timeMachine = true
     clearTimeout(this.refreshTimer)
     this.refreshTimer = null
@@ -1725,7 +1802,7 @@ export class SageEngine {
   // Map normalized points into display-semantics value state (V/F arrays).
   // `full` (first pass) carries static props (group/descr/stateText/limits);
   // later value-only passes preserve them.
-  ingest(points, full) {
+  ingest(points, full, changed) {
     points.forEach((p) => {
       let value
       let flags
@@ -1755,7 +1832,7 @@ export class SageEngine {
       if (p.valueJson !== undefined) {
         let raw = p.valueJson
         if ((raw === null || raw === '') && (p.type === 'json' || p.type === 'string')) raw = p.valueRaw
-        if (raw !== jsonRaw || typeof raw === 'object') {
+        if (raw !== jsonRaw && (typeof raw !== 'object' || JSON.stringify(raw) !== JSON.stringify(jsonRaw))) {
           jsonRaw = raw
           json = parseValueJson(raw)
         }
@@ -1766,6 +1843,10 @@ export class SageEngine {
         // value-only update: keep static fields, refresh dynamic ones. The
         // operator's marks (annotation, alarm inhibit, command block,
         // substitution) come on every read, also when set by another user.
+        if (changed && (!Object.is(prev.value, value) || prev.flags !== flags ||
+            prev.annotation !== (p.annotation || '') || prev.commandBlocked !== p.commandBlocked ||
+            prev.jsonRaw !== jsonRaw || prev.valueString !== valueString))
+          changed.add(p.key).add(p.tag)
         prev.value = value
         prev.flags = flags
         prev.annotation = p.annotation || ''
@@ -1774,7 +1855,7 @@ export class SageEngine {
         prev.json = json
         prev.valueString = valueString
       } else {
-        this.valueByKey.set(p.key, {
+        const next = {
           jsonRaw,
           json,
           valueString,
@@ -1793,7 +1874,14 @@ export class SageEngine {
           annotation: p.annotation || '',
           commandBlocked: p.commandBlocked,
           hasCommand: !!p.commandKey || p.origin === 'command',
-        })
+        }
+        if (prev && prev.tag !== p.tag) {
+          this.keyByTag.delete(prev.tag)
+          changed?.add(prev.tag)
+        }
+        if (changed && (!prev || Object.keys(next).some(k => !Object.is(prev[k], next[k]))))
+          changed.add(p.key).add(p.tag)
+        this.valueByKey.set(p.key, next)
       }
       this.keyByTag.set(p.tag, p.key)
     })
@@ -1815,10 +1903,13 @@ export class SageEngine {
         const points = await opc.readPoints([key], true, this.cfg, want)
         if (this.timeMachine || this.disposed) return
         if (points.length) {
-          this.ingest(points, true)
-          this.applyBindings()
-          if (points[0].alarmDisabled) this.revealInhibited(key)
-          this.updateAnnotations()
+          const changed = new Set()
+          this.ingest(points, true, changed)
+          if (points[0].alarmDisabled) {
+            this.revealInhibited(key)
+            changed.add(key).add(points[0].tag)
+          }
+          this.applyChanges(changed)
           if (points[0].annotation || points[0].alarmDisabled) return // change landed
         }
       } catch (e) {
@@ -1827,12 +1918,44 @@ export class SageEngine {
     }
   }
 
+  // Build the reverse index on the integrity pass. Recompute all bindings
+  // sharing an element together so one quiet point cannot cancel another alarm.
   applyBindings() {
-    const previous = this.blinkList
-    this.blinkList = new Set()
+    const index = this.timeMachine || this.editorPreview ? null : new SageUpdates()
+    this.updates = index
+    const groups = new Map()
     for (const b of this.liveBindings) {
-      const el = b.parent
-      if (!el) continue
+      if (!b.parent) continue
+      // parseSetScript also registered this in execOnUpdate with the script API.
+      if (index && b.attr === 'set' && b.tag === '#exec_on_update') continue
+      if (!groups.has(b.parent)) groups.set(b.parent, [])
+      groups.get(b.parent).push(b)
+    }
+    const add = (run, clock) => index ? index.add(run, clock) : run()
+    for (const [el, bindings] of groups) {
+      add(() => this.applyElement(el, bindings), bindings.some(b => b.poly))
+    }
+    this.syncBlinkTimer()
+    for (const e of this.execOnUpdate) add(() => this.runScript(e.src, e.el))
+    for (const t of this.dynTooltips) add(() => this.updateDynamicTooltips([t]))
+    if (index) {
+      for (const el of this.annotEls) index.add(() => this.updateAnnotations([el]))
+    }
+  }
+
+  applyChanges(changed, tick = false) {
+    if (!this.updates) return this.applyBindings()
+    this.updates.flush(changed, tick)
+    this.syncBlinkTimer()
+  }
+
+  applyElement(el, bindings) {
+    this.blinkList.delete(el)
+    for (const b of bindings) {
+      // Vega loads asynchronously and may not read its points on the first pass.
+      if (this.updates && b.vegaPoints) {
+        for (const tag of b.vegaPoints) this.getState(tag)
+      }
       let vt = RETNOK
       if (b.tag !== undefined) vt = this.valorTagueado(b.tag, el)
       if (vt === RETNOK && b.attr !== 'color' && b.attr !== 'set' && b.attr !== 'script') continue
@@ -1842,23 +1965,20 @@ export class SageEngine {
         /* keep animating other elements */
       }
     }
-    // Restore elements that left alarm while dimmed. Only wake the browser
-    // every 500 ms when at least one element actually needs to blink.
-    for (const el of previous) {
-      if (this.blinkList.has(el) || !this.blinkOpacity.has(el)) continue
+    if (!this.blinkList.has(el) && this.blinkOpacity.has(el)) {
       const opacity = this.blinkOpacity.get(el)
       if (opacity === null) el.removeAttribute('opacity')
       else el.setAttribute('opacity', opacity)
       this.blinkOpacity.delete(el)
     }
+  }
+
+  syncBlinkTimer() {
     if (this.blinkList.size && !this.blinkTimer) this.startBlink()
     if (!this.blinkList.size && this.blinkTimer) {
       clearInterval(this.blinkTimer)
       this.blinkTimer = null
     }
-    // per-refresh screen scripts and live !EVAL tooltips
-    for (const e of this.execOnUpdate) this.runScript(e.src, e.el)
-    this.updateDynamicTooltips()
   }
 
   applyOne(b, el, vt) {
@@ -2197,6 +2317,8 @@ export class SageEngine {
 
   // --- lifecycle -------------------------------------------------------------
   stop() {
+    this.stopStream()
+    this.updates = null
     this.previewScripts?.dispose()
     this.previewScripts = null
     clearTimeout(this.refreshTimer)

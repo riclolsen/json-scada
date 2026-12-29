@@ -47,6 +47,7 @@ $script:Warnings = 0
 
 $DbServices = @('JSON_SCADA_postgresql', 'JSON_SCADA_mongodb', 'JSON_SCADA_mongodb_arb')
 $Tier2Services = @('JSON_SCADA_grafana', 'JSON_SCADA_metabase')
+$RetiredServices = @('JSON_SCADA_telegraf_listener', 'JSON_SCADA_telegraf_runtime')
 
 New-Item -ItemType Directory -Force -Path $LogDir | Out-Null
 
@@ -297,9 +298,21 @@ function Invoke-PreInstall {
 }
 
 # ------------------------------------------------------------------------------------------------
+# The TELEGRAF-LISTENER driver and the standalone Telegraf of earlier versions no longer exist. The
+# TELEGRAF driver (JSON_SCADA_telegraf_manager) runs its own. conf\telegraf.conf is kept for reference.
+function Remove-RetiredServices {
+    foreach ($n in $RetiredServices) {
+        if (Get-JsService $n) {
+            Write-Warn "Removing the service ${n}: this version does not have it. See the release notes for the TELEGRAF driver"
+            Invoke-WinSWServices @('-Action', 'Remove', '-Name', $n)
+        }
+    }
+}
+
 # NSSM services of older releases become WinSW services (same settings), then the services of
 # platform-windows\service-templates that do not exist yet are registered (existing ones keep their settings).
 function Update-Services {
+    Remove-RetiredServices
     Invoke-WinSWServices @('-Action', 'Migrate')
     Invoke-WinSWServices @('-Action', 'Install')
     Update-LogViewerConfig
@@ -468,6 +481,8 @@ function Update-Mongo {
             $errs = @($out -split "`r?`n" | Where-Object { $_ -match 'Error' -and $_ -notmatch 'NamespaceExists|already exists' })
             if ($errs.Count) { Write-Warn ("Schema update reported: " + ($errs -join ' | ')) }
             else { Write-Log "Database schema updated ($($cfg.DbName))" }
+            # records of removed drivers that the script disabled
+            foreach ($l in @($out -split "`r?`n" | Where-Object { $_ -cmatch 'RETIRED ' })) { Write-Warn ($l -creplace '^.*?(RETIRED )', '$1') }
         }
     }
 
@@ -483,7 +498,7 @@ function Restore-Services {
         try { $running = @((Get-Content $StateFile -Raw | ConvertFrom-Json).running | Where-Object { $_ }) } catch {}
     }
     $order = @($DbServices + $Tier2Services)
-    $start = @($order | Where-Object { $running -contains $_ }) + @($running | Where-Object { $order -notcontains $_ })
+    $start = @($order | Where-Object { $running -contains $_ }) + @($running | Where-Object { $order -notcontains $_ -and $RetiredServices -notcontains $_ })
     foreach ($name in $start) {
         $s = Get-JsService $name
         if (-not $s) { Write-Warn "Service $name was running before the upgrade but no longer exists"; continue }

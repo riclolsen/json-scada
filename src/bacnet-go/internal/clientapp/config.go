@@ -25,6 +25,7 @@ import (
 	"github.com/otfabric/go-bacnet"
 	"github.com/otfabric/go-bacnet/bip"
 	"github.com/otfabric/go-bacnet/client"
+	"github.com/riclolsen/json-scada/src/go-common/jsfiles"
 	"github.com/riclolsen/json-scada/src/go-common/jslog"
 	"github.com/riclolsen/json-scada/src/go-common/jsmongo"
 
@@ -73,6 +74,8 @@ type Config struct {
 	KeepProtocolRunningWhileInactive bool
 	PeerIdentification               bool
 	StoredIdentity                   bson.M
+	// Files is the fileTransfer object of the connection (files.go).
+	Files jsfiles.Settings
 }
 
 // StaticAddress is one entry of ipAddresses: a device on BACnet/IP, or one
@@ -107,8 +110,7 @@ func Normalize(doc bson.M) Config {
 		AutoCreateTags:        drv.Bool(doc, "autoCreateTags", false),
 		AutoCreateCommandTags: drv.Bool(doc, "autoCreateCommandTags", true),
 
-		KeepProtocolRunningWhileInactive: drv.Bool(doc, "keepProtocolRunningWhileInactive", false),
-		PeerIdentification:               drv.Bool(doc, "peerIdentification", true),
+		PeerIdentification: drv.Bool(doc, "peerIdentification", true),
 	}
 	if s := drv.Num(doc, "priorityCheckInterval", 60); s > 0 {
 		c.PriorityCheckInterval = time.Duration(clamp(s, 10, 86400)) * time.Second
@@ -117,6 +119,7 @@ func Normalize(doc bson.M) Config {
 	if c.Name == "" {
 		c.Name = App.Name + "-" + drv.JSNumberString(c.ConnNumber)
 	}
+	c.Files = jsfiles.ParseSettings(doc)
 	c.StoredIdentity = jsmongo.GetDoc(jsmongo.GetDoc(doc, "stats"), "peerIdentity")
 	for _, s := range drv.StrArr(doc, "ipAddresses") {
 		if strings.TrimSpace(s) == "" {

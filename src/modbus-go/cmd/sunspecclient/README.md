@@ -63,7 +63,6 @@ db.protocolConnections.insertOne({
   peerCertFilePath: '', chainValidation: true, allowOnlySpecificCertificates: false,
   cipherList: '', allowTLSv12: true, allowTLSv13: true,
 
-  keepProtocolRunningWhileInactive: false,
   peerIdentification: true,
   stats: null
 })
@@ -73,12 +72,15 @@ Every key is optional except `protocolDriver`, `protocolDriverInstanceNumber`,
 `protocolConnectionNumber` and `enabled`. A missing key, `null`, an empty string or a value of
 the wrong type takes the default.
 
+`keepProtocolRunningWhileInactive` is not a connection key: it is read at start from the
+`protocolDriverInstances` document of the driver.
+
 ### Keys shared with the MODBUS client
 
 These keys mean what they mean for the [MODBUS client](../modbusclient/README.md#connection-configuration-protocolconnections):
 
 - general: `name` (default `SUNSPEC-<number>`), `enabled`, `commandsEnabled`,
-  `keepProtocolRunningWhileInactive`, `peerIdentification`;
+  `peerIdentification`;
 - transport: `connectionMode`, `ipAddresses` (port 502, or 802 in the TLS modes),
   `ipAddressLocalBind`, `portName`, `baudRate`, `parity`, `stopBits`, `handshake`;
 - timing: `timeoutMs`, `maxRetries` (retries of a read that timed out; writes are not

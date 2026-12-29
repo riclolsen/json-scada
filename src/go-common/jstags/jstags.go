@@ -165,7 +165,8 @@ func (k *KeyAllocator) Next(ctx context.Context, coll *mongo.Collection, connNum
 
 	var doc bson.M
 	err := coll.FindOne(fctx,
-		bson.M{"_id": bson.M{"$gt": base, "$lt": k.Top(connNumber)}},
+		// base itself may be the only key taken
+		bson.M{"_id": bson.M{"$gte": base, "$lt": k.Top(connNumber)}},
 		options.FindOne().SetSort(bson.M{"_id": -1}),
 	).Decode(&doc)
 	if err == nil {

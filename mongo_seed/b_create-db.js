@@ -15,11 +15,13 @@ var protocolDriverNames = [
   "OPC-UA_SERVER",
   "OPC-DA",
   "OPC-DA_SERVER",
-  "TELEGRAF-LISTENER",
+  "TELEGRAF",
   "MODBUS",
   "SUNSPEC",
   "IEC61131",
   "MODBUS_SERVER",
+  "MQTT",
+  "SPARKPLUG-B",
   "MQTT-SPARKPLUG-B",
   "MQTT-UNS",
   "IEC61850-GOOSE",
@@ -29,6 +31,7 @@ var protocolDriverNames = [
   "S7",
   "SPA-BUS",
   "BACNET",
+  "FTP_SFTP",
   "ICCP",
   "ICCP_SERVER",
   "PI_DATA_ARCHIVE_INJECTOR",
@@ -234,6 +237,23 @@ var protocolConnectionsValidator = {
     ],
     additionalProperties: true,
     properties: {
+      // file transfer settings (see docs/schema.md)
+      fileTransfer: {
+        bsonType: ["object", "null"],
+        properties: {
+          enabled: { bsonType: "bool" },
+          group1: { bsonType: "string" },
+          directories: { bsonType: "array", items: { bsonType: "string" } },
+          patterns: { bsonType: "array", items: { bsonType: "string" } },
+          uploadPatterns: { bsonType: "array", items: { bsonType: "string" } },
+          autoRetrieve: { bsonType: "bool" },
+          deleteSourceAfterStore: { bsonType: "bool" },
+          allowDelete: { bsonType: "bool" },
+          allowSend: { bsonType: "bool" },
+          allowUpload: { bsonType: "bool" },
+          allowRemoteDelete: { bsonType: "bool" },
+        },
+      },
       _id: {
         bsonType: "objectId",
       },
@@ -741,6 +761,20 @@ db.processInstances.createIndex(
   { name: "processInstancesIndex", unique: true },
 );
 
+// Preview jobs of TELEGRAF connections: short lived, not part of backups
+db.createCollection("telegrafPreviews");
+db.telegrafPreviews.createIndex(
+  { expiresAt: 1 },
+  { expireAfterSeconds: 0 }
+);
+
+// Questions about the plugins of the installed Telegraf: short lived too
+db.createCollection("telegrafPluginJobs");
+db.telegrafPluginJobs.createIndex(
+  { expiresAt: 1 },
+  { expireAfterSeconds: 0 }
+);
+
 db.createCollection("protocolConnections", {
   validationLevel: validationLevel,
   validationAction: validationAction,
@@ -831,6 +865,27 @@ db.cimContingencyLists.createIndex({ listId: 1 }, { name: "cimContingencyListsIn
 db.createCollection("cimStudyRequests");
 db.cimStudyRequests.createIndex({ status: 1, createdAt: 1 }, { name: "cimStudyRequestsIndex" });
 
+// File transfer: catalog of files and queue of the drivers (indexes also in
+// server_realtime_auth app/services/file-setup.js). The GridFS bucket transferFiles
+// (transferFiles.files/.chunks) is created on first use.
+db.createCollection("fileRecords");
+db.fileRecords.createIndex(
+  { protocolConnectionNumber: 1, direction: 1, sourcePath: 1, sourceTime: 1, size: 1 },
+  { name: "retrievedFileIndex", unique: true, partialFilterExpression: { direction: "retrieved" } }
+);
+db.fileRecords.createIndex({ status: 1, createdAt: -1 }, { name: "statusIndex" });
+db.fileRecords.createIndex({ group1: 1, createdAt: -1 }, { name: "group1Index" });
+db.fileRecords.createIndex({ recordKey: 1 }, { name: "recordKeyIndex" });
+db.createCollection("fileRequests");
+db.fileRequests.createIndex(
+  { protocolDriver: 1, protocolDriverInstanceNumber: 1, status: 1, createdAt: 1 },
+  { name: "queueIndex" }
+);
+db.fileRequests.createIndex(
+  { finishedAt: 1 },
+  { name: "finishedTtlIndex", expireAfterSeconds: 2592000 }
+);
+
 // IEC61131 soft-PLC projects (src/iec61131-go, indexes also created by the driver at startup)
 db.createCollection("iec61131Projects");
 db.iec61131Projects.createIndex({ name: 1 }, { name: "iec61131ProjectsNameIndex", unique: true });
@@ -873,3 +928,27 @@ db.sensorFindings.createIndex(
     validationAction: validationAction,
   });
 });
+
+// Upgrades: the TELEGRAF-LISTENER driver (Telegraf over UDP) was removed. Its instances and
+// connections are disabled and its points marked invalid, so that no last value looks current.
+// Nothing is converted or deleted: create TELEGRAF connections and delete the old records.
+(function () {
+  var filter = { protocolDriver: "TELEGRAF-LISTENER" };
+  var bypass = { bypassDocumentValidation: true };
+  var report = function (text) {
+    print("RETIRED" + " TELEGRAF-LISTENER " + text);
+  };
+  db.protocolDriverInstances.find(filter).forEach(function (i) {
+    db.protocolDriverInstances.updateOne({ _id: i._id }, { $set: { enabled: false } }, bypass);
+    report("instance " + Number(i.protocolDriverInstanceNumber) + ": disabled, delete it");
+  });
+  db.protocolConnections.find(filter).forEach(function (c) {
+    var number = Number(c.protocolConnectionNumber);
+    db.protocolConnections.updateOne({ _id: c._id }, { $set: { enabled: false } }, bypass);
+    var points = db.realtimeData.updateMany(
+      { protocolSourceConnectionNumber: number },
+      { $set: { invalid: true } },
+    ).matchedCount;
+    report("connection " + number + " (" + c.name + "): disabled, " + points + " points marked invalid");
+  });
+})();

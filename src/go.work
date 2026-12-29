@@ -7,6 +7,7 @@ use (
 	./calculations
 	./cs_data_processor-go
 	./dnp3-go
+	./ftp-sftp-go
 	./go-common
 //	./iccp/iccp-client
 //	./iccp/iccp-server
@@ -15,4 +16,8 @@ use (
 	./iec61850/iec61850_client
 	./iec61850/iec61850_server
 	./modbus-go
+	./mqtt-go
+	./s7-go
+	./sparkplugb-go
+	./telegraf-go
 )

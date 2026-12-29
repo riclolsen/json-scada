@@ -107,7 +107,13 @@ type ConnCfg struct {
 	ClockSyncMaxStep     *float64 `bson:"clockSyncMaxStep"`
 	ClockSyncDeadband    *float64 `bson:"clockSyncDeadband"`
 	ClockSyncMinInterval *float64 `bson:"clockSyncMinInterval"`
+	// File transfer settings, read by go-common/jsfiles.
+	FileTransfer any `bson:"fileTransfer"`
 }
+
+// FileTransferDoc is the connection document reduced to what go-common/jsfiles
+// reads.
+func (c *ConnCfg) FileTransferDoc() bson.M { return bson.M{"fileTransfer": c.FileTransfer} }
 
 // CommandsEnabledVal returns commandsEnabled with the C# default (true).
 func (c *ConnCfg) CommandsEnabledVal() bool {

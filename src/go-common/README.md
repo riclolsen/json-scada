@@ -32,6 +32,7 @@ Both are described below.
 
 | Package | What it owns |
 |---|---|
+| `jsfiles` | File transfer: the `Remote` interface a driver implements, and the manager that runs `fileRequests` and automatic retrieval and stores files in GridFS. Commands come first: `Interrupt`. A `Remote` that is an `Acknowledger` confirms a file to the device only after it was stored. `Shelf` is the server side: local copies of the published files and an upload inbox, so protocol sessions never wait for the database. A completed upload is on disk before it is confirmed and is stored after a restart if need be; tests set `InboxEnvVar`. A file is never deleted on a device without a verified copy. Retrieved files without an extension are recognized as COMTRADE parts by content (`comtrade.go`) |
 | `jsconfig` | `conf/json-scada.json`, CLI args (`<instance> <logLevel> <configFile>`), path resolution |
 | `jslog` | Levelled logger, buffered stdout writer, `slog` bridge for protocol libraries |
 | `jsmongo` | Connect/ping, collection names, permissive BSON accessors, `ChangeEvent` (a point as one change wrote it, not as `updateLookup` finds it later) |
@@ -42,7 +43,7 @@ Both are described below.
 | `jscommands` | The `commandsQueue` pipeline, field extraction, expiry and ack/cancel writeback; `BlockedReason`, the operator's block every server driver checks before queueing a command |
 | `jstags` | The auto-created tag defaults and the `_id` partition per connection |
 | `jsredundancy` | Active-node arbitration: the unchanged-count takeover rule. `OnInstance` hands over the instance document of every cycle |
-| `jsscan` | Traffic limit of the suppressed points (`pointSuppressions`): `Gate` in front of the driver's value queue, `Loader` (`Controller.OnInstance`) that reads the entries when `scanRevision` changed or the node became active, and once a minute in case a revision is missing (applied only when they differ), `StatsOf` for the connection stats, with the busiest points. A driver that polls uses `Gate.Poll`, which holds nothing. The scan of a point can also be off: the `Loader` marks the point, and `Gate.Returned` tells the driver when it is on again. Opt-in: used by the Go clients of IEC 60870-5, OPC UA, DNP3, Modbus, SunSpec, BACnet, IEC 61850 and ICCP |
+| `jsscan` | Traffic limit of the suppressed points (`pointSuppressions`): `Gate` in front of the driver's value queue, `Loader` (`Controller.OnInstance`) that reads the entries when `scanRevision` changed or the node became active, and once a minute in case a revision is missing (applied only when they differ), `StatsOf` for the connection stats, with the busiest points. A driver that polls uses `Gate.Poll`, which holds nothing. The scan of a point can also be off: the `Loader` marks the point, and `Gate.Returned` tells the driver when it is on again. Opt-in: used by the Go clients of IEC 60870-5, OPC UA, DNP3, Modbus, SunSpec, BACnet, S7, MQTT, Sparkplug B, IEC 61850 and ICCP |
 | `jssecevents` | The `secEvents` document, a non-blocking batched writer (`Writer.Emit` / `Run`, MAC enrichment), change trackers, rate limits, throttles (`Throttle`: one event per period with a count), the OS neighbour-table MAC lookup, certificate and TLS session documents (`CertDoc`, `TLSStateDoc`, `IsCertError`) and the supervised state of a command tag as it was before a time (`SupervisedState(ctx, rt, cmdKey, before)`, for unnecessary commands, run after the dispatch). `Writer` assigns each event its `_id` and keeps unstored events across failed inserts and reconnections (bounded, oldest dropped and counted); `Throttle` and `RateLimit` are bounded to 4096 keys; no protocol library dependency (drivers map their library's events onto `Event`) |
 
 Planned, not yet implemented: `jsdriver`.
@@ -147,6 +148,9 @@ from its own connection loop; a commands-only driver supplies neither.
 | `modbus-go` client | yes | yes (callbacks) | `clientapp/commands.go`, `clientapp/app.go` |
 | `modbus-go` server | — | yes (callbacks) | `serverapp/app.go`; the only server that arbitrates, as its Node.js original did |
 | `bacnet-go` | yes | yes (callbacks) | `clientapp/commands.go`, `clientapp/app.go` |
+| `s7-go` | yes | yes (callbacks) | `clientapp/commands.go`, `clientapp/app.go` |
+| `mqtt-go` | yes | yes (callbacks) | `clientapp/commands.go`, `clientapp/app.go` |
+| `sparkplugb-go` | yes | yes (callbacks) | `clientapp/commands.go`, `clientapp/app.go` |
 | `iec60870-5` clients | yes | yes (polled in `supervise`) | `cliapp/engine.go` (`RunCommandsStream`), `cmd/iec104client/main.go` (`supervise`) |
 | `iec60870-5` servers | — | — | no arbitration |
 | `OPC-UA-Client-Go` | yes | **no** (deviation D9) | `mongo_commands.go` (`watchCommands`), `redundancy.go` |
@@ -164,6 +168,9 @@ missing the per-connection loop in each `cmd/*/main.go`.
 ```bash
 cd src && ./go-check.sh
 ```
+
+The key allocation test of `jstags` needs a disposable MongoDB server in `JS_TEST_MONGO_URI` and is
+skipped without it.
 
 `src/` is not a module, so `go test ./...` from the workspace root does not work; the script loops
 over the modules in `go.work`. The workspace declares `go 1.27` (the modules themselves declare

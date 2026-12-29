@@ -111,6 +111,26 @@ cd %SRCPATH%\bacnet-go
 go mod tidy
 go build -ldflags="-s -w" -o %BINPATH%\bacnet-client.exe .\cmd\bacnetclient
 
+cd %SRCPATH%\s7-go
+go mod tidy
+go build -ldflags="-s -w" -o %BINPATH%\s7-client.exe .\cmd\s7client
+
+cd %SRCPATH%\telegraf-go
+go mod tidy
+go build -ldflags="-s -w" -o %BINPATH%\telegraf-manager.exe .\cmd\telegrafmanager
+
+cd %SRCPATH%\mqtt-go
+go mod tidy
+go build -ldflags="-s -w" -o %BINPATH%\mqtt-client.exe .\cmd\mqttclient
+
+cd %SRCPATH%\sparkplugb-go
+go mod tidy
+go build -ldflags="-s -w" -o %BINPATH%\sparkplugb-client.exe .\cmd\sparkplugbclient
+
+cd %SRCPATH%\ftp-sftp-go
+go mod tidy
+go build -ldflags="-s -w" -o %BINPATH%\ftp-sftp-client.exe .\cmd\ftpsftpclient
+
 cd %SRCPATH%\iec61131-go
 go mod tidy
 go build -ldflags="-s -w" -o %BINPATH%\iec61131-runtime.exe .\cmd\iec61131runtime
@@ -208,9 +228,6 @@ call %NPM% i --package-lock-only
 call %NPM% update
 call %NPM% run build
 cd %SRCPATH%\grafana_alert2event
-call %NPM% i --package-lock-only
-call %NPM% update
-cd %SRCPATH%\telegraf-listener
 call %NPM% i --package-lock-only
 call %NPM% update
 cd %SRCPATH%\process_pg_sql

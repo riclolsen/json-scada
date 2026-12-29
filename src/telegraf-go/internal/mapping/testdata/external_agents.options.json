@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "mode": "external",
+  "mapping": {
+    "namespace": "PLANT_IT",
+    "rules": [
+      {
+        "measurement": "mem",
+        "identityTags": [
+          "host"
+        ],
+        "fields": {
+          "used_percent": {
+            "type": "analog",
+            "unit": "%"
+          }
+        }
+      },
+      {
+        "measurement": "ups",
+        "identityTags": [
+          "host",
+          "unit"
+        ],
+        "fields": {
+          "online": {
+            "type": "digital"
+          },
+          "status": {
+            "type": "digital",
+            "trueValues": [
+              "OL",
+              "OL CHRG"
+            ]
+          },
+          "counter": {
+            "type": "string"
+          },
+          "*": {}
+        }
+      }
+    ]
+  }
+}

@@ -23,7 +23,9 @@ Automated installation and configuration scripts for deploying JSON-SCADA on Ubu
 - **Nginx configs:** `nginx.conf`, `json_scada_http.conf`, `json_scada_https.conf`, `json_scada_http_open.conf`, `fastcgi.conf`
 - **Database configs:** `mongod.conf`, `postgresql.conf` (tuned only when `js_install_config` installed the shipped file, then recorded with `js_record`), `pg_hba.conf`
 - **Grafana config:** `grafana.ini`, `grafana_server.ini`
-- **Grafana and Telegraf ownership:** the installer runs both as systemd services and passes `grafana.ini grafana_server.ini telegraf.ini` as the `js_install_inis` skip list. `grafana_server.ini` and `telegraf.ini` are Supervisor programs for the Docker images only (no systemd there)
+- **Grafana ownership:** the installer runs it as a systemd service and passes `grafana.ini grafana_server.ini` as the `js_install_inis` skip list. `grafana_server.ini` is a Supervisor program for the Docker images only (no systemd there)
+- **Telegraf:** only the package is installed; `telegraf_manager.ini` (`autostart=true`) runs it. A package installed by this run has its service disabled, one installed before is left alone. `js_retire_telegraf_listener` (install-lib) runs before `js_install_inis`
+- **IEC61131:** Supervisor starts `iec61131runtime` by default. After building on a fresh database, the installer deploys the `level_control` demo project before starting Supervisor.
 - **Local access:** the Nginx `allow` list must hold both `127.0.0.1` and `::1`, or `http://localhost` returns 403
 - **Metabase config:** `metabase.ini`
 - **Autostart:** programs that exit without configuration in the demo database (`iccp_client.ini`, `dnp3_client.ini`, `iec101client.ini`, `iec101server.ini`, `iec103client.ini`) ship with `autostart=false`; the Docker images copy the same files
@@ -31,9 +33,10 @@ Automated installation and configuration scripts for deploying JSON-SCADA on Ubu
 - **MCP server config:** `mcp_server.ini`; its comments show the optional `JS_MCPJSDB_ADMIN_*` settings and the `JS_MCPJSDB_GRAFANA_TOKEN` / `JS_MCPJSDB_GRAFANA_MCP` overrides of the proxied Grafana MCP server (on by default)
 - **CIM-EMS driver:** `cim_ems.ini` (`autostart=false`) runs `src/cim-ems/.venv/bin/python -m cim_ems`; the venv comes from `platform-linux/build.sh` and needs `python3-venv`. x86_64 only (no pypowsybl ARM64 wheel). `cim_ems_demo_field.ini` (`autostart=false`) runs the Svedala demo field simulator `-m cim_ems.demo_field`; the installer imports the Svedala demo seed (`demo_cim_*.json`). The root `Dockerfile` copies both programs
 - **SVG editor tool:** `inkscape-plus-sage.sh`
-- **Telegraf config:** `telegraf.ini`, `telegraf-input-*.conf`, `telegraf-output-json-scada.conf`
 
 ## Work Guidance
+
+- Forward WebSocket upgrades on `/Invoke/display` over HTTP/1.1 with `Host $http_host` in every Nginx site variant, including the commented HTTPS example.
 
 - The installer script handles: package installation, MongoDB replica set init, PostgreSQL setup, Node.js/npm, service config generation, TLS certs
 - All `.ini` files are read by Supervisor to define process behavior

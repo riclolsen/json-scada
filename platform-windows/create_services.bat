@@ -20,9 +20,6 @@ REM POSTGRESQL (service registered by pg_ctl itself)
 C:\json-scada\platform-windows\postgresql-runtime\bin\pg_ctl.exe register -N JSON_SCADA_postgresql -D "C:\json-scada\platform-windows\postgresql-data"
 sc config JSON_SCADA_postgresql start= auto
 
-REM telegraf may have left its own event log source for this name
-reg delete "HKLM\SYSTEM\CurrentControlSet\Services\EventLog\Application\JSON_SCADA_telegraf_runtime" /f
-
 REM All other services: Grafana, Metabase, MongoDB, core processes, Nginx/PHP, protocol drivers, tools
 powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0winsw-services.ps1" -Action Install
 

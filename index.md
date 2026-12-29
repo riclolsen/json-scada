@@ -30,7 +30,7 @@ docker run -d --name json_scada -p 127.0.0.1:8080:80 ricardolo/json-scada:latest
 2. Sign in with `admin` / `jsonscada` (demo credentials - **change before any network exposure**).
 3. Open **Display Viewer** to navigate screens.
 4. Activate/configure protocol services at **Admin | Driver Instances** and **Connections**.
-5. Activate CIM-EMS and MCP at **Admin | Sytem**, SoftPLC at **Admin | Driver Instances | IEC61131**.
+5. Activate CIM-EMS and MCP at **Admin | System**, SoftPLC at **Admin | Driver Instances | IEC61131**.
 
 For full port mappings (`2404`, `20000`, `4840`, `6001`, `9000`), Podman, and three-node Swarm HA, see the [Docker Image Guide](docs/docker_image.md).
 
@@ -79,18 +79,51 @@ All major utility, industrial, and IIoT protocols run as modular, redundancy-awa
 | **Power & Utility** | DNP3 | [Client](src/dnp3-go/cmd/dnp3client/README.md) · [Server](src/dnp3-go/cmd/dnp3server/README.md) | Go, TCP/UDP/TLS/Serial |
 | **Power & Utility** | ICCP / TASE.2 | [Client](src/iccp/iccp-client/README.md) · [Server](src/iccp/iccp-server/README.md) | Go, TCP/TLS |
 | **Industrial & PLC** | Modbus | [Client](src/modbus-go/cmd/modbusclient/README.md) · [Server](src/modbus-go/cmd/modbusserver/README.md) | Go, TCP/TLS/RTU/RTU-over-TCP, all byte orders |
+| **Industrial & PLC** | Siemens S7 | [Client](src/s7-go/README.md) | Go, S7-300/400/1200/1500, absolute addresses, grouped reads, commands |
 | **Solar** | SunSpec | [Client](src/modbus-go/cmd/sunspecclient/README.md) | Go, model discovery & auto-tags |
 | **Building Automation** | BACnet/IP | [Client](src/bacnet-go/README.md) | Go, Who-Is/BBMD discovery, COV, auto-tags, prioritized writes |
+| **File Transfer** | FTP / FTPS / SFTP | [Client](src/ftp-sftp-go/README.md) | Go, device file retrieval and sending, COMTRADE records |
 | **Industrial & PLC** | Apache PLC4X | [PLC4J Client](src/plc4j-client/README.md) | S7, Modbus, and PLC4X protocols |
 | **Industrial & PLC** | IEC 61131-3 Soft-PLC | [Soft-PLC](src/iec61131-go/README.md) | Go (`nautilus` engine), ST/LD/FBD/SFC |
 | **OPC** | OPC UA | [Client](src/OPC-UA-Client-Go/README.md) · [Server](src/OPC-UA-Server/README.md) | Go client, Node.js server + HDA + PubSub |
 | **OPC** | OPC DA | [Client](src/OPC-DA-Client/README.md) · [Server](src/OPC-DA-Server/README.md) | .NET (Windows) |
-| **IIoT** | MQTT / Sparkplug B | [Client](src/mqtt-sparkplug/README.md) | Pub/Sub over TCP/TLS, compressed payloads |
+| **IIoT** | MQTT / Sparkplug B (deprecated) | [Client](src/mqtt-sparkplug/README.md) | Use the MQTT and Sparkplug B drivers instead |
+| **IIoT** | MQTT | [Client](src/mqtt-go/README.md) | Go, TCP/TLS/WebSocket, JSONPath, scripts, OPC UA PubSub (JSON and UADP, receive and publish), files, auto-tags, tag publishing, commands |
+| **IIoT** | Sparkplug B | [Primary host, application, edge node](src/sparkplugb-go/README.md) | Go, Sparkplug 3.0 over TCP/TLS/WebSocket, births & auto-tags, several brokers, commands |
 | **IIoT** | MQTT Unified Namespace | [Publisher](src/uns-publisher/README.md) | Equipment models as ISA-95 topics and JSON, store-and-forward, TLS |
-| **IIoT, Video** | Telegraf / ONVIF | [Telegraf](src/telegraf-listener/README.md) · [ONVIF Camera](src/camera-onvif/README.md) | SNMP/APIs/DBs. PTZ & RTSP video |
+| **IIoT** | Telegraf | [Telegraf manager](src/telegraf-go/README.md) | Go, runs Telegraf: SNMP, CPU, disk, memory, network and MongoDB inputs, any other input or output plugin, external agents over HTTPS, preview before saving |
+| **Video** | ONVIF | [Camera](src/camera-onvif/README.md) | PTZ & RTSP video |
 | **Power & Utility** | CIM/CGMES-EMS | [CIM-EMS](src/cim-ems/README.md) | CIM/CGMES-EMS studies |
 
 ## Modules
+
+<details>
+<summary><strong>Backend</strong> — MongoDB and Node.js at the center of the system</summary>
+
+MongoDB holds the real-time tag database, configuration, users and roles, and the Sequence of Events. Drivers and processors exchange data and commands through it, and follow changes with change streams. Node.js services provide the web server and the main data processing.
+
+- **One source of truth.** Every protocol driver writes to the same collections, so a new module only needs to read and write MongoDB. A replica set adds database redundancy.
+- **Process the data.** The change stream data processor, available in Node.js and in Go, updates point values, raises alarms and events and feeds the historian.
+- **Serve clients securely.** The realtime server authenticates users with JWT or LDAP/AD, enforces role rights and offers HTTP, WebSocket and GraphQL APIs.
+
+[Database schema](docs/schema.md) · [Realtime server and authentication](src/server_realtime_auth/README.md) · [Data processor (Node.js)](src/cs_data_processor/README.md)
+
+</details>
+
+<details>
+<summary><strong>Frontend</strong> — Web interface, AdminUI and viewers</summary>
+
+Operators and administrators work in a web browser, on desktop or mobile devices, with no client to install. The AdminUI, built with Vue.js, is the single entry point to the viewers and to the configuration of the system.
+
+- **Monitor live.** The Display Viewer shows SVG diagrams updated in real time, and the Tabular Viewer lists points by station and bay.
+- **Follow alarms and events.** The Alarms Viewer acknowledges and filters alarms, and the Events Viewer shows the Sequence of Events.
+- **Operate.** Users with the required rights send commands, substitute values and block points from the point dialog of the viewers.
+- **Administer.** Manage users and roles, tags, driver instances, connections and services.
+- **Draw displays in the browser.** With the web-based SVG editor, built on SVG-Edit, administrators create and change synoptic diagrams and bind their objects to tags, with no desktop software. The customized Inkscape editor remains an option.
+
+[AdminUI and viewers](src/AdminUI/README.md) · [Web SVG editor](src/svg-display-editor/README.md) · [Custom web applications](src/custom-developments/README.md)
+
+</details>
 
 <details>
 <summary><strong>MCP</strong> — Connect AI assistants to SCADA data</summary>
@@ -168,6 +201,33 @@ The built-in IEC 61131-3 runtime executes control programs in cyclic tasks. Each
 </details>
 
 <details>
+<summary><strong>File Transfer</strong> — Collect disturbance records and device files</summary>
+
+Field files, such as COMTRADE disturbance records, are moved between devices and the system and kept in MongoDB. The AdminUI **Files** page lists what a device holds and retrieves it on request, and a connection can also be set to retrieve new files automatically. File transfer is off until enabled in each connection, and retrieving, deleting and sending files are separate role rights.
+
+- **Use the protocols already in place.** IEC 61850, DNP3, IEC 60870-5-101/103/104, OPC UA and BACnet clients transfer files, and an FTP/FTPS/SFTP driver covers other devices and servers. What can be listed, deleted or sent depends on the protocol.
+- **View records.** A built-in COMTRADE viewer opens stored or local records, and files can be downloaded and exported.
+- **Serve and receive.** IEC 61850, DNP3 and IEC 60870-5-101/104 servers can offer published files and, when allowed per connection, receive uploads into quarantine.
+
+[File transfer data and settings](docs/schema.md#file-transfer) · [FTP/FTPS/SFTP driver](src/ftp-sftp-go/README.md)
+
+</details>
+
+<details>
+<summary><strong>Telegraf</strong> — Collect infrastructure metrics and publish tags through Telegraf plugins</summary>
+
+The TELEGRAF driver runs [Telegraf](https://github.com/influxdata/telegraf) for you and turns its metrics into tags, so servers, network equipment and databases can be monitored next to the process data. It can also send tag values to other systems through any Telegraf output.
+
+- **Collect.** Ready-made forms cover CPU, disk, memory, network response, SNMP and MongoDB. Any other input plugin of the installed Telegraf is configured in AdminUI from the list of its plugins, and **Preview** shows the tags a draft would create before anything is saved.
+- **Publish.** A connection in output mode sends chosen tag groups through an output plugin, such as MQTT.
+- **Receive from agents.** Telegraf agents on other hosts send their metrics over HTTPS, with a user name, a password and an optional list of allowed addresses.
+- **Stay safe.** Plugins that run commands or use files of the host are refused, and credentials stay in a secrets file on each node, not in the database. A state change raises an alarm but no SOE record, and commands are not supported.
+
+[Settings, redundancy and measured limits](src/telegraf-go/README.md)
+
+</details>
+
+<details>
 <summary><strong>Alarm analytics</strong> — Calm the points that flood the alarm list, and see one trip as one incident</summary>
 
 A contact that bounces or a noisy sensor can fill the alarm list and load every service. The `alarm-analytics` service finds such points in the historian and limits them in the protocol driver, so their extra values never reach the database.
@@ -225,7 +285,7 @@ The `mongofw` forwarder and the `mongowr` writer copy real-time data from a sour
 
 
 <details>
-<summary>View Architectue Diagram</summary>
+<summary>View Architecture Diagram</summary>
 
 ![{json:scada} Architecture](docs/JSON-SCADA-Architecture.svg)
 

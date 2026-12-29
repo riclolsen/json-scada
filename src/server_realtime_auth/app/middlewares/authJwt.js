@@ -332,7 +332,24 @@ const isPointReleaser = rightsGuard(
 
 const isAlarmAcker = rightsGuard((r) => r.ackAlarms, 'Require the ackAlarms right!')
 
+// file transfer (files.controller.js): any signed-in user reads the files of its
+// stations; the other actions need a right, never isAdmin alone
+const isFileUser = rightsGuard(() => true, 'Require sign-in!')
+const isFileRetriever = rightsGuard(
+  (r) => r.retrieveFiles,
+  'Require the retrieveFiles right!'
+)
+const isFileDeleter = rightsGuard(
+  (r) => r.deleteFiles,
+  'Require the deleteFiles right!'
+)
+const isFileSender = rightsGuard((r) => r.sendFiles, 'Require the sendFiles right!')
+
 const authJwt = {
+  isFileUser,
+  isFileRetriever,
+  isFileDeleter,
+  isFileSender,
   verifyToken,
   checkToken,
   getCurrentRights,

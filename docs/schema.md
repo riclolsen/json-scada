@@ -20,6 +20,8 @@ The JSON-SCADA MongoDB database is comprised of the following collections.
 * _cimModels_, _cimMeasurementBindings_, _cimRuns_, _cimContingencyLists_, _cimStudyRequests_ and the GridFS bucket _cimArtifacts_ - CIM-EMS network model revisions, binding revisions, study runs, contingency lists, Admin UI study requests and stored packages/results. Written by the _CIM-EMS_ driver; see the [CIM-EMS README](../src/cim-ems/README.md). Model packages and study results are confidential: _cimArtifacts_ is not served by `/GetFile`. Contingency result files (`kind: "contingency-result"`) are deleted by the driver after the _cimRuns_ retention (7 days); element catalogs (`kind: "element-catalog"`, binding review) are kept for the 5 newest per model; the state estimation residual report (`kind: "se-residuals"`) keeps only the latest one per connection.
 * _iec61131Projects_, _iec61131ProjectHistory_ and _iec61131Retain_ - IEC 61131-3 soft-PLC projects (working copy and `deployed` copy, one document per project `name`), one document per deploy (for rollback), and the retained variables of each IEC61131 connection (`_id` = connection number, sequence-guarded). Written by the _IEC61131_ driver and its `iec61131-runtime` command-line tool; see the [IEC61131 README](../src/iec61131-go/README.md).
 * _systemSettings_ - Settings documents told apart by `key`. The document `key: "global"` holds runtime toggles (`autoManageServices`, `autoRestartOnConnectionChange`) and the data retentions in days (`soeRetentionDays`, `alarmsRetentionDays`, `secEventsRetentionDays`, `histRetentionDays`; whole numbers 1 to 36500, 60 when absent; edited in the Admin UI, Admin / System), created on demand by _server_realtime_auth_; not created by the seed script. See [Data retention](#data-retention). The document `key: "mcpServer"` holds the HTTP settings of the MCP server (`ipBind`, `httpPort`, `allowedHosts`, `logLevel`, `adminTools`, `adminUsername` and the stored sign-in password, `adminUrl`, `cimEmsTools`), edited in the Admin UI and read by `src/mcp-json-scada-db` at startup in HTTP mode. The document `key: "grafanaMcp"` holds `tokenSecrets`, the Grafana service account tokens (`mcp-json-scada`, Editor) that the MCP server creates for its Grafana tools when no token is configured, newest first, at most 10 (one per Grafana instance sharing the database); treat it as sensitive. The document with key `ldap` holds the Admin UI directory settings (`enabled`, `url`, `bindDN`, `bindCredentials` or `useStartupPassword`, `searchBase`, `searchFilter`, `attributes`, `groupSearchBase`, `groups` as DN and role pairs, `defaultRole`, `rejectUnauthorized` and `maxSessionHours`). Treat this document and backups as sensitive. See [LDAP authentication](../src/server_realtime_auth/README.md#ldap-authentication-configuration).
+* _telegrafPreviews_ - Short lived preview jobs of the _TELEGRAF_ driver. See [_telegrafPreviews_ collection](#telegrafpreviews-collection).
+* _telegrafPluginJobs_ - Questions about the plugins of the installed Telegraf. See [_telegrafPluginJobs_ collection](#telegrafpluginjobs-collection).
 * _replicationPointRevisions_, _replicationUdpReceipts_, _replicationSourcePoints_ and _backfillData_ - Bookkeeping of the 1-way replication modules, created by the modules themselves (not by the seed script): _mongowr_ records the revision of every replicated point (`replicationPointRevisions`, to reject older writes and deletions) and the UDP packets already applied (`replicationUdpReceipts`, with a TTL index, for authentication and replay protection); _mongofw_ records the point ids it published (`replicationSourcePoints`, to send deletions) and keeps the live values to resend after a link outage in the time series collection `backfillData` (expires after `BACKFILL_EXPIRATION`, 7 days by default). See the [mongowr](../src/mongowr/README.md) and [mongofw](../src/mongofw/README.md) READMEs.
 
 Collections, validation and indexes are created by [mongo_seed/b_create-db.js](../mongo_seed/b_create-db.js), which is the authoritative definition when this document and the script differ:
@@ -30,6 +32,8 @@ Collections, validation and indexes are created by [mongo_seed/b_create-db.js](.
 | protocolDriverInstances | normal | `$jsonSchema`, `validationLevel: strict`, `validationAction: error` | `protocolDriver + protocolDriverInstanceNumber` (unique) |
 | protocolConnections | normal | `$jsonSchema`, strict / error | `protocolConnectionNumber` (unique) |
 | processInstances | normal | `$jsonSchema`, strict / error | `processName + processInstanceNumber` (unique) |
+| telegrafPreviews | normal, TTL on `expiresAt` | none | `expiresAt` (TTL); `protocolDriverInstanceNumber`, unique for `status` pending or running (created by the server) |
+| telegrafPluginJobs | normal, TTL on `expiresAt` | none | `expiresAt` (TTL) |
 | commandsQueue | normal, no automatic expiry | none | none (watched by change streams) |
 | soeData | normal, `soeRetentionDays` (60) | none | `timeTag`; `timeTagAtSource`; `group1`; `ack` |
 | alarmsData | normal, `alarmsRetentionDays` (60), acknowledged and inactive alarms only | none | `timeTag` (`alarmsTimeTagIndex`); `pointKey + active` (`alarmsPointActiveIndex`); `ack + timeTag` (`alarmsAckIndex`); `active + timeTag` (`alarmsActiveIndex`); `group1` (`alarmsGroup1Index`) |
@@ -186,7 +190,7 @@ Example document.
 * _**_valueDefault_**_ [Double] - Numeric default value. **Mandatory parameter**.
 * _**_priority_**_ [Double] - Alarm priority: 0=highest, 9=lowest. **Mandatory parameter**.
 * _**_frozenDetectTimeout_**_ [Double] -  Time in seconds to detect frozen (not changing) analog value. Use zero to never detect. **Mandatory parameter**.
-* _**_invalidDetectTimeout_**_ [Double] - Time in seconds to detect invalid/old value when not updating. All supervised values expire, do not use zero for supervised values. This timeout should be at least more than the station integrity interrogation period. **Mandatory parameter**.
+* _**_invalidDetectTimeout_**_ [Double] - Time in seconds to detect invalid/old value when not updating. All supervised values expire, do not use zero for supervised values. This timeout should be at least more than the station integrity interrogation period. **Mandatory parameter**. Points created by the _TELEGRAF_ driver also keep the value the driver gave them in `telegrafAutoTimeout`: the driver updates both while they are equal.
 * _**_historianDeadBand_**_ [Double] - Absolute dead band parameter for historian. Does not affect non analog tags. **Mandatory parameter**.
 * _**_historianPeriod_**_ [Double] - Period of integrity recording on historian. Currently only values 0 and -1 are supported. Value 0.0 will not record by integrity. Value -1 will remove tag from historian. **Mandatory parameter**.
 * _**_commandOfSupervised_**_ [Double] - Key (\_id) pointing to the command point related to a supervised point. Only meaningful for _origin=supervised_ points (put zero here for other origins). Put value zero for this parameter when the supervised point does not have a related command. **Mandatory parameter**.
@@ -256,8 +260,8 @@ Drivers that create tags automatically build names from the connection and the p
 | IEC 60870-5-101/104 clients, DNP3 client | `<connectionName>;<commonAddress>;<objectAddress>` |
 | OPC UA client | `<connectionName>;<NodeId>` (NodeId like `ns=2;s=Demo.Value`) |
 | OPC DA client | `<connectionName>.<itemId>` (item ids can contain spaces) |
-| MQTT/Sparkplug B | `MQTT:<connectionNumber>:<topic path>` (contains `/`) |
-| Telegraf listener | group parts and field joined by `~` |
+| MQTT, MQTT/Sparkplug B | `MQTT:<connectionNumber>:<topic path>` (contains `/`) |
+| Sparkplug B (Go) | `SPB:<connectionNumber>:<group>/<node>[/<device>]/<metric>` (contains `/`) |
 
 Other drivers use names supplied in their configuration or payloads; see each driver README.
 
@@ -496,7 +500,7 @@ The alarm list. _cs_data_processor_ (and _cs_data_processor-go_) insert one docu
 
 ## _secEvents_ collection
 
-Cyber-security events: unexpected or suspicious conditions seen by the protocol drivers (the IEC 61850, Modbus, IEC 60870-5-101/103/104, ICCP and DNP3 client and server drivers, the SunSpec, BACnet and OPC UA clients and the IEC61131 soft-PLC, through `src/go-common/jssecevents`, and the OPC UA server, through its `secevents.js`, which writes the same documents). One document per event; repeats of an event within a second may be folded into one with a `count`. The events come from the protocol library (`source: "library"`, the `secevent` channel of go-iec61850, go-modbus, go-iecp5, tase2, go-dnp3 and opcua: connections, TLS handshakes, associations, malformed PDUs, MBAP headers and APDUs, sequence numbers, link addresses) and from the drivers' own checks (`source: "driver"`). The Security Events viewer (Admin UI `/sec-events-viewer`, `POST /Invoke/auth/listSecEvents`) lists them for users whose roles grant _viewSecEvents_. _cs_data_processor_ removes them after `secEventsRetentionDays` (see [Data retention](#data-retention)); nothing else changes them.
+Cyber-security events: unexpected or suspicious conditions seen by the protocol drivers (the IEC 61850, Modbus, IEC 60870-5-101/103/104, ICCP and DNP3 client and server drivers, the SunSpec, BACnet, S7 and OPC UA clients, the MQTT and Sparkplug B drivers and the IEC61131 soft-PLC, through `src/go-common/jssecevents`, and the OPC UA server, through its `secevents.js`, which writes the same documents). One document per event; repeats of an event within a second may be folded into one with a `count`. The events come from the protocol library (`source: "library"`, the `secevent` channel of go-iec61850, go-modbus, go-iecp5, tase2, go-dnp3 and opcua: connections, TLS handshakes, associations, malformed PDUs, MBAP headers and APDUs, sequence numbers, link addresses) and from the drivers' own checks (`source: "driver"`). The Security Events viewer (Admin UI `/sec-events-viewer`, `POST /Invoke/auth/listSecEvents`) lists them for users whose roles grant _viewSecEvents_. _cs_data_processor_ removes them after `secEventsRetentionDays` (see [Data retention](#data-retention)); nothing else changes them.
 
     {
         "_id": { "$oid": "6740c1f05afe8a451246eb4f" },
@@ -527,12 +531,12 @@ Cyber-security events: unexpected or suspicious conditions seen by the protocol 
 
 * _**__id_**_ [ObjectId] - Assigned by the driver when the event is queued, so a batch retried after a failed insert stores each event once (duplicates of an already stored event are ignored). A driver keeps unstored events in memory (at most 4096, the oldest dropped first and counted in a `meta.events_dropped` event) until the database accepts them.
 * _**_timeTag_**_ [Date] - Time of the event (of the last repeat when `count` > 1).
-* _**_kind_**_ [String] - Stable event identifier, `<category>.<name>`: the go-iec61850 `secevent` kinds (`conn.unexpected`, `tls.cert_rejected`, `peer.identity_changed`, `access.object_nonexistent`, `cmd.rejected`, `flood.controls`, `proto.*`, ...) and the drivers' own (`cmd.unnecessary`, `cmd.object_unknown`, `access.tag_unknown`, `report.sequence`, `report.unexpected`, `peer.identified`, `meta.events_dropped`; the Modbus drivers' `access.unit_unknown`, `access.scan`, `access.enumeration`, `ctrl.restart`, `ctrl.setting_edit`, `file.read`, `file.write`, `cmd.stale_time`, `proto.bad_frame`, `proto.bad_response`, `proto.txn_mismatch`, `proto.unit_mismatch`; the go-iecp5 kinds of the IEC 60870-5 drivers, such as `seq.ns_gap`, `link.foreign_address`, `access.unknown_ioa`, `cmd.execute_without_select`, `cmd.stale_timetag`, `ctrl.end_of_init`, `ctrl.parameter_change`, `file.upload`, `remote.rejected`, and their own `cmd.stale_time`; the tase2 kinds of the ICCP drivers, such as `identity.unknown`, `auth.failed`, `access.unknown_object`, `access.scan`, `cmd.operate_without_select`, `ctrl.transfer_set_disabled`, `seq.invoke_id_duplicate`, `unsol.report`, and their own `peer.identity_changed`, `cmd.wrong_type`; the go-dnp3 kinds of the DNP3 drivers, such as `link.foreign_dest`, `seq.response_stale`, `access.unknown_point`, `ctrl.cold_restart`, `remote.rejected`, `unsol.while_disabled`, and their own `peer.identity_changed`, `cmd.object_unknown` (server), `cmd.wrong_type`, `cmd.stale_time`; the opcua kinds of the OPC UA client, such as `message.malformed`, `message.sequence_error`, `message.security_check_failed`, `message.certificate_rejected`, `message.unsolicited_response`, `connection.mac_changed`, and its own `access.unknown_node`, `remote.restart`, `remote.state`, `cmd.object_unknown`, `cmd.wrong_type`, `ctrl.restart`, `ctrl.config_change`, `file.transfer`, `ctrl.method_call`; the OPC UA server's, all `source: "driver"`, such as `conn.unexpected`, `conn.open_failed`, `tls.cert_rejected`, `auth.failed`, `link.endpoint_mismatch`, `access.unknown_node`, `access.scan`, `access.write_denied`, `cmd.disabled`, `seq.invalid`, `proto.malformed`, `proto.service_unsupported`; the BACnet client's `cmd.overwritten`, `cmd.foreign_write`, `conn.registration_failed`, `conn.registration_lost`, `conn.registration_restored`, `proto.unsolicited_response`, `peer.address_changed`, `peer.duplicate_id`; the IEC61131 soft-PLC's (`protocol: "iec61131"`, category `control`) `plc.deployed`, `plc.deploy_failed`, `plc.mode_changed`, `plc.fault`, `cmd.rejected`; listed in the drivers' READMEs).
+* _**_kind_**_ [String] - Stable event identifier, `<category>.<name>`: the go-iec61850 `secevent` kinds (`conn.unexpected`, `tls.cert_rejected`, `peer.identity_changed`, `access.object_nonexistent`, `cmd.rejected`, `flood.controls`, `proto.*`, ...) and the drivers' own (`cmd.unnecessary`, `cmd.object_unknown`, `access.tag_unknown`, `report.sequence`, `report.unexpected`, `peer.identified`, `meta.events_dropped`; the Modbus drivers' `access.unit_unknown`, `access.scan`, `access.enumeration`, `ctrl.restart`, `ctrl.setting_edit`, `file.read`, `file.write`, `cmd.stale_time`, `proto.bad_frame`, `proto.bad_response`, `proto.txn_mismatch`, `proto.unit_mismatch`; the go-iecp5 kinds of the IEC 60870-5 drivers, such as `seq.ns_gap`, `link.foreign_address`, `access.unknown_ioa`, `cmd.execute_without_select`, `cmd.stale_timetag`, `ctrl.end_of_init`, `ctrl.parameter_change`, `file.upload`, `remote.rejected`, and their own `cmd.stale_time`; the tase2 kinds of the ICCP drivers, such as `identity.unknown`, `auth.failed`, `access.unknown_object`, `access.scan`, `cmd.operate_without_select`, `ctrl.transfer_set_disabled`, `seq.invoke_id_duplicate`, `unsol.report`, and their own `peer.identity_changed`, `cmd.wrong_type`; the go-dnp3 kinds of the DNP3 drivers, such as `link.foreign_dest`, `seq.response_stale`, `access.unknown_point`, `ctrl.cold_restart`, `remote.rejected`, `unsol.while_disabled`, and their own `peer.identity_changed`, `cmd.object_unknown` (server), `cmd.wrong_type`, `cmd.stale_time`; the opcua kinds of the OPC UA client, such as `message.malformed`, `message.sequence_error`, `message.security_check_failed`, `message.certificate_rejected`, `message.unsolicited_response`, `connection.mac_changed`, and its own `access.unknown_node`, `remote.restart`, `remote.state`, `cmd.object_unknown`, `cmd.wrong_type`, `ctrl.restart`, `ctrl.config_change`, `file.transfer`, `ctrl.method_call`; the OPC UA server's, all `source: "driver"`, such as `conn.unexpected`, `conn.open_failed`, `tls.cert_rejected`, `auth.failed`, `link.endpoint_mismatch`, `access.unknown_node`, `access.scan`, `access.write_denied`, `cmd.disabled`, `seq.invalid`, `proto.malformed`, `proto.service_unsupported`; the BACnet client's `cmd.overwritten`, `cmd.foreign_write`, `conn.registration_failed`, `conn.registration_lost`, `conn.registration_restored`, `proto.unsolicited_response`, `peer.address_changed`, `peer.duplicate_id`; the S7 client's `access.read_denied`, `remote.state`, `cmd.object_unknown`; the IEC61131 soft-PLC's (`protocol: "iec61131"`, category `control`) `plc.deployed`, `plc.deploy_failed`, `plc.mode_changed`, `plc.fault`, `cmd.rejected`; listed in the drivers' READMEs).
 * _**_category_**_ [String] - connection, tls, peer, association, auth, identity, protocol, sequence, access, control, configuration, unsolicited, flood, resource, file, meta.
 * _**_severity_**_ [String], _**_severityLevel_**_ [Int32] - info (0), notice (1), warning (2), alert (3), critical (4).
 * _**_action_**_ [String] - What was done: observed, ignored, rejected, throttled, disconnected, blocked.
 * _**_source_**_ [String] - `library` (detected by the protocol library) or `driver` (by the driver's code).
-* _**_protocol_**_, _**_role_**_ [String] - e.g. `mms`, `modbus`, `sunspec`, `bacnet`, `iec61131`, `iec104`, `iec101`, `iec103`, `iccp`, `dnp3`, `opcua`, `tls`; `client` or `server`.
+* _**_protocol_**_, _**_role_**_ [String] - e.g. `mms`, `modbus`, `sunspec`, `bacnet`, `s7`, `mqtt`, `sparkplug-b`, `iec61131`, `iec104`, `iec101`, `iec103`, `iccp`, `dnp3`, `opcua`, `tls`; `client` or `server`.
 * _**_protocolDriver_**_, _**_protocolDriverInstanceNumber_**_, _**_protocolConnectionNumber_**_, _**_connectionName_**_, _**_nodeName_**_ - The connection and node that reported it.
 * _**_sessionId_**_ [Int64] - Correlates the events of one connection or association.
 * _**_peerAddress_**_, _**_peerIp_**_, _**_peerMac_**_, _**_localAddress_**_ [String] - The peer; the MAC address is the operating system neighbour (ARP) table's, absent when unknown (a peer behind a router shows the router's).
@@ -545,12 +549,13 @@ Cyber-security events: unexpected or suspicious conditions seen by the protocol 
 
 ### Peer identification
 
-The IEC61850, IEC61850_SERVER, SUNSPEC, BACNET, MODBUS, MODBUS_SERVER, IEC60870-5-104, IEC60870-5-104_SERVER, IEC60870-5-101, IEC60870-5-103, ICCP, ICCP_SERVER, DNP3, DNP3_SERVER, OPC-UA and OPC-UA_SERVER connections have `peerIdentification` [Boolean] (default true). On every (re)established association or connection the driver records the peer's identity in `protocolConnections.stats.peerIdentity` and reports changes of it (`peer.identity_changed`, `peer.mac_changed`, `tls.cert_changed`) as security events, comparing with the identity stored there, so a change across a driver restart is seen too:
+The IEC61850, IEC61850_SERVER, SUNSPEC, BACNET, S7, MODBUS, MODBUS_SERVER, IEC60870-5-104, IEC60870-5-104_SERVER, IEC60870-5-101, IEC60870-5-103, ICCP, ICCP_SERVER, DNP3, DNP3_SERVER, OPC-UA and OPC-UA_SERVER connections have `peerIdentification` [Boolean] (default true). On every (re)established association or connection the driver records the peer's identity in `protocolConnections.stats.peerIdentity` and reports changes of it (`peer.identity_changed`, `peer.mac_changed`, `tls.cert_changed`) as security events, comparing with the identity stored there, so a change across a driver restart is seen too:
 
 * Client: `vendor`, `model`, `revision` (MMS Identify), `devices` (per logical device the `phyNam` nameplate of `LPHD1.PhyNam` and the `namPlt` of `LLN0.NamPlt`), `ip`, `mac`, `tls` (the IED certificate), `address`, `collectedAt`, `keys` (the compared values).
 * Server: `clients` (the open associations: `address`, `ip`, `mac`, `acseIdentity`, `tls`, `passwordPresented`, `sessionId`, `connectedAt`) and `known` (the last identity of up to 64 client addresses: `ip`, `mac`, `acseIdentity`, `tlsSha256`, `lastSeen`).
 * Modbus client: `units` (per polled unit id, at most 8: `unitId`, `method` `FC43/14` with `conformityLevel` and `objects` such as `VendorName`, `ProductCode`, `MajorMinorRevision`, `ModelName`, or `FC17` with `serverId`; `error` when neither answers), `ip`, `mac`, `tls`, `address`, `collectedAt`, `keys`.
 * BACnet client: `devices` (up to 200: `deviceInstance`, `address`, `name`, `vendorName`, `vendorId`, `modelName`, `firmwareRevision`, `softwareVersion`, `serialNumber`, `protocolRevision`, `location`, `description`, `systemStatus`, `mac`), `deviceCount`, `collectedAt`, `keys` (`device:N`, `mac:N`).
+* S7 client: `orderNumber`, `moduleType`, `serialNumber`, `firmwareRevision`, `systemName`, `moduleName`, `plantId`, `memoryCardSerial`, `protectionLevel` (what the CPU answers; an S7-1200 or S7-1500 gives less than an S7-300 or S7-400), `address`, `ip`, `mac`, `collectedAt`, `keys` (`device|<address>`, `mac|<ip>`).
 * SunSpec client: `units` (per discovered unit: `unitId`, `baseAddress`, `registerType`, `models` (the model chain), and from the Common model (1) `manufacturer`, `model`, `options`, `version`, `serialNumber`, `deviceAddress`), `address`, `ip`, `mac`, `tls`, `collectedAt`, `keys` (`unit:N`, `models:N`, `mac`, `cert`: a firmware, serial number or model chain change is `peer.identity_changed`).
 * Modbus server: `clients` (the connected masters: `address`, `ip`, `mac`, `tls`, `connectedAt`) and `known` (up to 64 master IPs: `ip`, `mac`, `tlsSha256`, `tlsSubject`, `lastSeen`). Masters cannot be asked for an identification.
 * IEC 60870-5 clients: `address`, `ip`, `mac`, `tls` (104 and 101 over TCP), `linkAddress` (101/103), `connectedAt`, `keys`; the 103 client adds `devices` (per device that sent its identification ASDU 5: `commonAddress`, `identification`, `compatibilityLevel`, `softwareId`, `fun`, `inf`, `cause`). 101/104 define no device identification.
@@ -762,6 +767,51 @@ Instance 1 of _cs_data_processor_ (or _cs_data_processor-go_), on the active nod
 
 The same run creates the _alarmsData_ and _secEvents_ indexes and the _realtimeData_ `frozenDetectIndex`, and converts a capped _soeData_ into a normal collection.
 
+## File transfer
+
+Files moved between devices and the system (Admin UI page Files, API `auth/files/*` of _server_realtime_auth_).
+
+### _fileRecords_ collection
+
+One document per stored file. The content is in the GridFS bucket _transferFiles_, which `/GetFile` does not serve.
+
+* _**protocolConnectionNumber**_, _**connectionName**_, _**group1**_ - Source connection and the station that limits who sees the file.
+* _**direction**_ - `retrieved` (read from a device) or `imported` (uploaded in the Admin UI).
+* _**status**_ - `transferring`, `stored`, `failed`, `quarantine` (visible only with _sendFiles_) or `deleted` (the stored copy was removed, the entry is kept so the file is not retrieved again).
+* _**sourcePath**_, _**sourceTime**_, _**name**_, _**size**_, _**sha256**_, _**fileId**_ (GridFS), _**verifiedAt**_, _**sourceDeletedAt**_, _**error**_.
+* _**recordKey**_ - Groups the parts of one record, such as the `.cfg` and `.dat` of a COMTRADE record. Retrieved files without an extension (IEC 60870-5-101/104 name files by numbers) are recognized by their content after each retrieval: a `.cfg` or `.cff` gets that extension in `name`, and a `.cfg` is paired with the data file of the same object address whose layout matches, written within a minute of it. It is left unpaired when more than one file could be meant. `sourcePath` is not changed.
+* _**content**_ - `part` (file extension), `incomplete`, and `header`, the COMTRADE configuration read by the web server.
+* _**keep**_ - Not removed by retention. _**publishedTo**_ - Server connections offering the file.
+* _**createdBy**_, _**createdAt**_.
+
+### _fileRequests_ collection
+
+Operations asked of a driver: `type` (`test`, `list`, `retrieve`, `deleteSource`, `send`), `protocolConnectionNumber`, `params`, `status` (`pending`, `running`, `done`, `failed`, `cancelled`, `expired`, `unknown`), `progress`, `result`, `error`, `createdBy`, `createdAt`, `finishedAt`. The driver takes a request with a lease (`leaseUntil`) and honours `cancel`. A `deleteSource`, a `send` or a `retrieve` with `params.deleteSource` whose driver disappeared ends as `unknown` and is not repeated. Finished requests expire after 30 days. Requests are polled; there is no change stream.
+
+### Connection settings
+
+`protocolConnections.fileTransfer` (off unless `enabled`): `group1`, `directories`, `patterns`, `autoRetrieve`, `scanInterval` (s, 10 to 86400, default 300), `deleteSourceAfterStore` (needs `allowDelete`), `allowDelete`, `allowSend`, `maxFileSizeMB` (default 64), `allowedHours` (such as `22-6`).
+
+`deleteSourceAfterStore` applies to automatic retrieval only; a retrieval asked by a person deletes only with `params.deleteSource`, which needs _deleteFiles_. A file is deleted on the device only after the stored copy was read back and the device still lists it with the same size and time. Automatic retrieval leaves alone a directory with more than 10000 matching files, or one whose files do not fit in the `baseline` with the others, and logs it. The files of one COMTRADE record are grouped when their times are within one hour.
+
+The `DNP3` client signs in for files with `username` and `password` when set; its transfers cannot resume, and a command interrupts them.
+
+On `BACNET` a directory is a device instance holding its File objects; only stream access files are transferred, there is no delete or create, and cutting a longer file needs `commandsEnabled` (see [its README](../src/bacnet-go/README.md#file-transfer)).
+
+On `IEC60870-5-101` and `IEC60870-5-104` the directories are common addresses and a file is `<object address>-<file number>` (see [the README](../src/iec60870-5/README.md#file-transfer)). `IEC60870-5-103` gives the disturbance recordings of the relay as COMTRADE `.cff` files; it has no directories, sending or deleting.
+
+On `OPC-UA` the directories are node ids of folders and a path continues with browse names; files are `FileType` objects, reached by method calls (see [its README](../src/OPC-UA-Client-Go/README.md#file-transfer)).
+
+The `FTP_SFTP` driver adds `protocol` (`sftp`, `ftps`, `ftps-implicit`, `ftp`), `hostKeyFingerprint`, `recursive`, `legacyAlgorithms` and `timeZone`, and takes the server from the connection fields `ipAddresses`, `username`, `password`, the key and the certificate fields (see [its README](../src/ftp-sftp-go/README.md)). It reports the security events `sftp.hostkey.changed`, `sftp.hostkey.unknown`, `tls.certificate.rejected` and `auth.failed`.
+
+On the server drivers (`IEC61850_SERVER`, `DNP3_SERVER`, `IEC60870-5-104_SERVER`, `IEC60870-5-101_SERVER`) the object is `enabled`, `group1`, `allowUpload`, `allowRemoteDelete`, `maxFileSizeMB` (default 16), `quotaMB` (256), `quotaFiles` (500) and `uploadPatterns`. They serve the records published to the connection (`publishedTo`) from a local copy in one folder. Uploads become records with `direction: "received"`, `status: "quarantine"` and `createdBy: "remote client"`; a remote delete only removes the connection from `publishedTo`. A completed upload waits on the disk of the node, in `tmp/files-inbox/<driver>-<connection number>` of the installation (or the folder named by `JS_FILES_INBOX`), until it is in the database; it survives a restart of the driver. In a container, keep that folder on a volume to keep it across a replacement of the container. On `DNP3_SERVER` a `username` on the connection makes clients sign in with it and `password`.
+
+The driver writes `protocolConnections.fileTransferState`: `capabilities` (`list`, `read`, `delete`, `write`, `resume`) and, for automatic retrieval, the files already present at the first scan of each directory (`baseline`, `baselineDirs`).
+
+`systemSettings` (`key: "global"`): `filesRetentionDays` (0, the default, keeps files) and `filesMaxTotalMB` (default 5120). The document `key: "filesSweep"` is the lease of the daily clean-up.
+
+User actions are logged as `files:<operation>`.
+
 ## _processInstances_ collection
 
 This collection must be configured when some process requires more than one instance. Also it can be used to restrict nodes that can connect to the database by filling the _nodeNames_ array. For this collection, the pair processName/processInstanceNumber should not repeat (there is a unique index for those fields combined to prevent this kind of error).
@@ -832,6 +882,35 @@ Example document for the _CALCULATIONS_ module. Currently, this process supports
 * _**_softwareVersion_**_ [String] - Software version of the process.
 * _**_periodOfCalculation_**_ [Double] - Period in seconds to run the calculation cycle.
 
+## _telegrafPreviews_ collection
+
+Jobs of the preview of a [_TELEGRAF_ driver](../src/telegraf-go/README.md#preview) connection. The server inserts a `pending` job, the active driver node claims it and writes the result. It expires two minutes after it ends and is not part of backups.
+
+| Field | Meaning |
+|---|---|
+| `protocolDriverInstanceNumber` | Instance that runs it |
+| `connection` | The draft, without listener password and statistics; secrets are names |
+| `requestedBy` | Administrator, the only one who can read or cancel it |
+| `createdAt`, `expiresAt` | Times; expired jobs are refused before the TTL removes them |
+| `status` | `pending`, `running`, `done`, `failed` or `cancelled` |
+| `claimedBy`, `generation` | Node and ownership generation that run it |
+| `error` | Reason of a failure |
+| `result` | Of a `done` job: `rows`, `counts`, `unseen`, `missing`, `errors` and `truncated`; of an output connection `tags` and `tagCount` |
+
+## _telegrafPluginJobs_ collection
+
+Questions of the server about the [plugins](../src/telegraf-go/README.md#any-telegraf-plugin) of the Telegraf an instance runs. The server inserts a `pending` job, the active driver node answers it and the server removes it; one left behind expires in 30 seconds. It is not part of backups.
+
+| Field | Meaning |
+|---|---|
+| `protocolDriverInstanceNumber` | Instance that answers |
+| `kind`, `plugin` | `inputs` or `outputs`, and the plugin to describe, empty for the list |
+| `createdAt`, `expiresAt` | Times |
+| `status` | `pending`, `running`, `done` or `failed` |
+| `claimedBy` | Node that answers |
+| `error` | Reason of a failure |
+| `result` | `version`, `plugins` and `refused` (how many are not allowed), or the `summary`, `service` and `settings` of a plugin |
+
 ## _hist_ collection
 
 MongoDB time series collection written by _cs_data_processor_ (and the Go _cs_data_processor-go_) with the same records and filters (`historianPeriod`, `historianDeadBand`, `isNotForHistorical`) as the PostgreSQL historian. Inserts are unacknowledged (`w: 0`) bulk writes, so this historian is best-effort. Records older than `expireAfterSeconds` are removed automatically; the data processor keeps it equal to `histRetentionDays` (see [Data retention](#data-retention)), so set the retention in the Admin UI rather than with `collMod`.
@@ -901,6 +980,7 @@ RBAC roles (model `app/models/role.model.js`); seed in `mongo_seed/roles.json`. 
 * _**_viewSecEvents_**_ [Boolean] - May open the Security Events viewer (_secEvents_). Not implied by _isAdmin_. Default false; the seeded `admin` and `security` roles grant it.
 * _**_editDisplays_**_ [Boolean] - May list, open and save the SVG displays (SVG Editor, `auth/listDisplays`, `auth/openDisplay`, `auth/saveDisplay`); limited to the _displayList_ when it is not empty. _isAdmin_ also allows it. Default false; the seeded `admin` role grants it.
 * _**_controlScan_**_ [Boolean] - May limit the traffic of a point in its driver, or stop its scan (`auth/suppressPoint`, levels 1 and 3, which need _disableAlarms_ too). Shelving (level 2) needs only _disableAlarms_. Not implied by _isAdmin_. Default false; the seeded `admin` role grants it.
+* _**_retrieveFiles_**_, _**_deleteFiles_**_, _**_sendFiles_**_ [Boolean] - [File transfer](#file-transfer): list, retrieve, verify and test; delete stored files and files of devices; upload, publish, send and release from quarantine. Not implied by _isAdmin_. Default false; granted to the role named `admin` by the seed and, when the field is missing, at server start.
 * _**_maxSessionDays_**_ [Double] - Session (JWT) lifetime in days. Default 3.
 
 ## _userActions_ collection

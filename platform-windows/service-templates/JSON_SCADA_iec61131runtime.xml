@@ -5,7 +5,7 @@
   <executable>{root}\bin\iec61131-runtime.exe</executable>
   <arguments>1 1 "{root}\conf\json-scada.json"</arguments>
   <workingdirectory>{root}\bin</workingdirectory>
-  <startmode>Manual</startmode>
+  <startmode>Automatic</startmode>
   <logpath>{root}\log</logpath>
   <logname>iec61131runtime</logname>
   <log mode="roll-by-size">

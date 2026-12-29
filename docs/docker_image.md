@@ -16,6 +16,9 @@ It includes
 - DNP3 Server.
 - Modbus client and server (Go).
 - BACnet/IP client (Go). Broadcast discovery does not cross a Docker bridge network: use device addresses or a BBMD.
+- Siemens S7 client (Go).
+- MQTT client (Go).
+- Sparkplug B driver (Go): primary host application, application or edge node.
 - OPC UA Server.
 - OPC UA Client.
 - MQTT Sparkplug B.

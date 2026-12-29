@@ -226,6 +226,8 @@
             </v-card-text>
           </v-card>
 
+          <FileRetentionCard />
+
           <!-- configuration clean-up (pruneConfiguration) -->
           <v-card variant="outlined" class="sys-card sys-danger">
             <v-card-item prepend-icon="mdi-broom">
@@ -369,6 +371,7 @@
   import LdapSettingsCard from './LdapSettingsCard.vue'
   import McpServerCard from './McpServerCard.vue'
   import CimEmsServiceCard from './CimEmsServiceCard.vue'
+  import FileRetentionCard from './FileRetentionCard.vue'
   import { postJson, fileStamp } from '../lib/adminList'
 
   const { t } = useI18n()

@@ -193,6 +193,17 @@ When enabled, the driver scans _realtimeData_ once at startup and, for every tag
 
 Once created, the destinations can be edited normally (ASDU type, interrogation group, kconv, hours shift, SBO, ...). Set _autoCreateTags_ back to `false` when the mapping is stable.
 
+## File transfer
+
+With `fileTransfer.enabled` on a connection, the server offers the files published to it in the Files page of the Admin UI: directory, retrieval and, when allowed, deletion and uploads. It is off by default, and file requests are then refused. Settings and storage are described in the [database schema](../../../../docs/schema.md#file-transfer).
+
+- Masters know a file by its object address and file number, not by a name. A file named `<object address>-<file number>`, with any extension (`30001-2.cfg`), is served under these. Another name gets file number 1 and an object address computed from the name, which stays the same as long as no other file has it. The log shows the address given to each file.
+- The files are the same on every common address.
+- `allowRemoteDelete` lets a master withdraw a publication. The stored file is kept.
+- `allowUpload` takes files from the masters into quarantine, named `<object address>-<file number>`, within `maxFileSizeMB`, the quotas and `uploadPatterns` (for example `*-3`). An address in use by a published file is refused.
+- A file is at most 16 MiB. Larger published files are not listed.
+- Every master allowed to connect may use the files. Restrict them with _ipAddresses_ and TLS.
+
 ## Security events
 
 The driver reports unexpected or suspicious conditions to the _secEvents_ collection, listed by the Security Events viewer of the Admin UI: the driver refuses and reports masters not in `ipAddresses` (`conn.unexpected`) and over `maxClientConnections`, reads of nonexistent objects and common addresses, scans, unknown or refused commands (with the reason), execute without select, stale time-tagged commands, file transfer requests and unnecessary commands; go-iecp5 reports TLS failures, sequence errors, malformed APDUs, control actions (reset process, parameter changes) and floods. With _peerIdentification_ on, the driver records each master's address, IP, MAC address and TLS certificate (`clients`, and `known` for the last 64 master IPs) in _stats.peerIdentity_ and reports a change between connections, also across driver restarts. See [Security events and peer identification](../../README.md#security-events-and-peer-identification) for the event kinds and the _stats.peerIdentity_ document.

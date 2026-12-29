@@ -18,7 +18,7 @@ platform in both directions:
 
 ## Local Contracts
 
-- **Language:** Node.js (plain JS, modular; modeled on `mqtt-sparkplug` / `telegraf-listener`).
+- **Language:** Node.js (plain JS, modular; modeled on `mqtt-sparkplug`).
 - **Main entry:** `index.js`. Modules: `app-defs`, `simple-logger`, `load-config`,
   `redundancy`, `filters`, `webhook-push`, `tags-creation`, `http-listener`.
 - **CLI:** `node index.js [instance] [logLevel] [configFile]`; env prefix `JS_N8N_`.

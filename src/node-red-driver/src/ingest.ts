@@ -16,7 +16,7 @@
  */
 
 // Node-RED -> JSON-SCADA (monitoring direction). Flow values are queued and flushed
-// to realtimeData.sourceDataUpdate on a bulk cycle, exactly like telegraf-listener.
+// to realtimeData.sourceDataUpdate on a bulk cycle.
 // The driver never touches value/valueOk directly; cs_data_processor does the rest.
 
 import { type Collection } from 'mongodb'

@@ -476,7 +476,10 @@ func TestSuspendedConnectionDoesNotPublish(t *testing.T) {
 	t.Parallel()
 	dev := startDevice(t, 12, "127.0.0.1:0")
 	db := newFakeDB()
-	c, _ := startDriver(t, db, bson.M{"ipAddresses": bson.A{dev.addr}, "keepProtocolRunningWhileInactive": true})
+	c, _ := startDriver(t, db, bson.M{"ipAddresses": bson.A{dev.addr}})
+	c.Stop()
+	c.Cfg.KeepProtocolRunningWhileInactive = true // of the driver instance
+	c.Start()
 	eventually(t, "the first value", func() bool { return db.value("BMS;12;analog-input:1")["valueAtSource"] == 21.1 })
 	c.Suspend()
 	_ = dev.points["AI"].SetPresentValue(bacnet.RealValue(1))

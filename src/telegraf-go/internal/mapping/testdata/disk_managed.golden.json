@@ -1,0 +1,39 @@
+{
+  "Samples": [
+    {
+      "Address": "disk/path=%2F/free",
+      "Tag": "SERVER_A~disk~path=%2F~free",
+      "Type": "analog",
+      "ValueString": "187875053568",
+      "Value": 187875053568,
+      "TimeMs": 1798503208000
+    },
+    {
+      "Address": "disk/path=%2F/used_percent",
+      "Tag": "SERVER_A~disk~path=%2F~used_percent",
+      "Type": "analog",
+      "ValueString": "62.28205495506371",
+      "Value": 62.28205495506371,
+      "TimeMs": 1798503208000
+    },
+    {
+      "Address": "disk/path=%2Fvar%2Fa%7Eb%3Dc%25d/free",
+      "Tag": "SERVER_A~disk~path=%2Fvar%2Fa%7Eb%3Dc%25d~free",
+      "Type": "analog",
+      "ValueString": "1",
+      "Value": 1,
+      "TimeMs": 1798503208000
+    },
+    {
+      "Address": "disk/path=%2Fvar%2Fa%7Eb%3Dc%25d/used_percent",
+      "Tag": "SERVER_A~disk~path=%2Fvar%2Fa%7Eb%3Dc%25d~used_percent",
+      "Type": "analog",
+      "ValueString": "99",
+      "Value": 99,
+      "TimeMs": 1798503208000
+    }
+  ],
+  "Counts": {
+    "ignoredField": 3
+  }
+}

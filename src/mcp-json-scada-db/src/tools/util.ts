@@ -50,18 +50,25 @@ export function referencesSensitive(v: unknown): boolean {
 // cimArtifacts bucket. CIM-EMS data is served only by the dedicated cim_ems_*
 // tools: result points (realtimeData) directly, models/bindings/runs/requests
 // through the AdminUI API with the rights of the MCP admin account.
+// Transferred files (catalog, requests, content) are confidential too: their
+// access depends on the stations of each user.
 const CONFIDENTIAL_COLLECTIONS = [
   'cimModels',
   'cimMeasurementBindings',
   'cimRuns',
   'cimContingencyLists',
   'cimStudyRequests',
+  'fileRecords',
+  'fileRequests',
+  // readable by the administrator who asked for the preview only
+  'telegrafPreviews',
+  'telegrafPluginJobs',
 ]
 
 export function isConfidentialCollection(name: string): boolean {
   const n = String(name || '').trim()
   return (
-    CONFIDENTIAL_COLLECTIONS.includes(n) || n.toLowerCase().startsWith('cimartifacts')
+    CONFIDENTIAL_COLLECTIONS.includes(n) || /^(cimartifacts|transferfiles)/i.test(n)
   )
 }
 

@@ -101,6 +101,31 @@ cd ../bacnet-go
 go mod tidy
 go build -ldflags="-s -w" -o ../../bin/bacnet-client ./cmd/bacnetclient
 
+# Siemens S7 client driver (service s7client).
+cd ../s7-go
+go mod tidy
+go build -ldflags="-s -w" -o ../../bin/s7-client ./cmd/s7client
+
+# TELEGRAF driver (service telegraf_manager). It runs the telegraf of the system.
+cd ../telegraf-go
+go mod tidy
+go build -ldflags="-s -w" -o ../../bin/telegraf-manager ./cmd/telegrafmanager
+
+# MQTT driver (service mqttclient).
+cd ../mqtt-go
+go mod tidy
+go build -ldflags="-s -w" -o ../../bin/mqtt-client ./cmd/mqttclient
+
+# Sparkplug B driver (service sparkplugbclient).
+cd ../sparkplugb-go
+go mod tidy
+go build -ldflags="-s -w" -o ../../bin/sparkplugb-client ./cmd/sparkplugbclient
+
+# FTP/FTPS/SFTP file transfer client driver (service ftpsftpclient).
+cd ../ftp-sftp-go
+go mod tidy
+go build -ldflags="-s -w" -o ../../bin/ftp-sftp-client ./cmd/ftpsftpclient
+
 # IEC 61131-3 soft-PLC driver (service iec61131runtime).
 cd ../iec61131-go
 go mod tidy
@@ -204,8 +229,6 @@ npm install
 cd ../oshmi_sync
 npm install
 cd ../alarm_beep
-npm install
-cd ../telegraf-listener
 npm install
 cd ../process_pg_sql
 npm install

@@ -30,7 +30,7 @@ export const AppDefs = {
   DEFAULT_BIND_PORT: 51931,
 
   // Key allocation for auto-created tags: _id = connectionNumber*MULT + seq.
-  // Same convention as telegraf-listener / DNP3 / IEC autoCreateTags.
+  // Same convention as DNP3 / IEC autoCreateTags.
   AUTO_KEY_MULTIPLIER: 100000,
 
   // Ingest (updates -> sourceDataUpdate) Mongo bulk cycle period, ms.

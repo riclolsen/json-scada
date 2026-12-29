@@ -10,8 +10,8 @@ alternatives.
 | Approach | Directions | Broker? | Best for |
 |---|---|---|---|
 | **NODE-RED driver** + `node-red-contrib-jsonscada` | both, push | no | first-class, low-latency, command-capable integration |
-| MQTT-Sparkplug driver + MQTT broker + Node-RED MQTT nodes | both | yes | sites already running an MQTT/Sparkplug bus |
-| telegraf-listener (UDP JSON) + Node-RED `udp out` | Node-RED → SCADA only | no | quick one-way metrics ingest |
+| MQTT or Sparkplug B driver + MQTT broker + Node-RED MQTT nodes | both | yes | sites already running an MQTT/Sparkplug bus |
+| TELEGRAF driver, external connection + Node-RED `http request` | Node-RED → SCADA only | no | quick one-way metrics ingest |
 
 The rest of this guide focuses on the native driver; the alternatives are at the end.
 
@@ -110,16 +110,24 @@ The settings file `conf/node-red-settings.js` serves the editor under `/nodered/
   environment variable to override it). Changing it invalidates the credentials
   already stored in flows.
 
-## 2. Zero-code alternative: MQTT-Sparkplug
+## 2. Zero-code alternative: MQTT or Sparkplug B
 
-If you already run an MQTT broker, use the existing `MQTT-SPARKPLUG-B` driver and
+If you already run an MQTT broker, use the existing `MQTT` or `SPARKPLUG-B` driver and
 Node-RED's built-in MQTT nodes. Configure the driver to publish/subscribe on your broker;
 in Node-RED use `mqtt in`/`mqtt out`. This needs a broker and loose payload conventions,
 but requires no new components.
 
-## 3. Zero-code alternative: telegraf-listener (one-way ingest)
+## 3. Zero-code alternative: TELEGRAF external connection (one-way ingest)
 
-For quick monitoring-only ingest, the `TELEGRAF-LISTENER` driver accepts UDP JSON. From
-Node-RED, send a `udp out` node to the listener's port (default 51920) with a JSON
-payload shaped like Telegraf's socket_writer output. No commands, no delivery guarantee,
-but zero extra software. See [`src/telegraf-listener/README.md`](../src/telegraf-listener/README.md).
+For quick monitoring-only ingest, an external connection of the
+[TELEGRAF driver](../src/telegraf-go/README.md) accepts JSON metrics over HTTP with a user name and
+password. In the connection, declare a mapping rule for each measurement. From Node-RED, send an
+`http request` node with method `POST` to
+`/telegraf/v1/connections/<connection number>/write` of the listener, with a payload like this
+(`timestamp` in milliseconds, recent):
+
+```json
+{"metrics": [{"name": "boiler", "tags": {"unit": "1"}, "fields": {"temperature": 81.5}, "timestamp": 1767225600000}]}
+```
+
+No commands, but a batch answered 204 is stored.

@@ -246,6 +246,46 @@
     },
     {
       "source": "node1",
+      "stream": "s7client",
+      "config": {
+        "path": "/json-scada/log/s7client.out.log",
+        "watcherOptions": {
+          "usePolling": true
+        }
+      }
+    },
+    {
+      "source": "node1",
+      "stream": "mqttclient",
+      "config": {
+        "path": "/json-scada/log/mqttclient.out.log",
+        "watcherOptions": {
+          "usePolling": true
+        }
+      }
+    },
+    {
+      "source": "node1",
+      "stream": "sparkplugbclient",
+      "config": {
+        "path": "/json-scada/log/sparkplugbclient.out.log",
+        "watcherOptions": {
+          "usePolling": true
+        }
+      }
+    },
+    {
+      "source": "node1",
+      "stream": "ftpsftpclient",
+      "config": {
+        "path": "/json-scada/log/ftpsftpclient.out.log",
+        "watcherOptions": {
+          "usePolling": true
+        }
+      }
+    },
+    {
+      "source": "node1",
       "stream": "iec61131runtime",
       "config": {
         "path": "/json-scada/log/iec61131runtime.out.log",
@@ -286,9 +326,9 @@
     },
     {
       "source": "node1",
-      "stream": "telegraf_listener",
+      "stream": "telegraf_manager",
       "config": {
-        "path": "/json-scada/log/telegraf_listener.out.log",
+        "path": "/json-scada/log/telegraf_manager.out.log",
         "watcherOptions": {
           "usePolling": true
         }

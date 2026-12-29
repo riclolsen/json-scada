@@ -1,0 +1,70 @@
+{
+  "Samples": [
+    {
+      "Address": "mem/host=agent-a/used_percent",
+      "Tag": "PLANT_IT~mem~host=agent-a~used_percent",
+      "Type": "analog",
+      "ValueString": "21",
+      "Value": 21,
+      "TimeMs": 1798503209000
+    },
+    {
+      "Address": "mem/host=agent-b/used_percent",
+      "Tag": "PLANT_IT~mem~host=agent-b~used_percent",
+      "Type": "analog",
+      "ValueString": "10",
+      "Value": 10,
+      "TimeMs": 1798503208000
+    },
+    {
+      "Address": "ups/host=agênte/unit=1%2F2/counter",
+      "Tag": "PLANT_IT~ups~host=agênte~unit=1%2F2~counter",
+      "Type": "string",
+      "ValueString": "18446744073709551615",
+      "Value": 0,
+      "TimeMs": 1798503208000
+    },
+    {
+      "Address": "ups/host=agênte/unit=1%2F2/flag",
+      "Tag": "PLANT_IT~ups~host=agênte~unit=1%2F2~flag",
+      "Type": "digital",
+      "ValueString": "false",
+      "Value": 0,
+      "TimeMs": 1798503208000
+    },
+    {
+      "Address": "ups/host=agênte/unit=1%2F2/online",
+      "Tag": "PLANT_IT~ups~host=agênte~unit=1%2F2~online",
+      "Type": "digital",
+      "ValueString": "true",
+      "Value": 1,
+      "TimeMs": 1798503208000
+    },
+    {
+      "Address": "ups/host=agênte/unit=1%2F2/status",
+      "Tag": "PLANT_IT~ups~host=agênte~unit=1%2F2~status",
+      "Type": "digital",
+      "ValueString": "false",
+      "Value": 0,
+      "TimeMs": 1798503208000
+    },
+    {
+      "Address": "ups/host=agênte/unit=1%2F2/text",
+      "Tag": "PLANT_IT~ups~host=agênte~unit=1%2F2~text",
+      "Type": "string",
+      "ValueString": "água",
+      "Value": 0,
+      "TimeMs": 1798503208000
+    }
+  ],
+  "Counts": {
+    "coalesced": 2,
+    "conflict": 1,
+    "ignoredField": 1,
+    "ignoredMeasurement": 1,
+    "missingIdentity": 1,
+    "typeMismatch": 3,
+    "unsafeInteger": 1,
+    "unsupportedValue": 3
+  }
+}

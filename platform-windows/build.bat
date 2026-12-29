@@ -138,6 +138,31 @@ cd %SRCPATH%\bacnet-go
 go mod tidy
 go build -ldflags="-s -w" -o %BINPATH%\bacnet-client.exe .\cmd\bacnetclient
 
+rem Siemens S7 client driver (service s7client).
+cd %SRCPATH%\s7-go
+go mod tidy
+go build -ldflags="-s -w" -o %BINPATH%\s7-client.exe .\cmd\s7client
+
+rem TELEGRAF driver (service telegraf_manager). It runs platform-windows\telegraf-runtime\telegraf.exe.
+cd %SRCPATH%\telegraf-go
+go mod tidy
+go build -ldflags="-s -w" -o %BINPATH%\telegraf-manager.exe .\cmd\telegrafmanager
+
+rem MQTT driver (service mqttclient).
+cd %SRCPATH%\mqtt-go
+go mod tidy
+go build -ldflags="-s -w" -o %BINPATH%\mqtt-client.exe .\cmd\mqttclient
+
+rem Sparkplug B driver (service sparkplugbclient).
+cd %SRCPATH%\sparkplugb-go
+go mod tidy
+go build -ldflags="-s -w" -o %BINPATH%\sparkplugb-client.exe .\cmd\sparkplugbclient
+
+rem FTP/FTPS/SFTP file transfer client driver (service ftpsftpclient).
+cd %SRCPATH%\ftp-sftp-go
+go mod tidy
+go build -ldflags="-s -w" -o %BINPATH%\ftp-sftp-client.exe .\cmd\ftpsftpclient
+
 rem IEC 61131-3 soft-PLC driver (service iec61131runtime).
 cd %SRCPATH%\iec61131-go
 go mod tidy
@@ -246,9 +271,6 @@ call %NPM% install
 call %NPM% run build
 
 cd %SRCPATH%\grafana_alert2event
-call %NPM% install
-
-cd %SRCPATH%\telegraf-listener
 call %NPM% install
 
 cd %SRCPATH%\process_pg_sql

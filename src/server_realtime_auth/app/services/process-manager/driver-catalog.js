@@ -100,11 +100,25 @@ const CATALOG = {
     exe: '{bin}/iccp-server',
     defaultStartMode: 'manual',
   },
+  MQTT: {
+    key: 'mqttclient',
+    type: 'exe',
+    exe: '{bin}/mqtt-client',
+    passConfPath: true,
+    defaultStartMode: 'manual',
+  },
+  'SPARKPLUG-B': {
+    key: 'sparkplugbclient',
+    type: 'exe',
+    exe: '{bin}/sparkplugb-client',
+    passConfPath: true,
+    defaultStartMode: 'manual',
+  },
   'MQTT-SPARKPLUG-B': {
     key: 'mqttsparkplugclient',
     type: 'node',
     script: '{src}/mqtt-sparkplug/index.js',
-    defaultStartMode: 'auto',
+    defaultStartMode: 'manual', // deprecated
   },
   'OPC-UA': {
     key: 'opcuaclient',
@@ -146,11 +160,14 @@ const CATALOG = {
         : '{bin}/plc4j-client.sh',
     defaultStartMode: 'manual',
   },
-  'TELEGRAF-LISTENER': {
-    key: 'telegraf_listener',
-    type: 'node',
-    script: '{src}/telegraf-listener/index.js',
-    defaultStartMode: 'auto',
+  TELEGRAF: {
+    key: 'telegraf_manager',
+    type: 'exe',
+    exe: '{bin}/telegraf-manager',
+    passConfPath: true,
+    defaultStartMode: 'manual',
+    // follows the revision counters of its instance: no restart on changes
+    appliesOwnConfig: true,
   },
   'NODE-RED': {
     key: 'nodered_driver',
@@ -217,6 +234,20 @@ const CATALOG = {
     passConfPath: true,
     defaultStartMode: 'manual',
   },
+  S7: {
+    key: 's7client',
+    type: 'exe',
+    exe: '{bin}/s7-client',
+    passConfPath: true,
+    defaultStartMode: 'manual',
+  },
+  FTP_SFTP: {
+    key: 'ftpsftpclient',
+    type: 'exe',
+    exe: '{bin}/ftp-sftp-client',
+    passConfPath: true,
+    defaultStartMode: 'manual',
+  },
   IEC61131: {
     key: 'iec61131runtime',
     type: 'exe',
@@ -229,7 +260,7 @@ const CATALOG = {
     type: 'exe',
     exe: '{bin}/alarm-analytics',
     passConfPath: true,
-    defaultStartMode: 'manual',
+    defaultStartMode: 'auto',
   },
   MODBUS_SERVER: {
     key: 'modbusserver',

@@ -24,11 +24,14 @@ rem net stop JSON_SCADA_plc4xclient
 net stop JSON_SCADA_plc4jclient
 net stop JSON_SCADA_cim_ems
 net stop JSON_SCADA_cim_ems_demo_field
-net stop JSON_SCADA_telegraf_runtime
-net stop JSON_SCADA_telegraf_listener
+net stop JSON_SCADA_telegraf_manager
 net stop JSON_SCADA_modbusclient
 net stop JSON_SCADA_sunspecclient
 net stop JSON_SCADA_bacnetclient
+net stop JSON_SCADA_s7client
+net stop JSON_SCADA_mqttclient
+net stop JSON_SCADA_sparkplugbclient
+net stop JSON_SCADA_ftpsftpclient
 net stop JSON_SCADA_iec61131runtime
 net stop JSON_SCADA_alarm_analytics
 net stop JSON_SCADA_modbusserver
@@ -48,13 +51,12 @@ REM net start JSON_SCADA_mongofw
 REM net start JSON_SCADA_mongowr
 net start JSON_SCADA_iec104client
 rem net start JSON_SCADA_iec101client
-net start JSON_SCADA_mqttsparkplugclient
+rem net start JSON_SCADA_mqttsparkplugclient
 rem net start JSON_SCADA_plc4xclient
 rem net start JSON_SCADA_plc4jclient
 rem net start JSON_SCADA_cim_ems
 rem net start JSON_SCADA_cim_ems_demo_field
-net start JSON_SCADA_telegraf_listener
-net start JSON_SCADA_telegraf_runtime
+net start JSON_SCADA_telegraf_manager
 rem net start JSON_SCADA_nodered_driver
 rem net start JSON_SCADA_n8nclient
 rem net start JSON_SCADA_unspublisher
@@ -64,8 +66,8 @@ rem net start JSON_SCADA_iccpclient
 REM net start JSON_SCADA_iccpserver
 REM net start JSON_SCADA_iec101client
 REM net start JSON_SCADA_dnp3client
-rem net start JSON_SCADA_iec61131runtime
-rem net start JSON_SCADA_alarm_analytics
+net start JSON_SCADA_iec61131runtime
+net start JSON_SCADA_alarm_analytics
 net start JSON_SCADA_opcuaclient
 rem net start JSON_SCADA_opcdaclient
 REM net start JSON_SCADA_iec61850client

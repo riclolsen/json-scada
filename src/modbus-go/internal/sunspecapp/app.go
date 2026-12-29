@@ -63,9 +63,6 @@ func newManagedConnection(ctx context.Context, doc bson.M, rt, cmds *mongo.Colle
 	return c
 }
 
-// KeepRunning implements clientapp.ManagedConnection.
-func (c *Connection) KeepRunning() bool { return c.Cfg.Link.KeepProtocolRunningWhileInactive }
-
 // Reload implements clientapp.ManagedConnection.
 func (c *Connection) Reload(ctx context.Context, _ *mongo.Collection) error {
 	return c.ReloadBindings(ctx)

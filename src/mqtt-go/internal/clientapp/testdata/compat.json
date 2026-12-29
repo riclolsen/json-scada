@@ -1,0 +1,2004 @@
+{
+ "parse": [
+  {
+   "text": "1",
+   "hex": "31",
+   "want": {
+    "addr": "x",
+    "num": 1,
+    "str": "1",
+    "json": "1",
+    "type": "analog",
+    "asdu": "number"
+   }
+  },
+  {
+   "text": "-1.5",
+   "hex": "2d312e35",
+   "want": {
+    "addr": "x",
+    "num": -1.5,
+    "str": "-1.5",
+    "json": "-1.5",
+    "type": "analog",
+    "asdu": "number"
+   }
+  },
+  {
+   "text": "1e3",
+   "hex": "316533",
+   "want": {
+    "addr": "x",
+    "num": 1000,
+    "str": "1000",
+    "json": "1000",
+    "type": "analog",
+    "asdu": "number"
+   }
+  },
+  {
+   "text": "1e21",
+   "hex": "31653231",
+   "want": {
+    "addr": "x",
+    "num": 1e+21,
+    "str": "1e+21",
+    "json": "1e+21",
+    "type": "analog",
+    "asdu": "number"
+   }
+  },
+  {
+   "text": "1e-7",
+   "hex": "31652d37",
+   "want": {
+    "addr": "x",
+    "num": 1e-7,
+    "str": "1e-7",
+    "json": "1e-7",
+    "type": "analog",
+    "asdu": "number"
+   }
+  },
+  {
+   "text": "0.1",
+   "hex": "302e31",
+   "want": {
+    "addr": "x",
+    "num": 0.1,
+    "str": "0.1",
+    "json": "0.1",
+    "type": "analog",
+    "asdu": "number"
+   }
+  },
+  {
+   "text": "9007199254740993",
+   "hex": "39303037313939323534373430393933",
+   "want": {
+    "addr": "x",
+    "num": 9007199254740992,
+    "str": "9007199254740992",
+    "json": "9007199254740992",
+    "type": "analog",
+    "asdu": "number"
+   }
+  },
+  {
+   "text": "-0",
+   "hex": "2d30",
+   "want": {
+    "addr": "x",
+    "num": 0,
+    "str": "0",
+    "json": "0",
+    "type": "analog",
+    "asdu": "number"
+   }
+  },
+  {
+   "text": " 5 ",
+   "hex": "203520",
+   "want": {
+    "addr": "x",
+    "num": 5,
+    "str": "5",
+    "json": "5",
+    "type": "analog",
+    "asdu": "number"
+   }
+  },
+  {
+   "text": "true",
+   "hex": "74727565",
+   "want": {
+    "addr": "x",
+    "num": 1,
+    "str": "true",
+    "json": "true",
+    "type": "digital",
+    "asdu": "boolean"
+   }
+  },
+  {
+   "text": "false",
+   "hex": "66616c7365",
+   "want": {
+    "addr": "x",
+    "num": 0,
+    "str": "false",
+    "json": "false",
+    "type": "digital",
+    "asdu": "boolean"
+   }
+  },
+  {
+   "text": "null",
+   "hex": "6e756c6c",
+   "want": {
+    "addr": "x",
+    "num": 0,
+    "str": "",
+    "json": "{}",
+    "type": "json",
+    "asdu": "object"
+   }
+  },
+  {
+   "text": "\"abc\"",
+   "hex": "2261626322",
+   "want": {
+    "addr": "x",
+    "num": 0,
+    "str": "abc",
+    "json": "\"abc\"",
+    "type": "string",
+    "asdu": "string"
+   }
+  },
+  {
+   "text": "\"12.5 V\"",
+   "hex": "2231322e35205622",
+   "want": {
+    "addr": "x",
+    "num": 12.5,
+    "str": "12.5 V",
+    "json": "\"12.5 V\"",
+    "type": "string",
+    "asdu": "string"
+   }
+  },
+  {
+   "text": "abc",
+   "hex": "616263",
+   "want": {
+    "addr": "x",
+    "num": 0,
+    "str": "abc",
+    "json": "\"abc\"",
+    "type": "string",
+    "asdu": "string"
+   }
+  },
+  {
+   "text": "ON",
+   "hex": "4f4e",
+   "want": {
+    "addr": "x",
+    "num": 0,
+    "str": "ON",
+    "json": "\"ON\"",
+    "type": "string",
+    "asdu": "string"
+   }
+  },
+  {
+   "text": "23.5 °C",
+   "hex": "32332e3520c2b043",
+   "want": {
+    "addr": "x",
+    "num": 23.5,
+    "str": "23.5 °C",
+    "json": "\"23.5 °C\"",
+    "type": "string",
+    "asdu": "string"
+   }
+  },
+  {
+   "text": "12abc",
+   "hex": "3132616263",
+   "want": {
+    "addr": "x",
+    "num": 12,
+    "str": "12abc",
+    "json": "\"12abc\"",
+    "type": "string",
+    "asdu": "string"
+   }
+  },
+  {
+   "text": "+5",
+   "hex": "2b35",
+   "want": {
+    "addr": "x",
+    "num": 5,
+    "str": "+5",
+    "json": "\"+5\"",
+    "type": "string",
+    "asdu": "string"
+   }
+  },
+  {
+   "text": ".5",
+   "hex": "2e35",
+   "want": {
+    "addr": "x",
+    "num": 0.5,
+    "str": ".5",
+    "json": "\".5\"",
+    "type": "string",
+    "asdu": "string"
+   }
+  },
+  {
+   "text": "5.",
+   "hex": "352e",
+   "want": {
+    "addr": "x",
+    "num": 5,
+    "str": "5.",
+    "json": "\"5.\"",
+    "type": "string",
+    "asdu": "string"
+   }
+  },
+  {
+   "text": "0x10",
+   "hex": "30783130",
+   "want": {
+    "addr": "x",
+    "num": 0,
+    "str": "0x10",
+    "json": "\"0x10\"",
+    "type": "string",
+    "asdu": "string"
+   }
+  },
+  {
+   "text": "007",
+   "hex": "303037",
+   "want": {
+    "addr": "x",
+    "num": 7,
+    "str": "007",
+    "json": "\"007\"",
+    "type": "string",
+    "asdu": "string"
+   }
+  },
+  {
+   "text": "",
+   "hex": "",
+   "want": {
+    "addr": "x",
+    "num": 0,
+    "str": "",
+    "json": "\"\"",
+    "type": "string",
+    "asdu": "string"
+   }
+  },
+  {
+   "text": " ",
+   "hex": "20",
+   "want": {
+    "addr": "x",
+    "num": 0,
+    "str": " ",
+    "json": "\" \"",
+    "type": "string",
+    "asdu": "string"
+   }
+  },
+  {
+   "text": "hello world",
+   "hex": "68656c6c6f20776f726c64",
+   "want": {
+    "addr": "x",
+    "num": 0,
+    "str": "hello world",
+    "json": "\"hello world\"",
+    "type": "string",
+    "asdu": "string"
+   }
+  },
+  {
+   "text": "a,b",
+   "hex": "612c62",
+   "want": {
+    "addr": "x",
+    "num": 0,
+    "str": "a,b",
+    "json": "\"a,b\"",
+    "type": "string",
+    "asdu": "string"
+   }
+  },
+  {
+   "text": "1,2,3",
+   "hex": "312c322c33",
+   "want": {
+    "addr": "x",
+    "num": 1,
+    "str": "1,2,3",
+    "json": "\"1,2,3\"",
+    "type": "string",
+    "asdu": "string"
+   }
+  },
+  {
+   "text": "2024-01-01",
+   "hex": "323032342d30312d3031",
+   "want": {
+    "addr": "x",
+    "num": 2024,
+    "str": "2024-01-01",
+    "json": "\"2024-01-01\"",
+    "type": "string",
+    "asdu": "string"
+   }
+  },
+  {
+   "text": "2024-01-01T00:00:00Z",
+   "hex": "323032342d30312d30315430303a30303a30305a",
+   "want": {
+    "addr": "x",
+    "num": 2024,
+    "str": "2024-01-01T00:00:00Z",
+    "json": "\"2024-01-01T00:00:00Z\"",
+    "type": "string",
+    "asdu": "string"
+   }
+  },
+  {
+   "text": "10:30",
+   "hex": "31303a3330",
+   "want": {
+    "addr": "x",
+    "num": 10,
+    "str": "10:30",
+    "json": "\"10:30\"",
+    "type": "string",
+    "asdu": "string"
+   }
+  },
+  {
+   "text": "NaN",
+   "hex": "4e614e",
+   "want": {
+    "addr": "x",
+    "num": 0,
+    "str": "NaN",
+    "json": "\"NaN\"",
+    "type": "string",
+    "asdu": "string"
+   }
+  },
+  {
+   "text": "Infinity",
+   "hex": "496e66696e697479",
+   "want": {
+    "addr": "x",
+    "num": 0,
+    "str": "Infinity",
+    "json": "\"Infinity\"",
+    "type": "string",
+    "asdu": "string"
+   }
+  },
+  {
+   "text": "'single'",
+   "hex": "2773696e676c6527",
+   "want": {
+    "addr": "x",
+    "num": 0,
+    "str": "single",
+    "json": "\"single\"",
+    "type": "string",
+    "asdu": "string"
+   }
+  },
+  {
+   "text": "'it\\'s \"x\"'",
+   "hex": "2769745c27732022782227",
+   "want": {
+    "addr": "x",
+    "num": 0,
+    "str": "it's \"x\"",
+    "json": "\"it's \\\"x\\\"\"",
+    "type": "string",
+    "asdu": "string"
+   }
+  },
+  {
+   "text": "{a:1}",
+   "hex": "7b613a317d",
+   "want": {
+    "addr": "x",
+    "num": 0,
+    "str": "{\"a\":1}",
+    "json": "{\"a\":1}",
+    "type": "json",
+    "asdu": "object"
+   }
+  },
+  {
+   "text": "{a:'b', c:[1,2,],}",
+   "hex": "7b613a2762272c20633a5b312c322c5d2c7d",
+   "want": {
+    "addr": "x",
+    "num": 0,
+    "str": "{\"a\":\"b\",\"c\":[1,2]}",
+    "json": "{\"a\":\"b\",\"c\":[1,2]}",
+    "type": "json",
+    "asdu": "object"
+   }
+  },
+  {
+   "text": "{\"a\":1,}",
+   "hex": "7b2261223a312c7d",
+   "want": {
+    "addr": "x",
+    "num": 0,
+    "str": "{\"a\":1}",
+    "json": "{\"a\":1}",
+    "type": "json",
+    "asdu": "object"
+   }
+  },
+  {
+   "text": "{a:1 /* c */, // d\n b:2}",
+   "hex": "7b613a31202f2a2063202a2f2c202f2f20640a20623a327d",
+   "want": {
+    "addr": "x",
+    "num": 0,
+    "str": "{\"a\":1,\"b\":2}",
+    "json": "{\"a\":1,\"b\":2}",
+    "type": "json",
+    "asdu": "object"
+   }
+  },
+  {
+   "text": "[1,2,]",
+   "hex": "5b312c322c5d",
+   "want": {
+    "addr": "x",
+    "num": 0,
+    "str": "[1,2]",
+    "json": "[1,2]",
+    "type": "json",
+    "asdu": "object"
+   }
+  },
+  {
+   "text": "[,]",
+   "hex": "5b2c5d",
+   "want": {
+    "addr": "x",
+    "num": 0,
+    "str": "[,]",
+    "json": "\"[,]\"",
+    "type": "string",
+    "asdu": "string"
+   }
+  },
+  {
+   "text": "{,}",
+   "hex": "7b2c7d",
+   "want": {
+    "addr": "x",
+    "num": 0,
+    "str": "{,}",
+    "json": "\"{,}\"",
+    "type": "string",
+    "asdu": "string"
+   }
+  },
+  {
+   "text": "{a:b}",
+   "hex": "7b613a627d",
+   "want": {
+    "addr": "x",
+    "num": 0,
+    "str": "{\"a\":\"b\"}",
+    "json": "{\"a\":\"b\"}",
+    "type": "json",
+    "asdu": "object"
+   }
+  },
+  {
+   "text": "{a b}",
+   "hex": "7b6120627d",
+   "want": {
+    "addr": "x",
+    "num": 0,
+    "str": "{a b}",
+    "json": "\"{a b}\"",
+    "type": "string",
+    "asdu": "string"
+   }
+  },
+  {
+   "text": "{\"a\":1}x",
+   "hex": "7b2261223a317d78",
+   "want": {
+    "addr": "x",
+    "num": 0,
+    "str": "{\"a\":1}x",
+    "json": "\"{\\\"a\\\":1}x\"",
+    "type": "string",
+    "asdu": "string"
+   }
+  },
+  {
+   "text": "true1",
+   "hex": "7472756531",
+   "want": {
+    "addr": "x",
+    "num": 0,
+    "str": "true1",
+    "json": "\"true1\"",
+    "type": "string",
+    "asdu": "string"
+   }
+  },
+  {
+   "text": "nullx",
+   "hex": "6e756c6c78",
+   "want": {
+    "addr": "x",
+    "num": 0,
+    "str": "nullx",
+    "json": "\"nullx\"",
+    "type": "string",
+    "asdu": "string"
+   }
+  },
+  {
+   "text": "a\\b",
+   "hex": "615c62",
+   "want": {
+    "addr": "x",
+    "num": 0,
+    "str": "a\\b",
+    "json": "\"a\\\\b\"",
+    "type": "string",
+    "asdu": "string"
+   }
+  },
+  {
+   "text": "{\"z\":1,\"a\":{\"y\":[1,\"2\",null],\"b\":true}}",
+   "hex": "7b227a223a312c2261223a7b2279223a5b312c2232222c6e756c6c5d2c2262223a747275657d7d",
+   "want": {
+    "addr": "x",
+    "num": 0,
+    "str": "{\"z\":1,\"a\":{\"y\":[1,\"2\",null],\"b\":true}}",
+    "json": "{\"z\":1,\"a\":{\"y\":[1,\"2\",null],\"b\":true}}",
+    "type": "json",
+    "asdu": "object"
+   }
+  },
+  {
+   "text": "[]",
+   "hex": "5b5d",
+   "want": {
+    "addr": "x",
+    "num": 0,
+    "str": "[]",
+    "json": "[]",
+    "type": "json",
+    "asdu": "object"
+   }
+  },
+  {
+   "text": "{}",
+   "hex": "7b7d",
+   "want": {
+    "addr": "x",
+    "num": 0,
+    "str": "{}",
+    "json": "{}",
+    "type": "json",
+    "asdu": "object"
+   }
+  },
+  {
+   "text": "[1.0,2.50]",
+   "hex": "5b312e302c322e35305d",
+   "want": {
+    "addr": "x",
+    "num": 0,
+    "str": "[1,2.5]",
+    "json": "[1,2.5]",
+    "type": "json",
+    "asdu": "object"
+   }
+  },
+  {
+   "text": "\"é\\u00e9\\n\"",
+   "hex": "22c3a95c75303065395c6e22",
+   "want": {
+    "addr": "x",
+    "num": 0,
+    "str": "éé\n",
+    "json": "\"éé\\n\"",
+    "type": "string",
+    "asdu": "string"
+   }
+  },
+  {
+   "text": "{\"a\":\"<&>\"}",
+   "hex": "7b2261223a223c263e227d",
+   "want": {
+    "addr": "x",
+    "num": 0,
+    "str": "{\"a\":\"<&>\"}",
+    "json": "{\"a\":\"<&>\"}",
+    "type": "json",
+    "asdu": "object"
+   }
+  },
+  {
+   "text": " ",
+   "hex": "e280a8",
+   "want": {
+    "addr": "x",
+    "num": 0,
+    "str": " ",
+    "json": "\" \"",
+    "type": "string",
+    "asdu": "string"
+   }
+  },
+  {
+   "text": "{\"a\":1,\"a\":2}",
+   "hex": "7b2261223a312c2261223a327d",
+   "want": {
+    "addr": "x",
+    "num": 0,
+    "str": "{\"a\":2}",
+    "json": "{\"a\":2}",
+    "type": "json",
+    "asdu": "object"
+   }
+  },
+  {
+   "text": "x=1",
+   "hex": "783d31",
+   "want": {
+    "addr": "x",
+    "num": 0,
+    "str": "x=1",
+    "json": "\"x=1\"",
+    "type": "string",
+    "asdu": "string"
+   }
+  },
+  {
+   "text": "@x",
+   "hex": "4078",
+   "want": {
+    "addr": "x",
+    "num": 0,
+    "str": "@x",
+    "json": "\"@x\"",
+    "type": "string",
+    "asdu": "string"
+   }
+  },
+  {
+   "text": "$.a",
+   "hex": "242e61",
+   "want": {
+    "addr": "x",
+    "num": 0,
+    "str": "$.a",
+    "json": "\"$.a\"",
+    "type": "string",
+    "asdu": "string"
+   }
+  },
+  {
+   "text": "-",
+   "hex": "2d",
+   "want": {
+    "addr": "x",
+    "num": 0,
+    "str": "-",
+    "json": "\"-\"",
+    "type": "string",
+    "asdu": "string"
+   }
+  },
+  {
+   "text": "--1",
+   "hex": "2d2d31",
+   "want": {
+    "addr": "x",
+    "num": 0,
+    "str": "--1",
+    "json": "\"--1\"",
+    "type": "string",
+    "asdu": "string"
+   }
+  },
+  {
+   "text": "1 2",
+   "hex": "312032",
+   "want": {
+    "addr": "x",
+    "num": 1,
+    "str": "1 2",
+    "json": "\"1 2\"",
+    "type": "string",
+    "asdu": "string"
+   }
+  },
+  {
+   "text": "{\"\":1}",
+   "hex": "7b22223a317d",
+   "want": {
+    "addr": "x",
+    "num": 0,
+    "str": "{\"\":1}",
+    "json": "{\"\":1}",
+    "type": "json",
+    "asdu": "object"
+   }
+  },
+  {
+   "text": "binary",
+   "hex": "1f8b0800000000000403010700f8ff7b2261223a317dafac1b5607000000",
+   "want": {
+    "addr": "x",
+    "num": 0,
+    "str": "{\"a\":1}",
+    "json": "{\"a\":1}",
+    "type": "json",
+    "asdu": "object"
+   }
+  },
+  {
+   "text": "binary",
+   "hex": "1f8b08000000000000032b49ad280100c7a78b3b04000000",
+   "want": {
+    "addr": "x",
+    "num": 0,
+    "str": "\u001f�\b\u0000\u0000\u0000\u0000\u0000\u0000\u0003+I�(\u0001\u0000ǧ�;\u0004\u0000\u0000\u0000",
+    "json": "\"\\u001f�\\b\\u0000\\u0000\\u0000\\u0000\\u0000\\u0000\\u0003+I�(\\u0001\\u0000ǧ�;\\u0004\\u0000\\u0000\\u0000\"",
+    "type": "string",
+    "asdu": "string"
+   }
+  },
+  {
+   "text": "binary",
+   "hex": "ff41",
+   "want": {
+    "addr": "x",
+    "num": 0,
+    "str": "�A",
+    "json": "\"�A\"",
+    "type": "string",
+    "asdu": "string"
+   }
+  }
+ ],
+ "paths": [
+  {
+   "payload": "{\"5\":\"five\",\"temp\":21.5,\"on\":true,\"name\":\"pump\",\"none\":null,\"a-b\":7,\"with space\":8,\"dot.key\":9,\"nested\":{\"z\":1,\"a\":{\"deep\":\"x\"},\"list\":[10,20,30,40]},\"sensors\":[{\"id\":\"s1\",\"v\":1,\"unit\":\"C\",\"ok\":true},{\"id\":\"s2\",\"v\":2.5,\"unit\":\"V\",\"ok\":false},{\"id\":\"s3\",\"v\":30,\"unit\":\"C\"}],\"matrix\":[[1,2],[3,4]],\"empty\":{},\"noitems\":[]}",
+   "path": "$.temp",
+   "want": [
+    {
+     "addr": "t/x/$.temp",
+     "num": 21.5,
+     "str": "21.5",
+     "json": "21.5",
+     "type": "analog",
+     "asdu": "number"
+    }
+   ]
+  },
+  {
+   "payload": "{\"5\":\"five\",\"temp\":21.5,\"on\":true,\"name\":\"pump\",\"none\":null,\"a-b\":7,\"with space\":8,\"dot.key\":9,\"nested\":{\"z\":1,\"a\":{\"deep\":\"x\"},\"list\":[10,20,30,40]},\"sensors\":[{\"id\":\"s1\",\"v\":1,\"unit\":\"C\",\"ok\":true},{\"id\":\"s2\",\"v\":2.5,\"unit\":\"V\",\"ok\":false},{\"id\":\"s3\",\"v\":30,\"unit\":\"C\"}],\"matrix\":[[1,2],[3,4]],\"empty\":{},\"noitems\":[]}",
+   "path": "$.on",
+   "want": [
+    {
+     "addr": "t/x/$.on",
+     "num": 1,
+     "str": "true",
+     "json": "true",
+     "type": "digital",
+     "asdu": "boolean"
+    }
+   ]
+  },
+  {
+   "payload": "{\"5\":\"five\",\"temp\":21.5,\"on\":true,\"name\":\"pump\",\"none\":null,\"a-b\":7,\"with space\":8,\"dot.key\":9,\"nested\":{\"z\":1,\"a\":{\"deep\":\"x\"},\"list\":[10,20,30,40]},\"sensors\":[{\"id\":\"s1\",\"v\":1,\"unit\":\"C\",\"ok\":true},{\"id\":\"s2\",\"v\":2.5,\"unit\":\"V\",\"ok\":false},{\"id\":\"s3\",\"v\":30,\"unit\":\"C\"}],\"matrix\":[[1,2],[3,4]],\"empty\":{},\"noitems\":[]}",
+   "path": "$.name",
+   "want": [
+    {
+     "addr": "t/x/$.name",
+     "num": 0,
+     "str": "pump",
+     "json": "\"pump\"",
+     "type": "string",
+     "asdu": "string"
+    }
+   ]
+  },
+  {
+   "payload": "{\"5\":\"five\",\"temp\":21.5,\"on\":true,\"name\":\"pump\",\"none\":null,\"a-b\":7,\"with space\":8,\"dot.key\":9,\"nested\":{\"z\":1,\"a\":{\"deep\":\"x\"},\"list\":[10,20,30,40]},\"sensors\":[{\"id\":\"s1\",\"v\":1,\"unit\":\"C\",\"ok\":true},{\"id\":\"s2\",\"v\":2.5,\"unit\":\"V\",\"ok\":false},{\"id\":\"s3\",\"v\":30,\"unit\":\"C\"}],\"matrix\":[[1,2],[3,4]],\"empty\":{},\"noitems\":[]}",
+   "path": "$.none",
+   "want": [
+    {
+     "addr": "t/x/$.none",
+     "num": 0,
+     "str": "",
+     "json": "{}",
+     "type": "json",
+     "asdu": "object"
+    }
+   ]
+  },
+  {
+   "payload": "{\"5\":\"five\",\"temp\":21.5,\"on\":true,\"name\":\"pump\",\"none\":null,\"a-b\":7,\"with space\":8,\"dot.key\":9,\"nested\":{\"z\":1,\"a\":{\"deep\":\"x\"},\"list\":[10,20,30,40]},\"sensors\":[{\"id\":\"s1\",\"v\":1,\"unit\":\"C\",\"ok\":true},{\"id\":\"s2\",\"v\":2.5,\"unit\":\"V\",\"ok\":false},{\"id\":\"s3\",\"v\":30,\"unit\":\"C\"}],\"matrix\":[[1,2],[3,4]],\"empty\":{},\"noitems\":[]}",
+   "path": "$.missing",
+   "want": []
+  },
+  {
+   "payload": "{\"5\":\"five\",\"temp\":21.5,\"on\":true,\"name\":\"pump\",\"none\":null,\"a-b\":7,\"with space\":8,\"dot.key\":9,\"nested\":{\"z\":1,\"a\":{\"deep\":\"x\"},\"list\":[10,20,30,40]},\"sensors\":[{\"id\":\"s1\",\"v\":1,\"unit\":\"C\",\"ok\":true},{\"id\":\"s2\",\"v\":2.5,\"unit\":\"V\",\"ok\":false},{\"id\":\"s3\",\"v\":30,\"unit\":\"C\"}],\"matrix\":[[1,2],[3,4]],\"empty\":{},\"noitems\":[]}",
+   "path": "$.a-b",
+   "want": [
+    {
+     "addr": "t/x/$.a-b",
+     "num": 7,
+     "str": "7",
+     "json": "7",
+     "type": "analog",
+     "asdu": "number"
+    }
+   ]
+  },
+  {
+   "payload": "{\"5\":\"five\",\"temp\":21.5,\"on\":true,\"name\":\"pump\",\"none\":null,\"a-b\":7,\"with space\":8,\"dot.key\":9,\"nested\":{\"z\":1,\"a\":{\"deep\":\"x\"},\"list\":[10,20,30,40]},\"sensors\":[{\"id\":\"s1\",\"v\":1,\"unit\":\"C\",\"ok\":true},{\"id\":\"s2\",\"v\":2.5,\"unit\":\"V\",\"ok\":false},{\"id\":\"s3\",\"v\":30,\"unit\":\"C\"}],\"matrix\":[[1,2],[3,4]],\"empty\":{},\"noitems\":[]}",
+   "path": "$.['with space']",
+   "want": [
+    {
+     "addr": "t/x/$.['with space']",
+     "num": 8,
+     "str": "8",
+     "json": "8",
+     "type": "analog",
+     "asdu": "number"
+    }
+   ]
+  },
+  {
+   "payload": "{\"5\":\"five\",\"temp\":21.5,\"on\":true,\"name\":\"pump\",\"none\":null,\"a-b\":7,\"with space\":8,\"dot.key\":9,\"nested\":{\"z\":1,\"a\":{\"deep\":\"x\"},\"list\":[10,20,30,40]},\"sensors\":[{\"id\":\"s1\",\"v\":1,\"unit\":\"C\",\"ok\":true},{\"id\":\"s2\",\"v\":2.5,\"unit\":\"V\",\"ok\":false},{\"id\":\"s3\",\"v\":30,\"unit\":\"C\"}],\"matrix\":[[1,2],[3,4]],\"empty\":{},\"noitems\":[]}",
+   "path": "$.['dot.key']",
+   "want": [
+    {
+     "addr": "t/x/$.['dot.key']",
+     "num": 9,
+     "str": "9",
+     "json": "9",
+     "type": "analog",
+     "asdu": "number"
+    }
+   ]
+  },
+  {
+   "payload": "{\"5\":\"five\",\"temp\":21.5,\"on\":true,\"name\":\"pump\",\"none\":null,\"a-b\":7,\"with space\":8,\"dot.key\":9,\"nested\":{\"z\":1,\"a\":{\"deep\":\"x\"},\"list\":[10,20,30,40]},\"sensors\":[{\"id\":\"s1\",\"v\":1,\"unit\":\"C\",\"ok\":true},{\"id\":\"s2\",\"v\":2.5,\"unit\":\"V\",\"ok\":false},{\"id\":\"s3\",\"v\":30,\"unit\":\"C\"}],\"matrix\":[[1,2],[3,4]],\"empty\":{},\"noitems\":[]}",
+   "path": "$.5",
+   "want": [
+    {
+     "addr": "t/x/$.5",
+     "num": 0,
+     "str": "five",
+     "json": "\"five\"",
+     "type": "string",
+     "asdu": "string"
+    }
+   ]
+  },
+  {
+   "payload": "{\"5\":\"five\",\"temp\":21.5,\"on\":true,\"name\":\"pump\",\"none\":null,\"a-b\":7,\"with space\":8,\"dot.key\":9,\"nested\":{\"z\":1,\"a\":{\"deep\":\"x\"},\"list\":[10,20,30,40]},\"sensors\":[{\"id\":\"s1\",\"v\":1,\"unit\":\"C\",\"ok\":true},{\"id\":\"s2\",\"v\":2.5,\"unit\":\"V\",\"ok\":false},{\"id\":\"s3\",\"v\":30,\"unit\":\"C\"}],\"matrix\":[[1,2],[3,4]],\"empty\":{},\"noitems\":[]}",
+   "path": "$..a-b",
+   "want": [
+    {
+     "addr": "t/x/$..a-b",
+     "num": 7,
+     "str": "7",
+     "json": "7",
+     "type": "analog",
+     "asdu": "number"
+    }
+   ]
+  },
+  {
+   "payload": "{\"5\":\"five\",\"temp\":21.5,\"on\":true,\"name\":\"pump\",\"none\":null,\"a-b\":7,\"with space\":8,\"dot.key\":9,\"nested\":{\"z\":1,\"a\":{\"deep\":\"x\"},\"list\":[10,20,30,40]},\"sensors\":[{\"id\":\"s1\",\"v\":1,\"unit\":\"C\",\"ok\":true},{\"id\":\"s2\",\"v\":2.5,\"unit\":\"V\",\"ok\":false},{\"id\":\"s3\",\"v\":30,\"unit\":\"C\"}],\"matrix\":[[1,2],[3,4]],\"empty\":{},\"noitems\":[]}",
+   "path": "$.nested[\"list\"]",
+   "want": [
+    {
+     "addr": "t/x/$.nested[\"list\"]",
+     "num": 0,
+     "str": "[10,20,30,40]",
+     "json": "[10,20,30,40]",
+     "type": "json",
+     "asdu": "object"
+    }
+   ]
+  },
+  {
+   "payload": "{\"5\":\"five\",\"temp\":21.5,\"on\":true,\"name\":\"pump\",\"none\":null,\"a-b\":7,\"with space\":8,\"dot.key\":9,\"nested\":{\"z\":1,\"a\":{\"deep\":\"x\"},\"list\":[10,20,30,40]},\"sensors\":[{\"id\":\"s1\",\"v\":1,\"unit\":\"C\",\"ok\":true},{\"id\":\"s2\",\"v\":2.5,\"unit\":\"V\",\"ok\":false},{\"id\":\"s3\",\"v\":30,\"unit\":\"C\"}],\"matrix\":[[1,2],[3,4]],\"empty\":{},\"noitems\":[]}",
+   "path": "$.nested",
+   "want": [
+    {
+     "addr": "t/x/$.nested",
+     "num": 0,
+     "str": "{\"z\":1,\"a\":{\"deep\":\"x\"},\"list\":[10,20,30,40]}",
+     "json": "{\"z\":1,\"a\":{\"deep\":\"x\"},\"list\":[10,20,30,40]}",
+     "type": "json",
+     "asdu": "object"
+    }
+   ]
+  },
+  {
+   "payload": "{\"5\":\"five\",\"temp\":21.5,\"on\":true,\"name\":\"pump\",\"none\":null,\"a-b\":7,\"with space\":8,\"dot.key\":9,\"nested\":{\"z\":1,\"a\":{\"deep\":\"x\"},\"list\":[10,20,30,40]},\"sensors\":[{\"id\":\"s1\",\"v\":1,\"unit\":\"C\",\"ok\":true},{\"id\":\"s2\",\"v\":2.5,\"unit\":\"V\",\"ok\":false},{\"id\":\"s3\",\"v\":30,\"unit\":\"C\"}],\"matrix\":[[1,2],[3,4]],\"empty\":{},\"noitems\":[]}",
+   "path": "$.nested.a.deep",
+   "want": [
+    {
+     "addr": "t/x/$.nested.a.deep",
+     "num": 0,
+     "str": "x",
+     "json": "\"x\"",
+     "type": "string",
+     "asdu": "string"
+    }
+   ]
+  },
+  {
+   "payload": "{\"5\":\"five\",\"temp\":21.5,\"on\":true,\"name\":\"pump\",\"none\":null,\"a-b\":7,\"with space\":8,\"dot.key\":9,\"nested\":{\"z\":1,\"a\":{\"deep\":\"x\"},\"list\":[10,20,30,40]},\"sensors\":[{\"id\":\"s1\",\"v\":1,\"unit\":\"C\",\"ok\":true},{\"id\":\"s2\",\"v\":2.5,\"unit\":\"V\",\"ok\":false},{\"id\":\"s3\",\"v\":30,\"unit\":\"C\"}],\"matrix\":[[1,2],[3,4]],\"empty\":{},\"noitems\":[]}",
+   "path": "$.nested.list",
+   "want": [
+    {
+     "addr": "t/x/$.nested.list",
+     "num": 0,
+     "str": "[10,20,30,40]",
+     "json": "[10,20,30,40]",
+     "type": "json",
+     "asdu": "object"
+    }
+   ]
+  },
+  {
+   "payload": "{\"5\":\"five\",\"temp\":21.5,\"on\":true,\"name\":\"pump\",\"none\":null,\"a-b\":7,\"with space\":8,\"dot.key\":9,\"nested\":{\"z\":1,\"a\":{\"deep\":\"x\"},\"list\":[10,20,30,40]},\"sensors\":[{\"id\":\"s1\",\"v\":1,\"unit\":\"C\",\"ok\":true},{\"id\":\"s2\",\"v\":2.5,\"unit\":\"V\",\"ok\":false},{\"id\":\"s3\",\"v\":30,\"unit\":\"C\"}],\"matrix\":[[1,2],[3,4]],\"empty\":{},\"noitems\":[]}",
+   "path": "$.nested.list[0]",
+   "want": [
+    {
+     "addr": "t/x/$.nested.list[0]",
+     "num": 10,
+     "str": "10",
+     "json": "10",
+     "type": "analog",
+     "asdu": "number"
+    }
+   ]
+  },
+  {
+   "payload": "{\"5\":\"five\",\"temp\":21.5,\"on\":true,\"name\":\"pump\",\"none\":null,\"a-b\":7,\"with space\":8,\"dot.key\":9,\"nested\":{\"z\":1,\"a\":{\"deep\":\"x\"},\"list\":[10,20,30,40]},\"sensors\":[{\"id\":\"s1\",\"v\":1,\"unit\":\"C\",\"ok\":true},{\"id\":\"s2\",\"v\":2.5,\"unit\":\"V\",\"ok\":false},{\"id\":\"s3\",\"v\":30,\"unit\":\"C\"}],\"matrix\":[[1,2],[3,4]],\"empty\":{},\"noitems\":[]}",
+   "path": "$.nested.list[-1:]",
+   "want": [
+    {
+     "addr": "t/x/$.nested.list[-1:]",
+     "num": 0,
+     "str": "[40]",
+     "json": "[40]",
+     "type": "json",
+     "asdu": "object"
+    }
+   ]
+  },
+  {
+   "payload": "{\"5\":\"five\",\"temp\":21.5,\"on\":true,\"name\":\"pump\",\"none\":null,\"a-b\":7,\"with space\":8,\"dot.key\":9,\"nested\":{\"z\":1,\"a\":{\"deep\":\"x\"},\"list\":[10,20,30,40]},\"sensors\":[{\"id\":\"s1\",\"v\":1,\"unit\":\"C\",\"ok\":true},{\"id\":\"s2\",\"v\":2.5,\"unit\":\"V\",\"ok\":false},{\"id\":\"s3\",\"v\":30,\"unit\":\"C\"}],\"matrix\":[[1,2],[3,4]],\"empty\":{},\"noitems\":[]}",
+   "path": "$.nested.list[1:3]",
+   "want": [
+    {
+     "addr": "t/x/$.nested.list[1:3]",
+     "num": 0,
+     "str": "[20,30]",
+     "json": "[20,30]",
+     "type": "json",
+     "asdu": "object"
+    }
+   ]
+  },
+  {
+   "payload": "{\"5\":\"five\",\"temp\":21.5,\"on\":true,\"name\":\"pump\",\"none\":null,\"a-b\":7,\"with space\":8,\"dot.key\":9,\"nested\":{\"z\":1,\"a\":{\"deep\":\"x\"},\"list\":[10,20,30,40]},\"sensors\":[{\"id\":\"s1\",\"v\":1,\"unit\":\"C\",\"ok\":true},{\"id\":\"s2\",\"v\":2.5,\"unit\":\"V\",\"ok\":false},{\"id\":\"s3\",\"v\":30,\"unit\":\"C\"}],\"matrix\":[[1,2],[3,4]],\"empty\":{},\"noitems\":[]}",
+   "path": "$.nested.list[:2]",
+   "want": [
+    {
+     "addr": "t/x/$.nested.list[:2]",
+     "num": 0,
+     "str": "[10,20]",
+     "json": "[10,20]",
+     "type": "json",
+     "asdu": "object"
+    }
+   ]
+  },
+  {
+   "payload": "{\"5\":\"five\",\"temp\":21.5,\"on\":true,\"name\":\"pump\",\"none\":null,\"a-b\":7,\"with space\":8,\"dot.key\":9,\"nested\":{\"z\":1,\"a\":{\"deep\":\"x\"},\"list\":[10,20,30,40]},\"sensors\":[{\"id\":\"s1\",\"v\":1,\"unit\":\"C\",\"ok\":true},{\"id\":\"s2\",\"v\":2.5,\"unit\":\"V\",\"ok\":false},{\"id\":\"s3\",\"v\":30,\"unit\":\"C\"}],\"matrix\":[[1,2],[3,4]],\"empty\":{},\"noitems\":[]}",
+   "path": "$.nested.list[::2]",
+   "want": [
+    {
+     "addr": "t/x/$.nested.list[::2]",
+     "num": 0,
+     "str": "[10,30]",
+     "json": "[10,30]",
+     "type": "json",
+     "asdu": "object"
+    }
+   ]
+  },
+  {
+   "payload": "{\"5\":\"five\",\"temp\":21.5,\"on\":true,\"name\":\"pump\",\"none\":null,\"a-b\":7,\"with space\":8,\"dot.key\":9,\"nested\":{\"z\":1,\"a\":{\"deep\":\"x\"},\"list\":[10,20,30,40]},\"sensors\":[{\"id\":\"s1\",\"v\":1,\"unit\":\"C\",\"ok\":true},{\"id\":\"s2\",\"v\":2.5,\"unit\":\"V\",\"ok\":false},{\"id\":\"s3\",\"v\":30,\"unit\":\"C\"}],\"matrix\":[[1,2],[3,4]],\"empty\":{},\"noitems\":[]}",
+   "path": "$.nested.list[0,2]",
+   "want": [
+    {
+     "addr": "t/x/$.nested.list[0,2]",
+     "num": 0,
+     "str": "[10,30]",
+     "json": "[10,30]",
+     "type": "json",
+     "asdu": "object"
+    }
+   ]
+  },
+  {
+   "payload": "{\"5\":\"five\",\"temp\":21.5,\"on\":true,\"name\":\"pump\",\"none\":null,\"a-b\":7,\"with space\":8,\"dot.key\":9,\"nested\":{\"z\":1,\"a\":{\"deep\":\"x\"},\"list\":[10,20,30,40]},\"sensors\":[{\"id\":\"s1\",\"v\":1,\"unit\":\"C\",\"ok\":true},{\"id\":\"s2\",\"v\":2.5,\"unit\":\"V\",\"ok\":false},{\"id\":\"s3\",\"v\":30,\"unit\":\"C\"}],\"matrix\":[[1,2],[3,4]],\"empty\":{},\"noitems\":[]}",
+   "path": "$.nested.list.1",
+   "want": [
+    {
+     "addr": "t/x/$.nested.list.1",
+     "num": 20,
+     "str": "20",
+     "json": "20",
+     "type": "analog",
+     "asdu": "number"
+    }
+   ]
+  },
+  {
+   "payload": "{\"5\":\"five\",\"temp\":21.5,\"on\":true,\"name\":\"pump\",\"none\":null,\"a-b\":7,\"with space\":8,\"dot.key\":9,\"nested\":{\"z\":1,\"a\":{\"deep\":\"x\"},\"list\":[10,20,30,40]},\"sensors\":[{\"id\":\"s1\",\"v\":1,\"unit\":\"C\",\"ok\":true},{\"id\":\"s2\",\"v\":2.5,\"unit\":\"V\",\"ok\":false},{\"id\":\"s3\",\"v\":30,\"unit\":\"C\"}],\"matrix\":[[1,2],[3,4]],\"empty\":{},\"noitems\":[]}",
+   "path": "$.nested.list[9]",
+   "want": []
+  },
+  {
+   "payload": "{\"5\":\"five\",\"temp\":21.5,\"on\":true,\"name\":\"pump\",\"none\":null,\"a-b\":7,\"with space\":8,\"dot.key\":9,\"nested\":{\"z\":1,\"a\":{\"deep\":\"x\"},\"list\":[10,20,30,40]},\"sensors\":[{\"id\":\"s1\",\"v\":1,\"unit\":\"C\",\"ok\":true},{\"id\":\"s2\",\"v\":2.5,\"unit\":\"V\",\"ok\":false},{\"id\":\"s3\",\"v\":30,\"unit\":\"C\"}],\"matrix\":[[1,2],[3,4]],\"empty\":{},\"noitems\":[]}",
+   "path": "$.nested.list[*]",
+   "want": [
+    {
+     "addr": "t/x/$.nested.list[*]",
+     "num": 0,
+     "str": "[10,20,30,40]",
+     "json": "[10,20,30,40]",
+     "type": "json",
+     "asdu": "object"
+    }
+   ]
+  },
+  {
+   "payload": "{\"5\":\"five\",\"temp\":21.5,\"on\":true,\"name\":\"pump\",\"none\":null,\"a-b\":7,\"with space\":8,\"dot.key\":9,\"nested\":{\"z\":1,\"a\":{\"deep\":\"x\"},\"list\":[10,20,30,40]},\"sensors\":[{\"id\":\"s1\",\"v\":1,\"unit\":\"C\",\"ok\":true},{\"id\":\"s2\",\"v\":2.5,\"unit\":\"V\",\"ok\":false},{\"id\":\"s3\",\"v\":30,\"unit\":\"C\"}],\"matrix\":[[1,2],[3,4]],\"empty\":{},\"noitems\":[]}",
+   "path": "$.nested.*",
+   "want": [
+    {
+     "addr": "t/x/$.nested.*",
+     "num": 0,
+     "str": "[1,{\"deep\":\"x\"},[10,20,30,40]]",
+     "json": "[1,{\"deep\":\"x\"},[10,20,30,40]]",
+     "type": "json",
+     "asdu": "object"
+    }
+   ]
+  },
+  {
+   "payload": "{\"5\":\"five\",\"temp\":21.5,\"on\":true,\"name\":\"pump\",\"none\":null,\"a-b\":7,\"with space\":8,\"dot.key\":9,\"nested\":{\"z\":1,\"a\":{\"deep\":\"x\"},\"list\":[10,20,30,40]},\"sensors\":[{\"id\":\"s1\",\"v\":1,\"unit\":\"C\",\"ok\":true},{\"id\":\"s2\",\"v\":2.5,\"unit\":\"V\",\"ok\":false},{\"id\":\"s3\",\"v\":30,\"unit\":\"C\"}],\"matrix\":[[1,2],[3,4]],\"empty\":{},\"noitems\":[]}",
+   "path": "$.sensors[*].v",
+   "want": [
+    {
+     "addr": "t/x/$.sensors[*].v",
+     "num": 0,
+     "str": "[1,2.5,30]",
+     "json": "[1,2.5,30]",
+     "type": "json",
+     "asdu": "object"
+    }
+   ]
+  },
+  {
+   "payload": "{\"5\":\"five\",\"temp\":21.5,\"on\":true,\"name\":\"pump\",\"none\":null,\"a-b\":7,\"with space\":8,\"dot.key\":9,\"nested\":{\"z\":1,\"a\":{\"deep\":\"x\"},\"list\":[10,20,30,40]},\"sensors\":[{\"id\":\"s1\",\"v\":1,\"unit\":\"C\",\"ok\":true},{\"id\":\"s2\",\"v\":2.5,\"unit\":\"V\",\"ok\":false},{\"id\":\"s3\",\"v\":30,\"unit\":\"C\"}],\"matrix\":[[1,2],[3,4]],\"empty\":{},\"noitems\":[]}",
+   "path": "$.sensors[0].v",
+   "want": [
+    {
+     "addr": "t/x/$.sensors[0].v",
+     "num": 1,
+     "str": "1",
+     "json": "1",
+     "type": "analog",
+     "asdu": "number"
+    }
+   ]
+  },
+  {
+   "payload": "{\"5\":\"five\",\"temp\":21.5,\"on\":true,\"name\":\"pump\",\"none\":null,\"a-b\":7,\"with space\":8,\"dot.key\":9,\"nested\":{\"z\":1,\"a\":{\"deep\":\"x\"},\"list\":[10,20,30,40]},\"sensors\":[{\"id\":\"s1\",\"v\":1,\"unit\":\"C\",\"ok\":true},{\"id\":\"s2\",\"v\":2.5,\"unit\":\"V\",\"ok\":false},{\"id\":\"s3\",\"v\":30,\"unit\":\"C\"}],\"matrix\":[[1,2],[3,4]],\"empty\":{},\"noitems\":[]}",
+   "path": "$.sensors[1]",
+   "want": [
+    {
+     "addr": "t/x/$.sensors[1]",
+     "num": 0,
+     "str": "{\"id\":\"s2\",\"v\":2.5,\"unit\":\"V\",\"ok\":false}",
+     "json": "{\"id\":\"s2\",\"v\":2.5,\"unit\":\"V\",\"ok\":false}",
+     "type": "json",
+     "asdu": "object"
+    }
+   ]
+  },
+  {
+   "payload": "{\"5\":\"five\",\"temp\":21.5,\"on\":true,\"name\":\"pump\",\"none\":null,\"a-b\":7,\"with space\":8,\"dot.key\":9,\"nested\":{\"z\":1,\"a\":{\"deep\":\"x\"},\"list\":[10,20,30,40]},\"sensors\":[{\"id\":\"s1\",\"v\":1,\"unit\":\"C\",\"ok\":true},{\"id\":\"s2\",\"v\":2.5,\"unit\":\"V\",\"ok\":false},{\"id\":\"s3\",\"v\":30,\"unit\":\"C\"}],\"matrix\":[[1,2],[3,4]],\"empty\":{},\"noitems\":[]}",
+   "path": "$.sensors.*.id",
+   "want": [
+    {
+     "addr": "t/x/$.sensors.*.id",
+     "num": 0,
+     "str": "[\"s1\",\"s2\",\"s3\"]",
+     "json": "[\"s1\",\"s2\",\"s3\"]",
+     "type": "json",
+     "asdu": "object"
+    }
+   ]
+  },
+  {
+   "payload": "{\"5\":\"five\",\"temp\":21.5,\"on\":true,\"name\":\"pump\",\"none\":null,\"a-b\":7,\"with space\":8,\"dot.key\":9,\"nested\":{\"z\":1,\"a\":{\"deep\":\"x\"},\"list\":[10,20,30,40]},\"sensors\":[{\"id\":\"s1\",\"v\":1,\"unit\":\"C\",\"ok\":true},{\"id\":\"s2\",\"v\":2.5,\"unit\":\"V\",\"ok\":false},{\"id\":\"s3\",\"v\":30,\"unit\":\"C\"}],\"matrix\":[[1,2],[3,4]],\"empty\":{},\"noitems\":[]}",
+   "path": "$.sensors[?(@.v>2)].id",
+   "want": [
+    {
+     "addr": "t/x/$.sensors[?(@.v>2)].id",
+     "num": 0,
+     "str": "[\"s2\",\"s3\"]",
+     "json": "[\"s2\",\"s3\"]",
+     "type": "json",
+     "asdu": "object"
+    }
+   ]
+  },
+  {
+   "payload": "{\"5\":\"five\",\"temp\":21.5,\"on\":true,\"name\":\"pump\",\"none\":null,\"a-b\":7,\"with space\":8,\"dot.key\":9,\"nested\":{\"z\":1,\"a\":{\"deep\":\"x\"},\"list\":[10,20,30,40]},\"sensors\":[{\"id\":\"s1\",\"v\":1,\"unit\":\"C\",\"ok\":true},{\"id\":\"s2\",\"v\":2.5,\"unit\":\"V\",\"ok\":false},{\"id\":\"s3\",\"v\":30,\"unit\":\"C\"}],\"matrix\":[[1,2],[3,4]],\"empty\":{},\"noitems\":[]}",
+   "path": "$.sensors[?(@.v>2 && @.unit==\"C\")].id",
+   "want": [
+    {
+     "addr": "t/x/$.sensors[?(@.v>2 && @.unit==\"C\")].id",
+     "num": 0,
+     "str": "[\"s3\"]",
+     "json": "[\"s3\"]",
+     "type": "json",
+     "asdu": "object"
+    }
+   ]
+  },
+  {
+   "payload": "{\"5\":\"five\",\"temp\":21.5,\"on\":true,\"name\":\"pump\",\"none\":null,\"a-b\":7,\"with space\":8,\"dot.key\":9,\"nested\":{\"z\":1,\"a\":{\"deep\":\"x\"},\"list\":[10,20,30,40]},\"sensors\":[{\"id\":\"s1\",\"v\":1,\"unit\":\"C\",\"ok\":true},{\"id\":\"s2\",\"v\":2.5,\"unit\":\"V\",\"ok\":false},{\"id\":\"s3\",\"v\":30,\"unit\":\"C\"}],\"matrix\":[[1,2],[3,4]],\"empty\":{},\"noitems\":[]}",
+   "path": "$.sensors[?(@.id=='s2')].v",
+   "want": [
+    {
+     "addr": "t/x/$.sensors[?(@.id=='s2')].v",
+     "num": 0,
+     "str": "[2.5]",
+     "json": "[2.5]",
+     "type": "json",
+     "asdu": "object"
+    }
+   ]
+  },
+  {
+   "payload": "{\"5\":\"five\",\"temp\":21.5,\"on\":true,\"name\":\"pump\",\"none\":null,\"a-b\":7,\"with space\":8,\"dot.key\":9,\"nested\":{\"z\":1,\"a\":{\"deep\":\"x\"},\"list\":[10,20,30,40]},\"sensors\":[{\"id\":\"s1\",\"v\":1,\"unit\":\"C\",\"ok\":true},{\"id\":\"s2\",\"v\":2.5,\"unit\":\"V\",\"ok\":false},{\"id\":\"s3\",\"v\":30,\"unit\":\"C\"}],\"matrix\":[[1,2],[3,4]],\"empty\":{},\"noitems\":[]}",
+   "path": "$.sensors[?(@.id==='s2')].v",
+   "want": [
+    {
+     "addr": "t/x/$.sensors[?(@.id==='s2')].v",
+     "num": 0,
+     "str": "[2.5]",
+     "json": "[2.5]",
+     "type": "json",
+     "asdu": "object"
+    }
+   ]
+  },
+  {
+   "payload": "{\"5\":\"five\",\"temp\":21.5,\"on\":true,\"name\":\"pump\",\"none\":null,\"a-b\":7,\"with space\":8,\"dot.key\":9,\"nested\":{\"z\":1,\"a\":{\"deep\":\"x\"},\"list\":[10,20,30,40]},\"sensors\":[{\"id\":\"s1\",\"v\":1,\"unit\":\"C\",\"ok\":true},{\"id\":\"s2\",\"v\":2.5,\"unit\":\"V\",\"ok\":false},{\"id\":\"s3\",\"v\":30,\"unit\":\"C\"}],\"matrix\":[[1,2],[3,4]],\"empty\":{},\"noitems\":[]}",
+   "path": "$.sensors[?(@.id==\"nope\")].v",
+   "want": []
+  },
+  {
+   "payload": "{\"5\":\"five\",\"temp\":21.5,\"on\":true,\"name\":\"pump\",\"none\":null,\"a-b\":7,\"with space\":8,\"dot.key\":9,\"nested\":{\"z\":1,\"a\":{\"deep\":\"x\"},\"list\":[10,20,30,40]},\"sensors\":[{\"id\":\"s1\",\"v\":1,\"unit\":\"C\",\"ok\":true},{\"id\":\"s2\",\"v\":2.5,\"unit\":\"V\",\"ok\":false},{\"id\":\"s3\",\"v\":30,\"unit\":\"C\"}],\"matrix\":[[1,2],[3,4]],\"empty\":{},\"noitems\":[]}",
+   "path": "$.sensors[?(@.ok)].id",
+   "want": [
+    {
+     "addr": "t/x/$.sensors[?(@.ok)].id",
+     "num": 0,
+     "str": "[\"s1\"]",
+     "json": "[\"s1\"]",
+     "type": "json",
+     "asdu": "object"
+    }
+   ]
+  },
+  {
+   "payload": "{\"5\":\"five\",\"temp\":21.5,\"on\":true,\"name\":\"pump\",\"none\":null,\"a-b\":7,\"with space\":8,\"dot.key\":9,\"nested\":{\"z\":1,\"a\":{\"deep\":\"x\"},\"list\":[10,20,30,40]},\"sensors\":[{\"id\":\"s1\",\"v\":1,\"unit\":\"C\",\"ok\":true},{\"id\":\"s2\",\"v\":2.5,\"unit\":\"V\",\"ok\":false},{\"id\":\"s3\",\"v\":30,\"unit\":\"C\"}],\"matrix\":[[1,2],[3,4]],\"empty\":{},\"noitems\":[]}",
+   "path": "$.sensors[?(@.unit!='C')].id",
+   "want": [
+    {
+     "addr": "t/x/$.sensors[?(@.unit!='C')].id",
+     "num": 0,
+     "str": "[\"s2\"]",
+     "json": "[\"s2\"]",
+     "type": "json",
+     "asdu": "object"
+    }
+   ]
+  },
+  {
+   "payload": "{\"5\":\"five\",\"temp\":21.5,\"on\":true,\"name\":\"pump\",\"none\":null,\"a-b\":7,\"with space\":8,\"dot.key\":9,\"nested\":{\"z\":1,\"a\":{\"deep\":\"x\"},\"list\":[10,20,30,40]},\"sensors\":[{\"id\":\"s1\",\"v\":1,\"unit\":\"C\",\"ok\":true},{\"id\":\"s2\",\"v\":2.5,\"unit\":\"V\",\"ok\":false},{\"id\":\"s3\",\"v\":30,\"unit\":\"C\"}],\"matrix\":[[1,2],[3,4]],\"empty\":{},\"noitems\":[]}",
+   "path": "$.sensors[?(@.v<=2.5 || @.v==30)].v",
+   "want": [
+    {
+     "addr": "t/x/$.sensors[?(@.v<=2.5 || @.v==30)].v",
+     "num": 0,
+     "str": "[1,2.5,30]",
+     "json": "[1,2.5,30]",
+     "type": "json",
+     "asdu": "object"
+    }
+   ]
+  },
+  {
+   "payload": "{\"5\":\"five\",\"temp\":21.5,\"on\":true,\"name\":\"pump\",\"none\":null,\"a-b\":7,\"with space\":8,\"dot.key\":9,\"nested\":{\"z\":1,\"a\":{\"deep\":\"x\"},\"list\":[10,20,30,40]},\"sensors\":[{\"id\":\"s1\",\"v\":1,\"unit\":\"C\",\"ok\":true},{\"id\":\"s2\",\"v\":2.5,\"unit\":\"V\",\"ok\":false},{\"id\":\"s3\",\"v\":30,\"unit\":\"C\"}],\"matrix\":[[1,2],[3,4]],\"empty\":{},\"noitems\":[]}",
+   "path": "$.sensors[?(!@.ok)].id",
+   "want": [
+    {
+     "addr": "t/x/$.sensors[?(!@.ok)].id",
+     "num": 0,
+     "str": "[\"s2\",\"s3\"]",
+     "json": "[\"s2\",\"s3\"]",
+     "type": "json",
+     "asdu": "object"
+    }
+   ]
+  },
+  {
+   "payload": "{\"5\":\"five\",\"temp\":21.5,\"on\":true,\"name\":\"pump\",\"none\":null,\"a-b\":7,\"with space\":8,\"dot.key\":9,\"nested\":{\"z\":1,\"a\":{\"deep\":\"x\"},\"list\":[10,20,30,40]},\"sensors\":[{\"id\":\"s1\",\"v\":1,\"unit\":\"C\",\"ok\":true},{\"id\":\"s2\",\"v\":2.5,\"unit\":\"V\",\"ok\":false},{\"id\":\"s3\",\"v\":30,\"unit\":\"C\"}],\"matrix\":[[1,2],[3,4]],\"empty\":{},\"noitems\":[]}",
+   "path": "$..v",
+   "want": [
+    {
+     "addr": "t/x/$..v",
+     "num": 0,
+     "str": "[1,2.5,30]",
+     "json": "[1,2.5,30]",
+     "type": "json",
+     "asdu": "object"
+    }
+   ]
+  },
+  {
+   "payload": "{\"5\":\"five\",\"temp\":21.5,\"on\":true,\"name\":\"pump\",\"none\":null,\"a-b\":7,\"with space\":8,\"dot.key\":9,\"nested\":{\"z\":1,\"a\":{\"deep\":\"x\"},\"list\":[10,20,30,40]},\"sensors\":[{\"id\":\"s1\",\"v\":1,\"unit\":\"C\",\"ok\":true},{\"id\":\"s2\",\"v\":2.5,\"unit\":\"V\",\"ok\":false},{\"id\":\"s3\",\"v\":30,\"unit\":\"C\"}],\"matrix\":[[1,2],[3,4]],\"empty\":{},\"noitems\":[]}",
+   "path": "$..id",
+   "want": [
+    {
+     "addr": "t/x/$..id",
+     "num": 0,
+     "str": "[\"s1\",\"s2\",\"s3\"]",
+     "json": "[\"s1\",\"s2\",\"s3\"]",
+     "type": "json",
+     "asdu": "object"
+    }
+   ]
+  },
+  {
+   "payload": "{\"5\":\"five\",\"temp\":21.5,\"on\":true,\"name\":\"pump\",\"none\":null,\"a-b\":7,\"with space\":8,\"dot.key\":9,\"nested\":{\"z\":1,\"a\":{\"deep\":\"x\"},\"list\":[10,20,30,40]},\"sensors\":[{\"id\":\"s1\",\"v\":1,\"unit\":\"C\",\"ok\":true},{\"id\":\"s2\",\"v\":2.5,\"unit\":\"V\",\"ok\":false},{\"id\":\"s3\",\"v\":30,\"unit\":\"C\"}],\"matrix\":[[1,2],[3,4]],\"empty\":{},\"noitems\":[]}",
+   "path": "$..deep",
+   "want": [
+    {
+     "addr": "t/x/$..deep",
+     "num": 0,
+     "str": "[\"x\"]",
+     "json": "[\"x\"]",
+     "type": "json",
+     "asdu": "object"
+    }
+   ]
+  },
+  {
+   "payload": "{\"5\":\"five\",\"temp\":21.5,\"on\":true,\"name\":\"pump\",\"none\":null,\"a-b\":7,\"with space\":8,\"dot.key\":9,\"nested\":{\"z\":1,\"a\":{\"deep\":\"x\"},\"list\":[10,20,30,40]},\"sensors\":[{\"id\":\"s1\",\"v\":1,\"unit\":\"C\",\"ok\":true},{\"id\":\"s2\",\"v\":2.5,\"unit\":\"V\",\"ok\":false},{\"id\":\"s3\",\"v\":30,\"unit\":\"C\"}],\"matrix\":[[1,2],[3,4]],\"empty\":{},\"noitems\":[]}",
+   "path": "$..list",
+   "want": [
+    {
+     "addr": "t/x/$..list",
+     "num": 0,
+     "str": "[[10,20,30,40]]",
+     "json": "[[10,20,30,40]]",
+     "type": "json",
+     "asdu": "object"
+    }
+   ]
+  },
+  {
+   "payload": "{\"5\":\"five\",\"temp\":21.5,\"on\":true,\"name\":\"pump\",\"none\":null,\"a-b\":7,\"with space\":8,\"dot.key\":9,\"nested\":{\"z\":1,\"a\":{\"deep\":\"x\"},\"list\":[10,20,30,40]},\"sensors\":[{\"id\":\"s1\",\"v\":1,\"unit\":\"C\",\"ok\":true},{\"id\":\"s2\",\"v\":2.5,\"unit\":\"V\",\"ok\":false},{\"id\":\"s3\",\"v\":30,\"unit\":\"C\"}],\"matrix\":[[1,2],[3,4]],\"empty\":{},\"noitems\":[]}",
+   "path": "$.sensors..v",
+   "want": [
+    {
+     "addr": "t/x/$.sensors..v",
+     "num": 0,
+     "str": "[1,2.5,30]",
+     "json": "[1,2.5,30]",
+     "type": "json",
+     "asdu": "object"
+    }
+   ]
+  },
+  {
+   "payload": "{\"5\":\"five\",\"temp\":21.5,\"on\":true,\"name\":\"pump\",\"none\":null,\"a-b\":7,\"with space\":8,\"dot.key\":9,\"nested\":{\"z\":1,\"a\":{\"deep\":\"x\"},\"list\":[10,20,30,40]},\"sensors\":[{\"id\":\"s1\",\"v\":1,\"unit\":\"C\",\"ok\":true},{\"id\":\"s2\",\"v\":2.5,\"unit\":\"V\",\"ok\":false},{\"id\":\"s3\",\"v\":30,\"unit\":\"C\"}],\"matrix\":[[1,2],[3,4]],\"empty\":{},\"noitems\":[]}",
+   "path": "$.matrix[*][0]",
+   "want": [
+    {
+     "addr": "t/x/$.matrix[*][0]",
+     "num": 0,
+     "str": "[1,3]",
+     "json": "[1,3]",
+     "type": "json",
+     "asdu": "object"
+    }
+   ]
+  },
+  {
+   "payload": "{\"5\":\"five\",\"temp\":21.5,\"on\":true,\"name\":\"pump\",\"none\":null,\"a-b\":7,\"with space\":8,\"dot.key\":9,\"nested\":{\"z\":1,\"a\":{\"deep\":\"x\"},\"list\":[10,20,30,40]},\"sensors\":[{\"id\":\"s1\",\"v\":1,\"unit\":\"C\",\"ok\":true},{\"id\":\"s2\",\"v\":2.5,\"unit\":\"V\",\"ok\":false},{\"id\":\"s3\",\"v\":30,\"unit\":\"C\"}],\"matrix\":[[1,2],[3,4]],\"empty\":{},\"noitems\":[]}",
+   "path": "$.matrix[1][0]",
+   "want": [
+    {
+     "addr": "t/x/$.matrix[1][0]",
+     "num": 3,
+     "str": "3",
+     "json": "3",
+     "type": "analog",
+     "asdu": "number"
+    }
+   ]
+  },
+  {
+   "payload": "{\"5\":\"five\",\"temp\":21.5,\"on\":true,\"name\":\"pump\",\"none\":null,\"a-b\":7,\"with space\":8,\"dot.key\":9,\"nested\":{\"z\":1,\"a\":{\"deep\":\"x\"},\"list\":[10,20,30,40]},\"sensors\":[{\"id\":\"s1\",\"v\":1,\"unit\":\"C\",\"ok\":true},{\"id\":\"s2\",\"v\":2.5,\"unit\":\"V\",\"ok\":false},{\"id\":\"s3\",\"v\":30,\"unit\":\"C\"}],\"matrix\":[[1,2],[3,4]],\"empty\":{},\"noitems\":[]}",
+   "path": "$.matrix",
+   "want": [
+    {
+     "addr": "t/x/$.matrix",
+     "num": 0,
+     "str": "[[1,2],[3,4]]",
+     "json": "[[1,2],[3,4]]",
+     "type": "json",
+     "asdu": "object"
+    }
+   ]
+  },
+  {
+   "payload": "{\"5\":\"five\",\"temp\":21.5,\"on\":true,\"name\":\"pump\",\"none\":null,\"a-b\":7,\"with space\":8,\"dot.key\":9,\"nested\":{\"z\":1,\"a\":{\"deep\":\"x\"},\"list\":[10,20,30,40]},\"sensors\":[{\"id\":\"s1\",\"v\":1,\"unit\":\"C\",\"ok\":true},{\"id\":\"s2\",\"v\":2.5,\"unit\":\"V\",\"ok\":false},{\"id\":\"s3\",\"v\":30,\"unit\":\"C\"}],\"matrix\":[[1,2],[3,4]],\"empty\":{},\"noitems\":[]}",
+   "path": "$.empty",
+   "want": [
+    {
+     "addr": "t/x/$.empty",
+     "num": 0,
+     "str": "{}",
+     "json": "{}",
+     "type": "json",
+     "asdu": "object"
+    }
+   ]
+  },
+  {
+   "payload": "{\"5\":\"five\",\"temp\":21.5,\"on\":true,\"name\":\"pump\",\"none\":null,\"a-b\":7,\"with space\":8,\"dot.key\":9,\"nested\":{\"z\":1,\"a\":{\"deep\":\"x\"},\"list\":[10,20,30,40]},\"sensors\":[{\"id\":\"s1\",\"v\":1,\"unit\":\"C\",\"ok\":true},{\"id\":\"s2\",\"v\":2.5,\"unit\":\"V\",\"ok\":false},{\"id\":\"s3\",\"v\":30,\"unit\":\"C\"}],\"matrix\":[[1,2],[3,4]],\"empty\":{},\"noitems\":[]}",
+   "path": "$.noitems",
+   "want": [
+    {
+     "addr": "t/x/$.noitems",
+     "num": 0,
+     "str": "[]",
+     "json": "[]",
+     "type": "json",
+     "asdu": "object"
+    }
+   ]
+  },
+  {
+   "payload": "{\"5\":\"five\",\"temp\":21.5,\"on\":true,\"name\":\"pump\",\"none\":null,\"a-b\":7,\"with space\":8,\"dot.key\":9,\"nested\":{\"z\":1,\"a\":{\"deep\":\"x\"},\"list\":[10,20,30,40]},\"sensors\":[{\"id\":\"s1\",\"v\":1,\"unit\":\"C\",\"ok\":true},{\"id\":\"s2\",\"v\":2.5,\"unit\":\"V\",\"ok\":false},{\"id\":\"s3\",\"v\":30,\"unit\":\"C\"}],\"matrix\":[[1,2],[3,4]],\"empty\":{},\"noitems\":[]}",
+   "path": "$.noitems[*]",
+   "want": []
+  },
+  {
+   "payload": "{\"5\":\"five\",\"temp\":21.5,\"on\":true,\"name\":\"pump\",\"none\":null,\"a-b\":7,\"with space\":8,\"dot.key\":9,\"nested\":{\"z\":1,\"a\":{\"deep\":\"x\"},\"list\":[10,20,30,40]},\"sensors\":[{\"id\":\"s1\",\"v\":1,\"unit\":\"C\",\"ok\":true},{\"id\":\"s2\",\"v\":2.5,\"unit\":\"V\",\"ok\":false},{\"id\":\"s3\",\"v\":30,\"unit\":\"C\"}],\"matrix\":[[1,2],[3,4]],\"empty\":{},\"noitems\":[]}",
+   "path": "$.empty.*",
+   "want": []
+  },
+  {
+   "payload": "{\"5\":\"five\",\"temp\":21.5,\"on\":true,\"name\":\"pump\",\"none\":null,\"a-b\":7,\"with space\":8,\"dot.key\":9,\"nested\":{\"z\":1,\"a\":{\"deep\":\"x\"},\"list\":[10,20,30,40]},\"sensors\":[{\"id\":\"s1\",\"v\":1,\"unit\":\"C\",\"ok\":true},{\"id\":\"s2\",\"v\":2.5,\"unit\":\"V\",\"ok\":false},{\"id\":\"s3\",\"v\":30,\"unit\":\"C\"}],\"matrix\":[[1,2],[3,4]],\"empty\":{},\"noitems\":[]}",
+   "path": "$.nested['z','a']",
+   "want": [
+    {
+     "addr": "t/x/$.nested['z','a']",
+     "num": 0,
+     "str": "[1,{\"deep\":\"x\"}]",
+     "json": "[1,{\"deep\":\"x\"}]",
+     "type": "json",
+     "asdu": "object"
+    }
+   ]
+  },
+  {
+   "payload": "{\"5\":\"five\",\"temp\":21.5,\"on\":true,\"name\":\"pump\",\"none\":null,\"a-b\":7,\"with space\":8,\"dot.key\":9,\"nested\":{\"z\":1,\"a\":{\"deep\":\"x\"},\"list\":[10,20,30,40]},\"sensors\":[{\"id\":\"s1\",\"v\":1,\"unit\":\"C\",\"ok\":true},{\"id\":\"s2\",\"v\":2.5,\"unit\":\"V\",\"ok\":false},{\"id\":\"s3\",\"v\":30,\"unit\":\"C\"}],\"matrix\":[[1,2],[3,4]],\"empty\":{},\"noitems\":[]}",
+   "path": "$.sensors[*]['id','v']",
+   "want": [
+    {
+     "addr": "t/x/$.sensors[*]['id','v']",
+     "num": 0,
+     "str": "[\"s1\",1,\"s2\",2.5,\"s3\",30]",
+     "json": "[\"s1\",1,\"s2\",2.5,\"s3\",30]",
+     "type": "json",
+     "asdu": "object"
+    }
+   ]
+  },
+  {
+   "payload": "{\"5\":\"five\",\"temp\":21.5,\"on\":true,\"name\":\"pump\",\"none\":null,\"a-b\":7,\"with space\":8,\"dot.key\":9,\"nested\":{\"z\":1,\"a\":{\"deep\":\"x\"},\"list\":[10,20,30,40]},\"sensors\":[{\"id\":\"s1\",\"v\":1,\"unit\":\"C\",\"ok\":true},{\"id\":\"s2\",\"v\":2.5,\"unit\":\"V\",\"ok\":false},{\"id\":\"s3\",\"v\":30,\"unit\":\"C\"}],\"matrix\":[[1,2],[3,4]],\"empty\":{},\"noitems\":[]}",
+   "path": "$.nested.a",
+   "want": [
+    {
+     "addr": "t/x/$.nested.a",
+     "num": 0,
+     "str": "{\"deep\":\"x\"}",
+     "json": "{\"deep\":\"x\"}",
+     "type": "json",
+     "asdu": "object"
+    }
+   ]
+  },
+  {
+   "payload": "{\"5\":\"five\",\"temp\":21.5,\"on\":true,\"name\":\"pump\",\"none\":null,\"a-b\":7,\"with space\":8,\"dot.key\":9,\"nested\":{\"z\":1,\"a\":{\"deep\":\"x\"},\"list\":[10,20,30,40]},\"sensors\":[{\"id\":\"s1\",\"v\":1,\"unit\":\"C\",\"ok\":true},{\"id\":\"s2\",\"v\":2.5,\"unit\":\"V\",\"ok\":false},{\"id\":\"s3\",\"v\":30,\"unit\":\"C\"}],\"matrix\":[[1,2],[3,4]],\"empty\":{},\"noitems\":[]}",
+   "path": "$.temp.x",
+   "want": []
+  },
+  {
+   "payload": "{\"5\":\"five\",\"temp\":21.5,\"on\":true,\"name\":\"pump\",\"none\":null,\"a-b\":7,\"with space\":8,\"dot.key\":9,\"nested\":{\"z\":1,\"a\":{\"deep\":\"x\"},\"list\":[10,20,30,40]},\"sensors\":[{\"id\":\"s1\",\"v\":1,\"unit\":\"C\",\"ok\":true},{\"id\":\"s2\",\"v\":2.5,\"unit\":\"V\",\"ok\":false},{\"id\":\"s3\",\"v\":30,\"unit\":\"C\"}],\"matrix\":[[1,2],[3,4]],\"empty\":{},\"noitems\":[]}",
+   "path": "$.*",
+   "want": [
+    {
+     "addr": "t/x/$.*",
+     "num": 0,
+     "str": "[\"five\",21.5,true,\"pump\",null,7,8,9,{\"z\":1,\"a\":{\"deep\":\"x\"},\"list\":[10,20,30,40]},[{\"id\":\"s1\",\"v\":1,\"unit\":\"C\",\"ok\":true},{\"id\":\"s2\",\"v\":2.5,\"unit\":\"V\",\"ok\":false},{\"id\":\"s3\",\"v\":30,\"unit\":\"C\"}],[[1,2],[3,4]],{},[]]",
+     "json": "[\"five\",21.5,true,\"pump\",null,7,8,9,{\"z\":1,\"a\":{\"deep\":\"x\"},\"list\":[10,20,30,40]},[{\"id\":\"s1\",\"v\":1,\"unit\":\"C\",\"ok\":true},{\"id\":\"s2\",\"v\":2.5,\"unit\":\"V\",\"ok\":false},{\"id\":\"s3\",\"v\":30,\"unit\":\"C\"}],[[1,2],[3,4]],{},[]]",
+     "type": "json",
+     "asdu": "object"
+    }
+   ]
+  },
+  {
+   "payload": "{\"5\":\"five\",\"temp\":21.5,\"on\":true,\"name\":\"pump\",\"none\":null,\"a-b\":7,\"with space\":8,\"dot.key\":9,\"nested\":{\"z\":1,\"a\":{\"deep\":\"x\"},\"list\":[10,20,30,40]},\"sensors\":[{\"id\":\"s1\",\"v\":1,\"unit\":\"C\",\"ok\":true},{\"id\":\"s2\",\"v\":2.5,\"unit\":\"V\",\"ok\":false},{\"id\":\"s3\",\"v\":30,\"unit\":\"C\"}],\"matrix\":[[1,2],[3,4]],\"empty\":{},\"noitems\":[]}",
+   "path": "$.*~",
+   "want": [
+    {
+     "addr": "t/x/5",
+     "num": 0,
+     "str": "five",
+     "json": "\"five\"",
+     "type": "string",
+     "asdu": "string"
+    },
+    {
+     "addr": "t/x/temp",
+     "num": 21.5,
+     "str": "21.5",
+     "json": "21.5",
+     "type": "analog",
+     "asdu": "number"
+    },
+    {
+     "addr": "t/x/on",
+     "num": 1,
+     "str": "true",
+     "json": "true",
+     "type": "digital",
+     "asdu": "boolean"
+    },
+    {
+     "addr": "t/x/name",
+     "num": 0,
+     "str": "pump",
+     "json": "\"pump\"",
+     "type": "string",
+     "asdu": "string"
+    },
+    {
+     "addr": "t/x/none",
+     "num": 0,
+     "str": "",
+     "json": "{}",
+     "type": "json",
+     "asdu": "object"
+    },
+    {
+     "addr": "t/x/a-b",
+     "num": 7,
+     "str": "7",
+     "json": "7",
+     "type": "analog",
+     "asdu": "number"
+    },
+    {
+     "addr": "t/x/with space",
+     "num": 8,
+     "str": "8",
+     "json": "8",
+     "type": "analog",
+     "asdu": "number"
+    },
+    {
+     "addr": "t/x/nested",
+     "num": 0,
+     "str": "{\"z\":1,\"a\":{\"deep\":\"x\"},\"list\":[10,20,30,40]}",
+     "json": "{\"z\":1,\"a\":{\"deep\":\"x\"},\"list\":[10,20,30,40]}",
+     "type": "json",
+     "asdu": "object"
+    },
+    {
+     "addr": "t/x/sensors",
+     "num": 0,
+     "str": "[{\"id\":\"s1\",\"v\":1,\"unit\":\"C\",\"ok\":true},{\"id\":\"s2\",\"v\":2.5,\"unit\":\"V\",\"ok\":false},{\"id\":\"s3\",\"v\":30,\"unit\":\"C\"}]",
+     "json": "[{\"id\":\"s1\",\"v\":1,\"unit\":\"C\",\"ok\":true},{\"id\":\"s2\",\"v\":2.5,\"unit\":\"V\",\"ok\":false},{\"id\":\"s3\",\"v\":30,\"unit\":\"C\"}]",
+     "type": "json",
+     "asdu": "object"
+    },
+    {
+     "addr": "t/x/matrix",
+     "num": 0,
+     "str": "[[1,2],[3,4]]",
+     "json": "[[1,2],[3,4]]",
+     "type": "json",
+     "asdu": "object"
+    },
+    {
+     "addr": "t/x/empty",
+     "num": 0,
+     "str": "{}",
+     "json": "{}",
+     "type": "json",
+     "asdu": "object"
+    },
+    {
+     "addr": "t/x/noitems",
+     "num": 0,
+     "str": "[]",
+     "json": "[]",
+     "type": "json",
+     "asdu": "object"
+    }
+   ]
+  },
+  {
+   "payload": "{\"5\":\"five\",\"temp\":21.5,\"on\":true,\"name\":\"pump\",\"none\":null,\"a-b\":7,\"with space\":8,\"dot.key\":9,\"nested\":{\"z\":1,\"a\":{\"deep\":\"x\"},\"list\":[10,20,30,40]},\"sensors\":[{\"id\":\"s1\",\"v\":1,\"unit\":\"C\",\"ok\":true},{\"id\":\"s2\",\"v\":2.5,\"unit\":\"V\",\"ok\":false},{\"id\":\"s3\",\"v\":30,\"unit\":\"C\"}],\"matrix\":[[1,2],[3,4]],\"empty\":{},\"noitems\":[]}",
+   "path": "$.nested.*~",
+   "want": [
+    {
+     "addr": "t/x/nested.z",
+     "num": 1,
+     "str": "1",
+     "json": "1",
+     "type": "analog",
+     "asdu": "number"
+    },
+    {
+     "addr": "t/x/nested.a",
+     "num": 0,
+     "str": "{\"deep\":\"x\"}",
+     "json": "{\"deep\":\"x\"}",
+     "type": "json",
+     "asdu": "object"
+    },
+    {
+     "addr": "t/x/nested.list",
+     "num": 0,
+     "str": "[10,20,30,40]",
+     "json": "[10,20,30,40]",
+     "type": "json",
+     "asdu": "object"
+    }
+   ]
+  },
+  {
+   "payload": "{\"5\":\"five\",\"temp\":21.5,\"on\":true,\"name\":\"pump\",\"none\":null,\"a-b\":7,\"with space\":8,\"dot.key\":9,\"nested\":{\"z\":1,\"a\":{\"deep\":\"x\"},\"list\":[10,20,30,40]},\"sensors\":[{\"id\":\"s1\",\"v\":1,\"unit\":\"C\",\"ok\":true},{\"id\":\"s2\",\"v\":2.5,\"unit\":\"V\",\"ok\":false},{\"id\":\"s3\",\"v\":30,\"unit\":\"C\"}],\"matrix\":[[1,2],[3,4]],\"empty\":{},\"noitems\":[]}",
+   "path": "$.nested.a.*~",
+   "want": [
+    {
+     "addr": "t/x/nested.a.deep",
+     "num": 0,
+     "str": "x",
+     "json": "\"x\"",
+     "type": "string",
+     "asdu": "string"
+    }
+   ]
+  },
+  {
+   "payload": "{\"5\":\"five\",\"temp\":21.5,\"on\":true,\"name\":\"pump\",\"none\":null,\"a-b\":7,\"with space\":8,\"dot.key\":9,\"nested\":{\"z\":1,\"a\":{\"deep\":\"x\"},\"list\":[10,20,30,40]},\"sensors\":[{\"id\":\"s1\",\"v\":1,\"unit\":\"C\",\"ok\":true},{\"id\":\"s2\",\"v\":2.5,\"unit\":\"V\",\"ok\":false},{\"id\":\"s3\",\"v\":30,\"unit\":\"C\"}],\"matrix\":[[1,2],[3,4]],\"empty\":{},\"noitems\":[]}",
+   "path": "$.sensors[0].*~",
+   "want": [
+    {
+     "addr": "t/x/sensors[0].id",
+     "num": 0,
+     "str": "s1",
+     "json": "\"s1\"",
+     "type": "string",
+     "asdu": "string"
+    },
+    {
+     "addr": "t/x/sensors[0].v",
+     "num": 1,
+     "str": "1",
+     "json": "1",
+     "type": "analog",
+     "asdu": "number"
+    },
+    {
+     "addr": "t/x/sensors[0].unit",
+     "num": 0,
+     "str": "C",
+     "json": "\"C\"",
+     "type": "string",
+     "asdu": "string"
+    },
+    {
+     "addr": "t/x/sensors[0].ok",
+     "num": 1,
+     "str": "true",
+     "json": "true",
+     "type": "digital",
+     "asdu": "boolean"
+    }
+   ]
+  },
+  {
+   "payload": "{\"5\":\"five\",\"temp\":21.5,\"on\":true,\"name\":\"pump\",\"none\":null,\"a-b\":7,\"with space\":8,\"dot.key\":9,\"nested\":{\"z\":1,\"a\":{\"deep\":\"x\"},\"list\":[10,20,30,40]},\"sensors\":[{\"id\":\"s1\",\"v\":1,\"unit\":\"C\",\"ok\":true},{\"id\":\"s2\",\"v\":2.5,\"unit\":\"V\",\"ok\":false},{\"id\":\"s3\",\"v\":30,\"unit\":\"C\"}],\"matrix\":[[1,2],[3,4]],\"empty\":{},\"noitems\":[]}",
+   "path": "$.sensors[*].*~",
+   "want": [
+    {
+     "addr": "t/x/sensors[*].id",
+     "num": 0,
+     "str": "[\"s1\",\"s2\",\"s3\"]",
+     "json": "[\"s1\",\"s2\",\"s3\"]",
+     "type": "json",
+     "asdu": "object"
+    },
+    {
+     "addr": "t/x/sensors[*].v",
+     "num": 0,
+     "str": "[1,2.5,30]",
+     "json": "[1,2.5,30]",
+     "type": "json",
+     "asdu": "object"
+    },
+    {
+     "addr": "t/x/sensors[*].unit",
+     "num": 0,
+     "str": "[\"C\",\"V\",\"C\"]",
+     "json": "[\"C\",\"V\",\"C\"]",
+     "type": "json",
+     "asdu": "object"
+    },
+    {
+     "addr": "t/x/sensors[*].ok",
+     "num": 0,
+     "str": "[true,false]",
+     "json": "[true,false]",
+     "type": "json",
+     "asdu": "object"
+    },
+    {
+     "addr": "t/x/sensors[*].id",
+     "num": 0,
+     "str": "[\"s1\",\"s2\",\"s3\"]",
+     "json": "[\"s1\",\"s2\",\"s3\"]",
+     "type": "json",
+     "asdu": "object"
+    },
+    {
+     "addr": "t/x/sensors[*].v",
+     "num": 0,
+     "str": "[1,2.5,30]",
+     "json": "[1,2.5,30]",
+     "type": "json",
+     "asdu": "object"
+    },
+    {
+     "addr": "t/x/sensors[*].unit",
+     "num": 0,
+     "str": "[\"C\",\"V\",\"C\"]",
+     "json": "[\"C\",\"V\",\"C\"]",
+     "type": "json",
+     "asdu": "object"
+    },
+    {
+     "addr": "t/x/sensors[*].ok",
+     "num": 0,
+     "str": "[true,false]",
+     "json": "[true,false]",
+     "type": "json",
+     "asdu": "object"
+    },
+    {
+     "addr": "t/x/sensors[*].id",
+     "num": 0,
+     "str": "[\"s1\",\"s2\",\"s3\"]",
+     "json": "[\"s1\",\"s2\",\"s3\"]",
+     "type": "json",
+     "asdu": "object"
+    },
+    {
+     "addr": "t/x/sensors[*].v",
+     "num": 0,
+     "str": "[1,2.5,30]",
+     "json": "[1,2.5,30]",
+     "type": "json",
+     "asdu": "object"
+    },
+    {
+     "addr": "t/x/sensors[*].unit",
+     "num": 0,
+     "str": "[\"C\",\"V\",\"C\"]",
+     "json": "[\"C\",\"V\",\"C\"]",
+     "type": "json",
+     "asdu": "object"
+    }
+   ]
+  },
+  {
+   "payload": "{\"5\":\"five\",\"temp\":21.5,\"on\":true,\"name\":\"pump\",\"none\":null,\"a-b\":7,\"with space\":8,\"dot.key\":9,\"nested\":{\"z\":1,\"a\":{\"deep\":\"x\"},\"list\":[10,20,30,40]},\"sensors\":[{\"id\":\"s1\",\"v\":1,\"unit\":\"C\",\"ok\":true},{\"id\":\"s2\",\"v\":2.5,\"unit\":\"V\",\"ok\":false},{\"id\":\"s3\",\"v\":30,\"unit\":\"C\"}],\"matrix\":[[1,2],[3,4]],\"empty\":{},\"noitems\":[]}",
+   "path": "$.nested.list.*~",
+   "want": [
+    {
+     "addr": "t/x/nested.list.0",
+     "num": 10,
+     "str": "10",
+     "json": "10",
+     "type": "analog",
+     "asdu": "number"
+    },
+    {
+     "addr": "t/x/nested.list.1",
+     "num": 20,
+     "str": "20",
+     "json": "20",
+     "type": "analog",
+     "asdu": "number"
+    },
+    {
+     "addr": "t/x/nested.list.2",
+     "num": 30,
+     "str": "30",
+     "json": "30",
+     "type": "analog",
+     "asdu": "number"
+    },
+    {
+     "addr": "t/x/nested.list.3",
+     "num": 40,
+     "str": "40",
+     "json": "40",
+     "type": "analog",
+     "asdu": "number"
+    }
+   ]
+  },
+  {
+   "payload": "{\"5\":\"five\",\"temp\":21.5,\"on\":true,\"name\":\"pump\",\"none\":null,\"a-b\":7,\"with space\":8,\"dot.key\":9,\"nested\":{\"z\":1,\"a\":{\"deep\":\"x\"},\"list\":[10,20,30,40]},\"sensors\":[{\"id\":\"s1\",\"v\":1,\"unit\":\"C\",\"ok\":true},{\"id\":\"s2\",\"v\":2.5,\"unit\":\"V\",\"ok\":false},{\"id\":\"s3\",\"v\":30,\"unit\":\"C\"}],\"matrix\":[[1,2],[3,4]],\"empty\":{},\"noitems\":[]}",
+   "path": "$.empty.*~",
+   "want": []
+  },
+  {
+   "payload": "{\"5\":\"five\",\"temp\":21.5,\"on\":true,\"name\":\"pump\",\"none\":null,\"a-b\":7,\"with space\":8,\"dot.key\":9,\"nested\":{\"z\":1,\"a\":{\"deep\":\"x\"},\"list\":[10,20,30,40]},\"sensors\":[{\"id\":\"s1\",\"v\":1,\"unit\":\"C\",\"ok\":true},{\"id\":\"s2\",\"v\":2.5,\"unit\":\"V\",\"ok\":false},{\"id\":\"s3\",\"v\":30,\"unit\":\"C\"}],\"matrix\":[[1,2],[3,4]],\"empty\":{},\"noitems\":[]}",
+   "path": "$.temp.*~",
+   "want": []
+  },
+  {
+   "payload": "{\"5\":\"five\",\"temp\":21.5,\"on\":true,\"name\":\"pump\",\"none\":null,\"a-b\":7,\"with space\":8,\"dot.key\":9,\"nested\":{\"z\":1,\"a\":{\"deep\":\"x\"},\"list\":[10,20,30,40]},\"sensors\":[{\"id\":\"s1\",\"v\":1,\"unit\":\"C\",\"ok\":true},{\"id\":\"s2\",\"v\":2.5,\"unit\":\"V\",\"ok\":false},{\"id\":\"s3\",\"v\":30,\"unit\":\"C\"}],\"matrix\":[[1,2],[3,4]],\"empty\":{},\"noitems\":[]}",
+   "path": "$.missing.*~",
+   "want": []
+  },
+  {
+   "payload": "{\"5\":\"five\",\"temp\":21.5,\"on\":true,\"name\":\"pump\",\"none\":null,\"a-b\":7,\"with space\":8,\"dot.key\":9,\"nested\":{\"z\":1,\"a\":{\"deep\":\"x\"},\"list\":[10,20,30,40]},\"sensors\":[{\"id\":\"s1\",\"v\":1,\"unit\":\"C\",\"ok\":true},{\"id\":\"s2\",\"v\":2.5,\"unit\":\"V\",\"ok\":false},{\"id\":\"s3\",\"v\":30,\"unit\":\"C\"}],\"matrix\":[[1,2],[3,4]],\"empty\":{},\"noitems\":[]}",
+   "path": "$.sensors[(@.length-1)].v",
+   "want": [
+    {
+     "addr": "t/x/$.sensors[(@.length-1)].v",
+     "num": 30,
+     "str": "30",
+     "json": "30",
+     "type": "analog",
+     "asdu": "number"
+    }
+   ]
+  },
+  {
+   "payload": "{\"5\":\"five\",\"temp\":21.5,\"on\":true,\"name\":\"pump\",\"none\":null,\"a-b\":7,\"with space\":8,\"dot.key\":9,\"nested\":{\"z\":1,\"a\":{\"deep\":\"x\"},\"list\":[10,20,30,40]},\"sensors\":[{\"id\":\"s1\",\"v\":1,\"unit\":\"C\",\"ok\":true},{\"id\":\"s2\",\"v\":2.5,\"unit\":\"V\",\"ok\":false},{\"id\":\"s3\",\"v\":30,\"unit\":\"C\"}],\"matrix\":[[1,2],[3,4]],\"empty\":{},\"noitems\":[]}",
+   "path": "$.sensors[?(@.id.match(/s[12]/))].id",
+   "want": [
+    {
+     "addr": "t/x/$.sensors[?(@.id.match(/s[12]/))].id",
+     "num": 0,
+     "str": "[\"s1\",\"s2\"]",
+     "json": "[\"s1\",\"s2\"]",
+     "type": "json",
+     "asdu": "object"
+    }
+   ]
+  },
+  {
+   "payload": "{\"5\":\"five\",\"temp\":21.5,\"on\":true,\"name\":\"pump\",\"none\":null,\"a-b\":7,\"with space\":8,\"dot.key\":9,\"nested\":{\"z\":1,\"a\":{\"deep\":\"x\"},\"list\":[10,20,30,40]},\"sensors\":[{\"id\":\"s1\",\"v\":1,\"unit\":\"C\",\"ok\":true},{\"id\":\"s2\",\"v\":2.5,\"unit\":\"V\",\"ok\":false},{\"id\":\"s3\",\"v\":30,\"unit\":\"C\"}],\"matrix\":[[1,2],[3,4]],\"empty\":{},\"noitems\":[]}",
+   "path": "$.nested.a^",
+   "want": [
+    {
+     "addr": "t/x/$.nested.a^",
+     "num": 0,
+     "str": "{\"z\":1,\"a\":{\"deep\":\"x\"},\"list\":[10,20,30,40]}",
+     "json": "{\"z\":1,\"a\":{\"deep\":\"x\"},\"list\":[10,20,30,40]}",
+     "type": "json",
+     "asdu": "object"
+    }
+   ]
+  },
+  {
+   "payload": "{\"5\":\"five\",\"temp\":21.5,\"on\":true,\"name\":\"pump\",\"none\":null,\"a-b\":7,\"with space\":8,\"dot.key\":9,\"nested\":{\"z\":1,\"a\":{\"deep\":\"x\"},\"list\":[10,20,30,40]},\"sensors\":[{\"id\":\"s1\",\"v\":1,\"unit\":\"C\",\"ok\":true},{\"id\":\"s2\",\"v\":2.5,\"unit\":\"V\",\"ok\":false},{\"id\":\"s3\",\"v\":30,\"unit\":\"C\"}],\"matrix\":[[1,2],[3,4]],\"empty\":{},\"noitems\":[]}",
+   "path": "$.nested.*@number()",
+   "want": [
+    {
+     "addr": "t/x/$.nested.*@number()",
+     "num": 1,
+     "str": "1",
+     "json": "1",
+     "type": "analog",
+     "asdu": "number"
+    }
+   ]
+  },
+  {
+   "payload": "[1,{\"a\":2}]",
+   "path": "$.[0]",
+   "want": [
+    {
+     "addr": "t/x/$.[0]",
+     "num": 1,
+     "str": "1",
+     "json": "1",
+     "type": "analog",
+     "asdu": "number"
+    }
+   ]
+  },
+  {
+   "payload": "[1,{\"a\":2}]",
+   "path": "$.[1].a",
+   "want": [
+    {
+     "addr": "t/x/$.[1].a",
+     "num": 2,
+     "str": "2",
+     "json": "2",
+     "type": "analog",
+     "asdu": "number"
+    }
+   ]
+  },
+  {
+   "payload": "[1,{\"a\":2}]",
+   "path": "$.*",
+   "want": [
+    {
+     "addr": "t/x/$.*",
+     "num": 0,
+     "str": "[1,{\"a\":2}]",
+     "json": "[1,{\"a\":2}]",
+     "type": "json",
+     "asdu": "object"
+    }
+   ]
+  },
+  {
+   "payload": "[1,{\"a\":2}]",
+   "path": "$.1.a",
+   "want": [
+    {
+     "addr": "t/x/$.1.a",
+     "num": 2,
+     "str": "2",
+     "json": "2",
+     "type": "analog",
+     "asdu": "number"
+    }
+   ]
+  },
+  {
+   "payload": "[1,{\"a\":2}]",
+   "path": "$.*~",
+   "want": [
+    {
+     "addr": "t/x/0",
+     "num": 1,
+     "str": "1",
+     "json": "1",
+     "type": "analog",
+     "asdu": "number"
+    },
+    {
+     "addr": "t/x/1",
+     "num": 0,
+     "str": "{\"a\":2}",
+     "json": "{\"a\":2}",
+     "type": "json",
+     "asdu": "object"
+    }
+   ]
+  },
+  {
+   "payload": "[1,{\"a\":2}]",
+   "path": "$..a",
+   "want": [
+    {
+     "addr": "t/x/$..a",
+     "num": 0,
+     "str": "[2]",
+     "json": "[2]",
+     "type": "json",
+     "asdu": "object"
+    }
+   ]
+  },
+  {
+   "payload": "\"text\"",
+   "path": "$.a",
+   "want": []
+  },
+  {
+   "payload": "\"text\"",
+   "path": "$.*~",
+   "want": []
+  },
+  {
+   "payload": "\"text\"",
+   "path": "$..a",
+   "want": []
+  },
+  {
+   "payload": "5",
+   "path": "$.a",
+   "want": []
+  },
+  {
+   "payload": "null",
+   "path": "$.a",
+   "want": []
+  }
+ ]
+}

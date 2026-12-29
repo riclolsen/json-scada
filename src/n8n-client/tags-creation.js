@@ -3,7 +3,7 @@
  * This file is part of the JSON-SCADA distribution (https://github.com/riclolsen/json-scada).
  *
  * Auto-creation of supervised tags for values pushed from n8n into the driver.
- * Adapted from the telegraf-listener / mqtt-sparkplug drivers.
+ * Adapted from the mqtt-sparkplug driver.
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by

@@ -98,9 +98,25 @@ const SETUP: Record<ProtocolDriverName, DriverSetup> = {
       'Populate protocolDestinations with the required object families, indexes, variations and event classes. Verify the master’s integrity poll on the intended outstation.',
     ],
   },
-  'MQTT-SPARKPLUG-B': {
-    focus: 'MQTT broker sessions, Sparkplug B metrics and topic routing',
+  MQTT: {
+    focus: 'MQTT topics, without Sparkplug B: values, JSONPath, scripts, OPC UA PubSub in JSON and UADP, files, published tags and commands',
     checks: [
+      'Set the brokers in endpointURLs (mqtt, mqtts, ws or wss), a unique clientId, the login and TLS trust, with chainValidation on for TLS. Put in topics the narrowest filters that cover the devices, with a JSONPath after the topic to take a property (plant1/+/state/$.motor.speed, or $.*~ for a tag of each property). Use topicsScripted for payloads that need code and topicsAsFiles for images. publishTopicRoot publishes the tags below it.',
+      'Object addresses are the topic, with the JSONPath after it; use autoCreateTags to get them from the messages. A command tag needs the topic as address and a type in protocolSourceASDU, such as double, boolean or string; protocolSourceCommandDuration is the QoS and protocolSourceCommandUseSBO the retain flag. Commands are off on a new connection, and MQTT never confirms that a device received one: check the value it publishes afterwards.',
+      'OPC UA PubSub: put in topicsPubSub filters that cover the data and the metadata topics (opcua/uadp/#); addresses are topic/PublisherId/DataSetWriterId/field. UADP needs the metadata, or pubSubFieldPositions true to address the fields by position. To publish tags set pubSubTopicPrefix, a pubSubPublisherId unique in the broker, pubSubEncoding (json or uadp) and pubSubGroup1 (all when empty): each group2 is a data set. Signed or encrypted messages are not supported, so protect the broker with TLS and access rules.',
+    ],
+  },
+  'SPARKPLUG-B': {
+    focus: 'Sparkplug B 3.0 over MQTT, as a primary host application, an application or an edge node',
+    checks: [
+      'Set sparkplugRole (PRIMARY_HOST, APPLICATION or EDGE_NODE): one role for each connection. A primary host needs scadaHostId; an edge node needs groupId and edgeNodeId, publishes the tags of publishGroup1 (all when empty) as the metrics of deviceId, and waits for primaryHostId only when it is set. Give each connection its own clientId. Hosts and applications take topics such as spBv1.0/Plant1/#, or everything when empty.',
+      'Set the brokers in endpointURLs (mqtt, mqtts, ws or wss), the login and TLS trust, with chainValidation on for TLS. Object addresses are spBv1.0/group/node/device/metric with | for a slash in the metric name; use autoCreateTags to get them from the births. Commands are off on a new connection, and Sparkplug never confirms one: check the value the edge node publishes afterwards.',
+    ],
+  },
+  'MQTT-SPARKPLUG-B': {
+    focus: 'MQTT broker sessions, Sparkplug B metrics and topic routing (deprecated driver)',
+    checks: [
+      'This driver is deprecated: create new connections with the MQTT driver for regular topics or SPARKPLUG-B for Sparkplug B.',
       'Set the broker URI in endpointURLs, authentication and TLS trust, and a unique clientId. Use multiple broker URLs for redundant brokers.',
       'Confirm Sparkplug group and edge identity or the regular MQTT topic and payload format. Scope topics to the required subscriptions and verify the corresponding tag mapping.',
     ],
@@ -124,6 +140,20 @@ const SETUP: Record<ProtocolDriverName, DriverSetup> = {
     checks: [
       'Leave ipAddresses empty to discover devices by broadcast on the local subnet, set bbmdAddress to discover through a BBMD of another subnet, or list the device addresses (network:mac@router for a device behind a BACnet router). Limit the devices with deviceInstances. Two connections cannot bind the same UDP port.',
       'Use the device instance as the source common address and <object type>:<instance>[/<property>][@priority], such as analog-value:3, as the object address. Agree on commandPriority with the building automation system, and define a null command to release what was written.',
+    ],
+  },
+  S7: {
+    focus: 'Siemens S7 PLC access by absolute address: rack and slot, data blocks, data types and polling',
+    checks: [
+      'Set ipAddresses, rack and slot (slot 2 for an S7-300, 1 for an S7-1200 or S7-1500, the hardware configuration for an S7-400). On an S7-1200 or S7-1500, PUT/GET access must be permitted in the CPU and the data blocks must not have optimized block access; ask the PLC programmer to change this, and check lastError and tagsRefused in the connection stats.',
+      'Use the absolute address as the object address, such as DB1.DBD4, DB1.DBX10.3, MW20 or I0.0, and always give the data type in protocolSourceASDU (real, int, dint, bool, string[20], dtl): the address does not tell it. The common address is not used. Commands are off on a new connection: enable commandsEnabled only when writing to the PLC is wanted. There are no automatic tags: take the offsets from the data block in TIA Portal and verify a known value.',
+    ],
+  },
+  FTP_SFTP: {
+    focus: 'file transfer with a device or server over SFTP, FTPS or FTP',
+    checks: [
+      'Set ipAddresses, username and password or privateKeyFilePath, and fileTransfer with enabled, protocol (sftp, ftps, ftps-implicit or ftp) and directories. Prefer SFTP or FTPS: plain FTP is unencrypted.',
+      'For SFTP, fileTransfer.hostKeyFingerprint is required. Run Test on the Files page, verify the presented fingerprint with the server owner, then save it. This driver has no tags.',
     ],
   },
   IEC61131: {
@@ -182,11 +212,19 @@ const SETUP: Record<ProtocolDriverName, DriverSetup> = {
       'Use TAG_NAME|PLC4X_ADDRESS|ENDIANNESS entries in topics. Verify array indexing, data types and byte order against a known PLC value.',
     ],
   },
-  'TELEGRAF-LISTENER': {
-    focus: 'Telegraf JSON metrics over UDP',
+  TELEGRAF: {
+    focus:
+      'metrics of any input plugin of a Telegraf that JSON-SCADA manages, with ready-made host, network, SNMP and MongoDB inputs, metrics from remote Telegraf agents over HTTP, and tags published through any Telegraf output plugin',
     checks: [
-      'Point the Telegraf JSON socket output at the port in ipAddressLocalBind. Check the permitted source addresses in ipAddresses and the UDP listener’s network restrictions.',
-      'Verify that one known measurement produces the expected tag and fields. The UDP source IP filter provides no sender authentication.',
+      'Choose the mode in options, a JSON string. managed: the driver runs one input. Prefer one of telegraf_list_inputs (cpu, disk, mem, mongodb, net_response, snmp, snmp_oids), with input.settings; for any other plugin of telegraf_list_plugins use input.config with its Telegraf settings. external: a Telegraf agent elsewhere posts metrics, and mapping.rules lists the measurements, identityTags and fields to accept. output: tags are published through output.plugin with output.config; source has group1, tags (neither: all tags), intervalMs and measurement, and there is no mapping. One connection has one input, route or output; Telegraf 1.40.0 or later is required.',
+      'Give every connection a mapping.namespace of its own: it begins the names of its tags, and the point address is measurement/tag=value/.../field. Set mapping.groups for group1 to group3. Points are supervised only: commandsEnabled must be false.',
+      'For input.config and output.config read the settings with telegraf_list_plugins (kind and plugin); never guess them. Without mapping.rules every field becomes a point identified by all its tags: preview, then write rules with the tags that identify a point. Plugins that run commands or read files of the host, such as exec and tail, are refused.',
+      'Never put a credential in options. In input.config and output.config a credential is {"@secret": "name"}, for an entry {"value": "text"} of the secrets file. The mongodb, snmp and snmp_oids inputs name an entry of the secrets file of the node (telegraf-secrets.json next to json-scada.json), which holds the destination and credentials. Ask the site administrator to add the entry on every node.',
+      'An external connection needs ipAddressLocalBind (IP address and port), username and password, and off loopback also localCertFilePath and privateKeyFilePath. The external connections of an instance share the bind address and TLS settings. Give the agent the outputs.http block of the driver reference.',
+      'Check a draft with telegraf_check_connection, then see its values and tag names with telegraf_preview_connection. The preview of a managed input contacts the device; that of an output sends nothing. An enabled connection that does not validate is refused on save.',
+      'Turn on autoCreateTags to create the points: at most limits.maxPoints (500), limits.maxNewPointsPerMinute (100) at a time. Without it, only existing points are updated.',
+      'The driver applies saved changes itself, without a restart: a few seconds after a save when automatic restart on connection change is on, else with telegraf_apply_configuration, which applies every saved change of the instance. diagnose_connection reports the revisions, configError and lastError.',
+      'Each node of a redundant pair needs Telegraf, the secrets file and the certificates. Only the active node collects, and the others answer agents with 503. A status change raises an alarm but no SOE record.',
     ],
   },
   'NODE-RED': {

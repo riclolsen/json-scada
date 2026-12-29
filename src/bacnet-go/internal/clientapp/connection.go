@@ -332,6 +332,22 @@ func (c *Connection) Start() {
 		}
 		return
 	}
+	c.launch()
+}
+
+// StartStandby runs the connection on a node that is not yet active, with
+// keepProtocolRunningWhileInactive: it communicates and publishes nothing until
+// Start.
+func (c *Connection) StartStandby() {
+	c.runMu.Lock()
+	defer c.runMu.Unlock()
+	if c.runCancel == nil {
+		c.launch()
+	}
+}
+
+// launch starts the goroutines of the connection, with runMu held.
+func (c *Connection) launch() {
 	if c.ConfigErr != nil {
 		jslog.Log(jslog.LevelNoLog, "%s: not started: %v", c.Cfg.Name, c.ConfigErr)
 		c.stat(func(s *Stats) { s.Status, s.LastError = "configuration error", c.ConfigErr.Error() })
@@ -412,6 +428,13 @@ func (c *Connection) open() (*client.Client, error) {
 	services := []uint8{apdu.ServiceReadProperty, apdu.ServiceReadPropertyMultiple, apdu.ServiceSubscribeCOV}
 	if c.Cfg.CommandsEnabled {
 		services = append(services, apdu.ServiceWriteProperty)
+	}
+	// sending a file needs allowSend, which is apart from commandsEnabled
+	if c.Cfg.Files.Enabled {
+		services = append(services, apdu.ServiceAtomicReadFile)
+		if c.Cfg.Files.AllowSend {
+			services = append(services, apdu.ServiceAtomicWriteFile)
+		}
 	}
 	opts = append(opts, client.WithAllowedConfirmedServices(services...), client.WithDiagnosticFunc(c.secDiagnostic))
 	if jslog.Level() >= jslog.LevelDebug {

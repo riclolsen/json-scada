@@ -1,0 +1,19 @@
+<service>
+  <id>JSON_SCADA_telegraf_manager</id>
+  <name>JSON_SCADA_telegraf_manager</name>
+  <description>JSON-SCADA telegraf_manager</description>
+  <executable>{root}\bin\telegraf-manager.exe</executable>
+  <arguments>1 1 "{root}\conf\json-scada.json"</arguments>
+  <workingdirectory>{root}\bin</workingdirectory>
+  <startmode>Automatic</startmode>
+  <logpath>{root}\log</logpath>
+  <logname>telegraf_manager</logname>
+  <log mode="roll-by-size">
+    <sizeThreshold>10240</sizeThreshold>
+    <keepFiles>1</keepFiles>
+  </log>
+  <onfailure action="restart" delay="2 sec"/>
+  <resetfailure>1 hour</resetfailure>
+  <stoptimeout>30 sec</stoptimeout>
+  <stopparentprocessfirst>true</stopparentprocessfirst>
+</service>

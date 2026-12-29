@@ -264,6 +264,17 @@ automatically.
 Once the tags exist you can rename, group and edit them normally. Set
 _autoCreateTags_ back to `false` when the address map is stable.
 
+## Disturbance recordings
+
+With `fileTransfer.enabled` on a connection, the Files page of the Admin UI lists and retrieves the disturbance recordings of the relay (ASDU 23 to 31), on request or automatically (`autoRetrieve`). Settings and storage are described in the [database schema](../../../../docs/schema.md#file-transfer).
+
+- A recording is stored as a COMTRADE 2013 single file, `fault_<fault number>.cff`, with the analog channels, the tags as digital channels and times in UTC. The COMTRADE viewer opens it.
+- The list of a relay holds up to 8 recordings. Most relays drop one from the list once it is acknowledged. The driver acknowledges it only after it was stored and verified. If another master also reads the relay, it may then not find it.
+- Recordings present when automatic retrieval is turned on are not taken by it: retrieve them by hand.
+- There are no folders and nothing can be sent or deleted. The size is not known before the retrieval.
+- Values are converted to primary quantities with the rated values and the reference factor the relay sends. Relays differ in how they fill these: **compare one recording with the relay's own software before relying on the scale.** The line frequency is not transmitted and is left empty.
+- At 9600 baud a recording may take several minutes. Commands and events continue meanwhile.
+
 ## Suppressed points
 
 The driver limits the traffic of the points listed in the `pointSuppressions` collection, written by the alarm analytics service for chattering points or by an operator who shelves a point. A change passes at once if none was sent in the last interval of the point. Otherwise the newest value is held and written when the interval ends, so the final state always arrives, at most one interval late, with its own source time. The changes in between are counted and discarded.
@@ -287,5 +298,4 @@ The driver reports unexpected or suspicious conditions to the _secEvents_ collec
 
 ## Limitations
 
-- Generic services (ASDU 10/11/21) and disturbance data transfer (ASDU 23–31)
-  are not decoded.
+- Generic services (ASDU 10/11/21) are not decoded.

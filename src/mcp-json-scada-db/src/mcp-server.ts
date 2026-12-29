@@ -44,6 +44,7 @@ import {
   registerConnectionReadTools,
   registerConnectionTools,
 } from "./tools/connections.js";
+import { registerTelegrafTools } from "./tools/telegraf.js";
 import { registerTagTools } from "./tools/tags.js";
 import { registerAuditTools, registerSystemTools } from "./tools/system.js";
 import { registerCimEmsReadTools } from "./tools/cim-ems.js";
@@ -134,6 +135,7 @@ function buildServer(skills: SkillCatalog, postgres: PgConnection): McpServer {
   if (adminApi.enabled) {
     registerDriverTools(server, adminApi);
     registerConnectionTools(server, adminApi);
+    registerTelegrafTools(server, adminApi);
     registerTagTools(server, adminApi);
     registerSystemTools(server, adminApi);
     registerDisplayAdminTools(server, adminApi, mgr);

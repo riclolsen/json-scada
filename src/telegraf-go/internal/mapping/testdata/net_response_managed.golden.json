@@ -1,0 +1,31 @@
+{
+  "Samples": [
+    {
+      "Address": "net_response/port=1/protocol=tcp/server=127.0.0.1/result_code",
+      "Tag": "LINKS~net_response~port=1~protocol=tcp~server=127.0.0.1~result_code",
+      "Type": "digital",
+      "ValueString": "false",
+      "Value": 0,
+      "TimeMs": 1798503208000
+    },
+    {
+      "Address": "net_response/port=35955/protocol=tcp/server=127.0.0.1/response_time",
+      "Tag": "LINKS~net_response~port=35955~protocol=tcp~server=127.0.0.1~response_time",
+      "Type": "analog",
+      "ValueString": "0.000173419",
+      "Value": 0.000173419,
+      "TimeMs": 1798503208000
+    },
+    {
+      "Address": "net_response/port=35955/protocol=tcp/server=127.0.0.1/result_code",
+      "Tag": "LINKS~net_response~port=35955~protocol=tcp~server=127.0.0.1~result_code",
+      "Type": "digital",
+      "ValueString": "true",
+      "Value": 1,
+      "TimeMs": 1798503208000
+    }
+  ],
+  "Counts": {
+    "ignoredField": 2
+  }
+}

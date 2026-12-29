@@ -30,8 +30,12 @@ function injectChart(engine, el, prefix, innerSvg, transform) {
     g.setAttribute('id', id)
     el.parentNode.appendChild(g)
   }
-  g.innerHTML = innerSvg
-  g.setAttribute('transform', transform)
+  // A point's flags can change without affecting the generated chart.
+  if (g._chartMarkup !== innerSvg) {
+    g.innerHTML = innerSvg
+    g._chartMarkup = innerSvg
+  }
+  if (g.getAttribute('transform') !== transform) g.setAttribute('transform', transform)
   return g
 }
 

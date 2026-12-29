@@ -68,8 +68,6 @@ type Config struct {
 
 	TLS mbnet.TLSOptions
 
-	KeepProtocolRunningWhileInactive bool
-
 	// PeerIdentification records the identity of every master (address, MAC,
 	// certificate) in stats.peerIdentity and reports its changes as security
 	// events. KnownPeers is the last identity per IP stored there, so a
@@ -157,8 +155,6 @@ func Normalize(doc bson.M) Config {
 			AllowTLSv12:                   drv.Bool(doc, "allowTLSv12", true),
 			AllowTLSv13:                   drv.Bool(doc, "allowTLSv13", true),
 		},
-
-		KeepProtocolRunningWhileInactive: drv.Bool(doc, "keepProtocolRunningWhileInactive", false),
 
 		PeerIdentification: drv.Bool(doc, "peerIdentification", true),
 		KnownPeers:         jsmongo.GetDocArray(jsmongo.GetDoc(jsmongo.GetDoc(doc, "stats"), "peerIdentity"), "known"),

@@ -22,11 +22,13 @@ const ProtocolConnection = mongoose.model(
     enabled: { type: Boolean, required: true, default: true },
     commandsEnabled: { type: Boolean, required: true, default: true },
     stats: { type: Object, default: null },
+    // TELEGRAF: counts the saves, so that a save of a stale form is refused
+    configRevision: { type: Number },
 
-    // IEC60870-5-104_SERVER, I104M, TELEGRAF_LISTENER, OPC-UA_SERVER, IEC61850_SERVER, ICCP_SERVER, DNP3_SERVER, ONVIF, MODBUS_SERVER
+    // IEC60870-5-104_SERVER, I104M, OPC-UA_SERVER, IEC61850_SERVER, ICCP_SERVER, DNP3_SERVER, ONVIF, MODBUS_SERVER
     ipAddressLocalBind: { type: String, default: '' },
 
-    // IEC60870-5-104, IEC60870-5-104_SERVER, DNP3, DNP3_SERVER, PLCTag, I104M, TELEGRAF_LISTENER, OPC-UA_SERVER, IEC61850, IEC61850_SERVER, ICCP, ICCP_SERVER, MODBUS, MODBUS_SERVER
+    // IEC60870-5-104, IEC60870-5-104_SERVER, DNP3, DNP3_SERVER, PLCTag, I104M, OPC-UA_SERVER, IEC61850, IEC61850_SERVER, ICCP, ICCP_SERVER, MODBUS, MODBUS_SERVER
     ipAddresses: { type: [String], default: [] },
 
     // MQTT-SPARKPLUG-B, OPC-UA, OPC-UA_SERVER, IEC61850, PLC4X, OPC_DA, OPC-DA_SERVER, ICCP, ICCP_SERVER, DNP3, DNP3_SERVER, IEC60870-5-104, IEC60870-5-104_SERVER, IEC60870-5-101, IEC60870-5-101_SERVER, MODBUS
@@ -46,7 +48,7 @@ const ProtocolConnection = mongoose.model(
     // MQTT-SPARKPLUG-B, IEC60870-5-104, IEC60870-5-104_SERVER, OPC-UA
     passphrase: { type: String, default: '' },
 
-    // MQTT-SPARKPLUG-B
+    // MQTT-SPARKPLUG-B, MQTT (without edgeNodeId, deviceId and scadaHostId)
     topicsAsFiles: { type: [String], default: [] },
     topicsScripted: { type: [Object], default: [] },
     clientId: { type: String, default: '' },
@@ -63,7 +65,7 @@ const ProtocolConnection = mongoose.model(
     // MQTT-SPARKPLUG-B, IEC61850, IEC61850_SERVER, OPC-DA, OPC-UA, ONVIF, ICCP, ICCP_SERVER
     password: { type: String, default: '' },
 
-    // OPC-UA, TELEGRAF_LISTENER, MQTT-SPARKPLUG-B, IEC61850, PLC4X, OPC-DA, ICCP, DNP3_SERVER, DNP3, IEC61850_SERVER, ICCP, IEC60870-5-104_SERVER, IEC60870-5-104, IEC60870-5-101_SERVER, IEC60870-5-101, MODBUS
+    // OPC-UA, MQTT-SPARKPLUG-B, IEC61850, PLC4X, OPC-DA, ICCP, DNP3_SERVER, DNP3, IEC61850_SERVER, ICCP, IEC60870-5-104_SERVER, IEC60870-5-104, IEC60870-5-101_SERVER, IEC60870-5-101, MODBUS
     autoCreateTags: { type: Boolean, default: true },
 
     // IEC61850, IEC61850_SERVER, MODBUS, MODBUS_SERVER, IEC60870-5-104, IEC60870-5-104_SERVER,
@@ -242,7 +244,30 @@ const ProtocolConnection = mongoose.model(
     priorityCheckInterval: { type: Double, min: 0, max: 86400 },
     objectTypes: { type: [String], default: undefined },
 
-    // MODBUS - polling and request shaping
+    // SPARKPLUG-B (no schema defaults, see updateProtocolConnection). It also uses the keys of
+    // MQTT-SPARKPLUG-B above, but topicsAsFiles, topicsScripted and publishTopicRoot
+    sparkplugRole: { type: String },
+    primaryHostId: { type: String },
+    publishGroup1: { type: [String], default: undefined },
+
+    // MQTT - OPC UA PubSub (no schema defaults, see updateProtocolConnection)
+    topicsPubSub: { type: [String], default: undefined },
+    pubSubFieldPositions: { type: Boolean },
+    pubSubTopicPrefix: { type: String },
+    pubSubPublisherId: { type: String },
+    pubSubEncoding: { type: String, enum: ['json', 'uadp'] },
+    pubSubPublishingInterval: { type: Double, min: 0.1, max: 3600 },
+    pubSubKeyFrameInterval: { type: Double, min: 1, max: 86400 },
+    pubSubGroup1: { type: [String], default: undefined },
+
+    // S7 (no schema defaults: set for S7 connections only, see updateProtocolConnection)
+    rack: { type: Double, min: 0, max: 7 },
+    slot: { type: Double, min: 0, max: 31 },
+    localTsap: { type: String },
+    remoteTsap: { type: String },
+    maxPduSize: { type: Double, min: 240, max: 960 },
+
+    // MODBUS - polling and request shaping (pollingInterval: also SUNSPEC, BACNET and S7; maxAddressGap: also S7)
     pollingInterval: { type: Double, min: 0, default: 1000.0 },
     maxRetries: { type: Double, min: 0, default: 2.0 },
     interRequestDelayMs: { type: Double, min: 0, default: 0.0 },
@@ -301,6 +326,9 @@ const ProtocolConnection = mongoose.model(
     contingencyMinKv: { type: Double, min: 0 },
     contingencyPublishLimit: { type: Double, min: 0 },
     contingencyThreads: { type: Double, min: 0 },
+    // file transfer settings (services/file-settings.js); the drivers write
+    // their own fileTransferState
+    fileTransfer: { type: mongoose.Schema.Types.Mixed },
   }),
   'protocolConnections'
 )

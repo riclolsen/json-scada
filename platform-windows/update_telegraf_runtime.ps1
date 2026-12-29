@@ -1,19 +1,17 @@
 <#
 .SYNOPSIS
-  Updates Telegraf (platform-windows\telegraf-runtime) to the latest Windows x64 release, keeping the conf files.
+  Updates Telegraf (platform-windows\telegraf-runtime) to the latest Windows x64 release.
 
 .DESCRIPTION
   * reads the installed version from telegraf.exe version
   * reads the latest release from https://github.com/influxdata/telegraf/releases (-Version picks one,
     e.g. -Version 1.40.2); the zip comes from https://dl.influxdata.com/telegraf/releases/ and its SHA-256
     is taken from the checksum table in the GitHub release notes
-  * before anything is replaced, the NEW telegraf.exe runs "config check" on the configurations in use
-    (conf\telegraf.conf of the JSON-SCADA root, which the JSON_SCADA_telegraf_runtime service loads, and
-    the runtime's telegraf.conf); if the installed telegraf accepts a file that the new one rejects, the
-    update stops (-SkipConfigCheck skips this; -ConfigFiles names other files)
-  * replaces telegraf.exe only; the configuration files (telegraf.conf, telegraf-dist.conf) are kept as
-    they are. The old exe goes to <RuntimeDir>.bak-<version> and is restored if anything fails.
-    A fresh sample config can be printed with: telegraf.exe config create
+  * before anything is replaced, the NEW telegraf.exe is checked against every input of the TELEGRAF
+    driver (bin\telegraf-manager.exe check-telegraf); the update stops when it refuses one
+    (-SkipConfigCheck skips this)
+  * replaces telegraf.exe only. The old exe goes to <RuntimeDir>.bak-<version> and is restored if
+    anything fails.
   * prints the old and the new version
 
   Set $env:GITHUB_TOKEN to avoid the GitHub API limit for anonymous calls (60 per hour).
@@ -27,7 +25,6 @@
 param(
     [string]$RuntimeDir = '',     # default: telegraf-runtime next to this script
     [string]$Version = '',        # default: latest release
-    [string[]]$ConfigFiles = @(), # default: <root>\conf\telegraf.conf and <RuntimeDir>\telegraf.conf (those that exist)
     [switch]$SkipConfigCheck,
     [string]$Repo = 'influxdata/telegraf',
     [switch]$KeepBackup,
@@ -84,10 +81,10 @@ $busy = Get-Process -ErrorAction SilentlyContinue |
     Where-Object { $_.Path -and $_.Path.StartsWith("$RuntimeDir\", [StringComparison]::OrdinalIgnoreCase) }
 if ($busy) {
     $busy | ForEach-Object { Write-Host "  in use: PID $($_.Id) $($_.Path)" }
-    throw "Telegraf is running from $RuntimeDir. Stop the JSON_SCADA_telegraf_runtime service first."
+    throw "Telegraf is running from $RuntimeDir. Stop the JSON_SCADA_telegraf_manager service first."
 }
 
-if (-not $PSCmdlet.ShouldProcess($RuntimeDir, "Replace telegraf.exe $(if ($old) { $old } else { 'none' }) with $new (configuration files kept)")) { exit 0 }
+if (-not $PSCmdlet.ShouldProcess($RuntimeDir, "Replace telegraf.exe $(if ($old) { $old } else { 'none' }) with $new")) { exit 0 }
 
 $work = Join-Path ([IO.Path]::GetTempPath()) ("telegraf-update-" + [guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $work | Out-Null
@@ -108,24 +105,18 @@ try {
     if (-not $newExe) { throw "telegraf.exe missing from $zipName" }
     if ((Get-TelegrafVersion $newExe) -ne $new) { throw "telegraf.exe in $zipName does not report $new" }
 
-    # --- check the configurations in use with the new binary -------------------------------------
+    # --- check the new binary against the inputs of the driver ---------------------------------
     if (-not $SkipConfigCheck) {
-        if (-not $ConfigFiles) {
-            $ConfigFiles = @(
-                (Join-Path (Split-Path $scriptDir -Parent) 'conf\telegraf.conf'),
-                (Join-Path $RuntimeDir 'telegraf.conf')
-            ) | Where-Object { Test-Path -LiteralPath $_ }
+        $manager = Join-Path (Split-Path $scriptDir -Parent) 'bin\telegraf-manager.exe'
+        if (Test-Path -LiteralPath $manager) {
+            $n = Invoke-Telegraf $manager @('check-telegraf', $newExe)
+            Write-Host $n.out
+            if ($n.code -ne 0) { throw "Telegraf $new does not take every input of the TELEGRAF driver, not updating (-SkipConfigCheck overrides)" }
         }
-        foreach ($c in $ConfigFiles) {
-            $n = Invoke-Telegraf $newExe @('config', 'check', '--config', $c)
-            if ($n.code -eq 0) { Write-Host "Telegraf $new accepts $c"; continue }
-            $o = if ($old) { Invoke-Telegraf $exe @('config', 'check', '--config', $c) } else { @{ code = 1 } }
-            if ($o.code -eq 0) { throw "Telegraf $new rejects $c (the installed $old accepts it); run 'telegraf config migrate' or fix it first:`n$($n.out)" }
-            Write-Warning "$c fails 'config check' with the installed Telegraf too; not blocking the update.`n$($n.out)"
-        }
+        else { Write-Warning "$manager not found: the new Telegraf is not checked against the driver" }
     }
 
-    # --- replace telegraf.exe only; every *.conf in the folder is kept as it is ---------------------
+    # --- replace telegraf.exe only; other files of the folder are kept ---------------------
     $files = @(@{ rel = 'telegraf.exe'; src = $newExe })
     foreach ($f in $files) {
         $dest = Join-Path $RuntimeDir $f.rel
@@ -159,4 +150,4 @@ if (Test-Path -LiteralPath $backupDir) {
     else { Remove-Item -LiteralPath $backupDir -Recurse -Force }
 }
 Write-Host ''
-Write-Host "Telegraf updated: $(if ($old) { $old } else { 'none' }) -> $installed (configuration files kept)" -ForegroundColor Green
+Write-Host "Telegraf updated: $(if ($old) { $old } else { 'none' }) -> $installed" -ForegroundColor Green

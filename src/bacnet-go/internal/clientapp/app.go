@@ -16,6 +16,7 @@ import (
 
 	"bacnet-go/internal/drv"
 
+	"github.com/riclolsen/json-scada/src/go-common/jsfiles"
 	"github.com/riclolsen/json-scada/src/go-common/jslog"
 	"github.com/riclolsen/json-scada/src/go-common/jsmongo"
 	"github.com/riclolsen/json-scada/src/go-common/jsredundancy"
@@ -32,7 +33,7 @@ import (
 var App = drv.AppDefs{
 	Name:      "BACNET",
 	EnvPrefix: "JS_BACNET_",
-	Version:   "0.1.1",
+	Version:   "0.2.0",
 	Msg:       "{json:scada} - BACnet/IP Client Driver (Go)",
 }
 
@@ -41,8 +42,9 @@ const bindingsReloadPeriod = 60 * time.Second
 
 // newManagedConnection builds a connection on the MongoDB collections.
 func newManagedConnection(ctx context.Context, doc bson.M, rt, cmds *mongo.Collection, w *jssecevents.Writer,
-	origin jssecevents.Origin, active func() bool) *Connection {
+	origin jssecevents.Origin, active func() bool, keep bool) *Connection {
 	cfg := Normalize(doc)
+	cfg.KeepProtocolRunningWhileInactive = keep
 	c := NewConnection(cfg, MongoSink{Coll: rt})
 	c.ConfigErr = cfg.Validate(doc)
 	c.Commands = MongoCommands{Coll: cmds, Name: cfg.Name}
@@ -62,6 +64,16 @@ func newManagedConnection(ctx context.Context, doc bson.M, rt, cmds *mongo.Colle
 		jslog.Log(jslog.LevelBasic, "%s: bindings load error: %v", cfg.Name, err)
 	}
 	return c
+}
+
+// startStandby starts the connections kept running while the node is not
+// active: a node that starts as standby gets no deactivation.
+func startStandby(conns []*Connection) {
+	for _, c := range conns {
+		if c.Cfg.KeepProtocolRunningWhileInactive {
+			c.StartStandby()
+		}
+	}
 }
 
 // statsEntry is the connection's statistics update.
@@ -115,6 +127,8 @@ func Main(argv []string) int {
 		return 0
 	}
 
+	keep := drv.KeepRunning(ctx, db, App, s.Instance, s.Config.NodeName, docs)
+
 	var ctl *jsredundancy.Controller
 	active := func() bool { return ctl != nil && ctl.Active() }
 
@@ -132,7 +146,7 @@ func Main(argv []string) int {
 			continue
 		}
 		seen[n] = true
-		c := newManagedConnection(ctx, d, rtColl, cmdColl, secWriter, origin, active)
+		c := newManagedConnection(ctx, d, rtColl, cmdColl, secWriter, origin, active, keep)
 		conns = append(conns, c)
 		jslog.Log(jslog.LevelNoLog, "Loaded connection %s %q", drv.JSNumberString(n), c.Cfg.Name)
 	}
@@ -182,7 +196,16 @@ func Main(argv []string) int {
 			statsWriter.Write(ctx, db.Collection(jsmongo.ProtocolConnectionsCollectionName), entries)
 		},
 	}
+	startStandby(conns)
 	go ctl.Run(ctx)
+
+	files := &jsfiles.Manager{DB: db, Driver: App.Name, Instance: s.Instance, Node: s.Config.NodeName, Active: active}
+	for _, c := range conns {
+		if f := newFileConnection(c); f != nil {
+			files.Add(f)
+		}
+	}
+	go files.Run(ctx)
 	go drv.WatchInstanceEnabled(ctx, db, App, s.Instance, stop)
 
 	t := time.NewTicker(bindingsReloadPeriod)

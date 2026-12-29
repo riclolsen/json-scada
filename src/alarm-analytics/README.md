@@ -38,7 +38,7 @@ nothing. To let it act, create a policy with `"mode": "enforce"`.
   stay disabled until the service is back or a person releases the point.
 - A point that a person released is left alone for one hour.
 - Drivers that cannot throttle: a digital point is shelved at once, which stops only its alarms. An analog
-  point is only reported. The IEC 60870-5, OPC UA (Go), DNP3, Modbus, SunSpec, BACnet, IEC 61850 and ICCP
+  point is only reported. The IEC 60870-5, OPC UA (Go), DNP3, Modbus, SunSpec, BACnet, S7, MQTT (Go), Sparkplug B, IEC 61850 and ICCP
   clients can throttle.
 - When 2% of the points of a connection (and at least 5) are shelved, no more are shelved there, and the
   point `_System.AlarmAnalytics.ChatterBudget` alarms. Throttling goes on. So many points chattering
@@ -213,8 +213,8 @@ cd src/alarm-analytics && go build -o ../../bin/alarm-analytics ./cmd/alarm-anal
 ../../bin/alarm-analytics 1 1 ../../conf/json-scada.json
 ```
 
-The installers register it as `alarm_analytics` (Windows: `JSON_SCADA_alarm_analytics`), not started by
-default. The arguments are the instance number, the log level (0 to 3) and the configuration file. The PostgreSQL
+The installers register it as `alarm_analytics` (Windows: `JSON_SCADA_alarm_analytics`), started by
+default (a Windows upgrade keeps the start mode of an existing service). The arguments are the instance number, the log level (0 to 3) and the configuration file. The PostgreSQL
 server is `postgresqlConnectionString` of the configuration file, overridden by the usual `PG*` variables
 ([PostgreSQL connection settings](../../docs/postgresql_connection.md); default: `json_scada` at `127.0.0.1`). The service creates
 its `protocolDriverInstances` document (`ALARM-ANALYTICS`), where its state is under `stats`: the delay of the

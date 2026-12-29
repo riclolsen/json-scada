@@ -119,7 +119,14 @@ function resolvePlaceholder(engine, val, points) {
 
 // Substitute placeholders in the data template and re-render the chart.
 export async function updateVegaChart(engine, binding) {
-  if (!binding.vw || !binding.vgInitData || binding._vegaBusy) return
+  if (!binding.vw || !binding.vgInitData) return
+  // With incremental updates there may never be another tick for this chart.
+  // Coalesce changes during an asynchronous render into one follow-up render.
+  if (binding._vegaBusy) {
+    binding.pendingUpdate = true
+    return
+  }
+  binding.pendingUpdate = false
   binding._vegaBusy = true
   try {
     const newdata = []
@@ -141,10 +148,15 @@ export async function updateVegaChart(engine, binding) {
       .run()
     await binding.vw.runAsync()
     const svgStr = await binding.vw.toSVG()
-    injectVega(engine, binding, binding.parent, svgStr)
+    if (svgStr !== binding.lastSvg) {
+      injectVega(engine, binding, binding.parent, svgStr)
+      binding.lastSvg = svgStr
+    }
   } catch (e) {
     /* keep animating */
   } finally {
     binding._vegaBusy = false
+    if (binding.pendingUpdate && !engine.disposed && engine.svgEl?.contains(binding.parent))
+      updateVegaChart(engine, binding)
   }
 }

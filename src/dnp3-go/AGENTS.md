@@ -114,6 +114,7 @@ mongo-cxx-driver, OpenSSL, vcpkg or CMake.
 
 ## Work Guidance
 
+- **File transfer** (`clientapp/files.go`, over `go-common/jsfiles`): content goes through a temporary file, because the library reads and writes it on the session goroutine. A command calls `Manager.Interrupt` before it is issued. Stations of one bus share a `Line` lock
 - The C++ drivers were the specification. Before changing behaviour marked `parity:`, read what
   they did in git history (`git show e0227836^:src/dnp3/...`). Quirks are reproduced on purpose and
   numbered Q in `README.md`; intentional differences are numbered D1..D43 there — add to that list
@@ -260,7 +261,7 @@ mongo-cxx-driver, OpenSSL, vcpkg or CMake.
 
 - `go test ./...` — conversion tables, variation tables, tag documents, grouping and conflict
   detection, plus loopback runs of a real master against a real outstation over `channel.Pipe`
-  and over a real mutually authenticated TLS socket. No MongoDB and no hardware needed; the TLS
+  and over a real mutually authenticated TLS socket. File transfer is tested over `channel.Pipe` too (`files_test.go`). No MongoDB and no hardware needed; the TLS
   tests generate their own certificates into `t.TempDir()`.
 - `go vet ./...` and `gofmt -l .` must be clean; `go test -race ./...` for the concurrency.
 - `TestReadmeDocumentsEveryConfigKey` keeps the driver READMEs complete: it reads the key names out

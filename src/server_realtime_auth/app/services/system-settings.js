@@ -40,6 +40,8 @@ const DEFAULTS = {
   alarmsRetentionDays: 60,
   histRetentionDays: 60,
   secEventsRetentionDays: 60,
+  filesRetentionDays: 0,
+  filesMaxTotalMB: 5120,
 }
 
 // a retention in whole days, or undefined when invalid
@@ -82,6 +84,11 @@ async function updateSettings(patch) {
     allowed.autoRestartOnConnectionChange = patch.autoRestartOnConnectionChange
   for (const k of RETENTION_FIELDS)
     if (retentionDays(patch[k]) !== undefined) allowed[k] = patch[k]
+  const whole = (v, min, max) => Number.isInteger(v) && v >= min && v <= max
+  if (whole(patch.filesRetentionDays, 0, MAX_RETENTION_DAYS))
+    allowed.filesRetentionDays = patch.filesRetentionDays
+  if (whole(patch.filesMaxTotalMB, 1, 100 * 1024 * 1024))
+    allowed.filesMaxTotalMB = patch.filesMaxTotalMB
   const doc = await SystemSetting.findOneAndUpdate(
     { key: 'global' },
     { $set: allowed, $setOnInsert: { key: 'global' } },

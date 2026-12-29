@@ -27,6 +27,8 @@ const UserActionsQueue = require('../../userActionsQueue')
 const { checkToken } = require('../middlewares/authJwt')
 const ProcessManager = require('../services/process-manager')
 const RestartScheduler = require('../services/restart-scheduler')
+const Revisions = require('../services/telegraf/revisions')
+const { getCatalogEntry } = require('../services/process-manager/driver-catalog')
 const SystemSettings = require('../services/system-settings')
 const McpSettings = require('../services/mcp-settings')
 const CimEmsEnv = require('../services/cim-ems-env')
@@ -85,6 +87,9 @@ function actionHandler(actionName, opName) {
       }
       registerUserAction(req, actionName)
       const result = await ProcessManager[opName](inst)
+      // a started driver loads what is saved
+      if (opName !== 'stop' && getCatalogEntry(inst.protocolDriver)?.appliesOwnConfig)
+        await Revisions.apply(ProtocolDriverInstance.collection, { _id: inst._id })
       RestartScheduler.clearPending(
         inst.protocolDriver,
         inst.protocolDriverInstanceNumber
@@ -94,6 +99,26 @@ function actionHandler(actionName, opName) {
       Log.log(actionName + ' error: ' + err.message)
       res.status(200).send({ error: errorText(err) })
     }
+  }
+}
+
+// Asks a driver that applies its own configuration to run what is saved.
+exports.applyProtocolDriverInstance = async (req, res) => {
+  Log.log('applyProtocolDriverInstance')
+  try {
+    const inst = await resolveInstance(req)
+    if (!inst) return res.status(200).send({ error: 'Instance not found' })
+    if (!getCatalogEntry(inst.protocolDriver)?.appliesOwnConfig)
+      return res.status(200).send({ error: 'This driver is restarted to apply changes.' })
+    registerUserAction(req, 'applyProtocolDriverInstance')
+    await Revisions.apply(ProtocolDriverInstance.collection, { _id: inst._id })
+    statusCache = null
+    statusGen++
+    statusRefresh = null
+    res.status(200).send({ error: false })
+  } catch (err) {
+    Log.log('applyProtocolDriverInstance error: ' + err.message)
+    res.status(200).send({ error: errorText(err) })
   }
 }
 
@@ -133,10 +158,12 @@ async function loadStatuses() {
       state: st.state,
       startMode: st.startMode,
       node: st.node,
-      restartPending: RestartScheduler.isPending(
-        inst.protocolDriver,
-        inst.protocolDriverInstanceNumber
-      ),
+      restartPending: getCatalogEntry(inst.protocolDriver)?.appliesOwnConfig
+        ? Revisions.isPending(inst)
+        : RestartScheduler.isPending(
+            inst.protocolDriver,
+            inst.protocolDriverInstanceNumber
+          ),
     }
   })
   return {

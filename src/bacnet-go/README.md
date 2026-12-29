@@ -70,7 +70,6 @@ db.protocolConnections.insertOne({
   autoCreateCommandTags: true,
   objectTypes: [],                     // empty: the default types
 
-  keepProtocolRunningWhileInactive: false,
   peerIdentification: true,
   stats: null
 })
@@ -103,9 +102,11 @@ takes the default; numbers outside the range are moved to its nearest end.
 | `autoCreateTags` | `false` | Create the tags of the objects found, see [Automatic tag creation](#automatic-tag-creation). The Admin UI turns it on for new connections. |
 | `autoCreateCommandTags` | `true` | With `autoCreateTags`, also create command tags for the objects that take commands. |
 | `objectTypes` | `[]` | Object types that get tags, by name, alias or number. Empty uses the [default types](#automatic-tag-creation). Tags that exist are read whatever this list says. |
-| `keepProtocolRunningWhileInactive` | `false` | Keep acquiring data on a redundant node that is not the active one. |
 | `peerIdentification` | `true` | Read the identity of the devices, see [Peer identification](#peer-identification). |
 | `stats` | | Written by the driver, see [Statistics](#statistics). The identity stored there is compared with the current one at start. |
+
+`keepProtocolRunningWhileInactive` is not a connection key: it is read at start from the
+`protocolDriverInstances` document of the driver.
 
 When every entry of `ipAddresses` or `deviceInstances` is invalid the connection is not started,
 and its `status` is `configuration error`.
@@ -247,6 +248,24 @@ The command is acknowledged `OK`, or with the failure: `device error: <class>, <
 `write-access-denied`), `device N offline`, `device N not found`, `command expired`,
 `no confirmation from the device, the command may have been executed`, or the reason the address
 or value was refused.
+
+## File transfer
+
+With `fileTransfer.enabled` on a connection, the Files page of the Admin UI lists, retrieves and
+sends the content of the File objects of its devices. Settings and storage are described in the
+[database schema](../../docs/schema.md#file-transfer).
+
+- BACnet has no folders: each online device is one, named by its device instance, and holds its
+  File objects under their object names (a `/` becomes `_`). Set `directories` to the device
+  instances for automatic retrieval, or set `recursive: true` in the database to scan them all.
+- Only stream access files are transferred, with `AtomicReadFile` and `AtomicWriteFile`. The block
+  size follows the APDU size of the device.
+- There is no service to create or delete a file: `allowDelete` has no effect, and sending
+  (`allowSend`) replaces the content of the File object with the same name.
+- A content shorter than the present one is first cut by writing `File_Size`. This is a property
+  write, so it also needs `commandsEnabled`; a device that refuses it keeps the file unchanged.
+- The record of a file takes `Modification_Date` as the local time of the driver's host.
+- A transfer does not stop commands.
 
 ## Statistics
 

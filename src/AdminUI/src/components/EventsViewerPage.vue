@@ -110,6 +110,7 @@ import { ref, shallowRef, defineAsyncComponent, reactive, computed, onMounted, o
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import { useTheme } from 'vuetify'
+import { DarkColors, readable, priorityBadge } from '../lib/viewerColors'
 import { loadViewersConfig, getViewersConfig } from '../lib/viewersConfig'
 import * as opc from '../lib/opcClient'
 import { onAccessDenied } from '../lib/opcClient'
@@ -235,49 +236,10 @@ function setRows(data) {
 const isDark = computed(() => vuetifyTheme.global.current.value.dark)
 
 // theme-aware text colors for row states
-const almTxtColor = computed(() => isDark.value ? '#82B1FF' : cfg.value.EventsViewer_AlmTxtColor)
+const almTxtColor = computed(() => isDark.value ? DarkColors.alarm : cfg.value.EventsViewer_AlmTxtColor)
 const failTxtColor = computed(() => isDark.value ? '#FF8A80' : cfg.value.EventsViewer_FailTxtColor)
 const ackTxtColor = computed(() => isDark.value ? '#BDBDBD' : cfg.value.EventsViewer_AckTxtColor)
 const elimTxtColor = computed(() => isDark.value ? '#9E9E9E' : cfg.value.EventsViewer_ElimTxtColor)
-
-// shared canvas context for color parsing (avoids per-call allocations)
-let _colorCtx = null
-function _getColorCtx() {
-  if (!_colorCtx) _colorCtx = document.createElement('canvas').getContext('2d')
-  return _colorCtx
-}
-const _colorCache = new Map()
-
-function hexFromColor(color) {
-  if (!color) return '#000000'
-  const cached = _colorCache.get(color)
-  if (cached) return cached
-  const ctx = _getColorCtx()
-  ctx.fillStyle = color
-  const hex = ctx.fillStyle
-  _colorCache.set(color, hex)
-  return hex
-}
-
-function lightenColor(color, amount = 0.4) {
-  if (!color) return color
-  const hex = hexFromColor(color)
-  const r = parseInt(hex.slice(1, 3), 16)
-  const g = parseInt(hex.slice(3, 5), 16)
-  const b = parseInt(hex.slice(5, 7), 16)
-  const mix = (c) => Math.round(c + (255 - c) * amount)
-  return `rgb(${mix(r)}, ${mix(g)}, ${mix(b)})`
-}
-
-function getPillTextColor(bgColor) {
-  if (!bgColor) return '#000'
-  const hex = hexFromColor(bgColor)
-  const r = parseInt(hex.slice(1, 3), 16)
-  const g = parseInt(hex.slice(3, 5), 16)
-  const b = parseInt(hex.slice(5, 7), 16)
-  const lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255
-  return lum > 0.55 ? '#000' : '#fff'
-}
 
 function colorOfPriority(pri) {
   const arr = cfg.value.ColorOfPriority
@@ -293,7 +255,7 @@ function colorOfStation(station) {
   const arr = cfg.value.ColorOfSubstation
   const idx = stationIndex.value[station] || 0
   const color = arr[idx % arr.length]
-  return isDark.value ? lightenColor(color) : color
+  return readable(color, isDark.value)
 }
 
 function rowProps({ item, index }) {
@@ -307,7 +269,7 @@ function rowProps({ item, index }) {
   } else if (acked) {
     color = ackTxtColor.value
   } else if (pri === 0) {
-    color = colorOfPriority(0)
+    color = readable(colorOfPriority(0), isDark.value)
     fontWeight = 'bold'
   } else {
     color = almTxtColor.value
@@ -324,12 +286,7 @@ function rowProps({ item, index }) {
 
 function qualifPillStyle(item) {
   const pri = parseInt(item.qualifier.charAt(0))
-  const bgColor = colorOfPriority(pri)
-  return {
-    backgroundColor: bgColor,
-    color: getPillTextColor(bgColor),
-    opacity: item.qualifier.indexOf('L') !== -1 ? 1 : 0.55,
-  }
+  return priorityBadge(colorOfPriority(pri), item.qualifier.indexOf('L') !== -1, isDark.value)
 }
 
 const rowHeight = computed(() => Math.round(fontScale.value + 5))
@@ -736,6 +693,12 @@ onMounted(async () => {
   if (route.value.query.modo === '4' || props.mode === 4) mode.value = 4
 
   histDate.value = new Date().toISOString().slice(0, 10)
+  // a link to a period (from the COMTRADE viewer): ?modo=4&date=yyyy-mm-dd&time=hh:mm:ss
+  const { date, time } = route.value.query
+  if (mode.value === 4 && /^\d{4}-\d{2}-\d{2}$/.test(date || '')) {
+    histDate.value = date
+    if (/^\d{2}:\d{2}:\d{2}$/.test(time || '')) histTime.value = time
+  }
   prefsReady = true
   window.addEventListener('keydown', onKeydown)
   setBeforeUnload(mode.value !== 4)

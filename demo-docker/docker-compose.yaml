@@ -45,6 +45,9 @@ services:
     volumes:
       - ./mongors1/files:/files
       - ./mongo_seed/files:/docker-entrypoint-initdb.d
+      - ./bin:/app/json-scada/bin:ro
+      - ./conf/json-scada.json:/app/json-scada/conf/json-scada.json:ro
+      - ../src/iec61131-go/examples/level_control:/app/json-scada/src/iec61131-go/examples/level_control:ro
     environment:
       - MONGO_INITDB_DATABASE=json_scada
     # to export mongodb port on main host!
@@ -298,8 +301,9 @@ services:
     networks:
       - jsdemo_net
 
-  # mqtt sparkplug-b driver
+  # mqtt sparkplug-b driver (deprecated, not in the demo database)
   mqtt-sparkplug:
+    profiles: ["mqtt-sparkplug"]
     image: node:22-alpine
     container_name: jsdemo_mqtt-sparkplug
     command:  sh -c "cd /mqtt-sparkplug && sleep 60 && node index.js"
@@ -392,6 +396,8 @@ services:
       - JS_N8N_SERVER=http://n8n:5678/
     volumes:
       - ../src/server_realtime_auth:/server_realtime_auth
+      # the input catalog of the TELEGRAF driver, which the server reads
+      - ../src/telegraf-go/internal/catalog:/telegraf-go/internal/catalog:ro
       - ../src/AdminUI:/AdminUI
       - ../src/custom-developments:/custom-developments
       - ../svg:/svg
@@ -456,6 +462,12 @@ services:
     container_name: jsdemo_calculations
     command: sh -c "sleep 50 && ./calculations 1 1 2"
 
+  # ALARM ANALYTICS: chatter control (it only observes until a policy says otherwise), alarm incidents and sensor health
+  alarm_analytics:
+    <<: *go-driver
+    container_name: jsdemo_alarm_analytics
+    command: sh -c "sleep 50 && ./alarm-analytics 1 1"
+
   # DNP3 SERVER, demo config accepts connection on 127.0.0.1:20000 (local address 2, remote address 1)
   dnp3server:
     <<: *go-driver
@@ -514,32 +526,42 @@ services:
     container_name: jsdemo_bacnetclient
     command: sh -c "sleep 70 && ./bacnet-client 1 1"
 
-  telegraf_listener:
-    image: node:22-alpine
-    container_name: jsdemo_telegraf_listener
-    command:  sh -c "cd /telegraf-listener && sleep 50 && node index.js"
-    restart: unless-stopped
-    volumes:
-      - ../src/telegraf-listener:/telegraf-listener
-      - ./conf:/conf
-      - ./log:/log
-    links:
-      - jsdemo_mongorsn1
-    networks:
-      - jsdemo_net
+  # Siemens S7 client (connection S7DEMO 3501, disabled): set the PLC address, rack and slot.
+  s7client:
+    <<: *go-driver
+    profiles: ["s7"]
+    container_name: jsdemo_s7client
+    command: sh -c "sleep 70 && ./s7-client 1 1"
 
-  telegraf_tool:
-    image: telegraf:alpine
-    container_name: jsdemo_telegraf_tool
-    restart: unless-stopped
-    volumes:
-      - ./conf/telegraf.conf:/etc/telegraf/telegraf.conf
-      - ./log:/log
-    links:
-      - jsdemo_mongorsn1
-      - telegraf_listener
-    networks:
-      - jsdemo_net
+  # MQTT driver (connection MQTTDEMO 3701, disabled): set the brokers and the topics.
+  mqttclient:
+    <<: *go-driver
+    profiles: ["mqtt"]
+    container_name: jsdemo_mqttclient
+    command: sh -c "sleep 70 && ./mqtt-client 1 1"
+
+  # Sparkplug B driver (connection SPARKPLUGDEMO 3601, disabled): set the brokers and the role.
+  sparkplugbclient:
+    <<: *go-driver
+    profiles: ["sparkplugb"]
+    container_name: jsdemo_sparkplugbclient
+    command: sh -c "sleep 70 && ./sparkplugb-client 1 1"
+
+  # The MongoDB seed deploys the level_control project for LEVELDEMO (61131).
+  iec61131runtime:
+    <<: *go-driver
+    container_name: jsdemo_iec61131runtime
+    command: sh -c "sleep 70 && exec ./iec61131-runtime 1 1"
+
+  # TELEGRAFHOST (2005) collects memory metrics and creates its tags automatically.
+  telegraf_manager:
+    <<: *go-driver
+    image: telegraf:latest
+    container_name: jsdemo_telegraf_manager
+    entrypoint: []
+    command: sh -c "sleep 70 && ./telegraf-manager 1 1"
+    environment:
+      - JS_TELEGRAF_BIN=/usr/bin/telegraf
 
   # NODE-RED integration driver: WebSocket JSON server (port 51931 on the docker network)
   # that Node-RED flows connect to with the node-red-contrib-jsonscada palette.

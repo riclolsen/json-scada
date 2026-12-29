@@ -81,6 +81,9 @@ func main() {
 		loops.Go(func() { connectionLoop(ctx, conn) })
 	}
 
+	// returns at once when no connection has file transfer
+	go fileManager(db, instanceNumber, cfg.NodeName, conns).Run(ctx)
+
 	sigs := make(chan os.Signal, 1)
 	signal.Notify(sigs, os.Interrupt, syscall.SIGTERM)
 

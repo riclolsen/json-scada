@@ -545,6 +545,9 @@ const typeDefs = `#graphql
     viewSecEvents: Boolean
     editDisplays: Boolean
     controlScan: Boolean
+    retrieveFiles: Boolean
+    deleteFiles: Boolean
+    sendFiles: Boolean
     group1List: [String]
     group1CommandList: [String]
     displayList: [String]
@@ -826,6 +829,9 @@ const typeDefs = `#graphql
     viewSecEvents: Boolean
     editDisplays: Boolean
     controlScan: Boolean
+    retrieveFiles: Boolean
+    deleteFiles: Boolean
+    sendFiles: Boolean
     group1List: [String]
     group1CommandList: [String]
     displayList: [String]

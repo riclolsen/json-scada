@@ -38,10 +38,16 @@ const crypto = require('node:crypto')
 const UserRights = require('../services/user-rights')
 const ProcessManager = require('../services/process-manager')
 const RestartScheduler = require('../services/restart-scheduler')
+const Revisions = require('../services/telegraf/revisions')
+const TelegrafConfig = require('../services/telegraf/config')
+const TelegrafController = require('./telegraf.controller')
 const SystemSettings = require('../services/system-settings')
 const Prune = require('../services/configuration-prune')
 const { iecConnectionSettings } = require('../services/iec-connection-settings')
+const { commandDefault, COMMANDS_OFF } = require('../services/command-default')
 const ProjectArchive = require('../services/project-archive')
+const { grantAdminFileRights } = require('../services/file-setup')
+const { normalizeFileTransfer } = require('../services/file-settings')
 const { getPgPool } = require('../../pg-pool')
 const User = db.user
 const Role = db.role
@@ -114,6 +120,9 @@ const ROLE_UPDATE_FIELDS = [
   'viewSecEvents',
   'editDisplays',
   'controlScan',
+  'retrieveFiles',
+  'deleteFiles',
+  'sendFiles',
   'group1List',
   'group1CommandList',
   'displayList',
@@ -485,7 +494,6 @@ exports.updateProtocolConnection = async (req, res) => {
       'IEC61850_SERVER',
       'DNP3_SERVER',
       'I104M',
-      'TELEGRAF-LISTENER',
       'N8N',
       'OPC-UA_SERVER',
       'ICCP_SERVER',
@@ -514,9 +522,6 @@ exports.updateProtocolConnection = async (req, res) => {
         case 'I104M':
           req.body.ipAddressLocalBind = '0.0.0.0:8099'
           break
-        case 'TELEGRAF-LISTENER':
-          req.body.ipAddressLocalBind = '0.0.0.0:51920'
-          break
         case 'N8N':
           req.body.ipAddressLocalBind = '0.0.0.0:51930'
           break
@@ -542,7 +547,6 @@ exports.updateProtocolConnection = async (req, res) => {
       'DNP3_SERVER',
       'PLCTAG',
       'I104M',
-      'TELEGRAF-LISTENER',
       'N8N',
       'OPC-UA_SERVER',
       'ICCP',
@@ -550,7 +554,9 @@ exports.updateProtocolConnection = async (req, res) => {
       'MODBUS',
       'SUNSPEC',
       'BACNET',
+      'S7',
       'MODBUS_SERVER',
+      'FTP_SFTP',
     ].includes(req?.body?.protocolDriver)
   ) {
     if (!('ipAddresses' in req.body)) {
@@ -561,7 +567,6 @@ exports.updateProtocolConnection = async (req, res) => {
   if (
     [
       'OPC-UA',
-      'TELEGRAF-LISTENER',
       'N8N',
       'MQTT-SPARKPLUG-B',
       'IEC61850',
@@ -886,6 +891,7 @@ exports.updateProtocolConnection = async (req, res) => {
       'MODBUS',
       'SUNSPEC',
       'BACNET',
+      'S7',
     ].includes(req?.body?.protocolDriver)
   ) {
     if (!('giInterval' in req.body)) {
@@ -1215,7 +1221,9 @@ exports.updateProtocolConnection = async (req, res) => {
   // the schema's shared one (10000): a connection that becomes one of these has
   // not chosen it, so it is dropped and the driver's default set below
   if (
-    ['MODBUS', 'SUNSPEC', 'BACNET'].includes(req?.body?.protocolDriver) &&
+    ['MODBUS', 'SUNSPEC', 'BACNET', 'S7'].includes(
+      req?.body?.protocolDriver
+    ) &&
     Number(req.body.timeoutMs) === 10000
   ) {
     const id = scalarId(req.body._id)
@@ -1228,6 +1236,19 @@ exports.updateProtocolConnection = async (req, res) => {
     if (stored && stored.protocolDriver !== req.body.protocolDriver) {
       delete req.body.timeoutMs
     }
+  }
+
+  // Drivers whose commands are off until enabled on a connection that already
+  // is of that driver
+  if (COMMANDS_OFF.includes(req?.body?.protocolDriver)) {
+    const id = scalarId(req.body._id)
+    const stored =
+      id === null
+        ? null
+        : await ProtocolConnection.findById(id, { protocolDriver: 1 })
+            .lean()
+            .catch(() => null)
+    commandDefault(req.body, stored?.protocolDriver)
   }
 
   // MODBUS and SUNSPEC (clients) - transport and timing
@@ -1317,8 +1338,8 @@ exports.updateProtocolConnection = async (req, res) => {
     }
   }
 
-  // BACNET specific (the driver's defaults and ranges)
-  if (['BACNET'].includes(req?.body?.protocolDriver)) {
+  // BACNET and S7 specific (the drivers' defaults and ranges)
+  if (['BACNET', 'S7'].includes(req?.body?.protocolDriver)) {
     const text = (k) => {
       req.body[k] = String(req.body[k] ?? '').trim()
     }
@@ -1333,35 +1354,46 @@ exports.updateProtocolConnection = async (req, res) => {
       const a = Array.isArray(v) ? v : v === undefined || v === null ? [] : [v]
       return [...new Set(a.map((e) => String(e).trim()).filter((e) => e !== ''))]
     }
-    // empty: every interface, port 47808 for broadcast discovery
+    // empty: every interface (BACNET: port 47808 for broadcast discovery)
     text('ipAddressLocalBind')
-    text('networkInterface')
-    text('bbmdAddress')
-    // empty: discovery by broadcast (or through the BBMD)
+    // empty for BACNET: discovery by broadcast (or through the BBMD)
     req.body.ipAddresses = list('ipAddresses')
-    // empty: every device found
-    req.body.deviceInstances = list('deviceInstances')
-      .map(Number)
-      .filter((v) => Number.isInteger(v) && v >= 0 && v < 4194303)
-    // empty: the driver's default object types
-    req.body.objectTypes = list('objectTypes')
-    number('bbmdTtl', 60.0, 10, 65535)
     number('timeoutMs', 3000.0, 100, 60000)
-    number('maxRetries', 2.0, 0, 10)
-    number('pollingInterval', 5000.0, 100, 86400000)
     number('giInterval', 300.0, 5, 86400)
-    number('covLifetime', 300.0, 10, 86400)
-    number('commandPriority', 8.0, 0, 16)
-    // 0: do not look for writes by other hosts
-    number('priorityCheckInterval', 60.0, 0, 86400)
-    if (!('useCov' in req.body)) {
-      req.body.useCov = true
-    }
-    if (!('covConfirmed' in req.body)) {
-      req.body.covConfirmed = false
-    }
-    if (!('autoCreateCommandTags' in req.body)) {
-      req.body.autoCreateCommandTags = true
+    if (req.body.protocolDriver === 'S7') {
+      number('rack', 0.0, 0, 7)
+      number('slot', 1.0, 0, 31)
+      // empty: made of the rack and slot
+      text('localTsap')
+      text('remoteTsap')
+      number('pollingInterval', 1000.0, 50, 86400000)
+      number('maxAddressGap', 8.0, 0, 400)
+      number('maxPduSize', 480.0, 240, 960)
+    } else {
+      text('networkInterface')
+      text('bbmdAddress')
+      // empty: every device found
+      req.body.deviceInstances = list('deviceInstances')
+        .map(Number)
+        .filter((v) => Number.isInteger(v) && v >= 0 && v < 4194303)
+      // empty: the driver's default object types
+      req.body.objectTypes = list('objectTypes')
+      number('bbmdTtl', 60.0, 10, 65535)
+      number('maxRetries', 2.0, 0, 10)
+      number('pollingInterval', 5000.0, 100, 86400000)
+      number('covLifetime', 300.0, 10, 86400)
+      number('commandPriority', 8.0, 0, 16)
+      // 0: do not look for writes by other hosts
+      number('priorityCheckInterval', 60.0, 0, 86400)
+      if (!('useCov' in req.body)) {
+        req.body.useCov = true
+      }
+      if (!('covConfirmed' in req.body)) {
+        req.body.covConfirmed = false
+      }
+      if (!('autoCreateCommandTags' in req.body)) {
+        req.body.autoCreateCommandTags = true
+      }
     }
   }
 
@@ -1439,6 +1471,31 @@ exports.updateProtocolConnection = async (req, res) => {
     }
   }
 
+  // MQTT (src/mqtt-go): the driver's defaults
+  if (req?.body?.protocolDriver === 'MQTT') {
+    const defaults = {
+      endpointURLs: [], topics: [], topicsAsFiles: [], topicsScripted: [], publishTopicRoot: '', autoCreateTags: false,
+      topicsPubSub: [], pubSubFieldPositions: false, pubSubTopicPrefix: '', pubSubPublisherId: '', pubSubEncoding: 'json',
+      pubSubPublishingInterval: 1.0, pubSubKeyFrameInterval: 60.0, pubSubGroup1: [],
+      clientId: '', username: '', password: '', useSecurity: false, chainValidation: true, allowTLSv10: false,
+      allowTLSv11: false, allowTLSv12: true, allowTLSv13: true, cipherList: '', rootCertFilePath: '',
+      localCertFilePath: '', privateKeyFilePath: '', pfxFilePath: '', passphrase: '',
+    }
+    for (const [k, v] of Object.entries(defaults)) if (!(k in req.body)) req.body[k] = v
+  }
+
+  // Sparkplug B (src/sparkplugb-go): the driver's defaults
+  if (req?.body?.protocolDriver === 'SPARKPLUG-B') {
+    const defaults = {
+      sparkplugRole: '', endpointURLs: [], topics: [], autoCreateTags: false, clientId: '', username: '', password: '',
+      groupId: '', edgeNodeId: '', deviceId: '', scadaHostId: '', primaryHostId: '', publishGroup1: [],
+      useSecurity: false, chainValidation: true, allowTLSv10: false, allowTLSv11: false, allowTLSv12: true,
+      allowTLSv13: true, cipherList: '', rootCertFilePath: '', localCertFilePath: '', privateKeyFilePath: '',
+      pfxFilePath: '', passphrase: '',
+    }
+    for (const [k, v] of Object.entries(defaults)) if (!(k in req.body)) req.body[k] = v
+  }
+
   // Unified Namespace publisher (src/uns-publisher): it sends no commands, and
   // verifies the certificate of the broker unless that is turned off
   if (['MQTT-UNS'].includes(req?.body?.protocolDriver)) {
@@ -1505,22 +1562,63 @@ exports.updateProtocolConnection = async (req, res) => {
     req.body = withoutOperators(req.body)
     if (scalarId(req.body._id) === null)
       return res.status(200).send({ error: 'Invalid connection id!' })
-    const oldConn = await ProtocolConnection.findOneAndUpdate(
-      { _id: req.body._id },
-      req.body
-    )
+    const filter = { _id: req.body._id }
+    let warnings
+    if (req.body.protocolDriver === 'TELEGRAF') {
+      const checked = await checkTelegrafConnection(req.body, filter)
+      if (checked.error) return res.status(200).send({ error: checked.error })
+      warnings = checked.warnings
+    }
+    if ('fileTransfer' in req.body) {
+      const ft = normalizeFileTransfer(req.body.fileTransfer, req.body.protocolDriver)
+      if (ft) req.body.fileTransfer = ft
+      else delete req.body.fileTransfer
+    }
+    if (req.body.protocolDriver === 'TELEGRAF') {
+      if (!(await ProtocolConnection.exists(filter)))
+        return res.status(200).send({ error: STALE_CONNECTION })
+      await Revisions.markSaved(ProtocolDriverInstance.collection, {
+        protocolDriver: 'TELEGRAF',
+        protocolDriverInstanceNumber: Math.trunc(Number(req.body.protocolDriverInstanceNumber)),
+      })
+    }
+    const oldConn = await ProtocolConnection.findOneAndUpdate(filter, req.body)
       .lean()
       .exec()
+    if (!oldConn && 'configRevision' in filter)
+      return res.status(200).send({ error: STALE_CONNECTION })
     const restartInfo = await scheduleConnectionRestart(
       req.body.protocolDriver,
       req.body.protocolDriverInstanceNumber,
       oldConn
     )
-    res.status(200).send({ ...restartInfo })
+    res.status(200).send({
+      ...restartInfo,
+      ...(warnings && { warnings, configRevision: req.body.configRevision }),
+    })
   } catch (err) {
     Log.log(err)
     res.status(200).send({ error: errorText(err) })
   }
+}
+
+const STALE_CONNECTION =
+  'The connection was changed or removed since it was read. Reload it and try again.'
+
+// TELEGRAF connections are validated before they are saved: an invalid one can
+// only be saved disabled. Statistics belong to the driver. The revision of the
+// form must be the stored one, which the returned filter requires.
+async function checkTelegrafConnection(body, filter) {
+  delete body.stats
+  body.commandsEnabled = false
+  const read = Number(body.configRevision) || 0
+  filter.configRevision = read === 0 ? { $in: [0, null] } : read
+  body.configRevision = read + 1
+  const others = await TelegrafController.otherConnections(body)
+  const { errors, warnings } = TelegrafConfig.validateConnection(body, others)
+  if (body.enabled === true && errors.length > 0)
+    return { error: 'Invalid connection, save it disabled or correct it: ' + errors.join('; ') }
+  return { warnings: [...errors, ...warnings] }
 }
 
 // Schedules a debounced driver restart after a connection change, honoring the
@@ -1739,6 +1837,16 @@ exports.updateProtocolDriverInstance = async (req, res) => {
       req.body.protocolDriverInstanceNumber
     )
     req.body.logLevel = Math.floor(req.body.logLevel)
+    // written by the drivers and the Apply action, never by a form
+    for (const k of [
+      'configSavedRevision',
+      'configRequestedRevision',
+      'ownershipGeneration',
+      'ownershipConfirmedTimeTag',
+    ])
+      delete req.body[k]
+    if (req.body.protocolDriver === 'TELEGRAF')
+      req.body.keepProtocolRunningWhileInactive = false
     const oldDoc = await ProtocolDriverInstance.findOne({
       _id: req.body._id,
     })
@@ -2844,11 +2952,13 @@ exports.exportProject = async (req, res) => {
     const release = takeProjectLock('exportProject')
     const filePath = path.join(PROJECT_TMP_DIR, project.fileName)
     try {
+      const context = projectContext()
+      const suppressed = await ProjectArchive.readSuppressions(context.db)
       await runProjectScript('exportProject', [project.fileName])
       const zip = new AdmZip(filePath)
       const problem = projectAdminProblem(zip)
       if (problem) throw new Error(problem)
-      await ProjectArchive.extendArchive(zip, { ...projectContext(), options: project })
+      await ProjectArchive.extendArchive(zip, { ...context, suppressed, options: project })
       checkProjectSize(zip.getEntries())
       const buffer = zip.toBuffer()
       if (buffer.length > 100 * 1024 * 1024)
@@ -2971,6 +3081,8 @@ exports.importProject = async (req, res) => {
     try {
       await runProjectScript('importProject')
       await restore()
+      // the roles of an older project have no file rights yet
+      await grantAdminFileRights(db.mongoose.connection.db)
       success = true
     } finally {
       UserRights.invalidate()

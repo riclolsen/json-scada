@@ -135,3 +135,15 @@ platform-windows/services/
 
 # Working plans (local only; see AGENTS.md)
 *_PLAN.md
+2026-11-29_DRIFT_REPORT.md
+
+# Gortex local state / staged outputs
+.gortex/
+
+# Local-only Claude Code settings/hooks
+.claude/settings.local.json
+
+# Local temporary and generated files
+/tmp/*
+!/tmp/.README
+/output/diagrams/

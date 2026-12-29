@@ -266,7 +266,7 @@
 
         <v-switch
           v-if="
-            !['TELEGRAF-LISTENER', 'CIM-EMS', 'MQTT-UNS'].includes(
+            !['TELEGRAF', 'CIM-EMS', 'MQTT-UNS', 'FTP_SFTP'].includes(
               editedConnection.protocolDriver
             )
           "
@@ -295,7 +295,8 @@
           [
             'OPC-UA',
             'MQTT-SPARKPLUG-B',
-            'TELEGRAF-LISTENER',
+            'MQTT',
+            'TELEGRAF',
             'IEC61850',
             'PLC4X',
             'MODBUS',
@@ -312,7 +313,9 @@
             'N8N',
             'CIM-EMS',
             'IEC61131',
-          ].includes(editedConnection.protocolDriver)
+          ].includes(editedConnection.protocolDriver) ||
+          (editedConnection.protocolDriver === 'SPARKPLUG-B' &&
+            sparkplugRole !== 'EDGE_NODE')
         "
         ></v-switch>
 
@@ -333,6 +336,7 @@
               'MODBUS',
               'SUNSPEC',
               'BACNET',
+              'S7',
               'MODBUS_SERVER',
               'IEC60870-5-104',
               'IEC60870-5-104_SERVER',
@@ -348,7 +352,12 @@
           "
         ></v-switch>
 
-        <v-card class="mt-n4" tile variant="outlined">
+        <TelegrafConnectionForm
+          v-if="editedConnection.protocolDriver === 'TELEGRAF'"
+          v-model="editedConnection"
+        />
+
+        <v-card class="mt-n4" tile variant="outlined" v-if="editedConnection.protocolDriver !== 'TELEGRAF'">
           <v-card-title>
             <span class="text-headline-small">
               {{ $t('admin.protocolConnections.protocolConnectionParameters') }}
@@ -454,6 +463,8 @@
                 [
                   'OPC-UA',
                   'MQTT-SPARKPLUG-B',
+                  'SPARKPLUG-B',
+                  'MQTT',
                   'MQTT-UNS',
                   'PLC4X',
                   'OPC-DA',
@@ -504,6 +515,10 @@
                         rules.required,
                         editedConnection.protocolDriver === 'MQTT-SPARKPLUG-B'
                           ? rules.endpointMQTT
+                          : ['SPARKPLUG-B', 'MQTT'].includes(
+                              editedConnection.protocolDriver
+                            )
+                          ? rules.endpointSparkplug
                           : editedConnection.protocolDriver === 'MQTT-UNS'
                           ? rules.endpointUNS
                           : editedConnection.protocolDriver === 'OPC-UA'
@@ -577,6 +592,8 @@
               v-if="
                 [
                   'MQTT-SPARKPLUG-B',
+                  'SPARKPLUG-B',
+                  'MQTT',
                   'MQTT-UNS',
                   'IEC61850',
                   'OPC-DA',
@@ -617,6 +634,8 @@
               v-if="
                 [
                   'MQTT-SPARKPLUG-B',
+                  'SPARKPLUG-B',
+                  'MQTT',
                   'MQTT-UNS',
                   'IEC61850',
                   'OPC-DA',
@@ -1136,6 +1155,7 @@
                   'MODBUS',
                   'SUNSPEC',
                   'BACNET',
+                  'S7',
                 ].includes(editedConnection.protocolDriver)
               "
             >
@@ -1184,6 +1204,7 @@
                   'MODBUS',
                   'SUNSPEC',
                   'BACNET',
+                  'S7',
                 ].includes(editedConnection.protocolDriver)
               "
             >
@@ -2134,6 +2155,8 @@
                 [
                   'OPC-UA',
                   'MQTT-SPARKPLUG-B',
+                  'SPARKPLUG-B',
+                  'MQTT',
                   'MQTT-UNS',
                   'OPC-UA_SERVER',
                   'IEC61850',
@@ -2210,7 +2233,6 @@
               'IEC61850_SERVER',
               'I104M',
               'PLCTAG',
-              'TELEGRAF-LISTENER',
               'NODE-RED',
               'N8N',
               'OPC-UA_SERVER',
@@ -2236,7 +2258,6 @@
                   'IEC61850_SERVER',
                   'I104M',
                   'MODBUS_SERVER',
-                  'TELEGRAF-LISTENER',
                   'NODE-RED',
                   'N8N',
                   'OPC-UA_SERVER',
@@ -2288,7 +2309,6 @@
                   'MODBUS',
                   'SUNSPEC',
                   'MODBUS_SERVER',
-                  'TELEGRAF-LISTENER',
                   'NODE-RED',
                   'N8N',
                   'OPC-UA_SERVER',
@@ -2376,6 +2396,8 @@
             ) ||
             ([
               'MQTT-SPARKPLUG-B',
+              'SPARKPLUG-B',
+              'MQTT',
               'MQTT-UNS',
               'OPC-UA_SERVER',
               'IEC61850',
@@ -2413,6 +2435,8 @@
                   'DNP3',
                   'DNP3_SERVER',
                   'MQTT-SPARKPLUG-B',
+                  'SPARKPLUG-B',
+                  'MQTT',
                   'MQTT-UNS',
                   'OPC-UA_SERVER',
                   'OPC-DA',
@@ -2526,6 +2550,8 @@
               v-if="
                 [
                   'MQTT-SPARKPLUG-B',
+                  'SPARKPLUG-B',
+                  'MQTT',
                   'MQTT-UNS',
                   'OPC-UA',
                 ].includes(editedConnection.protocolDriver)
@@ -2560,6 +2586,8 @@
               v-if="
                 [
                   'MQTT-SPARKPLUG-B',
+                  'SPARKPLUG-B',
+                  'MQTT',
                   'MQTT-UNS',
                   'OPC-UA',
                   'IEC60870-5-104_SERVER',
@@ -2603,6 +2631,8 @@
                   'DNP3',
                   'DNP3_SERVER',
                   'MQTT-SPARKPLUG-B',
+                  'SPARKPLUG-B',
+                  'MQTT',
                   'MQTT-UNS',
                   'OPC-UA_SERVER',
                   'IEC61850',
@@ -2828,6 +2858,8 @@
                   'IEC60870-5-104',
                   'IEC60870-5-104_SERVER',
                   'MQTT-SPARKPLUG-B',
+                  'SPARKPLUG-B',
+                  'MQTT',
                   'MQTT-UNS',
                   'IEC61850',
                   'IEC61850_SERVER',
@@ -2879,6 +2911,8 @@
                   'DNP3', 
                   'DNP3_SERVER',
                   'MQTT-SPARKPLUG-B',
+                  'SPARKPLUG-B',
+                  'MQTT',
                   'MQTT-UNS',
                   'MODBUS',
                   'SUNSPEC',
@@ -2925,6 +2959,8 @@
                   'DNP3',
                   'DNP3_SERVER',
                   'MQTT-SPARKPLUG-B',
+                  'SPARKPLUG-B',
+                  'MQTT',
                   'MQTT-UNS',
                   'ICCP',
                   'ICCP_SERVER',
@@ -2950,6 +2986,8 @@
                   'DNP3',
                   'DNP3_SERVER',
                   'MQTT-SPARKPLUG-B',
+                  'SPARKPLUG-B',
+                  'MQTT',
                   'MQTT-UNS',
                   'ICCP',
                   'ICCP_SERVER',
@@ -2975,6 +3013,8 @@
                   'DNP3',
                   'DNP3_SERVER',
                   'MQTT-SPARKPLUG-B',
+                  'SPARKPLUG-B',
+                  'MQTT',
                   'MQTT-UNS',
                   'ICCP',
                   'ICCP_SERVER',
@@ -3003,6 +3043,8 @@
                   'DNP3',
                   'DNP3_SERVER',
                   'MQTT-SPARKPLUG-B',
+                  'SPARKPLUG-B',
+                  'MQTT',
                   'MQTT-UNS',
                   'ICCP',
                   'ICCP_SERVER',
@@ -3057,6 +3099,8 @@
                   'IEC60870-5-104',
                   'IEC60870-5-104_SERVER',
                   'MQTT-SPARKPLUG-B',
+                  'SPARKPLUG-B',
+                  'MQTT',
                   'MQTT-UNS',
                   'IEC61850',
                   'IEC61850_SERVER',
@@ -3111,6 +3155,7 @@
           v-if="
             [
               'MQTT-SPARKPLUG-B',
+              'MQTT',
               'MQTT-UNS',
               'OPC-UA_SERVER',
               'IEC61850',
@@ -3140,12 +3185,19 @@
               {{ $t('admin.protocolConnections.pubSubCard') }}
             </span>
           </v-card-title>
+          <v-card-subtitle
+            v-if="editedConnection.protocolDriver === 'MQTT'"
+            class="text-wrap"
+          >
+            {{ $t('admin.protocolConnections.s7CommandsHint') }}
+          </v-card-subtitle>
 
           <v-list flat density="compact" shaped>
             <v-list-item
               v-if="
                 [
                   'MQTT-SPARKPLUG-B',
+                  'MQTT',
                   'MQTT-UNS',
                   'OPC-UA',
                   'OPC-UA_SERVER',
@@ -3367,7 +3419,9 @@
 
             <v-list-item
               v-if="
-                ['MQTT-SPARKPLUG-B'].includes(editedConnection.protocolDriver)
+                ['MQTT-SPARKPLUG-B', 'MQTT'].includes(
+                  editedConnection.protocolDriver
+                )
               "
             >
               <v-row>
@@ -3440,7 +3494,9 @@
 
             <v-list-item
               v-if="
-                ['MQTT-SPARKPLUG-B'].includes(editedConnection.protocolDriver)
+                ['MQTT-SPARKPLUG-B', 'MQTT'].includes(
+                  editedConnection.protocolDriver
+                )
               "
               :label="$t('admin.protocolConnections.topicsScripted')"
             >
@@ -3521,6 +3577,7 @@
               v-if="
                 [
                   'MQTT-SPARKPLUG-B',
+                  'MQTT',
                   'MQTT-UNS',
                   'PI_DATA_ARCHIVE_INJECTOR',
                   'PI_DATA_ARCHIVE_CLIENT',
@@ -3685,7 +3742,9 @@
 
             <v-list-item
               v-if="
-                ['MQTT-SPARKPLUG-B', 'MQTT-UNS'].includes(editedConnection.protocolDriver)
+                ['MQTT-SPARKPLUG-B', 'MQTT', 'MQTT-UNS'].includes(
+                  editedConnection.protocolDriver
+                )
               "
             >
               <template v-slot:default="{ active }">
@@ -3720,6 +3779,217 @@
           </v-list>
         </v-card>
 
+
+        <v-card
+          class="mt-6"
+          tile
+          variant="outlined"
+          v-if="editedConnection.protocolDriver === 'MQTT'"
+        >
+          <v-card-title>
+            <span class="text-headline-small">
+              {{ $t('admin.protocolConnections.uaPubSubCard') }}
+            </span>
+          </v-card-title>
+
+          <v-list flat density="compact" shaped>
+            <v-list-item v-for="f in uaPubSubFields" :key="f.key">
+              <v-row>
+                <v-col>
+                  <v-combobox
+                    v-if="f.list"
+                    :label="$t(`admin.protocolConnections.${f.label}`)"
+                    hide-details="auto"
+                    :model-value="editedConnection[f.key] ?? []"
+                    @update:model-value="editedConnection[f.key] = $event"
+                    multiple
+                    chips
+                    closable-chips
+                  ></v-combobox>
+                  <v-switch
+                    v-else-if="f.toggle"
+                    :label="$t(`admin.protocolConnections.${f.label}`)"
+                    hide-details
+                    inset
+                    color="primary"
+                    :model-value="!!editedConnection[f.key]"
+                    @update:model-value="editedConnection[f.key] = $event"
+                  ></v-switch>
+                  <v-select
+                    v-else-if="f.items"
+                    :items="f.items"
+                    :label="$t(`admin.protocolConnections.${f.label}`)"
+                    hide-details="auto"
+                    :model-value="editedConnection[f.key] || f.def"
+                    @update:model-value="editedConnection[f.key] = $event"
+                  ></v-select>
+                  <v-text-field
+                    v-else
+                    :type="f.max === undefined ? 'text' : 'number'"
+                    :min="f.min"
+                    :max="f.max"
+                    :label="$t(`admin.protocolConnections.${f.label}`)"
+                    hide-details="auto"
+                    :model-value="editedConnection[f.key] ?? f.def"
+                    @update:model-value="editedConnection[f.key] = $event"
+                    :rules="f.rules"
+                  ></v-text-field>
+                </v-col>
+                <v-col>
+                  <v-list-item-title>
+                    {{ $t(`admin.protocolConnections.${f.label}`) }}
+                  </v-list-item-title>
+                  <v-list-item-subtitle>
+                    {{ $t(`admin.protocolConnections.${f.hint}`) }}
+                  </v-list-item-subtitle>
+                </v-col>
+              </v-row>
+            </v-list-item>
+          </v-list>
+        </v-card>
+
+        <v-card
+          class="mt-6"
+          tile
+          variant="outlined"
+          v-if="editedConnection.protocolDriver === 'SPARKPLUG-B'"
+        >
+          <v-card-title>
+            <span class="text-headline-small">
+              {{ $t('admin.protocolConnections.sparkplugParameters') }}
+            </span>
+          </v-card-title>
+          <v-card-subtitle class="text-wrap">
+            {{ $t('admin.protocolConnections.s7CommandsHint') }}
+          </v-card-subtitle>
+
+          <v-list flat density="compact" shaped>
+            <v-list-item>
+              <v-row>
+                <v-col>
+                  <v-select
+                    :items="sparkplugRoleItems"
+                    :label="$t('admin.protocolConnections.sparkplugRole')"
+                    hide-details="auto"
+                    :model-value="sparkplugRole"
+                    @update:model-value="editedConnection.sparkplugRole = $event"
+                  ></v-select>
+                </v-col>
+                <v-col>
+                  <v-list-item-title>
+                    {{ $t('admin.protocolConnections.sparkplugRole') }}
+                  </v-list-item-title>
+                  <v-list-item-subtitle>
+                    {{ $t('admin.protocolConnections.sparkplugRoleHint') }}
+                  </v-list-item-subtitle>
+                </v-col>
+              </v-row>
+            </v-list-item>
+            <v-list-item v-for="f in sparkplugFields" :key="f.key">
+              <v-row>
+                <v-col>
+                  <v-combobox
+                    v-if="f.list"
+                    :label="$t(`admin.protocolConnections.${f.label}`)"
+                    hide-details="auto"
+                    :model-value="editedConnection[f.key] ?? []"
+                    @update:model-value="editedConnection[f.key] = $event"
+                    multiple
+                    chips
+                    closable-chips
+                  ></v-combobox>
+                  <v-text-field
+                    v-else
+                    type="text"
+                    :label="$t(`admin.protocolConnections.${f.label}`)"
+                    hide-details="auto"
+                    :model-value="editedConnection[f.key] ?? ''"
+                    @update:model-value="editedConnection[f.key] = $event"
+                    :rules="
+                      f.key === 'clientId'
+                        ? []
+                        : f.required
+                        ? [rules.required, rules.sparkplugId]
+                        : [rules.sparkplugId]
+                    "
+                  ></v-text-field>
+                </v-col>
+                <v-col>
+                  <v-list-item-title>
+                    {{ $t(`admin.protocolConnections.${f.label}`) }}
+                  </v-list-item-title>
+                  <v-list-item-subtitle>
+                    {{ $t(`admin.protocolConnections.${f.hint}`) }}
+                  </v-list-item-subtitle>
+                </v-col>
+              </v-row>
+            </v-list-item>
+          </v-list>
+        </v-card>
+
+        <v-card
+          class="mt-6"
+          tile
+          variant="outlined"
+          v-if="editedConnection.protocolDriver === 'S7'"
+        >
+          <v-card-title>
+            <span class="text-headline-small">
+              {{ $t('admin.protocolConnections.s7Parameters') }}
+            </span>
+          </v-card-title>
+          <v-card-subtitle class="text-wrap">
+            {{ $t('admin.protocolConnections.s7CommandsHint') }}
+          </v-card-subtitle>
+
+          <v-list flat density="compact" shaped>
+            <v-list-item>
+              <v-row>
+                <v-col>
+                  <v-combobox
+                    :label="$t('admin.protocolConnections.s7Addresses')"
+                    hide-details="auto"
+                    v-model="editedConnection.ipAddresses"
+                    multiple
+                    chips
+                    closable-chips
+                  ></v-combobox>
+                </v-col>
+                <v-col>
+                  <v-list-item-title>
+                    {{ $t('admin.protocolConnections.s7Addresses') }}
+                  </v-list-item-title>
+                  <v-list-item-subtitle>
+                    {{ $t('admin.protocolConnections.s7AddressesHint') }}
+                  </v-list-item-subtitle>
+                </v-col>
+              </v-row>
+            </v-list-item>
+            <v-list-item v-for="f in s7Fields" :key="f.key">
+              <v-row>
+                <v-col>
+                  <v-text-field
+                    :type="f.max === undefined ? 'text' : 'number'"
+                    :min="f.min"
+                    :max="f.max"
+                    :label="$t(`admin.protocolConnections.${f.label}`)"
+                    hide-details="auto"
+                    :model-value="editedConnection[f.key] ?? f.def"
+                    @update:model-value="editedConnection[f.key] = $event"
+                  ></v-text-field>
+                </v-col>
+                <v-col>
+                  <v-list-item-title>
+                    {{ $t(`admin.protocolConnections.${f.label}`) }}
+                  </v-list-item-title>
+                  <v-list-item-subtitle>
+                    {{ $t(`admin.protocolConnections.${f.hint}`) }}
+                  </v-list-item-subtitle>
+                </v-col>
+              </v-row>
+            </v-list-item>
+          </v-list>
+        </v-card>
 
         <v-card
           class="mt-6"
@@ -5059,6 +5329,27 @@
             </v-list-item>
           </v-list>
         </v-card>
+        <FileTransferSettings
+          v-if="
+            [
+              'IEC60870-5-101',
+              'IEC60870-5-101_SERVER',
+              'IEC60870-5-103',
+              'IEC60870-5-104',
+              'IEC60870-5-104_SERVER',
+              'IEC61850',
+              'IEC61850_SERVER',
+              'DNP3',
+              'DNP3_SERVER',
+              'FTP_SFTP',
+              'BACNET',
+              'OPC-UA',
+            ].includes(editedConnection.protocolDriver)
+          "
+          v-model="editedConnection.fileTransfer"
+          :connection="editedConnection"
+          @set-connection="(key, v) => (editedConnection[key] = v)"
+        />
       </v-card-text>
 
       <v-card-actions>
@@ -5137,6 +5428,8 @@
   import { postJson, fetchAllPages, toCsv, downloadText, fileStamp, loadPref, savePref } from '../lib/adminList'
   import { call as suppressionCall } from '../lib/suppression'
   import AdminSummary from './AdminSummary.vue'
+  import FileTransferSettings from './FileTransferSettings.vue'
+  import TelegrafConnectionForm from './TelegrafConnectionForm.vue'
 
   const props = defineProps({
     // the section is shown (auto refresh runs only then)
@@ -5468,6 +5761,12 @@
         t('admin.protocolConnections.rulesInvalidEndpoint')
       )
     },
+    endpointSparkplug: (value) =>
+      /^(mqtts?|wss?|tcp|ssl|tls):\/\/[^\s/]+(\/[^\s]*)?$/.test(value) ||
+      t('admin.protocolConnections.rulesInvalidEndpoint'),
+    sparkplugId: (value) =>
+      !/[/+#]/.test(value || '') ||
+      t('admin.protocolConnections.rulesInvalidTopic'),
     endpointUNS: (value) =>
       /^(mqtts?|wss?):\/\/[^\s/]+(\/[^\s]*)?$/.test(value) ||
       t('admin.protocolConnections.rulesInvalidEndpoint'),
@@ -5475,6 +5774,9 @@
     topicRoot: (value) =>
       editedConnection.value.protocolDriver === 'MQTT-UNS'
         ? (!!value && !/[+#]|^\/|\/$|\/\/|^\$/.test(value)) ||
+          t('admin.protocolConnections.rulesInvalidTopic')
+        : editedConnection.value.protocolDriver === 'MQTT'
+        ? !/[+#]/.test(value || '') ||
           t('admin.protocolConnections.rulesInvalidTopic')
         : rules.subtopic(value),
     subtopic: (value) => {
@@ -5560,8 +5862,12 @@
     'MODBUS',
     'SUNSPEC',
     'BACNET',
+    'S7',
     'MODBUS_SERVER',
+    'FTP_SFTP',
     'IEC61131',
+    'MQTT',
+    'SPARKPLUG-B',
     'MQTT-SPARKPLUG-B',
     'MQTT-UNS',
     'OPC-UA',
@@ -5570,7 +5876,7 @@
     'OPC-DA_SERVER',
     'PLCTAG',
     'PLC4X',
-    'TELEGRAF-LISTENER',
+    'TELEGRAF',
     'I104M',
     'ICCP',
     'ICCP_SERVER',
@@ -5581,6 +5887,71 @@
     'NODE-RED',
     'N8N',
   ]
+
+  // S7 connection fields (driver: src/s7-go, defaults: updateProtocolConnection)
+  const s7Fields = [
+    { key: 'rack', label: 's7Rack', hint: 's7RackHint', min: 0, max: 7, def: 0 },
+    { key: 'slot', label: 's7Slot', hint: 's7SlotHint', min: 0, max: 31, def: 1 },
+    { key: 'localTsap', label: 's7LocalTsap', hint: 's7LocalTsapHint', def: '' },
+    { key: 'remoteTsap', label: 's7RemoteTsap', hint: 's7RemoteTsapHint', def: '' },
+    { key: 'ipAddressLocalBind', label: 's7LocalBind', hint: 's7LocalBindHint', def: '' },
+    { key: 'pollingInterval', label: 'pollingInterval', hint: 'pollingIntervalHint', min: 50, max: 86400000, def: 1000 },
+    { key: 'maxAddressGap', label: 'maxAddressGap', hint: 'maxAddressGapHint', min: 0, max: 400, def: 8 },
+    { key: 'maxPduSize', label: 's7MaxPdu', hint: 's7MaxPduHint', min: 240, max: 960, def: 480 },
+  ]
+
+  // OPC UA PubSub of MQTT (driver: src/mqtt-go, defaults: updateProtocolConnection).
+  // The fields that only publishing uses need a prefix.
+  const uaPubSubFields = computed(() => [
+    { key: 'topicsPubSub', label: 'topicsPubSub', hint: 'topicsPubSubHint', list: true },
+    { key: 'pubSubFieldPositions', label: 'pubSubFieldPositions', hint: 'pubSubFieldPositionsHint', toggle: true },
+    { key: 'pubSubTopicPrefix', label: 'pubSubTopicPrefix', hint: 'pubSubTopicPrefixHint', def: '', rules: [rules.topicRoot] },
+    ...(editedConnection.value?.pubSubTopicPrefix
+      ? [
+          { key: 'pubSubPublisherId', label: 'pubSubPublisherId', hint: 'pubSubPublisherIdHint', def: '', rules: [rules.required, rules.sparkplugId] },
+          { key: 'pubSubEncoding', label: 'pubSubEncoding', hint: 'pubSubEncodingHint', def: 'json', items: [{ value: 'json', title: 'JSON' }, { value: 'uadp', title: 'UADP' }] },
+          { key: 'pubSubPublishingInterval', label: 'pubSubPublishingInterval', hint: 'pubSubPublishingIntervalHint', min: 0.1, max: 3600, def: 1 },
+          { key: 'pubSubKeyFrameInterval', label: 'pubSubKeyFrameInterval', hint: 'pubSubKeyFrameIntervalHint', min: 1, max: 86400, def: 60 },
+          { key: 'pubSubGroup1', label: 'sparkplugPublishGroup1', hint: 'sparkplugPublishGroup1Hint', list: true },
+        ]
+      : []),
+  ])
+
+  // SPARKPLUG-B (driver: src/sparkplugb-go, defaults: updateProtocolConnection).
+  // Without a role the driver takes it from the IDs, as here.
+  const sparkplugRole = computed(() => {
+    const c = editedConnection.value || {}
+    if (c.sparkplugRole) return c.sparkplugRole
+    if (c.scadaHostId) return 'PRIMARY_HOST'
+    return c.groupId && c.edgeNodeId ? 'EDGE_NODE' : 'APPLICATION'
+  })
+  const sparkplugRoleItems = computed(() => [
+    { value: 'PRIMARY_HOST', title: t('admin.protocolConnections.sparkplugRolePrimaryHost') },
+    { value: 'APPLICATION', title: t('admin.protocolConnections.sparkplugRoleApplication') },
+    { value: 'EDGE_NODE', title: t('admin.protocolConnections.sparkplugRoleEdgeNode') },
+  ])
+  const sparkplugFields = computed(() => {
+    const client = { key: 'clientId', label: 'clientId', hint: 'clientIdHint' }
+    const topics = { key: 'topics', label: 'topics', hint: 'sparkplugTopicsHint', list: true }
+    switch (sparkplugRole.value) {
+      case 'EDGE_NODE':
+        return [
+          { key: 'groupId', label: 'groupId', hint: 'sparkplugIdHint', required: true },
+          { key: 'edgeNodeId', label: 'edgeNodeId', hint: 'sparkplugIdHint', required: true },
+          { key: 'deviceId', label: 'deviceId', hint: 'sparkplugDeviceIdHint' },
+          { key: 'primaryHostId', label: 'sparkplugPrimaryHostId', hint: 'sparkplugPrimaryHostIdHint' },
+          { key: 'publishGroup1', label: 'sparkplugPublishGroup1', hint: 'sparkplugPublishGroup1Hint', list: true },
+          client,
+        ]
+      case 'PRIMARY_HOST':
+        return [
+          { key: 'scadaHostId', label: 'scadaHostId', hint: 'sparkplugIdHint', required: true },
+          topics,
+          client,
+        ]
+    }
+    return [topics, client]
+  })
 
   // IEC61131 numeric connection fields (driver: src/iec61131-go, defaults: updateProtocolConnection)
   const iec61131NumberFields = [
@@ -5693,11 +6064,15 @@
         notify(t('common.error') + ' ' + json.error, 'error')
         return
       }
+      // what the driver would refuse, or what to watch out for
+      if (json.warnings?.length) notify(json.warnings.join(' '), 'warning')
       dialogEditConnection.value = false
     } catch (err) {
       console.warn(err)
+      return
     }
     fetchProtocolConnections()
+    return true
   }
 
   const createProtocolConnection = async () => {
@@ -5717,8 +6092,8 @@
         return
       }
       editedConnection.value._id = json._id
-      await updateProtocolConnection()
-      dialogEditConnection.value = false
+      // a refused save keeps the form open: the next one updates it
+      if (!(await updateProtocolConnection())) return
     } catch (err) {
       console.warn(err)
     }
@@ -5765,6 +6140,11 @@
     if (
       editedConnection.value.protocolDriver === 'MQTT-SPARKPLUG-B' &&
       rules.endpointMQTT(newURL.value) !== true
+    )
+      return
+    if (
+      ['SPARKPLUG-B', 'MQTT'].includes(editedConnection.value.protocolDriver) &&
+      rules.endpointSparkplug(newURL.value) !== true
     )
       return
     if (
@@ -5901,7 +6281,7 @@
   }
 
   // copy of a connection as a new one (next free number, name + _COPY);
-  // runtime statistics are left out
+  // runtime statistics and the revision of saves are left out
   const openCloneProtocolConnectionDialog = async (item) => {
     await fetchProtocolDriverInstancesByType()
     try {
@@ -5912,7 +6292,8 @@
         return
       }
       const copy = JSON.parse(JSON.stringify(item))
-      for (const f of ['_id', 'id', 'stats', 'protocolConnectionNumber']) delete copy[f]
+      for (const f of ['_id', 'id', 'stats', 'configRevision', 'protocolConnectionNumber'])
+        delete copy[f]
       const model = { ...json.protocolConnection }
       delete model._id
       editedConnection.value = { ...model, ...copy, name: (item.name || '') + '_COPY' }
