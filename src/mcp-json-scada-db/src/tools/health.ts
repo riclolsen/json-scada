@@ -49,7 +49,6 @@ const DRIVER_SERVICE: Record<string, string> = {
   'OPC-DA_SERVER': 'opcdaserver',
   PLC4X: 'plc4jclient',
   TELEGRAF: 'telegraf_manager',
-  'TELEGRAF-LISTENER': 'telegraf_listener',
   'NODE-RED': 'nodered_driver',
   N8N: 'n8nclient',
   'MQTT-UNS': 'unspublisher',
@@ -81,7 +80,6 @@ const INSTALLER_LOG: Record<string, string[]> = {
   iccpclient: ['iccp_client'],
   iccpserver: ['iccp_server'],
   mqttsparkplugclient: ['mqtt-sparkplug'],
-  telegraf_listener: ['telegraf-listener'],
 }
 
 // Every log file base name a driver instance may write, preferred name first

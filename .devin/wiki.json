@@ -242,7 +242,7 @@
     },
     {
       "title": "Telegraf Integration",
-      "purpose": "Explain Telegraf metrics collection, UDP listener, and integration with system monitoring",
+      "purpose": "Explain Telegraf metrics collection, the TELEGRAF driver with its managed and external inputs, and integration with system monitoring",
       "parent": "Protocol Drivers",
       "page_notes": [
         {

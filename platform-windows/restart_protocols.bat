@@ -24,8 +24,7 @@ rem net stop JSON_SCADA_plc4xclient
 net stop JSON_SCADA_plc4jclient
 net stop JSON_SCADA_cim_ems
 net stop JSON_SCADA_cim_ems_demo_field
-net stop JSON_SCADA_telegraf_runtime
-net stop JSON_SCADA_telegraf_listener
+net stop JSON_SCADA_telegraf_manager
 net stop JSON_SCADA_modbusclient
 net stop JSON_SCADA_sunspecclient
 net stop JSON_SCADA_bacnetclient
@@ -57,8 +56,7 @@ rem net start JSON_SCADA_plc4xclient
 rem net start JSON_SCADA_plc4jclient
 rem net start JSON_SCADA_cim_ems
 rem net start JSON_SCADA_cim_ems_demo_field
-net start JSON_SCADA_telegraf_listener
-net start JSON_SCADA_telegraf_runtime
+rem net start JSON_SCADA_telegraf_manager
 rem net start JSON_SCADA_nodered_driver
 rem net start JSON_SCADA_n8nclient
 rem net start JSON_SCADA_unspublisher

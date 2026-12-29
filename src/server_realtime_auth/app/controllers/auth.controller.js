@@ -493,7 +493,6 @@ exports.updateProtocolConnection = async (req, res) => {
       'IEC61850_SERVER',
       'DNP3_SERVER',
       'I104M',
-      'TELEGRAF-LISTENER',
       'N8N',
       'OPC-UA_SERVER',
       'ICCP_SERVER',
@@ -522,9 +521,6 @@ exports.updateProtocolConnection = async (req, res) => {
         case 'I104M':
           req.body.ipAddressLocalBind = '0.0.0.0:8099'
           break
-        case 'TELEGRAF-LISTENER':
-          req.body.ipAddressLocalBind = '0.0.0.0:51920'
-          break
         case 'N8N':
           req.body.ipAddressLocalBind = '0.0.0.0:51930'
           break
@@ -550,7 +546,6 @@ exports.updateProtocolConnection = async (req, res) => {
       'DNP3_SERVER',
       'PLCTAG',
       'I104M',
-      'TELEGRAF-LISTENER',
       'N8N',
       'OPC-UA_SERVER',
       'ICCP',
@@ -571,7 +566,6 @@ exports.updateProtocolConnection = async (req, res) => {
   if (
     [
       'OPC-UA',
-      'TELEGRAF-LISTENER',
       'N8N',
       'MQTT-SPARKPLUG-B',
       'IEC61850',

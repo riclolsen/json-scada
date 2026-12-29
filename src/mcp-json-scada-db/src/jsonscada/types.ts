@@ -47,7 +47,6 @@ export type ProtocolDriverName =
   | 'OPC-DA'
   | 'OPC-DA_SERVER'
   | 'TELEGRAF'
-  | 'TELEGRAF-LISTENER'
   | 'MODBUS'
   | 'MODBUS_SERVER'
   | 'SUNSPEC'

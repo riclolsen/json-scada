@@ -201,12 +201,17 @@ sudo dnf -y install mongodb-org mongodb-mongosh-shared-openssl3
 js_install_config mongod.conf /etc/mongod.conf
 sudo systemctl enable mongod
 
+# Telegraf, run by the TELEGRAF driver of JSON-SCADA (1.40.0 or later). A telegraf service installed
+# before is left as it is.
+JS_HAD_TELEGRAF=0
+! command -v telegraf >/dev/null 2>&1 || JS_HAD_TELEGRAF=1
 sudo dnf -y install telegraf
-for JS_F in telegraf-*.conf; do js_install_config $JS_F /etc/telegraf/telegraf.d/$JS_F; done
-sudo systemctl enable telegraf
+[ "$JS_HAD_TELEGRAF" = 0 ] || sudo dnf -y upgrade telegraf
+[ "$JS_HAD_TELEGRAF" = 1 ] || sudo systemctl disable --now telegraf
 
 sudo dnf -y install supervisor
 # grafana.ini is Grafana's own config, not a supervisor program
+js_retire_telegraf_listener
 js_install_inis . /etc/supervisord.d grafana.ini
 js_install_config supervisord.conf /etc/supervisord.conf
 JS_SUPCONF_RC=$?
@@ -286,7 +291,6 @@ sudo -u $JS_USERNAME env JAVA_HOME=/usr/lib/jvm/java-21-openjdk sh -c 'source ~/
 sudo systemctl restart php-fpm
 sudo systemctl restart nginx
 sudo systemctl start supervisord
-sudo systemctl restart telegraf
 
 sleep 10
 [ "$JS_IS_UPGRADE" = 1 ] || sudo supervisorctl status

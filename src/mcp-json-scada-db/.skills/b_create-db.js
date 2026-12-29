@@ -15,7 +15,7 @@ var protocolDriverNames = [
   'OPC-UA_SERVER',
   'OPC-DA',
   'OPC-DA_SERVER',
-  'TELEGRAF-LISTENER',
+  'TELEGRAF',
   'MODBUS',
   'SUNSPEC',
   'IEC61131',

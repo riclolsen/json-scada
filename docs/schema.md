@@ -260,7 +260,6 @@ Drivers that create tags automatically build names from the connection and the p
 | OPC DA client | `<connectionName>.<itemId>` (item ids can contain spaces) |
 | MQTT, MQTT/Sparkplug B | `MQTT:<connectionNumber>:<topic path>` (contains `/`) |
 | Sparkplug B (Go) | `SPB:<connectionNumber>:<group>/<node>[/<device>]/<metric>` (contains `/`) |
-| Telegraf listener | group parts and field joined by `~` |
 
 Other drivers use names supplied in their configuration or payloads; see each driver README.
 

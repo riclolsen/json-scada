@@ -169,12 +169,6 @@ const CATALOG = {
     // follows the revision counters of its instance: no restart on changes
     appliesOwnConfig: true,
   },
-  'TELEGRAF-LISTENER': {
-    key: 'telegraf_listener',
-    type: 'node',
-    script: '{src}/telegraf-listener/index.js',
-    defaultStartMode: 'auto',
-  },
   'NODE-RED': {
     key: 'nodered_driver',
     type: 'node',

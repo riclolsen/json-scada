@@ -42,6 +42,8 @@ services:
                     go build -ldflags='-s -w' -o /publish_bin/bacnet-client ./cmd/bacnetclient &&
                     cd /src/s7-go &&
                     go build -ldflags='-s -w' -o /publish_bin/s7-client ./cmd/s7client &&
+                    cd /src/telegraf-go &&
+                    go build -ldflags='-s -w' -o /publish_bin/telegraf-manager ./cmd/telegrafmanager &&
                     cd /src/mqtt-go &&
                     go build -ldflags='-s -w' -o /publish_bin/mqtt-client ./cmd/mqttclient &&
                     cd /src/sparkplugb-go &&
@@ -102,7 +104,6 @@ services:
                      cd /src/server_realtime_auth && npm install &&
                      cd /src/camera-onvif && npm install &&
                      cd /src/oshmi2json && npm install &&
-                     cd /src/telegraf-listener && npm install &&
                      cd /src/process_pg_sql && npm install &&
                      cd /src/OPC-UA-Server && npm install &&
                      cd /src/mqtt-sparkplug && npm install &&

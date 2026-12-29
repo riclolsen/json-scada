@@ -220,13 +220,6 @@ const SETUP: Record<ProtocolDriverName, DriverSetup> = {
       'Saved changes are applied by the driver itself. Confirm in the connection statistics that configAppliedRevision follows the saved one and that configError is empty.',
     ],
   },
-  'TELEGRAF-LISTENER': {
-    focus: 'Telegraf JSON metrics over UDP',
-    checks: [
-      'Point the Telegraf JSON socket output at the port in ipAddressLocalBind. Check the permitted source addresses in ipAddresses and the UDP listener’s network restrictions.',
-      'Verify that one known measurement produces the expected tag and fields. The UDP source IP filter provides no sender authentication.',
-    ],
-  },
   'NODE-RED': {
     focus: 'Node-RED WebSocket integration and flow tag routing',
     checks: [

@@ -1,8 +1,12 @@
 # TELEGRAF driver
 
-Go protocol driver (`protocolDriver: "TELEGRAF"`) that will receive the metrics of [Telegraf](https://github.com/influxdata/telegraf) over HTTP, from an agent it runs itself (`managed`) or from agents installed elsewhere (`external`).
+Go protocol driver (`protocolDriver: "TELEGRAF"`) that receives the metrics of [Telegraf](https://github.com/influxdata/telegraf) over HTTP, from an agent it runs itself (`managed`) or from agents installed elsewhere (`external`).
 
-**Under development: a pilot.** It collects and stores and is configured in the AdminUI, but is not packaged or qualified for release. Do not use it in place of the [Telegraf listener](../telegraf-listener/README.md).
+It replaces the `TELEGRAF-LISTENER` UDP driver of earlier versions. **Not yet qualified for release:** load limits and failure times are not measured.
+
+## Installation
+
+The installers, the Windows setup and the Docker images ship the driver as `bin/telegraf-manager` with a manual-start service (`telegraf_manager`, on Windows `JSON_SCADA_telegraf_manager`) and install Telegraf 1.40.0 or later. They do not start a Telegraf service of their own. To use it, create an instance and a connection in the AdminUI and start the driver.
 
 ## Run
 
@@ -14,12 +18,12 @@ Host settings, never read from the database:
 
 | Variable | Meaning |
 |---|---|
-| `JS_TELEGRAF_BIN` | Absolute path of Telegraf 1.40.0 or later. Default: `telegraf` next to the manager. |
+| `JS_TELEGRAF_BIN` | Absolute path of Telegraf 1.40.0 or later. Default: `telegraf` next to the manager, else `/usr/bin/telegraf` (Windows: `platform-windows\telegraf-runtime\telegraf.exe`). |
 | `JS_TELEGRAF_STATE_DIR` | Directory of the generated configurations. Default: a new temporary directory. |
-| `JS_TELEGRAF_SECRETS` | Absolute path of the secrets file, for the inputs that need one. No default. |
+| `JS_TELEGRAF_SECRETS` | Absolute path of the secrets file, for the inputs that need one. Default: `telegraf-secrets.json` next to `json-scada.json`. |
 | `JS_TELEGRAF_ALLOW_PLAIN_HTTP` | `true` lets an external listener off loopback serve without a certificate. Only behind a TLS proxy. |
 
-The AdminUI can start and stop an instance once the binary is at `bin/telegraf-manager` of the installation, where the build scripts do not put it yet. Without `JS_TELEGRAF_BIN`, place `telegraf` next to it.
+`telegraf-manager check-telegraf [path]` checks that a Telegraf takes the configuration of every managed input. Run it before replacing the installed one; the Windows updater does.
 
 Without a usable Telegraf the external connections still work. Tested on Linux; the Windows code compiles but has not run.
 
@@ -47,6 +51,17 @@ The active node follows the database, so a restart is not needed. Changes are lo
 The server raises that revision. Every save raises `configSavedRevision`; `configRequestedRevision` follows it after a few seconds when "restart drivers on connection change" is on in the system settings, else when **Apply** is selected in the AdminUI. Starting or restarting the service also applies. The driver is not restarted to apply a change.
 
 A connection with an error is left out and the others run. Invalid options are reported in `stats.configError`; a missing secret or a configuration Telegraf refuses, in `stats.lastError`. `telegraf` restarts only when its own input changes, and if the new one ends within 10 s of starting, the previous one is run again. `stats.configAppliedRevision` is the revision in force. A certificate replaced under the same file name needs a restart.
+
+## Replacing the UDP listener
+
+Upgrading disables the `TELEGRAF-LISTENER` instances and connections, marks their points invalid and prints their numbers. Nothing is converted or deleted.
+
+1. Before upgrading, back up the database (`mongodump`; the installers back up `conf/` but not the data), export the project and note which displays, calculations and alarm rules use the points of the listener.
+2. Upgrade. Create a new connection with a new number and namespace for each sender. Preview it.
+3. On each sender, replace the `[[outputs.socket_writer]]` output by the `outputs.http` block of its connection. Metrics of the server itself are better collected by a managed connection, such as the `mongodb` input for the MongoDB dashboards of Grafana.
+4. Point displays and rules to the new tags, then delete the old records and points.
+
+Tag names, addresses and history series differ from those of the listener. To go back, reinstall the previous version and restore that dump and `conf/`.
 
 ## Behavior
 

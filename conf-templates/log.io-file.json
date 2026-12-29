@@ -326,9 +326,9 @@
     },
     {
       "source": "node1",
-      "stream": "telegraf_listener",
+      "stream": "telegraf_manager",
       "config": {
-        "path": "/json-scada/log/telegraf_listener.out.log",
+        "path": "/json-scada/log/telegraf_manager.out.log",
         "watcherOptions": {
           "usePolling": true
         }

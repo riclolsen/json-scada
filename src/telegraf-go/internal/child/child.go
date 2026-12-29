@@ -46,19 +46,32 @@ const (
 // a lost ownership.
 var ErrForce = errors.New("stop at once")
 
-// Executable is the telegraf of this host: path when set, otherwise the one
-// next to this program.
+// defaultPaths are where telegraf is looked for, in order: next to the
+// manager, then where the installers of this system put it.
+func defaultPaths(goos, dir string) []string {
+	if goos == "windows" {
+		return []string{filepath.Join(dir, "telegraf.exe"),
+			filepath.Join(dir, "..", "platform-windows", "telegraf-runtime", "telegraf.exe")}
+	}
+	return []string{filepath.Join(dir, "telegraf"), "/usr/bin/telegraf"}
+}
+
+// Executable is the telegraf of this host: path when set, otherwise the first
+// of the default places that has it. Nothing is searched in PATH.
 func Executable(path string) (string, error) {
 	if path == "" {
 		self, err := os.Executable()
 		if err != nil {
 			return "", err
 		}
-		name := "telegraf"
-		if runtime.GOOS == "windows" {
-			name += ".exe"
+		places := defaultPaths(runtime.GOOS, filepath.Dir(self))
+		path = places[0]
+		for _, p := range places {
+			if st, err := os.Stat(p); err == nil && !st.IsDir() {
+				path = p
+				break
+			}
 		}
-		path = filepath.Join(filepath.Dir(self), name)
 	}
 	if !filepath.IsAbs(path) {
 		return "", fmt.Errorf("the path of telegraf must be absolute: %q", path)

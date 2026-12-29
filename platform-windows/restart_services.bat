@@ -27,8 +27,7 @@ rem net stop JSON_SCADA_plc4xclient
 net stop JSON_SCADA_plc4jclient
 net stop JSON_SCADA_cim_ems
 net stop JSON_SCADA_cim_ems_demo_field
-net stop JSON_SCADA_telegraf_runtime
-net stop JSON_SCADA_telegraf_listener
+net stop JSON_SCADA_telegraf_manager
 net stop JSON_SCADA_iec104server
 net stop JSON_SCADA_iec101server
 net stop JSON_SCADA_opcuaserver
@@ -90,8 +89,7 @@ rem net start JSON_SCADA_plc4xclient
 net start JSON_SCADA_plc4jclient
 rem net start JSON_SCADA_cim_ems
 rem net start JSON_SCADA_cim_ems_demo_field
-net start JSON_SCADA_telegraf_listener
-net start JSON_SCADA_telegraf_runtime
+rem net start JSON_SCADA_telegraf_manager
 REM net start JSON_SCADA_iec104server
 REM net start JSON_SCADA_iec101server
 rem net start JSON_SCADA_iccpclient

@@ -121,5 +121,5 @@ Auto-created tag keys use `_id = protocolConnectionNumber * 100000 + sequence`.
 ## Relationship to other integration options
 
 See [`docs/nodered-integration.md`](../../docs/nodered-integration.md) for a comparison
-with the broker-based MQTT-Sparkplug path and the telegraf UDP listener, plus runtime
+with the broker-based MQTT-Sparkplug path and the TELEGRAF HTTP listener, plus runtime
 installation and reverse-proxy setup for Windows and Linux.

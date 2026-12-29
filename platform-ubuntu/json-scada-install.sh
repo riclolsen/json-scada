@@ -203,21 +203,24 @@ sudo apt -y install mongodb-org
 js_install_config mongod.conf /etc/mongod.conf
 sudo systemctl enable mongod
 
-# Install monitoring tools
+# Install Telegraf, run by the TELEGRAF driver of JSON-SCADA (1.40.0 or later). A telegraf service
+# installed before is left as it is.
+JS_HAD_TELEGRAF=0
+! command -v telegraf >/dev/null 2>&1 || JS_HAD_TELEGRAF=1
 sudo sh -c "wget -q -O - https://repos.influxdata.com/influxdata-archive.key | gpg --dearmor --yes -o /etc/apt/keyrings/influxdata-archive.gpg"
 sudo sh -c "echo \"deb [signed-by=/etc/apt/keyrings/influxdata-archive.gpg] https://repos.influxdata.com/debian stable main\" > /etc/apt/sources.list.d/influxdata.list" 
 # Keep the existing InfluxData source if its keyring package offers a replacement.
 sudo apt-get update && sudo env DEBIAN_FRONTEND=noninteractive UCF_FORCE_CONFFOLD=1 apt-get -y install telegraf
-for JS_F in telegraf-*.conf; do js_install_config $JS_F /etc/telegraf/telegraf.d/$JS_F; done
-sudo systemctl enable telegraf
+[ "$JS_HAD_TELEGRAF" = 1 ] || sudo systemctl disable --now telegraf
 
 # Install supervisor
 sudo apt -y install supervisor
 js_install_config supervisord.conf /etc/supervisor/supervisord.conf
 JS_SUPCONF_RC=$?
-# grafana.ini is Grafana's own config. Grafana and Telegraf run as systemd services here: their
-# supervisor programs (grafana_server.ini, telegraf.ini) are only for the Docker images.
-js_install_inis . /etc/supervisor/conf.d "grafana.ini grafana_server.ini telegraf.ini"
+# grafana.ini is Grafana's own config. Grafana runs as a systemd service here: its supervisor program
+# (grafana_server.ini) is only for the Docker images.
+js_retire_telegraf_listener
+js_install_inis . /etc/supervisor/conf.d "grafana.ini grafana_server.ini"
 # JSON-SCADA process manager: dir for driver services created from the AdminUI.
 # Owned by the service user so services can be managed without root; scanned by supervisord.
 sudo -u $JS_USERNAME mkdir -p "$JS_ROOT/conf/supervisor.d"
@@ -304,7 +307,6 @@ sudo -u $JS_USERNAME bash -c 'source ~/.bashrc;export PATH=$PATH:/usr/local/go/b
 sudo systemctl restart $JS_PHP_FPM
 sudo systemctl restart nginx
 sudo systemctl start supervisor
-sudo systemctl restart telegraf
 
 # Final status check
 sleep 10

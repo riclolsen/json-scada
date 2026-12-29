@@ -177,9 +177,10 @@ If `git pull` refuses because `conf/json-scada.json` was changed locally, copy t
 
 * MongoDB and PostgreSQL data, `conf/`, SVG displays and the AdminUI driver services in `conf/supervisor.d` are kept. The demo database is not imported again.
 * Supervisor programs are stopped during the upgrade; the ones that were running are started again at the end.
-* System configuration files installed by the script (Nginx, MongoDB, PostgreSQL, Grafana, Telegraf, Supervisor) are updated only if they were not changed locally. A changed file is kept and the new version is written next to it as `<file>.jsnew`. Supervisor program files take the new version but keep their `autostart` setting.
+* System configuration files installed by the script (Nginx, MongoDB, PostgreSQL, Grafana, Supervisor) are updated only if they were not changed locally. A changed file is kept and the new version is written next to it as `<file>.jsnew`. Supervisor program files take the new version but keep their `autostart` setting.
 * `conf/`, the Supervisor program files and every replaced system file are first backed up to `backup/upgrade_<date>_<time>/` in the checkout.
 * New MongoDB collections, indexes and validators are added, its feature compatibility version is raised (single-node replica set) and the TimescaleDB extensions are updated.
+* An upgrade from a version with the `TELEGRAF-LISTENER` driver removes its programs and the Telegraf files installed for it, and disables its records: see [Replacing the UDP listener](../src/telegraf-go/README.md#replacing-the-udp-listener).
 * History is deleted after 45 days, by a TimescaleDB policy or, where TimescaleDB is the Apache licensed build (RHEL ARM64, or RHEL x86-64 while the installer cannot yet replace that build), by the `json-scada-hist-retention.timer` systemd timer. Installations on RHEL 10 or ARM64 made by earlier versions had no retention: the upgrade adds it only when no data is older than 45 days, otherwise nothing is deleted and the command to enable it is printed.
 * If the PostgreSQL data is in an older major version cluster than the one the script installs, that cluster keeps serving JSON-SCADA unchanged; the script prints the commands to migrate it.
 * Details and warnings are logged to `log/upgrade.log`. Set `JS_ASSUME_YES=1` to run without the confirmation prompt (`sudo JS_ASSUME_YES=1 sh ./json-scada-install.sh`). Checking out an older version and running the installer (downgrade) is not supported.
@@ -319,8 +320,8 @@ For a manual installation, do the same with the directory for your distribution
     sudo apt install -y supervisor          # or: sudo dnf install -y supervisor
     sudo cp platform-ubuntu/supervisord.conf /etc/supervisor/supervisord.conf
     sudo cp platform-ubuntu/*.ini /etc/supervisor/conf.d/
-    # grafana.ini is Grafana's own config; remove the other two if systemd runs Grafana and Telegraf
-    sudo rm /etc/supervisor/conf.d/grafana.ini /etc/supervisor/conf.d/grafana_server.ini /etc/supervisor/conf.d/telegraf.ini
+    # grafana.ini is Grafana's own config; remove the other one if systemd runs Grafana
+    sudo rm /etc/supervisor/conf.d/grafana.ini /etc/supervisor/conf.d/grafana_server.ini
 
     # or, on RHEL-compatible systems:
     sudo cp platform-rhel/supervisord.conf /etc/supervisord.conf

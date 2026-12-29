@@ -28,9 +28,9 @@ Automated installation and configuration scripts for deploying JSON-SCADA on RHE
 - **CIM-EMS driver:** `cim_ems.ini` and the Svedala demo field simulator `cim_ems_demo_field.ini` (both `autostart=false`); the venv is created by `platform-linux/build.sh` (x86-64 only)
 - One `.ini` file per service (same structure as Ubuntu platform). Name each log `log/<program>.log` after its `[program:]`, the name the AdminUI process manager and MCP diagnostics use; only `cs_data_processor-go` shares `cs_data_processor.log`
 - IEC 61850: only `iec61850client.ini`/`iec61850server.ini`, which run the Go drivers `bin/iec61850_client`/`bin/iec61850_server` built by `platform-linux/build.sh`; no separate Go-variant programs
-- **No `telegraf.ini`** — RHEL uses separate `telegraf-input-*.conf` files
+- **Telegraf:** only the package is installed (and upgraded, for 1.40.0 or later); `telegraf_manager.ini` (`autostart=false`) runs it, as on Ubuntu
 - **No `grafana_server.ini`, `json_scada_http_open.conf`** — fewer config variants than Ubuntu
-- `grafana.ini` is Grafana's own config: the installer skips it in `js_install_inis`; Grafana and Telegraf run as systemd services
+- `grafana.ini` is Grafana's own config: the installer skips it in `js_install_inis`; Grafana runs as a systemd service
 - Nginx configs: `nginx.conf`, `json_scada_http.conf`, `json_scada_https.conf`, `fastcgi.conf`; the `allow` list must hold both `127.0.0.1` and `::1`, or `http://localhost` returns 403
 - Database configs: `mongod.conf`, `postgresql.conf` (needs `glibc-langpack-en` for `en_US.UTF-8`), `pg_hba.conf`
 

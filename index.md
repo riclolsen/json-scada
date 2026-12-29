@@ -91,7 +91,7 @@ All major utility, industrial, and IIoT protocols run as modular, redundancy-awa
 | **IIoT** | MQTT | [Client](src/mqtt-go/README.md) | Go, TCP/TLS/WebSocket, JSONPath, scripts, OPC UA PubSub (JSON and UADP, receive and publish), files, auto-tags, tag publishing, commands |
 | **IIoT** | Sparkplug B | [Primary host, application, edge node](src/sparkplugb-go/README.md) | Go, Sparkplug 3.0 over TCP/TLS/WebSocket, births & auto-tags, several brokers, commands |
 | **IIoT** | MQTT Unified Namespace | [Publisher](src/uns-publisher/README.md) | Equipment models as ISA-95 topics and JSON, store-and-forward, TLS |
-| **IIoT, Video** | Telegraf / ONVIF | [Telegraf](src/telegraf-listener/README.md) · [ONVIF Camera](src/camera-onvif/README.md) | SNMP/APIs/DBs. PTZ & RTSP video |
+| **IIoT, Video** | Telegraf / ONVIF | [Telegraf](src/telegraf-go/README.md) · [ONVIF Camera](src/camera-onvif/README.md) | SNMP/APIs/DBs. PTZ & RTSP video |
 | **Power & Utility** | CIM/CGMES-EMS | [CIM-EMS](src/cim-ems/README.md) | CIM/CGMES-EMS studies |
 
 ## Modules

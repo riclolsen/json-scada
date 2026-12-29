@@ -14,7 +14,8 @@ It includes
 - DNP3 Server (port 20000). A DNP3 Client service is included but disabled (compose profile `dnp3client`).
 - IEC 61850 MMS Server (port 102) and ICCP (TASE.2) Server (docker network only).
 - Modbus TCP Server (port 502), and a Modbus Client for it (instance disabled by default).
-- MQTT Sparkplug B client, Telegraf listener, n8n integration.
+- MQTT Sparkplug B client, n8n integration.
+- TELEGRAF driver, disabled (compose profile `telegraf`).
 - MCP server for AI assistants (port 6001).
 - Calculations processor.
 - CIM-EMS (load flow, state estimation, N-1) on the Svedala network of ENTSO-E ReliCapGrid, with a field

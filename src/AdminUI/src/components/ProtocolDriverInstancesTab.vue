@@ -510,7 +510,6 @@
     'PLCTAG',
     'PLC4X',
     'TELEGRAF',
-    'TELEGRAF-LISTENER',
     'NODE-RED',
     'N8N',
     'ALARM-ANALYTICS',

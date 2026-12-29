@@ -542,32 +542,17 @@ services:
     container_name: jsdemo_sparkplugbclient
     command: sh -c "sleep 70 && ./sparkplugb-client 1 1"
 
-  telegraf_listener:
-    image: node:22-alpine
-    container_name: jsdemo_telegraf_listener
-    command:  sh -c "cd /telegraf-listener && sleep 50 && node index.js"
-    restart: unless-stopped
-    volumes:
-      - ../src/telegraf-listener:/telegraf-listener
-      - ./conf:/conf
-      - ./log:/log
-    links:
-      - jsdemo_mongorsn1
-    networks:
-      - jsdemo_net
-
-  telegraf_tool:
-    image: telegraf:alpine
-    container_name: jsdemo_telegraf_tool
-    restart: unless-stopped
-    volumes:
-      - ./conf/telegraf.conf:/etc/telegraf/telegraf.conf
-      - ./log:/log
-    links:
-      - jsdemo_mongorsn1
-      - telegraf_listener
-    networks:
-      - jsdemo_net
+  # TELEGRAF driver (connections TELEGRAFHOST 2005 and TELEGRAFAGENT 2006, disabled): enable the
+  # instance and a connection. It runs the telegraf of the image for managed connections.
+  telegraf_manager:
+    <<: *go-driver
+    image: telegraf:latest
+    profiles: ["telegraf"]
+    container_name: jsdemo_telegraf_manager
+    entrypoint: []
+    command: sh -c "sleep 70 && ./telegraf-manager 1 1"
+    environment:
+      - JS_TELEGRAF_BIN=/usr/bin/telegraf
 
   # NODE-RED integration driver: WebSocket JSON server (port 51931 on the docker network)
   # that Node-RED flows connect to with the node-red-contrib-jsonscada palette.

@@ -266,7 +266,7 @@
 
         <v-switch
           v-if="
-            !['TELEGRAF', 'TELEGRAF-LISTENER', 'CIM-EMS', 'MQTT-UNS', 'FTP_SFTP'].includes(
+            !['TELEGRAF', 'CIM-EMS', 'MQTT-UNS', 'FTP_SFTP'].includes(
               editedConnection.protocolDriver
             )
           "
@@ -297,7 +297,6 @@
             'MQTT-SPARKPLUG-B',
             'MQTT',
             'TELEGRAF',
-            'TELEGRAF-LISTENER',
             'IEC61850',
             'PLC4X',
             'MODBUS',
@@ -2234,7 +2233,6 @@
               'IEC61850_SERVER',
               'I104M',
               'PLCTAG',
-              'TELEGRAF-LISTENER',
               'NODE-RED',
               'N8N',
               'OPC-UA_SERVER',
@@ -2260,7 +2258,6 @@
                   'IEC61850_SERVER',
                   'I104M',
                   'MODBUS_SERVER',
-                  'TELEGRAF-LISTENER',
                   'NODE-RED',
                   'N8N',
                   'OPC-UA_SERVER',
@@ -2312,7 +2309,6 @@
                   'MODBUS',
                   'SUNSPEC',
                   'MODBUS_SERVER',
-                  'TELEGRAF-LISTENER',
                   'NODE-RED',
                   'N8N',
                   'OPC-UA_SERVER',
@@ -5881,7 +5877,6 @@
     'PLCTAG',
     'PLC4X',
     'TELEGRAF',
-    'TELEGRAF-LISTENER',
     'I104M',
     'ICCP',
     'ICCP_SERVER',

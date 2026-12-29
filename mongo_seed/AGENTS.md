@@ -20,6 +20,7 @@ Initialization scripts and seed data for MongoDB: replica set initialization, da
 - `roles.json` — RBAC role definitions (`admin`, `user`, and `security` with `viewSecEvents` only); keep `demo-docker/mongo_seed/files/demo_roles.json` and `src/mcp-json-scada-db/.skills/demo_roles.json` in step
 - `users.json` — user accounts for demo
 
+- The last block of `b_create-db.js` retires removed drivers: it disables their instances and connections, marks their points invalid and prints one `RETIRED` line each, which the installers report as warnings. Never convert or delete records there
 - `b_create-db.js` also creates `fileRecords` and `fileRequests` with their indexes; keep them equal to `server_realtime_auth/app/services/file-setup.js`.
 
 ## Work Guidance
