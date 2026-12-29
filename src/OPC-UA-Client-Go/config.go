@@ -40,7 +40,7 @@ const (
 	CopyrightMessage   = "{json:scada} OPC-UA Client Driver (Go) - Copyright 2020-2026 Ricardo L. Olsen"
 	ProtocolDriverName = "OPC-UA"
 	DriverVersion      = "0.4.0"
-	LibraryVersion     = "gopcua v0.9.5 + security events (github.com/riclolsen/opcua d47c565)"
+	LibraryVersion     = "gopcua v0.9.5 + security events (github.com/riclolsen/opcua 99d088e)"
 )
 
 // Queue and key-allocation limits, same values as the C# driver.

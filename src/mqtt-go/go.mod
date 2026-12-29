@@ -5,7 +5,7 @@ go 1.26.0
 replace github.com/riclolsen/json-scada/src/go-common => ../go-common
 
 // the same fork as OPC-UA-Client-Go
-replace github.com/gopcua/opcua => github.com/riclolsen/opcua v0.0.0-20261225010601-d47c56548ba3
+replace github.com/gopcua/opcua => github.com/riclolsen/opcua v0.0.0-20261229100849-99d088e9520b
 
 require (
 	github.com/dop251/goja v0.0.0-20261227223636-5aa26726fbbb
