@@ -3,8 +3,8 @@
 ## Purpose
 
 Driver `protocolDriver: "TELEGRAF"`: ingestion of the JSON batches of the stock Telegraf HTTP output, from a
-managed child or from external agents. Under development: a pilot, not packaged and not in the
-AdminUI. It is to replace `src/telegraf-listener`, which stays until then.
+managed child or from external agents. Under development: a pilot, not yet packaged or qualified.
+It is to replace `src/telegraf-listener`, which stays until then.
 
 ## Ownership
 
@@ -14,8 +14,10 @@ AdminUI. It is to replace `src/telegraf-listener`, which stays until then.
 
 - **Language:** Go 1.26, module `telegraf-go`, `cmd/` + `internal/` layout, listed in `src/go.work`; `src/go-common` via
   a `replace` directive. The Telegraf agent is never imported into the binary
-- **Names:** binary `telegraf-manager(.exe)` when packaged, program `telegrafmanager`. Not yet packaged or
-  registered in the process manager
+- **Names:** binary `telegraf-manager(.exe)`, program `telegrafmanager`, process manager key
+  `telegraf_manager` (manual start). The build scripts do not produce the binary yet
+- **The server has a copy of the validation** (`server_realtime_auth/app/services/telegraf/config.js`) and reads
+  `catalog.json`. Change both sides and add the case to `testdata/validation.json`, which both test suites run
 - **Packages:** `cmd/telegrafmanager` (entry), `internal/catalog` (input profiles, `catalog.json`),
   `internal/config` (options and connection documents), `internal/mapping` (batch decoding, identity, types,
   `sourceDataUpdate`; no I/O), `internal/render` (TOML of the managed child), `internal/child` (executable, checks,

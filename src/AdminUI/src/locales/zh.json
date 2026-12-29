@@ -1788,6 +1788,57 @@
         "rising": "TRUE 时事件",
         "none": "无报警"
       }
+    },
+    "telegraf": {
+      "badOptions": "此连接的选项不是有效的 JSON 文档。",
+      "reset": "恢复默认值",
+      "pending": "已保存的更改尚未应用。",
+      "apply": "应用",
+      "revisions": "修订号：已保存 {saved}，已请求 {requested}，已应用 {applied}",
+      "mode": "模式",
+      "managed": "托管：由本系统运行 Telegraf",
+      "external": "外部：由远程代理发送数据",
+      "input": "输入插件",
+      "interval": "采集间隔（秒）",
+      "fields": "字段",
+      "namespace": "标签命名空间",
+      "namespaceHint": "点名称的第一部分",
+      "secretHint": "节点密钥文件中条目的名称，切勿填写实际值",
+      "settings": {
+        "percpu": "每个 CPU 核心",
+        "totalcpu": "所有核心合计",
+        "ignoreFs": "要忽略的文件系统类型",
+        "address": "地址（主机:端口）",
+        "timeoutMs": "超时（毫秒）",
+        "uriSecret": "保存连接字符串的密钥"
+      },
+      "limits": {
+        "maxPoints": "最大点数",
+        "maxNewPointsPerMinute": "每分钟新增点数",
+        "staleAfterMs": "点超时（毫秒）",
+        "maxSampleAgeMs": "样本最大时效（毫秒）"
+      },
+      "allowedAddresses": "允许的发送方地址（留空表示任意）",
+      "username": "用户名",
+      "password": "密码",
+      "certFile": "证书文件",
+      "keyFile": "私钥文件",
+      "rules": "映射规则",
+      "measurement": "测量",
+      "identityTags": "标识标签",
+      "type": "类型",
+      "trueValues": "表示真的值",
+      "unit": "单位",
+      "fieldName": "字段名称",
+      "addField": "添加字段",
+      "addRule": "添加规则",
+      "agentOutput": "远程代理的 Telegraf 输出配置",
+      "serverName": "代理看到的服务器名称",
+      "copy": "复制",
+      "copied": "已复制",
+      "validate": "校验",
+      "valid": "连接配置有效。",
+      "loadsPending": "驱动启动或主备接管时，也会加载已保存但尚未应用的更改。"
     }
   },
   "trendViewer": {

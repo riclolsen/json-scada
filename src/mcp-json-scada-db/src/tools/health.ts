@@ -48,6 +48,7 @@ const DRIVER_SERVICE: Record<string, string> = {
   'OPC-DA': 'opcdaclient',
   'OPC-DA_SERVER': 'opcdaserver',
   PLC4X: 'plc4jclient',
+  TELEGRAF: 'telegraf_manager',
   'TELEGRAF-LISTENER': 'telegraf_listener',
   'NODE-RED': 'nodered_driver',
   N8N: 'n8nclient',

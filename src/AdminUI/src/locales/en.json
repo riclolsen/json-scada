@@ -1788,6 +1788,57 @@
         "rising": "Event on TRUE",
         "none": "No alarm"
       }
+    },
+    "telegraf": {
+      "badOptions": "The options of this connection are not a valid JSON document.",
+      "reset": "Reset to defaults",
+      "pending": "Saved changes are not applied yet.",
+      "apply": "Apply",
+      "revisions": "Revisions: saved {saved}, requested {requested}, applied {applied}",
+      "mode": "Mode",
+      "managed": "Managed: this system runs Telegraf",
+      "external": "External: remote agents send the data",
+      "input": "Input",
+      "interval": "Collection interval (s)",
+      "fields": "Fields",
+      "namespace": "Tag namespace",
+      "namespaceHint": "First part of the names of the points",
+      "secretHint": "Name of an entry of the secrets file of the node, never the value",
+      "settings": {
+        "percpu": "Each CPU core",
+        "totalcpu": "All cores together",
+        "ignoreFs": "File system types to ignore",
+        "address": "Address (host:port)",
+        "timeoutMs": "Timeout (ms)",
+        "uriSecret": "Secret with the connection string"
+      },
+      "limits": {
+        "maxPoints": "Maximum points",
+        "maxNewPointsPerMinute": "New points per minute",
+        "staleAfterMs": "Point timeout (ms)",
+        "maxSampleAgeMs": "Maximum sample age (ms)"
+      },
+      "allowedAddresses": "Allowed sender addresses (empty for any)",
+      "username": "User name",
+      "password": "Password",
+      "certFile": "Certificate file",
+      "keyFile": "Private key file",
+      "rules": "Mapping rules",
+      "measurement": "Measurement",
+      "identityTags": "Identity tags",
+      "type": "Type",
+      "trueValues": "Values meaning true",
+      "unit": "Unit",
+      "fieldName": "Field name",
+      "addField": "Add field",
+      "addRule": "Add rule",
+      "agentOutput": "Telegraf output of the remote agent",
+      "serverName": "Server name seen by the agent",
+      "copy": "Copy",
+      "copied": "Copied",
+      "validate": "Validate",
+      "valid": "The connection is valid.",
+      "loadsPending": "A start or takeover of the driver also loads saved changes that were not applied."
     }
   },
   "trendViewer": {

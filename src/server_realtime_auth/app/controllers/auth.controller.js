@@ -38,6 +38,8 @@ const crypto = require('node:crypto')
 const UserRights = require('../services/user-rights')
 const ProcessManager = require('../services/process-manager')
 const RestartScheduler = require('../services/restart-scheduler')
+const TelegrafConfig = require('../services/telegraf/config')
+const TelegrafController = require('./telegraf.controller')
 const SystemSettings = require('../services/system-settings')
 const Prune = require('../services/configuration-prune')
 const { iecConnectionSettings } = require('../services/iec-connection-settings')
@@ -1565,27 +1567,55 @@ exports.updateProtocolConnection = async (req, res) => {
     req.body = withoutOperators(req.body)
     if (scalarId(req.body._id) === null)
       return res.status(200).send({ error: 'Invalid connection id!' })
+    const filter = { _id: req.body._id }
+    let warnings
+    if (req.body.protocolDriver === 'TELEGRAF') {
+      const checked = await checkTelegrafConnection(req.body, filter)
+      if (checked.error) return res.status(200).send({ error: checked.error })
+      warnings = checked.warnings
+    }
     if ('fileTransfer' in req.body) {
       const ft = normalizeFileTransfer(req.body.fileTransfer, req.body.protocolDriver)
       if (ft) req.body.fileTransfer = ft
       else delete req.body.fileTransfer
     }
-    const oldConn = await ProtocolConnection.findOneAndUpdate(
-      { _id: req.body._id },
-      req.body
-    )
+    const oldConn = await ProtocolConnection.findOneAndUpdate(filter, req.body)
       .lean()
       .exec()
+    if (!oldConn && 'configRevision' in filter)
+      return res.status(200).send({ error: STALE_CONNECTION })
     const restartInfo = await scheduleConnectionRestart(
       req.body.protocolDriver,
       req.body.protocolDriverInstanceNumber,
       oldConn
     )
-    res.status(200).send({ ...restartInfo })
+    res.status(200).send({
+      ...restartInfo,
+      ...(warnings && { warnings, configRevision: req.body.configRevision }),
+    })
   } catch (err) {
     Log.log(err)
     res.status(200).send({ error: errorText(err) })
   }
+}
+
+const STALE_CONNECTION =
+  'The connection was changed or removed since it was read. Reload it and try again.'
+
+// TELEGRAF connections are validated before they are saved: an invalid one can
+// only be saved disabled. Statistics belong to the driver. The revision of the
+// form must be the stored one, which the returned filter requires.
+async function checkTelegrafConnection(body, filter) {
+  delete body.stats
+  body.commandsEnabled = false
+  const read = Number(body.configRevision) || 0
+  filter.configRevision = read === 0 ? { $in: [0, null] } : read
+  body.configRevision = read + 1
+  const others = await TelegrafController.otherConnections(body)
+  const { errors, warnings } = TelegrafConfig.validateConnection(body, others)
+  if (body.enabled === true && errors.length > 0)
+    return { error: 'Invalid connection, save it disabled or correct it: ' + errors.join('; ') }
+  return { warnings: [...errors, ...warnings] }
 }
 
 // Schedules a debounced driver restart after a connection change, honoring the
@@ -1804,6 +1834,16 @@ exports.updateProtocolDriverInstance = async (req, res) => {
       req.body.protocolDriverInstanceNumber
     )
     req.body.logLevel = Math.floor(req.body.logLevel)
+    // written by the drivers and the Apply action, never by a form
+    for (const k of [
+      'configSavedRevision',
+      'configRequestedRevision',
+      'ownershipGeneration',
+      'ownershipConfirmedTimeTag',
+    ])
+      delete req.body[k]
+    if (req.body.protocolDriver === 'TELEGRAF')
+      req.body.keepProtocolRunningWhileInactive = false
     const oldDoc = await ProtocolDriverInstance.findOne({
       _id: req.body._id,
     })

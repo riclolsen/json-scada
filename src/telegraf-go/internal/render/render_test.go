@@ -84,7 +84,8 @@ func TestRefused(t *testing.T) {
 		t.Error("an empty configuration was rendered")
 	}
 	// Telegraf would expand the variable
-	c := managed(t, 1, "net_response", `{"address":"${HOME}:80"}`)
+	c := managed(t, 1, "net_response", `{"address":"h:80"}`)
+	c.Options.Input.Settings["address"] = "${HOME}:80"
 	if _, err := Config([]config.Connection{c}, "127.0.0.1:1"); err == nil {
 		t.Error("an environment reference in a setting was rendered")
 	}

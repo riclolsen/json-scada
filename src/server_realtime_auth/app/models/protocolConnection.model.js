@@ -22,6 +22,8 @@ const ProtocolConnection = mongoose.model(
     enabled: { type: Boolean, required: true, default: true },
     commandsEnabled: { type: Boolean, required: true, default: true },
     stats: { type: Object, default: null },
+    // TELEGRAF: counts the saves, so that a save of a stale form is refused
+    configRevision: { type: Number },
 
     // IEC60870-5-104_SERVER, I104M, TELEGRAF_LISTENER, OPC-UA_SERVER, IEC61850_SERVER, ICCP_SERVER, DNP3_SERVER, ONVIF, MODBUS_SERVER
     ipAddressLocalBind: { type: String, default: '' },

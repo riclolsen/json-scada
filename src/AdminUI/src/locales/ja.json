@@ -1788,6 +1788,57 @@
         "rising": "TRUE でイベント",
         "none": "アラームなし"
       }
+    },
+    "telegraf": {
+      "badOptions": "この接続のオプションは有効な JSON ドキュメントではありません。",
+      "reset": "既定値に戻す",
+      "pending": "保存した変更はまだ適用されていません。",
+      "apply": "適用",
+      "revisions": "リビジョン：保存 {saved}、要求 {requested}、適用 {applied}",
+      "mode": "モード",
+      "managed": "管理：このシステムが Telegraf を実行",
+      "external": "外部：リモートエージェントがデータを送信",
+      "input": "入力",
+      "interval": "収集間隔（秒）",
+      "fields": "フィールド",
+      "namespace": "タグの名前空間",
+      "namespaceHint": "ポイント名の先頭部分",
+      "secretHint": "ノードのシークレットファイルの項目名（値は入力しない）",
+      "settings": {
+        "percpu": "CPU コアごと",
+        "totalcpu": "全コアの合計",
+        "ignoreFs": "除外するファイルシステムの種類",
+        "address": "アドレス（ホスト:ポート）",
+        "timeoutMs": "タイムアウト（ミリ秒）",
+        "uriSecret": "接続文字列を持つシークレット"
+      },
+      "limits": {
+        "maxPoints": "最大ポイント数",
+        "maxNewPointsPerMinute": "1分あたりの新規ポイント数",
+        "staleAfterMs": "ポイントのタイムアウト（ミリ秒）",
+        "maxSampleAgeMs": "サンプルの最大経過時間（ミリ秒）"
+      },
+      "allowedAddresses": "許可する送信元アドレス（空欄はすべて許可）",
+      "username": "ユーザー名",
+      "password": "パスワード",
+      "certFile": "証明書ファイル",
+      "keyFile": "秘密鍵ファイル",
+      "rules": "マッピングルール",
+      "measurement": "測定名",
+      "identityTags": "識別タグ",
+      "type": "型",
+      "trueValues": "真とみなす値",
+      "unit": "単位",
+      "fieldName": "フィールド名",
+      "addField": "フィールドを追加",
+      "addRule": "ルールを追加",
+      "agentOutput": "リモートエージェントの Telegraf 出力設定",
+      "serverName": "エージェントから見たサーバー名",
+      "copy": "コピー",
+      "copied": "コピーしました",
+      "validate": "検証",
+      "valid": "接続は有効です。",
+      "loadsPending": "ドライバーの起動や引き継ぎでは、未適用の保存済み変更も読み込まれます。"
     }
   },
   "trendViewer": {

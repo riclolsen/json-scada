@@ -2,7 +2,7 @@
 
 Go protocol driver (`protocolDriver: "TELEGRAF"`) that will receive the metrics of [Telegraf](https://github.com/influxdata/telegraf) over HTTP, from an agent it runs itself (`managed`) or from agents installed elsewhere (`external`).
 
-**Under development: a pilot.** It collects and stores, but is not packaged, is not in the AdminUI and is not qualified for release. Do not use it in place of the [Telegraf listener](../telegraf-listener/README.md).
+**Under development: a pilot.** It collects and stores and is configured in the AdminUI, but is not packaged or qualified for release. Do not use it in place of the [Telegraf listener](../telegraf-listener/README.md).
 
 ## Run
 
@@ -18,6 +18,8 @@ Host settings, never read from the database:
 | `JS_TELEGRAF_STATE_DIR` | Directory of the generated configurations. Default: a new temporary directory. |
 | `JS_TELEGRAF_SECRETS` | Absolute path of the secrets file, for the inputs that need one. No default. |
 | `JS_TELEGRAF_ALLOW_PLAIN_HTTP` | `true` lets an external listener off loopback serve without a certificate. Only behind a TLS proxy. |
+
+The AdminUI can start and stop an instance once the binary is at `bin/telegraf-manager` of the installation, where the build scripts do not put it yet. Without `JS_TELEGRAF_BIN`, place `telegraf` next to it.
 
 Without a usable Telegraf the external connections still work. Tested on Linux; the Windows code compiles but has not run.
 
@@ -42,14 +44,7 @@ The active node follows the database, so a restart is not needed. Changes are lo
 | `username` or `password` of an external connection | The route closes at once; the new credential works once applied |
 | Anything else | When `configRequestedRevision` of the instance changes |
 
-The server is to raise that revision; until the AdminUI supports the driver, do it by hand:
-
-```js
-db.protocolDriverInstances.updateOne(
-  { protocolDriver: "TELEGRAF", protocolDriverInstanceNumber: 1 },
-  { $inc: { configRequestedRevision: 1 } }
-)
-```
+The server raises that revision. Every save raises `configSavedRevision`; `configRequestedRevision` follows it after a few seconds when "restart drivers on connection change" is on in the system settings, else when **Apply** is selected in the AdminUI. Starting or restarting the service also applies. The driver is not restarted to apply a change.
 
 A connection with an error is left out and the others run. Invalid options are reported in `stats.configError`; a missing secret or a configuration Telegraf refuses, in `stats.lastError`. `telegraf` restarts only when its own input changes, and if the new one ends within 10 s of starting, the previous one is run again. `stats.configAppliedRevision` is the revision in force. A certificate replaced under the same file name needs a restart.
 
@@ -70,7 +65,7 @@ A `protocolDriverInstances` document with `protocolDriver: "TELEGRAF"`. It must 
 
 ## Connections
 
-`commandsEnabled` must be `false`. The `options` string holds a JSON document described by [schema/options.schema.json](schema/options.schema.json). Unknown settings are errors.
+Create the instance in **Driver Instances** and its connections in **Protocol Connections**. The form lists the inputs and their settings, validates a draft, edits the mapping rules of an external connection and shows the `outputs.http` block for its agent. `commandsEnabled` must be `false`. The `options` string holds a JSON document described by [schema/options.schema.json](schema/options.schema.json). Unknown settings are errors.
 
 Managed, with the default fields of the input:
 

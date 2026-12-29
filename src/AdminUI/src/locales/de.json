@@ -1788,6 +1788,57 @@
         "rising": "Ereignis bei TRUE",
         "none": "Kein Alarm"
       }
+    },
+    "telegraf": {
+      "badOptions": "Die Optionen dieser Verbindung sind kein gültiges JSON-Dokument.",
+      "reset": "Auf Standard zurücksetzen",
+      "pending": "Gespeicherte Änderungen sind noch nicht angewendet.",
+      "apply": "Anwenden",
+      "revisions": "Revisionen: gespeichert {saved}, angefordert {requested}, angewendet {applied}",
+      "mode": "Modus",
+      "managed": "Verwaltet: dieses System führt Telegraf aus",
+      "external": "Extern: entfernte Agenten senden die Daten",
+      "input": "Eingang",
+      "interval": "Erfassungsintervall (s)",
+      "fields": "Felder",
+      "namespace": "Namensraum der Tags",
+      "namespaceHint": "Erster Teil der Namen der Punkte",
+      "secretHint": "Name eines Eintrags der Geheimnisdatei des Knotens, nie der Wert",
+      "settings": {
+        "percpu": "Jeder CPU-Kern",
+        "totalcpu": "Alle Kerne zusammen",
+        "ignoreFs": "Zu ignorierende Dateisystemtypen",
+        "address": "Adresse (Host:Port)",
+        "timeoutMs": "Zeitlimit (ms)",
+        "uriSecret": "Geheimnis mit der Verbindungszeichenfolge"
+      },
+      "limits": {
+        "maxPoints": "Maximale Anzahl Punkte",
+        "maxNewPointsPerMinute": "Neue Punkte pro Minute",
+        "staleAfterMs": "Zeitlimit des Punktes (ms)",
+        "maxSampleAgeMs": "Maximales Alter eines Messwerts (ms)"
+      },
+      "allowedAddresses": "Erlaubte Absenderadressen (leer für alle)",
+      "username": "Benutzername",
+      "password": "Passwort",
+      "certFile": "Zertifikatsdatei",
+      "keyFile": "Datei des privaten Schlüssels",
+      "rules": "Zuordnungsregeln",
+      "measurement": "Messung",
+      "identityTags": "Identitäts-Tags",
+      "type": "Typ",
+      "trueValues": "Werte, die wahr bedeuten",
+      "unit": "Einheit",
+      "fieldName": "Feldname",
+      "addField": "Feld hinzufügen",
+      "addRule": "Regel hinzufügen",
+      "agentOutput": "Telegraf-Ausgabe des entfernten Agenten",
+      "serverName": "Servername aus Sicht des Agenten",
+      "copy": "Kopieren",
+      "copied": "Kopiert",
+      "validate": "Prüfen",
+      "valid": "Die Verbindung ist gültig.",
+      "loadsPending": "Ein Start oder eine Übernahme des Treibers lädt auch gespeicherte, nicht angewendete Änderungen."
     }
   },
   "trendViewer": {

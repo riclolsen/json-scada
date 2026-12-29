@@ -266,7 +266,7 @@
 
         <v-switch
           v-if="
-            !['TELEGRAF-LISTENER', 'CIM-EMS', 'MQTT-UNS', 'FTP_SFTP'].includes(
+            !['TELEGRAF', 'TELEGRAF-LISTENER', 'CIM-EMS', 'MQTT-UNS', 'FTP_SFTP'].includes(
               editedConnection.protocolDriver
             )
           "
@@ -296,6 +296,7 @@
             'OPC-UA',
             'MQTT-SPARKPLUG-B',
             'MQTT',
+            'TELEGRAF',
             'TELEGRAF-LISTENER',
             'IEC61850',
             'PLC4X',
@@ -352,7 +353,12 @@
           "
         ></v-switch>
 
-        <v-card class="mt-n4" tile variant="outlined">
+        <TelegrafConnectionForm
+          v-if="editedConnection.protocolDriver === 'TELEGRAF'"
+          v-model="editedConnection"
+        />
+
+        <v-card class="mt-n4" tile variant="outlined" v-if="editedConnection.protocolDriver !== 'TELEGRAF'">
           <v-card-title>
             <span class="text-headline-small">
               {{ $t('admin.protocolConnections.protocolConnectionParameters') }}
@@ -5427,6 +5433,7 @@
   import { call as suppressionCall } from '../lib/suppression'
   import AdminSummary from './AdminSummary.vue'
   import FileTransferSettings from './FileTransferSettings.vue'
+  import TelegrafConnectionForm from './TelegrafConnectionForm.vue'
 
   const props = defineProps({
     // the section is shown (auto refresh runs only then)
@@ -5873,6 +5880,7 @@
     'OPC-DA_SERVER',
     'PLCTAG',
     'PLC4X',
+    'TELEGRAF',
     'TELEGRAF-LISTENER',
     'I104M',
     'ICCP',
@@ -6061,11 +6069,15 @@
         notify(t('common.error') + ' ' + json.error, 'error')
         return
       }
+      // what the driver would refuse, or what to watch out for
+      if (json.warnings?.length) notify(json.warnings.join(' '), 'warning')
       dialogEditConnection.value = false
     } catch (err) {
       console.warn(err)
+      return
     }
     fetchProtocolConnections()
+    return true
   }
 
   const createProtocolConnection = async () => {
@@ -6085,8 +6097,8 @@
         return
       }
       editedConnection.value._id = json._id
-      await updateProtocolConnection()
-      dialogEditConnection.value = false
+      // a refused save keeps the form open: the next one updates it
+      if (!(await updateProtocolConnection())) return
     } catch (err) {
       console.warn(err)
     }

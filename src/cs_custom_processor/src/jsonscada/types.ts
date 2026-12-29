@@ -46,6 +46,7 @@ export type ProtocolDriverName =
   | 'OPC-UA_SERVER'
   | 'OPC-DA'
   | 'OPC-DA_SERVER'
+  | 'TELEGRAF'
   | 'TELEGRAF-LISTENER'
   | 'MODBUS'
   | 'MODBUS_SERVER'

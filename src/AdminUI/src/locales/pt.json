@@ -1788,6 +1788,57 @@
         "rising": "Evento em TRUE",
         "none": "Sem alarme"
       }
+    },
+    "telegraf": {
+      "badOptions": "As opções desta conexão não são um documento JSON válido.",
+      "reset": "Restaurar padrões",
+      "pending": "Há alterações salvas ainda não aplicadas.",
+      "apply": "Aplicar",
+      "revisions": "Revisões: salva {saved}, solicitada {requested}, aplicada {applied}",
+      "mode": "Modo",
+      "managed": "Gerenciado: este sistema executa o Telegraf",
+      "external": "Externo: agentes remotos enviam os dados",
+      "input": "Entrada",
+      "interval": "Intervalo de coleta (s)",
+      "fields": "Campos",
+      "namespace": "Espaço de nomes das tags",
+      "namespaceHint": "Primeira parte dos nomes dos pontos",
+      "secretHint": "Nome de um item do arquivo de segredos do nó, nunca o valor",
+      "settings": {
+        "percpu": "Cada núcleo da CPU",
+        "totalcpu": "Todos os núcleos juntos",
+        "ignoreFs": "Tipos de sistema de arquivos a ignorar",
+        "address": "Endereço (host:porta)",
+        "timeoutMs": "Tempo limite (ms)",
+        "uriSecret": "Segredo com a string de conexão"
+      },
+      "limits": {
+        "maxPoints": "Máximo de pontos",
+        "maxNewPointsPerMinute": "Novos pontos por minuto",
+        "staleAfterMs": "Tempo limite do ponto (ms)",
+        "maxSampleAgeMs": "Idade máxima da amostra (ms)"
+      },
+      "allowedAddresses": "Endereços de origem permitidos (vazio para qualquer)",
+      "username": "Usuário",
+      "password": "Senha",
+      "certFile": "Arquivo de certificado",
+      "keyFile": "Arquivo de chave privada",
+      "rules": "Regras de mapeamento",
+      "measurement": "Medição",
+      "identityTags": "Tags de identidade",
+      "type": "Tipo",
+      "trueValues": "Valores que significam verdadeiro",
+      "unit": "Unidade",
+      "fieldName": "Nome do campo",
+      "addField": "Adicionar campo",
+      "addRule": "Adicionar regra",
+      "agentOutput": "Saída do Telegraf no agente remoto",
+      "serverName": "Nome do servidor visto pelo agente",
+      "copy": "Copiar",
+      "copied": "Copiado",
+      "validate": "Validar",
+      "valid": "A conexão é válida.",
+      "loadsPending": "Uma partida ou troca do nó ativo do driver também carrega alterações salvas não aplicadas."
     }
   },
   "trendViewer": {

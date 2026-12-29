@@ -212,6 +212,14 @@ const SETUP: Record<ProtocolDriverName, DriverSetup> = {
       'Use TAG_NAME|PLC4X_ADDRESS|ENDIANNESS entries in topics. Verify array indexing, data types and byte order against a known PLC value.',
     ],
   },
+  TELEGRAF: {
+    focus: 'metrics from a Telegraf that JSON-SCADA manages, or from remote Telegraf agents',
+    checks: [
+      'options is a JSON string: mode managed (input plugin, interval, settings, fields) or external (mapping rules), with a mapping.namespace and limits. Credentials of an input are names of entries in the secrets file of the node, never values. An enabled connection that does not validate is refused.',
+      'An external connection needs ipAddressLocalBind, and a user name, password, TLS certificate and key for agents on other hosts. Creation of tags stays off unless autoCreateTags is asked for.',
+      'Saved changes are applied by the driver itself. Confirm in the connection statistics that configAppliedRevision follows the saved one and that configError is empty.',
+    ],
+  },
   'TELEGRAF-LISTENER': {
     focus: 'Telegraf JSON metrics over UDP',
     checks: [

@@ -19,6 +19,7 @@ import (
 	"regexp"
 	"sort"
 	"strconv"
+	"strings"
 )
 
 //go:embed catalog.json
@@ -186,6 +187,10 @@ func (p Profile) CheckSettings(settings map[string]any) (map[string]any, error) 
 		c, err := s.check(v)
 		if err != nil {
 			return nil, fmt.Errorf("setting %q: %w", name, err)
+		}
+		// telegraf replaces $NAME anywhere in its file
+		if strings.Contains(fmt.Sprint(c), "$") {
+			return nil, fmt.Errorf("setting %q: must not contain $", name)
 		}
 		out[name] = c
 	}

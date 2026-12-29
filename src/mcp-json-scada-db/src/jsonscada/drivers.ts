@@ -53,6 +53,7 @@ const drivers =
     'OPC-DA_SERVER': { doc: 'OPC-DA-Server/README.md', role: 'server' },
     PLCTAG: { role: 'client' },
     PLC4X: { doc: 'plc4j-client/README.md', role: 'client' },
+    TELEGRAF: { doc: 'telegraf-go/README.md', role: 'client/server' },
     'TELEGRAF-LISTENER': { doc: 'telegraf-listener/README.md', role: 'server' },
     'NODE-RED': { doc: 'node-red-driver/README.md', role: 'server' },
     'MQTT-UNS': { doc: 'uns-publisher/README.md', role: 'client' },

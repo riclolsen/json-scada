@@ -68,11 +68,14 @@ async function findConnection(api: AdminApiClient, connNumber: number) {
 }
 
 function restartNote(r: any) {
+  const notes: string[] = []
   if (r?.restartScheduled)
-    return 'Driver restart scheduled to apply the change.'
+    notes.push('Driver restart scheduled to apply the change (TELEGRAF applies it without a restart).')
   if (r?.restartPending)
-    return 'Driver restart pending: automatic restart is off, use control_driver_process to restart the driver.'
-  return undefined
+    notes.push('Driver restart pending: automatic restart is off, use control_driver_process to restart the driver.')
+  // what the server's validation says about a connection it saved
+  if (r?.warnings?.length) notes.push('Warnings: ' + r.warnings.join('; '))
+  return notes.join(' ') || undefined
 }
 
 // Read-only connection detail; works without the admin API

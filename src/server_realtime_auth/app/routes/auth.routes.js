@@ -10,6 +10,7 @@ const findingsController = require('../controllers/findings.controller')
 const incidentsController = require('../controllers/incidents.controller')
 const suppressionController = require('../controllers/suppression.controller')
 const iec61131Controller = require('../controllers/iec61131.controller')
+const telegrafController = require('../controllers/telegraf.controller')
 const equipmentModelsController = require('../controllers/equipmentModels.controller')
 
 // SVGEdit posts two text fields. The file upload middleware would silently
@@ -320,6 +321,21 @@ module.exports = function (app, accessPoint) {
     accessPoint + 'auth/stopProtocolDriverInstance',
     [authJwt.isAdmin],
     processController.stopProtocolDriverInstance
+  )
+  app.post(
+    accessPoint + 'auth/applyProtocolDriverInstance',
+    [authJwt.isAdmin],
+    processController.applyProtocolDriverInstance
+  )
+  app.use(
+    accessPoint + 'auth/telegrafCatalog',
+    [authJwt.isAdmin],
+    telegrafController.catalog
+  )
+  app.post(
+    accessPoint + 'auth/validateTelegrafConnection',
+    [authJwt.isAdmin],
+    telegrafController.validate
   )
   app.post(
     accessPoint + 'auth/restartProtocolDriverInstance',

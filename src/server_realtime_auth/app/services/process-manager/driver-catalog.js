@@ -160,6 +160,15 @@ const CATALOG = {
         : '{bin}/plc4j-client.sh',
     defaultStartMode: 'manual',
   },
+  TELEGRAF: {
+    key: 'telegraf_manager',
+    type: 'exe',
+    exe: '{bin}/telegraf-manager',
+    passConfPath: true,
+    defaultStartMode: 'manual',
+    // follows the revision counters of its instance: no restart on changes
+    appliesOwnConfig: true,
+  },
   'TELEGRAF-LISTENER': {
     key: 'telegraf_listener',
     type: 'node',

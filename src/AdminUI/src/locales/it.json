@@ -1788,6 +1788,57 @@
         "rising": "Evento su TRUE",
         "none": "Nessun allarme"
       }
+    },
+    "telegraf": {
+      "badOptions": "Le opzioni di questa connessione non sono un documento JSON valido.",
+      "reset": "Ripristina predefiniti",
+      "pending": "Le modifiche salvate non sono ancora applicate.",
+      "apply": "Applica",
+      "revisions": "Revisioni: salvata {saved}, richiesta {requested}, applicata {applied}",
+      "mode": "Modalità",
+      "managed": "Gestita: questo sistema esegue Telegraf",
+      "external": "Esterna: agenti remoti inviano i dati",
+      "input": "Ingresso",
+      "interval": "Intervallo di raccolta (s)",
+      "fields": "Campi",
+      "namespace": "Spazio dei nomi dei tag",
+      "namespaceHint": "Prima parte dei nomi dei punti",
+      "secretHint": "Nome di una voce del file dei segreti del nodo, mai il valore",
+      "settings": {
+        "percpu": "Ogni core della CPU",
+        "totalcpu": "Tutti i core insieme",
+        "ignoreFs": "Tipi di file system da ignorare",
+        "address": "Indirizzo (host:porta)",
+        "timeoutMs": "Timeout (ms)",
+        "uriSecret": "Segreto con la stringa di connessione"
+      },
+      "limits": {
+        "maxPoints": "Numero massimo di punti",
+        "maxNewPointsPerMinute": "Nuovi punti al minuto",
+        "staleAfterMs": "Scadenza del punto (ms)",
+        "maxSampleAgeMs": "Età massima del campione (ms)"
+      },
+      "allowedAddresses": "Indirizzi mittenti ammessi (vuoto per tutti)",
+      "username": "Nome utente",
+      "password": "Password",
+      "certFile": "File del certificato",
+      "keyFile": "File della chiave privata",
+      "rules": "Regole di mappatura",
+      "measurement": "Misura",
+      "identityTags": "Tag di identità",
+      "type": "Tipo",
+      "trueValues": "Valori che significano vero",
+      "unit": "Unità",
+      "fieldName": "Nome del campo",
+      "addField": "Aggiungi campo",
+      "addRule": "Aggiungi regola",
+      "agentOutput": "Output Telegraf dell'agente remoto",
+      "serverName": "Nome del server visto dall'agente",
+      "copy": "Copia",
+      "copied": "Copiato",
+      "validate": "Convalida",
+      "valid": "La connessione è valida.",
+      "loadsPending": "Un avvio o un subentro del driver carica anche le modifiche salvate non applicate."
     }
   },
   "trendViewer": {

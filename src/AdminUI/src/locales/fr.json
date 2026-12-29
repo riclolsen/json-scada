@@ -1788,6 +1788,57 @@
         "rising": "Événement sur TRUE",
         "none": "Sans alarme"
       }
+    },
+    "telegraf": {
+      "badOptions": "Les options de cette connexion ne sont pas un document JSON valide.",
+      "reset": "Rétablir les valeurs par défaut",
+      "pending": "Des modifications enregistrées ne sont pas encore appliquées.",
+      "apply": "Appliquer",
+      "revisions": "Révisions : enregistrée {saved}, demandée {requested}, appliquée {applied}",
+      "mode": "Mode",
+      "managed": "Géré : ce système exécute Telegraf",
+      "external": "Externe : des agents distants envoient les données",
+      "input": "Entrée",
+      "interval": "Intervalle de collecte (s)",
+      "fields": "Champs",
+      "namespace": "Espace de noms des tags",
+      "namespaceHint": "Première partie des noms des points",
+      "secretHint": "Nom d'une entrée du fichier de secrets du nœud, jamais la valeur",
+      "settings": {
+        "percpu": "Chaque cœur du processeur",
+        "totalcpu": "Tous les cœurs ensemble",
+        "ignoreFs": "Types de systèmes de fichiers à ignorer",
+        "address": "Adresse (hôte:port)",
+        "timeoutMs": "Délai d'attente (ms)",
+        "uriSecret": "Secret contenant la chaîne de connexion"
+      },
+      "limits": {
+        "maxPoints": "Nombre maximal de points",
+        "maxNewPointsPerMinute": "Nouveaux points par minute",
+        "staleAfterMs": "Expiration du point (ms)",
+        "maxSampleAgeMs": "Âge maximal d'un échantillon (ms)"
+      },
+      "allowedAddresses": "Adresses d'émetteurs autorisées (vide pour toutes)",
+      "username": "Utilisateur",
+      "password": "Mot de passe",
+      "certFile": "Fichier de certificat",
+      "keyFile": "Fichier de clé privée",
+      "rules": "Règles de correspondance",
+      "measurement": "Mesure",
+      "identityTags": "Tags d'identité",
+      "type": "Type",
+      "trueValues": "Valeurs signifiant vrai",
+      "unit": "Unité",
+      "fieldName": "Nom du champ",
+      "addField": "Ajouter un champ",
+      "addRule": "Ajouter une règle",
+      "agentOutput": "Sortie Telegraf de l'agent distant",
+      "serverName": "Nom du serveur vu par l'agent",
+      "copy": "Copier",
+      "copied": "Copié",
+      "validate": "Valider",
+      "valid": "La connexion est valide.",
+      "loadsPending": "Un démarrage ou une reprise du pilote charge aussi les modifications enregistrées non appliquées."
     }
   },
   "trendViewer": {
