@@ -45,6 +45,9 @@ services:
     volumes:
       - ./mongors1/files:/files
       - ./mongo_seed/files:/docker-entrypoint-initdb.d
+      - ./bin:/app/json-scada/bin:ro
+      - ./conf/json-scada.json:/app/json-scada/conf/json-scada.json:ro
+      - ../src/iec61131-go/examples/level_control:/app/json-scada/src/iec61131-go/examples/level_control:ro
     environment:
       - MONGO_INITDB_DATABASE=json_scada
     # to export mongodb port on main host!
@@ -544,12 +547,16 @@ services:
     container_name: jsdemo_sparkplugbclient
     command: sh -c "sleep 70 && ./sparkplugb-client 1 1"
 
-  # TELEGRAF driver (connections TELEGRAFHOST 2005 and TELEGRAFAGENT 2006, disabled): enable the
-  # instance and a connection. It runs the telegraf of the image for managed connections.
+  # The MongoDB seed deploys the level_control project for LEVELDEMO (61131).
+  iec61131runtime:
+    <<: *go-driver
+    container_name: jsdemo_iec61131runtime
+    command: sh -c "sleep 70 && exec ./iec61131-runtime 1 1"
+
+  # TELEGRAFHOST (2005) collects memory metrics and creates its tags automatically.
   telegraf_manager:
     <<: *go-driver
     image: telegraf:latest
-    profiles: ["telegraf"]
     container_name: jsdemo_telegraf_manager
     entrypoint: []
     command: sh -c "sleep 70 && ./telegraf-manager 1 1"

@@ -252,9 +252,11 @@ else
 fi
 js_pg_retention
 
+JS_SEED_LEVEL_CONTROL=0
 if js_mongo_has_data; then
     js_mongo_upgrade
 else
+    JS_SEED_LEVEL_CONTROL=1
     mongosh json_scada < ../mongo_seed/a_rs-init.js
     mongosh json_scada < ../mongo_seed/b_create-db.js
     mongoimport --db json_scada --collection protocolDriverInstances --type json --file ../demo-docker/mongo_seed/files/demo_instances.json 
@@ -287,6 +289,10 @@ sudo -u $JS_USERNAME sh -c 'cd .. && { [ -f conf/node-red-settings.js ] || cp co
 
 cd ../platform-linux 
 sudo -u $JS_USERNAME env JAVA_HOME=/usr/lib/jvm/java-21-openjdk sh -c 'source ~/.bashrc; export PATH="$JAVA_HOME/bin:$PATH"; ./build.sh'
+
+if [ "$JS_SEED_LEVEL_CONTROL" = 1 ]; then
+    sudo -u "$JS_USERNAME" ../bin/iec61131-runtime push --dir ../src/iec61131-go/examples/level_control --deploy --comment "level control demo" --config ../conf/json-scada.json || exit 1
+fi
 
 sudo systemctl restart php-fpm
 sudo systemctl restart nginx

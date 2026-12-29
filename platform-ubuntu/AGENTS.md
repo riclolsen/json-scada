@@ -24,7 +24,8 @@ Automated installation and configuration scripts for deploying JSON-SCADA on Ubu
 - **Database configs:** `mongod.conf`, `postgresql.conf` (tuned only when `js_install_config` installed the shipped file, then recorded with `js_record`), `pg_hba.conf`
 - **Grafana config:** `grafana.ini`, `grafana_server.ini`
 - **Grafana ownership:** the installer runs it as a systemd service and passes `grafana.ini grafana_server.ini` as the `js_install_inis` skip list. `grafana_server.ini` is a Supervisor program for the Docker images only (no systemd there)
-- **Telegraf:** only the package is installed; `telegraf_manager.ini` (`autostart=false`) runs it. A package installed by this run has its service disabled, one installed before is left alone. `js_retire_telegraf_listener` (install-lib) runs before `js_install_inis`
+- **Telegraf:** only the package is installed; `telegraf_manager.ini` (`autostart=true`) runs it. A package installed by this run has its service disabled, one installed before is left alone. `js_retire_telegraf_listener` (install-lib) runs before `js_install_inis`
+- **IEC61131:** Supervisor starts `iec61131runtime` by default. After building on a fresh database, the installer deploys the `level_control` demo project before starting Supervisor.
 - **Local access:** the Nginx `allow` list must hold both `127.0.0.1` and `::1`, or `http://localhost` returns 403
 - **Metabase config:** `metabase.ini`
 - **Autostart:** programs that exit without configuration in the demo database (`iccp_client.ini`, `dnp3_client.ini`, `iec101client.ini`, `iec101server.ini`, `iec103client.ini`) ship with `autostart=false`; the Docker images copy the same files

@@ -14,7 +14,8 @@ managed child or from external agents. It replaced the UDP `telegraf-listener`. 
 - **Language:** Go 1.26, module `telegraf-go`, `cmd/` + `internal/` layout, listed in `src/go.work`; `src/go-common` via
   a `replace` directive. The Telegraf agent is never imported into the binary
 - **Names:** binary `telegraf-manager(.exe)`, program `telegrafmanager`, process manager key
-  `telegraf_manager` (manual start). Built by `platform-linux/build.sh`, the Windows build scripts, both Dockerfiles and `compile-docker`
+  `telegraf_manager` (automatic start). Built by `platform-linux/build.sh`, the Windows build scripts, both Dockerfiles and `compile-docker`
+- On first boot the manager waits for its instance document before opening listeners or collecting
 - **The server has a copy of the validation** (`server_realtime_auth/app/services/telegraf/config.js`) and reads
   `catalog.json`. Change both sides and add the case to `testdata/validation.json`, which both test suites run
 - **Packages:** `cmd/telegrafmanager` (entry), `internal/catalog` (input profiles, `catalog.json`),

@@ -98,6 +98,33 @@ func Run(ctx context.Context, cfg jsconfig.Config, instance int) error {
 	}
 	defer func() { _ = cli.Disconnect(context.Background()) }()
 
+	// On first boot MongoDB can be ready before the demo instance is imported.
+	instances := db.Collection(jsmongo.ProtocolDriverInstancesCollectionName)
+	filter := jsmodel.InstanceFilter(mapping.DriverName, instance)
+	var inst bson.M
+	for {
+		ictx, icancel := context.WithTimeout(ctx, 30*time.Second)
+		err = instances.FindOne(ictx, filter).Decode(&inst)
+		icancel()
+		if !errors.Is(err, mongo.ErrNoDocuments) {
+			break
+		}
+		select {
+		case <-ctx.Done():
+			return nil
+		case <-time.After(followPeriod):
+		}
+	}
+	if ctx.Err() != nil {
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("instance %d of %s: %w", instance, mapping.DriverName, err)
+	}
+	if err := CheckInstance(inst, cfg.NodeName); err != nil {
+		return err
+	}
+
 	m := &Manager{cfg: cfg, instance: instance, own: newOwnership(db, cfg.NodeName, instance)}
 	m.loopback = gateway.New(false, m.ready)
 	m.loopback.AuthFailed = m.authFailed
@@ -110,18 +137,6 @@ func Run(ctx context.Context, cfg jsconfig.Config, instance int) error {
 	}
 	defer cleanup()
 
-	// the instance must be valid; the connections may come later
-	var inst bson.M
-	ictx, icancel := context.WithTimeout(ctx, 30*time.Second)
-	err = db.Collection(jsmongo.ProtocolDriverInstancesCollectionName).
-		FindOne(ictx, jsmodel.InstanceFilter(mapping.DriverName, instance)).Decode(&inst)
-	icancel()
-	if err != nil {
-		return fmt.Errorf("instance %d of %s: %w", instance, mapping.DriverName, err)
-	}
-	if err := CheckInstance(inst, cfg.NodeName); err != nil {
-		return err
-	}
 	follow := &follower{m: m, db: db}
 	first, err := m.read(ctx, db)
 	if err != nil {

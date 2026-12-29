@@ -89,7 +89,7 @@ rem net start JSON_SCADA_plc4xclient
 net start JSON_SCADA_plc4jclient
 rem net start JSON_SCADA_cim_ems
 rem net start JSON_SCADA_cim_ems_demo_field
-rem net start JSON_SCADA_telegraf_manager
+net start JSON_SCADA_telegraf_manager
 REM net start JSON_SCADA_iec104server
 REM net start JSON_SCADA_iec101server
 rem net start JSON_SCADA_iccpclient
@@ -110,7 +110,7 @@ rem net start JSON_SCADA_s7client
 rem net start JSON_SCADA_mqttclient
 rem net start JSON_SCADA_sparkplugbclient
 rem net start JSON_SCADA_ftpsftpclient
-rem net start JSON_SCADA_iec61131runtime
+net start JSON_SCADA_iec61131runtime
 net start JSON_SCADA_alarm_analytics
 rem net start JSON_SCADA_modbusserver
 

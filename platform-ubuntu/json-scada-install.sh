@@ -270,9 +270,11 @@ else
 fi
 
 # Initialize MongoDB
+JS_SEED_LEVEL_CONTROL=0
 if js_mongo_has_data; then
     js_mongo_upgrade
 else
+    JS_SEED_LEVEL_CONTROL=1
     mongosh json_scada < ../mongo_seed/a_rs-init.js
     mongosh json_scada < ../mongo_seed/b_create-db.js
     mongoimport --db json_scada --collection protocolDriverInstances --type json --file ../demo-docker/mongo_seed/files/demo_instances.json
@@ -304,6 +306,10 @@ cd ../platform-linux
 sudo -u $JS_USERNAME bash -c 'source ~/.bashrc;export PATH=$PATH:/usr/local/go/bin;./build.sh'
 
 # Start remaining services
+if [ "$JS_SEED_LEVEL_CONTROL" = 1 ]; then
+    sudo -u "$JS_USERNAME" ../bin/iec61131-runtime push --dir ../src/iec61131-go/examples/level_control --deploy --comment "level control demo" --config ../conf/json-scada.json || exit 1
+fi
+
 sudo systemctl restart $JS_PHP_FPM
 sudo systemctl restart nginx
 sudo systemctl start supervisor

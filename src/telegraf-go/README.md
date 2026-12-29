@@ -6,7 +6,7 @@ Qualified on Linux x86-64 only: see [support](#support-and-restrictions) and [me
 
 ## Installation
 
-The installers, the Windows setup and the Docker images ship the driver as `bin/telegraf-manager` with a manual-start service (`telegraf_manager`, on Windows `JSON_SCADA_telegraf_manager`) and install Telegraf 1.40.0 or later. They do not start a Telegraf service of their own. To use it, create an instance and a connection in the AdminUI and start the driver.
+The installers, the Windows setup and the Docker images ship the driver as `bin/telegraf-manager` with an automatically started service (`telegraf_manager`, on Windows `JSON_SCADA_telegraf_manager`) and install Telegraf 1.40.0 or later. They do not start a Telegraf service of their own. Fresh demo databases enable instance 1 and the managed `TELEGRAFHOST` memory connection (2005) with automatic tag creation. On an existing database without a TELEGRAF instance, create one and add a connection in the AdminUI.
 
 ## Run
 

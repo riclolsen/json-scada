@@ -479,6 +479,8 @@ COPY ./platform-ubuntu/iccp_server.ini /etc/supervisor/conf.d/iccp_server.ini
 COPY ./platform-ubuntu/iec103client.ini /etc/supervisor/conf.d/iec103client.ini
 COPY ./platform-ubuntu/iec104client.ini /etc/supervisor/conf.d/iec104client.ini
 COPY ./platform-ubuntu/iec61131runtime.ini /etc/supervisor/conf.d/iec61131runtime.ini
+# The demo connection and its deployed project must be seeded before the PLC starts.
+RUN sed -i 's|^command=\(.*\)|command=/bin/sh -c "until test -f /app/db_initialized; do sleep 2; done; exec \1"|' /etc/supervisor/conf.d/iec61131runtime.ini
 COPY ./platform-ubuntu/iec104server.ini /etc/supervisor/conf.d/iec104server.ini
 COPY ./platform-ubuntu/iec101client.ini /etc/supervisor/conf.d/iec101client.ini
 COPY ./platform-ubuntu/iec101server.ini /etc/supervisor/conf.d/iec101server.ini
