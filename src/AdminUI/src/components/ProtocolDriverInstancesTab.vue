@@ -60,7 +60,8 @@
       </v-btn>
     </div>
 
-    <v-data-table
+    <ResizableGrid
+      admin="drivers"
       v-model:expanded="expanded"
       v-model:items-per-page="itemsPerPage"
       :headers="headers"
@@ -106,9 +107,6 @@
           >{{ n }}</v-chip>
         </div>
       </template>
-      <template #[`item.logLevel`]="{ item }">
-        <span class="text-body-small">{{ logLevelLabel(item.logLevel) }}</span>
-      </template>
       <template #[`item.connectionCount`]="{ item }">
         <v-chip
           size="x-small"
@@ -142,7 +140,7 @@
         </template>
       </template>
       <template #[`item.process`]="{ item }">
-        <div class="d-flex align-center">
+        <div class="d-flex align-center flex-wrap">
           <v-btn
             v-if="applyPending(item)"
             size="x-small"
@@ -265,7 +263,7 @@
           </td>
         </tr>
       </template>
-    </v-data-table>
+    </ResizableGrid>
 
     <!-- add / edit instance -->
     <v-dialog v-model="dialogEditInstance" scrollable max-width="600px">
@@ -425,6 +423,7 @@
 </template>
 
 <script setup>
+  import ResizableGrid from './ResizableGrid.vue'
   import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
   import { useI18n } from 'vue-i18n'
   import AdminSummary from './AdminSummary.vue'
@@ -442,7 +441,6 @@
     { title: t('admin.protocolDriverInstances.headers.protocolDriver'), key: 'protocolDriver' },
     { title: t('admin.protocolDriverInstances.headers.activeNode'), key: 'activeNodeName' },
     { title: t('admin.protocolDriverInstances.headers.allowedNodesList'), key: 'nodesText' },
-    { title: t('admin.protocolDriverInstances.headers.logLevel'), key: 'logLevel' },
     { title: t('admin.protocolDriverInstances.connections'), key: 'connectionCount', align: 'end' },
     { title: t('admin.protocolDriverInstances.headers.serviceState'), key: 'serviceState', sortable: false },
     { title: t('admin.protocolDriverInstances.headers.process'), key: 'process', sortable: false },
@@ -457,7 +455,6 @@
     { text: t('common.logLevels.detailed'), value: 2 },
     { text: t('common.logLevels.maximum'), value: 3 },
   ])
-  const logLevelLabel = (v) => logLevelItems.value.find((x) => x.value === v)?.text ?? String(v ?? '')
 
   const dialogEditInstance = ref(false)
   const editedInstanceDefault = {

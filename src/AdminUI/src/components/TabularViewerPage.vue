@@ -95,7 +95,7 @@
     </div>
 
     <!-- Data grid -->
-    <ViewerGrid viewer="tabular" :headers="headers" :items="tableRows"
+    <ResizableGrid viewer="tabular" :headers="headers" :items="tableRows"
       :no-data-text="failed ? $t('tabularViewer.serverFail') : $t('tabularViewer.noData')" density="compact"
       fixed-header :height="'100%'" :item-height="rowHeight" item-value="key" class="tabular-grid"
       :style="{ '--row-height': rowHeight + 'px' }" :row-props="rowProps" @click:row="onRowClick">
@@ -118,7 +118,7 @@
           <td class="nowrap-cell">{{ fieldTime(item) }}</td>
         </tr>
       </template>
-    </ViewerGrid>
+    </ResizableGrid>
 
     <!-- Point Info + Command dialogs (shared component) -->
     <PointInfoDialog v-if="infoOpen" v-model="infoOpen" :point-key="infoKey" />
@@ -130,7 +130,7 @@
 </template>
 
 <script setup>
-import ViewerGrid from './ViewerGrid.vue'
+import ResizableGrid from './ResizableGrid.vue'
 import ViewerToolbar from './ViewerToolbar.vue'
 import { ref, shallowRef, defineAsyncComponent, reactive, computed, watch, onMounted, onUnmounted } from 'vue'
 import { useI18n } from 'vue-i18n'

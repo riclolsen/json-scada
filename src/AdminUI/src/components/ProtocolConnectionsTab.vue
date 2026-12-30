@@ -61,7 +61,8 @@
       </v-btn>
     </div>
 
-    <v-data-table
+    <ResizableGrid
+      admin="connections"
       v-model:expanded="expanded"
       v-model:items-per-page="itemsPerPage"
       :headers="headers"
@@ -190,7 +191,7 @@
           </td>
         </tr>
       </template>
-    </v-data-table>
+    </ResizableGrid>
 
     <v-snackbar v-model="snackbar.show" :color="snackbar.color" :timeout="3500" location="bottom right">
       {{ snackbar.text }}
@@ -5423,6 +5424,7 @@
 </template>
 
 <script setup>
+  import ResizableGrid from './ResizableGrid.vue'
   import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
   import { useI18n } from 'vue-i18n'
   import { postJson, fetchAllPages, toCsv, downloadText, fileStamp, loadPref, savePref } from '../lib/adminList'

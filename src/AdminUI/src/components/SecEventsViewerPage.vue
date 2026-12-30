@@ -51,7 +51,7 @@
 
     <v-alert v-if="errorText" type="error" density="compact" variant="tonal" class="mb-1">{{ errorText }}</v-alert>
 
-    <ViewerGrid viewer="security" :headers="headers" :items="rows" density="compact" fixed-header height="100%"
+    <ResizableGrid viewer="security" :headers="headers" :items="rows" density="compact" fixed-header height="100%"
       item-value="_id" class="sec-grid" :no-data-text="$t('secEvents.noData')" @click:row="openRow">
       <template #[`item.timeTag`]="{ item }">
         <span class="text-no-wrap">{{ fmtTime(item.timeTag) }}</span>
@@ -79,7 +79,7 @@
       <template #[`item.count`]="{ item }">
         <span v-if="item.count > 1">×{{ item.count }}</span>
       </template>
-    </ViewerGrid>
+    </ResizableGrid>
 
     <!-- Event detail -->
     <v-dialog v-model="dialog" max-width="760" scrollable>
@@ -105,7 +105,7 @@
  * viewSecEvents right; the menu entry is shown only to those users).
  * {json:scada} - Copyright (c) 2020-2026 - Ricardo L. Olsen
  */
-import ViewerGrid from './ViewerGrid.vue'
+import ResizableGrid from './ResizableGrid.vue'
 import { ref, computed, onMounted, onBeforeUnmount, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { getUserSetting, setUserSetting } from '../lib/viewerHelpers'

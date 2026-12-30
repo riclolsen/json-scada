@@ -157,7 +157,8 @@
       </div>
     </v-expand-transition>
 
-    <v-data-table-server
+    <ResizableGrid
+      admin="tags" server
       :headers="visibleHeaders"
       :items="tags"
       :items-per-page="itemsPerPage"
@@ -264,7 +265,7 @@
           </v-menu>
         </div>
       </template>
-    </v-data-table-server>
+    </ResizableGrid>
 
     <v-snackbar v-model="snackbar.show" :color="snackbar.color" :timeout="3500" location="bottom right">
       {{ snackbar.text }}
@@ -842,6 +843,7 @@
 </template>
 
 <script setup>
+  import ResizableGrid from './ResizableGrid.vue'
   import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
   import { useI18n } from 'vue-i18n'
   import { postJson, fetchAllPages, toCsv, downloadText, fileStamp, loadPref, savePref, copyText } from '../lib/adminList'

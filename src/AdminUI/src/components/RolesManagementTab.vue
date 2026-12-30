@@ -31,7 +31,8 @@
     </div>
 
     <!-- list -->
-    <v-data-table
+    <ResizableGrid
+      admin="roles"
       v-if="view === 'list'"
       v-model:items-per-page="itemsPerPage"
       :headers="headers"
@@ -108,56 +109,46 @@
           </v-btn>
         </div>
       </template>
-    </v-data-table>
+    </ResizableGrid>
 
     <!-- rights matrix: a click toggles the right of that role -->
-    <div v-else class="admin-table matrix-wrap">
-      <table class="matrix">
-        <thead>
-          <tr>
-            <th class="matrix-right">{{ $t('admin.rolesManagement.headers.rights') }}</th>
-            <th v-for="r in filteredRoles" :key="r._id" class="matrix-role">
-              <span :title="r.name">{{ r.name }}</span>
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr v-for="right in ROLE_RIGHTS" :key="right.key">
-            <td class="matrix-right">
-              <v-icon size="16" class="me-2">{{ right.icon }}</v-icon>
-              <span :title="$t('admin.rolesManagement.' + right.label + 'Hint')">{{ $t('admin.rolesManagement.' + right.label) }}</span>
-            </td>
-            <td v-for="r in filteredRoles" :key="r._id" class="matrix-cell">
-              <v-btn
-                icon
-                variant="text"
-                size="small"
-                :loading="togglingCell === r._id + right.key"
-                :disabled="r.name === 'admin' && ['isAdmin', 'changePassword'].includes(right.key)"
-                :title="r.name + ' · ' + $t('admin.rolesManagement.' + right.label)"
-                @click="toggleRight(r, right.key)"
-              >
-                <v-icon :color="r[right.key] ? 'success' : undefined" :class="{ 'right-off': !r[right.key] }">
-                  {{ r[right.key] ? 'mdi-check-circle' : 'mdi-circle-outline' }}
-                </v-icon>
-              </v-btn>
-            </td>
-          </tr>
-          <tr class="matrix-scope">
-            <td class="matrix-right">{{ $t('admin.rolesManagement.headers.group1') }}</td>
-            <td v-for="r in filteredRoles" :key="r._id" class="matrix-cell text-body-small">{{ scopeShort(r.group1List) }}</td>
-          </tr>
-          <tr class="matrix-scope">
-            <td class="matrix-right">{{ $t('admin.rolesManagement.headers.displays') }}</td>
-            <td v-for="r in filteredRoles" :key="r._id" class="matrix-cell text-body-small">{{ scopeShort(r.displayList) }}</td>
-          </tr>
-          <tr class="matrix-scope">
-            <td class="matrix-right">{{ $t('admin.rolesManagement.headers.session') }}</td>
-            <td v-for="r in filteredRoles" :key="r._id" class="matrix-cell text-body-small">{{ r.maxSessionDays }}</td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
+    <ResizableGrid v-else admin="roles-matrix" :headers="matrixHeaders" density="compact" class="admin-table matrix">
+      <template #body>
+        <tr v-for="right in ROLE_RIGHTS" :key="right.key">
+          <td class="matrix-right">
+            <v-icon size="16" class="me-2">{{ right.icon }}</v-icon>
+            <span :title="$t('admin.rolesManagement.' + right.label + 'Hint')">{{ $t('admin.rolesManagement.' + right.label) }}</span>
+          </td>
+          <td v-for="r in filteredRoles" :key="r._id" class="matrix-cell">
+            <v-btn
+              icon
+              variant="text"
+              size="small"
+              :loading="togglingCell === r._id + right.key"
+              :disabled="r.name === 'admin' && ['isAdmin', 'changePassword'].includes(right.key)"
+              :title="r.name + ' · ' + $t('admin.rolesManagement.' + right.label)"
+              @click="toggleRight(r, right.key)"
+            >
+              <v-icon :color="r[right.key] ? 'success' : undefined" :class="{ 'right-off': !r[right.key] }">
+                {{ r[right.key] ? 'mdi-check-circle' : 'mdi-circle-outline' }}
+              </v-icon>
+            </v-btn>
+          </td>
+        </tr>
+        <tr class="matrix-scope">
+          <td class="matrix-right">{{ $t('admin.rolesManagement.headers.group1') }}</td>
+          <td v-for="r in filteredRoles" :key="r._id" class="matrix-cell text-body-small">{{ scopeShort(r.group1List) }}</td>
+        </tr>
+        <tr class="matrix-scope">
+          <td class="matrix-right">{{ $t('admin.rolesManagement.headers.displays') }}</td>
+          <td v-for="r in filteredRoles" :key="r._id" class="matrix-cell text-body-small">{{ scopeShort(r.displayList) }}</td>
+        </tr>
+        <tr class="matrix-scope">
+          <td class="matrix-right">{{ $t('admin.rolesManagement.headers.session') }}</td>
+          <td v-for="r in filteredRoles" :key="r._id" class="matrix-cell text-body-small">{{ r.maxSessionDays }}</td>
+        </tr>
+      </template>
+    </ResizableGrid>
 
     <!-- add / edit role -->
     <v-dialog v-model="roleDialog" scrollable max-width="760px">
@@ -297,6 +288,7 @@
 </template>
 
 <script setup>
+  import ResizableGrid from './ResizableGrid.vue'
   import { ref, computed, watch, onMounted } from 'vue'
   import { useI18n } from 'vue-i18n'
   import AdminSummary from './AdminSummary.vue'
@@ -363,6 +355,11 @@
       )
       .sort((a, b) => a.name.localeCompare(b.name))
   })
+
+  const matrixHeaders = computed(() => [
+    { key: 'rights', title: t('admin.rolesManagement.headers.rights'), headerProps: { class: 'matrix-right' } },
+    ...filteredRoles.value.map((r) => ({ key: 'role-' + r._id, title: r.name, align: 'center' })),
+  ])
 
   const summaryTiles = computed(() => [
     { key: 'total', icon: 'mdi-shield-account-outline', color: 'primary', value: roles.value.length, label: t('admin.rolesManagement.summary.total') },
@@ -617,44 +614,27 @@
     cursor: default;
     opacity: 0.7;
   }
-  .matrix-wrap {
-    overflow: auto;
-  }
   .matrix {
-    border-collapse: collapse;
-    width: 100%;
     font-size: 0.85rem;
   }
-  .matrix th,
+  .matrix :deep(thead th),
   .matrix td {
-    border-bottom: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
     padding: 2px 8px;
   }
-  .matrix thead th {
-    font-weight: 600;
-    height: 40px;
-    position: sticky;
-    top: 0;
-    background: rgb(var(--v-theme-surface));
-  }
-  .matrix-right {
+  .matrix :deep(tr .matrix-right) {
     text-align: start;
-    white-space: nowrap;
     position: sticky;
-    left: 0;
+    inset-inline-start: 0;
+    z-index: 1;
     background: rgb(var(--v-theme-surface));
   }
-  .matrix-role {
-    text-align: center;
+  .matrix :deep(table:not([data-sized]) th:not(.matrix-right)) {
     max-width: 120px;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
   }
   .matrix-cell {
     text-align: center;
   }
-  .matrix tbody tr:hover td {
+  .matrix :deep(tbody tr:hover td:not(.matrix-right)) {
     background: rgba(var(--v-theme-on-surface), 0.04);
   }
   .matrix-scope td {

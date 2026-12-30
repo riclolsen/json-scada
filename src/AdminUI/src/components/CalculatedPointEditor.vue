@@ -80,8 +80,9 @@
           {{ $t('admin.tags.calc.countOk') }}
         </v-chip>
       </div>
-      <v-table v-if="parcels.length" density="compact" class="calc-table">
-        <tbody>
+      <ResizableGrid v-if="parcels.length" density="compact" class="calc-table"
+        admin="parcels" :headers="parcelHeaders">
+        <template #body>
           <tr v-for="(key, i) in parcels" :key="i + ':' + key">
             <td class="calc-p">P{{ i + 1 }}</td>
             <td class="calc-mono">{{ key }}</td>
@@ -110,8 +111,8 @@
               </v-btn>
             </td>
           </tr>
-        </tbody>
-      </v-table>
+        </template>
+      </ResizableGrid>
       <div v-else class="text-body-small text-medium-emphasis">{{ $t('admin.tags.calc.noParcels') }}</div>
 
       <!-- add a parcel: search tags by name, description or key -->
@@ -159,6 +160,7 @@
 </template>
 
 <script setup>
+  import ResizableGrid from './ResizableGrid.vue'
   import { ref, computed, watch } from 'vue'
   import { useI18n } from 'vue-i18n'
   import { postJson, escapeRegex } from '../lib/adminList'
@@ -175,6 +177,13 @@
   })
   const emit = defineEmits(['update:formula', 'update:parcels'])
   const { t } = useI18n()
+  const parcelHeaders = computed(() => [
+    { key: 'parcel', title: 'P' },
+    { key: 'id', title: t('admin.tags.headers.id') },
+    { key: 'tag', title: t('admin.tags.headers.tag') },
+    { key: 'value', title: t('admin.tags.headers.value') },
+    { key: 'actions', title: '', width: 120 },
+  ])
 
   const byCode = new Map(catalog.formulas.map((f) => [f.code, f]))
   const formulaNum = computed(() => Number(props.formula) || 0)
@@ -379,7 +388,7 @@
     width: 40px;
     font-weight: 600;
   }
-  .calc-tag {
+  .calc-table :deep(table:not([data-sized]) .calc-tag) {
     max-width: 260px;
   }
   .calc-ellipsis {

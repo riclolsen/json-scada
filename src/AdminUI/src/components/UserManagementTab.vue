@@ -41,7 +41,8 @@
       </v-btn>
     </div>
 
-    <v-data-table
+    <ResizableGrid
+      admin="users"
       v-model:expanded="expanded"
       v-model:items-per-page="itemsPerPage"
       :headers="headers"
@@ -146,7 +147,7 @@
           </td>
         </tr>
       </template>
-    </v-data-table>
+    </ResizableGrid>
 
     <!-- add / edit user -->
     <v-dialog v-model="userDialog" scrollable max-width="560px">
@@ -267,6 +268,7 @@
 </template>
 
 <script setup>
+  import ResizableGrid from './ResizableGrid.vue'
   import { ref, computed, watch, onMounted } from 'vue'
   import { useI18n } from 'vue-i18n'
   import AdminSummary from './AdminSummary.vue'
