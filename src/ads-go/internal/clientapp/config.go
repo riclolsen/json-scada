@@ -5,7 +5,7 @@
  */
 
 // Package clientapp is the Beckhoff ADS client driver: it polls the variables
-// of TwinCAT PLCs that the tags name.
+// of TwinCAT PLCs that the tags name, and writes commands to them.
 package clientapp
 
 import (
@@ -58,7 +58,7 @@ type Config struct {
 	GiInterval      time.Duration
 	// SumCommands reads many variables with one request.
 	SumCommands bool
-	// CommandsEnabled is read to warn: commands are not implemented.
+	// CommandsEnabled lets the commands of this connection write to the PLC.
 	CommandsEnabled bool
 
 	KeepProtocolRunningWhileInactive bool

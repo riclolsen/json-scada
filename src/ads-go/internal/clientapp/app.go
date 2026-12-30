@@ -31,7 +31,7 @@ import (
 var App = drv.AppDefs{
 	Name:      "ADS",
 	EnvPrefix: "JS_ADS_",
-	Version:   "0.1.0",
+	Version:   "0.2.0",
 	Msg:       "{json:scada} - Beckhoff ADS Client Driver (Go)",
 }
 
@@ -39,14 +39,13 @@ var App = drv.AppDefs{
 const bindingsReloadPeriod = 60 * time.Second
 
 // newManagedConnection builds a connection on the MongoDB collections.
-func newManagedConnection(doc, inst bson.M, rt *mongo.Collection) *Connection {
+func newManagedConnection(doc, inst bson.M, rt, cmds *mongo.Collection, active func() bool) *Connection {
 	cfg := Normalize(doc)
 	cfg.applyInstance(inst)
 	c := NewConnection(cfg, MongoSink{Coll: rt})
 	c.ConfigErr = cfg.Validate()
-	if cfg.CommandsEnabled {
-		jslog.Log(jslog.LevelNoLog, "%s: commandsEnabled is set, but this version of the driver sends no commands", cfg.Name)
-	}
+	c.Commands = MongoCommands{Coll: cmds, Name: cfg.Name}
+	c.Active = active
 	c.LoadBindings = func(ctx context.Context) ([]bson.M, error) {
 		fctx, cancel := context.WithTimeout(ctx, 30*time.Second)
 		defer cancel()
@@ -108,6 +107,7 @@ func Main(argv []string) int {
 
 	connColl := db.Collection(jsmongo.ProtocolConnectionsCollectionName)
 	rtColl := db.Collection(jsmongo.RealtimeDataCollectionName)
+	cmdColl := db.Collection(jsmongo.CommandsQueueCollectionName)
 
 	fctx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	docs, err := jsmongo.FindAll(fctx, connColl, bson.M{
@@ -123,6 +123,9 @@ func Main(argv []string) int {
 		return 0
 	}
 
+	var ctl *jsredundancy.Controller
+	active := func() bool { return ctl != nil && ctl.Active() }
+
 	var conns []*Connection
 	seen := map[float64]bool{}
 	for _, d := range docs {
@@ -131,7 +134,7 @@ func Main(argv []string) int {
 			continue
 		}
 		seen[n] = true
-		c := newManagedConnection(d, inst, rtColl)
+		c := newManagedConnection(d, inst, rtColl, cmdColl, active)
 		conns = append(conns, c)
 		jslog.Log(jslog.LevelNoLog, "Loaded connection %s %q", drv.JSNumberString(n), c.Cfg.Name)
 	}
@@ -142,7 +145,6 @@ func Main(argv []string) int {
 		}
 	}
 
-	var ctl *jsredundancy.Controller
 	statsWriter := jsstats.Writer{
 		NodeName: s.Config.NodeName,
 		Timeout:  10 * time.Second,

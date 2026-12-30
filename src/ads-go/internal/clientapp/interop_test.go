@@ -89,9 +89,12 @@ func TestInterop(t *testing.T) {
 		}
 	}
 	db := newFakeDB(docs...)
-	c := startDriver(t, db, host, bson.M{"amsNetId": "192.0.2.10.1.1", "amsPort": 25000.0,
-		"localAmsNetId": os.Getenv("ADS_INTEROP_LOCAL_NETID"), "timeoutMs": 5000.0,
+	c := newDriver(t, db, bson.M{"ipAddresses": bson.A{host}, "amsNetId": "192.0.2.10.1.1", "amsPort": 25000.0,
+		"localAmsNetId": os.Getenv("ADS_INTEROP_LOCAL_NETID"), "timeoutMs": 5000.0, "commandsEnabled": true,
 		"useSumCommands": os.Getenv("ADS_INTEROP_MODE") != "single"})
+	store := newFakeStore()
+	c.Commands = store
+	c.Start()
 	t.Cleanup(func() { // before the connection stops and forgets its runtimes
 		if t.Failed() {
 			s, _ := c.StatsDoc()
@@ -142,6 +145,49 @@ func TestInterop(t *testing.T) {
 		if !ok {
 			t.Errorf("%s (%v): value %v %q invalid %v, want %v %q", w.name, v["asduAtSource"], v["valueAtSource"], text,
 				v["invalidAtSource"], w.num, w.text)
+		}
+	}
+
+	// Commands, by name or by address: the value is read back into its tag.
+	// Not every server takes writes by address.
+	if fixture == "baseline" && (!direct || os.Getenv("ADS_INTEROP_WRITE_RAW") != "") {
+		tagOf := func(name string) float64 {
+			for i, w := range want {
+				if w.name == name {
+					return float64(i + 1)
+				}
+			}
+			t.Fatalf("no tag %s", name)
+			return 0
+		}
+		commands := []struct {
+			name  string
+			value any
+		}{{"Main.int1", 4321.0}, {"Main.bool1", 0.0}, {"Main.real1", 2.5}, {"Main.string1", "from JSON-SCADA"}}
+		if !direct {
+			commands = append(commands, struct {
+				name  string
+				value any
+			}{"Main.scratchDint", -77.0})
+		}
+		for _, cmd := range commands {
+			id := tagOf(cmd.name)
+			addr := docs[int(id)-1]["protocolSourceObjectAddress"].(string)
+			doc := commandDoc(addr, cmd.value)
+			if direct {
+				doc["protocolSourceASDU"] = docs[int(id)-1]["protocolSourceASDU"]
+			}
+			o := run(c, store, doc)
+			if o != (outcome{true, "OK"}) {
+				t.Errorf("command %s (%s): %+v", cmd.name, addr, o)
+				continue
+			}
+			eventually(t, "command read back "+cmd.name, func() bool {
+				if s, ok := cmd.value.(string); ok {
+					return db.text(id, s)
+				}
+				return db.is(id, cmd.value.(float64))
+			})
 		}
 	}
 

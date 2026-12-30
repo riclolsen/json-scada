@@ -44,7 +44,9 @@ type Stats struct {
 	GiCount    int64
 	PollMs     int64 // duration of the last poll
 	Overruns   int64 // polls longer than pollingInterval
-	LastError  string
+	CommandsOk,
+	CommandsFailed int64
+	LastError string
 }
 
 // runtimeStats is what stats.runtimes has for one AMS port.
@@ -74,6 +76,14 @@ type Connection struct {
 	// LoadBindings reads the connection's tags.
 	LoadBindings func(ctx context.Context) ([]bson.M, error)
 
+	// Commands is where commands come from; nil: none are watched.
+	Commands CommandStore
+	// Active gates command execution on the redundancy state; nil means active.
+	Active func() bool
+	owner  drv.Owner
+	// cmdTypes is used by the command worker only.
+	cmdTypes map[uint16]cachedTypes
+
 	log drv.ConnLogger
 	pub *publisher
 
@@ -82,7 +92,9 @@ type Connection struct {
 
 	mu       sync.Mutex
 	bindings []*binding
-	version  uint64 // of bindings
+	version  uint64           // of bindings
+	scales   map[string]scale // of the command tags, by _id
+	live     *session         // the session that is open, or nil
 	online   bool
 	giGen    uint64        // integrity reads asked for
 	wake     chan struct{} // closed and replaced to poll now
@@ -104,7 +116,8 @@ type Connection struct {
 // NewConnection prepares a connection; Start runs it.
 func NewConnection(cfg Config, sink Sink) *Connection {
 	c := &Connection{Cfg: cfg, log: drv.ConnLogger{Prefix: cfg.Name}, pub: newPublisher(cfg, sink),
-		wake: make(chan struct{}), runtimes: map[uint16]runtimeStats{}, sums: map[Endpoint]sums{}}
+		wake: make(chan struct{}), runtimes: map[uint16]runtimeStats{}, sums: map[Endpoint]sums{},
+		cmdTypes: map[uint16]cachedTypes{}, scales: map[string]scale{}}
 	c.pub.rebind = c.rebind
 	c.stats.Status = "stopped"
 	return c
@@ -137,6 +150,7 @@ func (c *Connection) StatsDoc() (bson.M, bool) {
 		"runtimes":       runtimes, "tags": tags, "tagsRefused": refused, "refusedReasons": reasons[:min(len(reasons), 20)],
 		"sessions": s.Sessions, "reads": s.Reads, "errors": s.Errors, "timeouts": s.Timeouts, "giCount": s.GiCount,
 		"pollMs": s.PollMs, "pollOverruns": s.Overruns, "lastError": s.LastError,
+		"commandsOk": s.CommandsOk, "commandsFailed": s.CommandsFailed,
 	}, s.Status == "connected"
 }
 
@@ -155,9 +169,12 @@ func (c *Connection) countError(err error, text string) {
 // SetBindings replaces the tags from realtimeData documents.
 func (c *Connection) SetBindings(docs []bson.M) {
 	var tags []*binding
+	scales := map[string]scale{}
 	for _, doc := range docs {
 		if jsmongo.GetString(doc, "origin", "") == "command" {
-			continue // commands are not implemented
+			// commands read nothing: their tags only give the conversion
+			scales[drv.AnyString(doc["_id"])] = scale{finite(drv.Num(doc, "kconv1", 1), 1), finite(drv.Num(doc, "kconv2", 0), 0)}
+			continue
 		}
 		b, err := newBinding(doc, c.Cfg.AmsPort)
 		if err != nil {
@@ -169,6 +186,9 @@ func (c *Connection) SetBindings(docs []bson.M) {
 	c.bindMu.Lock()
 	c.tags = tags
 	c.bindMu.Unlock()
+	c.mu.Lock()
+	c.scales = scales
+	c.mu.Unlock()
 	c.rebind()
 }
 
@@ -311,6 +331,23 @@ func (c *Connection) health() {
 	}
 }
 
+func (c *Connection) setLive(s *session) {
+	c.mu.Lock()
+	c.live = s
+	c.mu.Unlock()
+}
+
+// current is the session commands can be sent on: open, with a runtime that
+// answers.
+func (c *Connection) current() *session {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if !c.online {
+		return nil
+	}
+	return c.live
+}
+
 func (c *Connection) setOnline(on bool) {
 	c.mu.Lock()
 	c.online = on
@@ -362,6 +399,11 @@ func (c *Connection) launch() {
 		defer close(done)
 		var wg sync.WaitGroup
 		wg.Go(func() { c.pub.run(ctx) })
+		if c.Cfg.CommandsEnabled && c.Commands != nil {
+			wg.Go(func() {
+				c.Commands.Watch(ctx, c.Cfg.ConnNumber, func(doc bson.M) { c.HandleCommand(ctx, doc) })
+			})
+		}
 		c.run(ctx)
 		wg.Wait()
 	}()
@@ -370,6 +412,7 @@ func (c *Connection) launch() {
 // Suspend ends the connection on a node that becomes inactive, or only stops
 // publishing with keepProtocolRunningWhileInactive.
 func (c *Connection) Suspend() {
+	c.Revoke()
 	if !c.Cfg.KeepProtocolRunningWhileInactive {
 		c.Stop()
 	}
@@ -487,6 +530,8 @@ func (c *Connection) serve(ctx context.Context, e Endpoint) (s *session, err err
 		return s, err
 	}
 	defer s.close()
+	c.setLive(s)
+	defer c.setLive(nil)
 
 	sctx, cancel := context.WithCancel(ctx)
 	defer cancel()

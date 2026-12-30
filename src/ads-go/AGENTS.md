@@ -3,7 +3,7 @@
 ## Purpose
 
 Go client of TwinCAT PLCs over ADS (`protocolDriver: "ADS"`) on
-[go-ads](https://github.com/otfabric/go-ads). Polling only for now: no commands, notifications, tag
+[go-ads](https://github.com/otfabric/go-ads). Polling and commands: no notifications, tag
 creation, Secure ADS or security events, and no installer, Docker, process-manager or Admin UI
 integration.
 
@@ -24,7 +24,8 @@ integration.
   - `internal/clientapp` — `config.go` (keys, defaults), `address.go`, `types.go` (PLC values to tag
     values), `connection.go` (bindings, start/standby, endpoints, back-off), `session.go` (dialing,
     meaning of errors), `reader.go` (one poller per AMS port: handles, types, reads), `publish.go`
-    (ordered writer), `scangate.go`, `app.go` (start-up, redundancy, statistics)
+    (ordered writer), `commands.go` and `encode.go` (command checks, values to bytes),
+    `commandstore.go` (`commandsQueue`), `scangate.go`, `app.go` (start-up, redundancy, statistics)
   - `src/go-common` via a `replace` directive
 - **One TCP connection per router.** A connection of JSON-SCADA is one router; runtimes are told
   apart by `protocolSourceCommonAddress`. `markSharedRouters` refuses a second connection to the
@@ -37,6 +38,10 @@ integration.
   dial time. Do not treat silence as a refusal once a grouped request has worked.
 - **Only current bindings write** (`publisher.bind`): a read, queued update or held value of a binding
   that changed or went is dropped, or it could overwrite a newer value of the same `_id`.
+- **A command is written at most once.** Claim before anything, check node, expiry, session and Run
+  right before the write, never retry an unanswered write. Check the encoded length against the
+  variable: a PLC can accept a shorter write. Each command opens its own handle. Tests count the
+  writes at the server.
 - **Never add a route to a PLC** and never fall back from `useSecurity` to plain ADS.
 - `TestReadmeDocumentsEveryConfigKey`: every key `config.go` reads and every statistic must be in
   `README.md`. New keys later also go into the Admin UI, all locales, and the connection model and
