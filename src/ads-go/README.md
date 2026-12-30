@@ -3,8 +3,8 @@
 Client of TwinCAT PLCs over ADS (`protocolDriver` `ADS`), in Go, on
 [go-ads](https://github.com/otfabric/go-ads).
 
-**State: first stage, not tried on TwinCAT.** It reads variables by polling. It sends no commands,
-uses no notifications, creates no tags, has no Secure ADS and raises no security events. It is not
+**State: not tried on TwinCAT.** It reads variables by polling and writes commands. It uses no
+notifications, creates no tags, has no Secure ADS and raises no security events. It is not
 yet part of the installers, Docker images, process manager or Admin UI: start it by hand. It was
 tested against other ADS implementations (see [Testing](#testing)), never against a TwinCAT runtime
 or a Beckhoff device.
@@ -51,7 +51,7 @@ is not started.
 | `pollingInterval` | `1000` | Milliseconds between polls, 50 to 86400000 |
 | `giInterval` | `300` | Seconds between integrity reads, 5 to 86400 |
 | `useSumCommands` | `true` | Read many variables with one request, changing by itself to one request for each variable when the device has no sum commands. `false`: never ask for many |
-| `commandsEnabled` | `false` | Commands are not implemented: a `true` only logs a warning |
+| `commandsEnabled` | `false` | Let commands write to the PLC, see [Commands](#commands) |
 | `useSecurity` | `false` | Secure ADS is not implemented: with `true` the connection is not started |
 
 ```json
@@ -84,7 +84,7 @@ The instance setting `keepProtocolRunningWhileInactive` keeps the standby node c
 Prefer variable names. A direct address does not follow a change of the program, so after one it can
 read another variable.
 
-The driver reads only: it creates no tags.
+The driver creates no tags.
 
 ## Values
 
@@ -101,6 +101,31 @@ The driver reads only: it creates no tags.
 
 Pointers, references, variables over 64 KB and JSON over 64 KB are refused: select members.
 `NaN` and infinity make the value invalid. Reads carry no time of the PLC.
+
+## Commands
+
+Off unless `commandsEnabled` is true. A command tag (`origin` `command`) has the same address fields
+as a supervised one; `protocolSourceASDU` is a check for a variable and required for a direct address.
+
+- The number sent is (value - `kconv2`) / `kconv1` of the command tag; for a `BOOL` it is 0 or 1,
+  and `kconv1` `-1` inverts it. `STRING` and `WSTRING` take `valueString`. Integers are rounded,
+  times are in milliseconds, dates in milliseconds since 1970, an enumeration takes only its values.
+- A command is sent by the active node, within 10 s of its creation, to a runtime in state Run. It is
+  written **once** and never repeated.
+- Not written: read-only variables, pointers, references, structures and arrays (command their
+  members), values that do not fit, inputs and outputs (`%I`, `%Q`), and index groups from `0xF000`.
+- The variable is read back after 100 ms into its supervised tags.
+
+| `resultDescription` | Meaning |
+|---|---|
+| `OK` | Accepted |
+| `OK - the PLC has another value now` | Accepted; the program changed the value at once |
+| `refused by the PLC` | The PLC answered with an error |
+| `no confirmation from the PLC` | No answer: the command **may have been executed**, check before sending it again |
+| `not sent` or another text | The driver did not write; the text says why |
+
+Commands raise no security events yet. Anyone who can write `commandsQueue` can write to any writable
+variable of the PLCs of an enabled connection.
 
 ## Behaviour
 
@@ -127,7 +152,7 @@ Pointers, references, variables over 64 KB and JSON over 64 KB are refused: sele
 `status`, `endpoint`, `amsNetId`, `localAmsNetId`, `runtimes` (per AMS port: `state`, `tags`,
 `tagsRefused`), `tags`, `tagsRefused`, `refusedReasons` (the first 20), `sessions`, `reads`,
 `errors`, `timeouts`, `giCount`, `pollMs`, `pollOverruns`, `singleRequests` (one request for each
-variable), `lastError`.
+variable), `commandsOk`, `commandsFailed`, `lastError`.
 
 ## Troubleshooting
 
@@ -158,6 +183,9 @@ go test -race ./...   # against the simulated PLC of go-ads
 | ads-async | elementary types; it gives no types | yes | direct addresses only |
 | pyads | no: its symbol entries are malformed | yes | direct addresses only |
 | ads-rs | no: it has no symbols by name | yes | none: changes to single requests |
+
+The suite also sends commands by name, and by address to the servers that take writes by address
+(not ads-async).
 
 None of these servers has the grouped opening of variables that TwinCAT documents, so that path is
 tested only against the library's own simulator.

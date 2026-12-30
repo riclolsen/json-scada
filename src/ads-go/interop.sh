@@ -30,6 +30,9 @@ for server in $SERVERS; do
   *'"sum-read-write"'*) modes="grouped single" ;;
   *) modes="auto single" ;;
   esac
+  # commands to direct addresses need writes by address
+  write_raw=
+  case $served in *'"write-raw"'*) write_raw=1 ;; esac
   types=
   case $served in *'"types"'*) types=1 ;; esac
   # Symbols need their entries: ads-rs has no symbols by name, and the entries
@@ -72,7 +75,7 @@ for server in $SERVERS; do
           sleep 0.2
         done
         echo "== $server, fixture $fixture, $kind, $mode requests"
-        ADS_INTEROP_MODE=$mode ADS_INTEROP_DIRECT=$direct ADS_INTEROP_TYPES=$types ADS_INTEROP_FIXTURE=$fixture \
+        ADS_INTEROP_MODE=$mode ADS_INTEROP_DIRECT=$direct ADS_INTEROP_TYPES=$types ADS_INTEROP_FIXTURE=$fixture ADS_INTEROP_WRITE_RAW=$write_raw \
           ADS_INTEROP_HOST=$SUBNET.10 ADS_INTEROP_LOCAL_NETID=$SUBNET.1.1.1 \
           ADS_INTEROP_WRITE="docker run --rm --network $NET --ip $SUBNET.20 ghcr.io/otfabric/ads-interop-adslib:$VERSION client write --host $SUBNET.10 --target-netid 192.0.2.10.1.1 --target-port 25000 --local-netid 192.0.2.20.1.1" \
           go test -count=1 -run '^TestInterop$' -v ./internal/clientapp || status=1
