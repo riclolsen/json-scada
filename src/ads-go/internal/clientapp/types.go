@@ -38,12 +38,17 @@ type Value struct {
 	JSON string
 	// Invalid marks a value that cannot be trusted.
 	Invalid bool
+	// NotTopical marks a value of a runtime that is not in Run.
+	NotTopical bool
 	// noData is set when nothing was read: the last value stays, invalid.
 	noData bool
 }
 
 // unread invalidates a tag that could not be read.
 var unread = Value{Invalid: true, noData: true}
+
+// stopped invalidates a tag of a runtime that is not in Run.
+var stopped = Value{Invalid: true, NotTopical: true, noData: true}
 
 // adsTypes are the elementary types by ADS data type number, for a symbol
 // whose type the table of types would name.

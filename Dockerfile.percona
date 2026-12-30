@@ -135,6 +135,11 @@ RUN cd src/bacnet-go && \
     go mod tidy && \
     go build -ldflags="-s -w" -o /app/json-scada/bin/bacnet-client ./cmd/bacnetclient
 
+# Build the Beckhoff ADS client in Go (service adsclient)
+RUN cd src/ads-go && \
+    go mod tidy && \
+    go build -ldflags="-s -w" -o /app/json-scada/bin/ads-client ./cmd/adsclient
+
 # Build the Siemens S7 client in Go (service s7client)
 RUN cd src/s7-go && \
     go mod tidy && \
@@ -502,6 +507,7 @@ COPY ./platform-ubuntu/modbusclient.ini /etc/supervisor/conf.d/modbusclient.ini
 COPY ./platform-ubuntu/sunspecclient.ini /etc/supervisor/conf.d/sunspecclient.ini
 COPY ./platform-ubuntu/bacnetclient.ini /etc/supervisor/conf.d/bacnetclient.ini
 COPY ./platform-ubuntu/s7client.ini /etc/supervisor/conf.d/s7client.ini
+COPY ./platform-ubuntu/adsclient.ini /etc/supervisor/conf.d/adsclient.ini
 COPY ./platform-ubuntu/mqttclient.ini /etc/supervisor/conf.d/mqttclient.ini
 COPY ./platform-ubuntu/sparkplugbclient.ini /etc/supervisor/conf.d/sparkplugbclient.ini
 COPY ./platform-ubuntu/ftpsftpclient.ini /etc/supervisor/conf.d/ftpsftpclient.ini

@@ -526,6 +526,13 @@ services:
     container_name: jsdemo_bacnetclient
     command: sh -c "sleep 70 && ./bacnet-client 1 1"
 
+  # Beckhoff ADS client (connection ADSDEMO 3801, disabled): set the PLC address and AMS NetID.
+  adsclient:
+    <<: *go-driver
+    profiles: ["ads"]
+    container_name: jsdemo_adsclient
+    command: sh -c "sleep 70 && ./ads-client 1 1"
+
   # Siemens S7 client (connection S7DEMO 3501, disabled): set the PLC address, rack and slot.
   s7client:
     <<: *go-driver

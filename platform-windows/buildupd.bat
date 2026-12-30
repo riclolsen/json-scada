@@ -111,6 +111,10 @@ cd %SRCPATH%\bacnet-go
 go mod tidy
 go build -ldflags="-s -w" -o %BINPATH%\bacnet-client.exe .\cmd\bacnetclient
 
+cd %SRCPATH%\ads-go
+go mod tidy
+go build -ldflags="-s -w" -o %BINPATH%\ads-client.exe .\cmd\adsclient
+
 cd %SRCPATH%\s7-go
 go mod tidy
 go build -ldflags="-s -w" -o %BINPATH%\s7-client.exe .\cmd\s7client

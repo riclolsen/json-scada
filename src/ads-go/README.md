@@ -3,11 +3,9 @@
 Client of TwinCAT PLCs over ADS (`protocolDriver` `ADS`), in Go, on
 [go-ads](https://github.com/otfabric/go-ads).
 
-**State: not tried on TwinCAT.** It reads variables by polling and writes commands. It uses no
-notifications, creates no tags, has no Secure ADS and raises no security events. It is not
-yet part of the installers, Docker images, process manager or Admin UI: start it by hand. It was
-tested against other ADS implementations (see [Testing](#testing)), never against a TwinCAT runtime
-or a Beckhoff device.
+**State: experimental, not tried on TwinCAT.** It was tested against other ADS implementations (see
+[Testing](#testing)), never against a TwinCAT runtime or a Beckhoff device. That is why
+notifications are off unless `useNotifications` is set, and Secure ADS is experimental.
 
 ## Build and run
 
@@ -41,7 +39,7 @@ is not started.
 |---|---|---|
 | `protocolDriver` | `ADS` | |
 | `protocolDriverInstanceNumber`, `protocolConnectionNumber`, `name`, `enabled` | | As in other drivers |
-| `ipAddresses` | required | Address of the AMS router, `host[:port]`, port 48898. More than one are tried in turn |
+| `ipAddresses` | required | Address of the AMS router, `host[:port]`, port 48898, or 8016 with `useSecurity`. More than one are tried in turn |
 | `ipAddressLocalBind` | empty | Local address of the TCP connection |
 | `amsNetId` | empty | NetID of the PLC. Empty: asked on UDP port 48899 |
 | `amsPort` | `851` | Runtime of the tags without a common address: 851, 852... (TwinCAT 3), 801, 811... (TwinCAT 2) |
@@ -52,7 +50,18 @@ is not started.
 | `giInterval` | `300` | Seconds between integrity reads, 5 to 86400 |
 | `useSumCommands` | `true` | Read many variables with one request, changing by itself to one request for each variable when the device has no sum commands. `false`: never ask for many |
 | `commandsEnabled` | `false` | Let commands write to the PLC, see [Commands](#commands) |
-| `useSecurity` | `false` | Secure ADS is not implemented: with `true` the connection is not started |
+| `useNotifications` | `false` | Subscribe variables, see [Notifications](#notifications) |
+| `notificationCycle` | `100` | Milliseconds between the PLC's checks for a change, 10 to 60000 |
+| `notificationMaxDelay` | `0` | Milliseconds that the PLC may collect changes before sending, 0 to 10000 |
+| `maxNotifications` | `500` | Subscriptions of a runtime, 0 to 1000; the other variables are polled |
+| `autoCreateTags` | `false` | Create tags from the symbol table, see [Automatic tags](#automatic-tags) |
+| `autoCreateCommandTags` | `false` | Also a command tag for each variable that can be written |
+| `topics` | `[]` | Symbol filters of the automatic tags; empty takes all |
+| `peerIdentification` | `true` | Ask the PLC who it is, see [Security](#security) |
+| `useSecurity` | `false` | Secure ADS, see [Secure ADS](#secure-ads-experimental) |
+| `localCertFilePath`, `privateKeyFilePath` | empty | Our certificate and key (PEM), required with `useSecurity` |
+| `peerCertFilesPaths` | `[]` | Accepted certificates of the router, compared by SHA-256 fingerprint |
+| `rootCertFilePath` | empty | CA of the router's certificate, instead of `peerCertFilesPaths` |
 
 ```json
 {
@@ -84,7 +93,22 @@ The instance setting `keepProtocolRunningWhileInactive` keeps the standby node c
 Prefer variable names. A direct address does not follow a change of the program, so after one it can
 read another variable.
 
-The driver creates no tags.
+## Automatic tags
+
+With `autoCreateTags`, the active node creates a supervised tag for each elementary variable and
+member of the symbol table: at the first session, and again when the program changes.
+
+- `topics` select by path, on whole segments and without case: `MAIN.fbTank` takes everything under
+  it, `GVL.*.fValue` one level in between, `MAIN.aTemp[3]` one element.
+- Skipped: pointers, references, interfaces, `TwinCAT_SystemInfoVarList`, `Constants`, and arrays of
+  more than 100 elements unless a filter names them.
+- A connection gets at most 20000 tags. At the limit `lastError` says so and the log counts the
+  variables left out by first name, to help choose filters.
+- Tag `<connection>.<variable>` (`~2`, `~3`... when taken), `group1` the connection, `group2` the first
+  name (`MAIN`, `GVL`), `group3` the parent. The description is the comment in the PLC.
+- `autoCreateCommandTags` adds `<tag>;cmd`. A PLC reports most variables as writable: **use filters**,
+  or every one of them gets a command tag.
+- A tag that exists is left alone and no tag is ever removed. One whose variable is gone is invalid.
 
 ## Values
 
@@ -100,7 +124,7 @@ The driver creates no tags.
 | Structure, array | 0 | JSON, also in `valueJsonAtSource` |
 
 Pointers, references, variables over 64 KB and JSON over 64 KB are refused: select members.
-`NaN` and infinity make the value invalid. Reads carry no time of the PLC.
+`NaN` and infinity make the value invalid. Reads carry no time of the PLC; notifications do.
 
 ## Commands
 
@@ -124,14 +148,27 @@ as a supervised one; `protocolSourceASDU` is a check for a variable and required
 | `no confirmation from the PLC` | No answer: the command **may have been executed**, check before sending it again |
 | `not sent` or another text | The driver did not write; the text says why |
 
-Commands raise no security events yet. Anyone who can write `commandsQueue` can write to any writable
-variable of the PLCs of an enabled connection.
+Anyone who can write `commandsQueue` can write to any writable variable of the PLCs of an enabled
+connection.
+
+## Notifications
+
+With `useNotifications` the PLC sends a variable when it changes, so short changes are seen and
+values carry the PLC's time (`timeTagAtSource`, taken when it is within 10 s of the driver's clock;
+the first sample after subscribing has none). Structures, arrays, values over 1 KB, direct addresses
+and what is over `maxNotifications` are polled, in the order of the tags' `_id`. A refused
+subscription is polled and asked for again after 10 minutes. All variables are read at each integrity
+read, so keep `giInterval` below the tags' `invalidDetectTimeout`.
 
 ## Behaviour
 
-- Variables are read by handle, up to 500 and 64 KB in a request. A handle of a program that changed
-  is opened again. Changes of the program are not otherwise watched, and in STOP the values are
-  published as read.
+- Variables are read by handle, up to 500 and 64 KB in a request.
+- The state of each runtime is asked every 10 s, and subscribed with `useNotifications`. Out of Run
+  its tags are invalid and not topical, and it takes no commands. A device that leaves this
+  subscription, or the question for its symbol version, unanswered is connected again without it.
+- The revision of the program is checked every 10 s. After a download or an online change all handles
+  and subscriptions are opened again, so that a tag never gets the value of another variable.
+  **TwinCAT 2 has no way to tell an online change**; only a handle that the PLC refuses shows it.
 - Values are written to `realtimeData` when they change (cause 3) and all of them at each integrity
   read (cause 20). Without a session the tags are invalid.
 - A variable that cannot be read is invalid and spoils no other; it is tried again with each integrity
@@ -150,9 +187,36 @@ variable of the PLCs of an enabled connection.
 ## Statistics (`protocolConnections.stats`)
 
 `status`, `endpoint`, `amsNetId`, `localAmsNetId`, `runtimes` (per AMS port: `state`, `tags`,
-`tagsRefused`), `tags`, `tagsRefused`, `refusedReasons` (the first 20), `sessions`, `reads`,
+`tagsRefused`, `subscribed`, `polled`, `revision`, `revisionSupported`), `samples` (notifications
+taken), `samplesLost`, `programChanges`, `peerIdentity`, `tags`, `tagsRefused`, `refusedReasons` (the first 20), `sessions`, `reads`,
 `errors`, `timeouts`, `giCount`, `pollMs`, `pollOverruns`, `singleRequests` (one request for each
 variable), `commandsOk`, `commandsFailed`, `lastError`.
+
+## Security
+
+Events go to `secEvents` with `protocol` `ads`: `peer.identified`, `peer.identity_changed`,
+`peer.mac_changed`, `tls.cert_changed`, `tls.cert_rejected`, `remote.state`,
+`remote.program_changed` (download or online change), `access.object_nonexistent`,
+`access.read_denied`, `cmd.rejected`, `cmd.object_unknown`, `cmd.unnecessary`, `cmd.stale_time`,
+`flood.controls` and `proto.bad_response`. See [the schema](../../docs/schema.md).
+
+`stats.peerIdentity` has what the PLC says of itself. The computer's name and versions come from
+UDP port 48899, which is not authenticated: they are a claim. Plain ADS has no encryption and no
+authentication; keep it on a protected network.
+
+## Secure ADS (experimental)
+
+ADS in TLS on port 8016, not tried with a TwinCAT router. The router has to trust the certificate of
+`localCertFilePath`, and the driver trusts the router's by its fingerprint
+(`peerCertFilesPaths`) or by its CA (`rootCertFilePath`, with the router's address as the name in the
+certificate). There is no fallback to plain ADS.
+
+TwinCAT 3.1 with default settings offers TLS 1.2 cipher suites that Go does not have. Set TLS 1.3 in
+`StaticRoutes.xml` of the router:
+
+```xml
+<RemoteConnections><Server><Tls><Version>tlsv1.3</Version></Tls></Server></RemoteConnections>
+```
 
 ## Troubleshooting
 
@@ -164,6 +228,10 @@ variable), `commandsOk`, `commandsFailed`, `lastError`.
 | `no runtime at AMS port` | Correct the common address or `amsPort` |
 | `sessions keep ending` | Another ADS program on the host uses the same PLC |
 | `the types of the PLC cannot be read` | Structures and arrays are not read, enumerations are numbers |
+| `the certificate is not trusted` | Correct `peerCertFilesPaths` or `rootCertFilePath` |
+| `no version or cipher suite in common` | Set TLS 1.3 on the router |
+| `subscriptions refused` | Lower `maxNotifications`; the variables are polled meanwhile |
+| `no more automatic tags` | Select variables with `topics` |
 
 Log level 3 traces the requests; values are never logged by the library.
 
@@ -186,6 +254,11 @@ go test -race ./...   # against the simulated PLC of go-ads
 
 The suite also sends commands by name, and by address to the servers that take writes by address
 (not ads-async).
+
+The suite runs with `useNotifications`. None of its servers delivers samples that the driver can use
+(the Beckhoff .NET one sends more bytes than asked, which the library rejects), so the variables stay
+polled: **the delivery of notifications is tested only against the library's own simulator.** A
+variable is polled until its first sample arrives, so such a device gives no stale values.
 
 None of these servers has the grouped opening of variables that TwinCAT documents, so that path is
 tested only against the library's own simulator.

@@ -241,6 +241,13 @@ const CATALOG = {
     passConfPath: true,
     defaultStartMode: 'manual',
   },
+  ADS: {
+    key: 'adsclient',
+    type: 'exe',
+    exe: '{bin}/ads-client',
+    passConfPath: true,
+    defaultStartMode: 'manual',
+  },
   FTP_SFTP: {
     key: 'ftpsftpclient',
     type: 'exe',

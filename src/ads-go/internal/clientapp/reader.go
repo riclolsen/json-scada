@@ -16,6 +16,8 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/otfabric/go-ads/adscodec"
@@ -40,6 +42,11 @@ type item struct {
 	sym     adscodec.Symbol
 	refused string // why the PLC does not let read it
 	badName bool   // the name cannot be sent: refused for good
+
+	watch     *watch    // its subscription, or nil: it is polled
+	retryAt   time.Time // of a refused subscription
+	composite bool      // a structure or an array: always polled
+	reread    bool      // samples were lost
 }
 
 // runtime polls the variables of one AMS port.
@@ -60,11 +67,30 @@ type runtime struct {
 	state    string
 	problems map[string]string // of the refused tags, by binding key
 
+	inbox       inbox
+	noSubscribe time.Time // no subscriptions before
+	rereadAll   bool      // samples were lost
+	needGI      bool
+
+	watchAt       time.Time // of the next check of state and revision
+	stateSub      *client.Subscription
+	noStateSub    bool
+	noRevision    bool // the device has no symbol version
+	revision      client.Revision
+	revisionKnown bool
+
+	tagsDone   bool           // the automatic tags of this program are made
+	tagsRetry  atomic.Bool    // their creation failed
+	background sync.WaitGroup // the creation of tags
+	identified bool
+	polled     bool // the variables have been read once
+
 	retire <-chan struct{} // closed when no tag is of this port any more
 }
 
 func (s *session) newRuntime(port uint16) *runtime {
-	return &runtime{s: s, c: s.c, port: port, d: s.device(port), items: map[string]*item{}, problems: map[string]string{}}
+	return &runtime{s: s, c: s.c, port: port, d: s.device(port), items: map[string]*item{}, problems: map[string]string{},
+		inbox: inbox{signal: make(chan struct{}, 1)}}
 }
 
 // run polls until the session ends. The error is why it must end.
@@ -72,6 +98,7 @@ func (r *runtime) run(ctx context.Context) error {
 	var lastGI time.Time
 	var seen uint64
 	missing := false
+	defer r.background.Wait()
 	for ctx.Err() == nil {
 		gen, wake := r.c.signal()
 		gi := gen != seen || time.Since(lastGI) >= r.c.Cfg.GiInterval
@@ -80,7 +107,7 @@ func (r *runtime) run(ctx context.Context) error {
 
 		select {
 		case <-r.retire:
-			r.release(ctx)
+			r.release(ctx, true)
 			return nil
 		default:
 		}
@@ -90,10 +117,19 @@ func (r *runtime) run(ctx context.Context) error {
 		case err == nil:
 			missing = false
 			r.s.up.Store(true)
+			if !r.identified {
+				r.identified = true
+				if r.c.identify(ctx, r.s, r.port, r.d) {
+					return r.unanswered("the device information", func(m *mute) { m.info = true })
+				}
+			}
 			r.c.health()
 			if gi {
 				lastGI = start
 				r.c.stat(func(s *Stats) { s.GiCount++ })
+			}
+			if err := r.autoTags(ctx); err != nil {
+				return err
 			}
 		case returnCode(err) == adscodec.CodeTargetPortNotFound:
 			// This runtime is not there; the others of the router may be.
@@ -128,24 +164,45 @@ func (r *runtime) run(ctx context.Context) error {
 			// the integrity read is not kept waiting by a longer interval
 			pause = min(pause, time.Until(lastGI.Add(r.c.Cfg.GiInterval)))
 		}
-		t := time.NewTimer(max(0, pause))
+		if err == nil && !r.watchAt.IsZero() {
+			pause = min(pause, time.Until(r.watchAt))
+		}
+		r.pause(ctx, wake, max(0, pause))
+	}
+	return nil
+}
+
+// pause waits for the next poll, publishing what the subscriptions bring.
+func (r *runtime) pause(ctx context.Context, wake <-chan struct{}, d time.Duration) {
+	t := time.NewTimer(d)
+	defer t.Stop()
+	for {
 		select {
 		case <-r.retire:
 		case <-ctx.Done():
 		case <-wake:
 		case <-t.C:
+		case <-r.inbox.signal:
+			if !r.drain(ctx) {
+				continue
+			}
 		}
-		t.Stop()
+		return
 	}
-	return nil
 }
 
-// release closes the handles of a poller that ends while the session goes on.
-func (r *runtime) release(ctx context.Context) {
+// release closes the subscriptions and the handles; with all, also the
+// subscription of the state, of a poller that ends while the session goes on.
+func (r *runtime) release(ctx context.Context, all bool) {
+	r.unsubscribeAll(ctx)
+	if all {
+		r.unsubscribeState(ctx)
+	}
 	var closing []*client.Handle
 	for _, it := range r.items {
 		if it.handle != nil {
 			closing = append(closing, it.handle)
+			it.handle = nil
 		}
 	}
 	for part := range slices.Chunk(closing, sumItems) {
@@ -153,13 +210,19 @@ func (r *runtime) release(ctx context.Context) {
 	}
 }
 
+func (r *runtime) unsubscribeState(ctx context.Context) {
+	if r.stateSub != nil {
+		_ = r.stateSub.Unsubscribe(ctx)
+		r.stateSub = nil
+	}
+}
+
 // lost forgets the handles of a runtime that is gone and invalidates its tags.
 func (r *runtime) lost(ctx context.Context, gi bool) {
 	seq := r.c.seq.Add(1)
 	for _, it := range r.order {
-		if it.handle != nil {
-			r.drop(ctx, it)
-		}
+		r.drop(ctx, it)
+		it.retryAt, it.composite = time.Time{}, false
 		if !it.badName {
 			it.refused = ""
 		}
@@ -167,7 +230,10 @@ func (r *runtime) lost(ctx context.Context, gi bool) {
 			r.c.pub.put(b, b.Asdu, unread, causeOf(gi), gi, seq)
 		}
 	}
+	r.unsubscribeState(ctx)
+	r.takeEvents()
 	r.types, r.full, r.noTypes, r.state = nil, false, false, "missing"
+	r.revisionKnown, r.noRevision, r.tagsDone, r.watchAt = false, false, false, time.Time{}
 	r.report()
 }
 
@@ -177,20 +243,22 @@ func (r *runtime) cycle(ctx context.Context, gi bool) error {
 		return err
 	}
 	// The state is the first exchange of a session, and the sign of life of a
-	// runtime without variables.
-	if gi || r.state == "" || r.state == "missing" || len(r.order) == 0 {
-		st, err := r.d.State(ctx)
-		if err != nil {
-			if returnCode(err) != 0 {
-				r.s.answered.Store(true)
-			}
-			return err
+	// runtime without variables. The revision is taken before the handles, so
+	// that a change in between is not missed.
+	if err := r.check(ctx, gi || r.state == "" || r.state == "missing" || len(r.order) == 0); err != nil {
+		return err
+	}
+	r.ended()
+	r.drain(ctx)
+	if !r.running() {
+		if gi {
+			r.notTopical()
 		}
-		r.s.answered.Store(true)
-		if s := st.ADS.String(); s != r.state {
-			jslog.Log(jslog.LevelBasic, "%s: AMS port %d is in state %s", r.c.Cfg.Name, r.port, s)
-			r.state = s
-		}
+		r.report()
+		return nil
+	}
+	if r.needGI {
+		gi, r.needGI = true, false
 	}
 	if gi {
 		r.types, r.full, r.noTypes = nil, false, false
@@ -205,11 +273,27 @@ func (r *runtime) cycle(ctx context.Context, gi bool) error {
 	if err := r.open(ctx); err != nil {
 		return err
 	}
-	stale, err := r.read(ctx, r.order, gi)
+	// What is subscribed is read with the integrity reads only, once its first
+	// sample has come: a device can take a subscription and send nothing.
+	polled := r.order
+	if !gi && !r.rereadAll {
+		polled = nil
+		for _, it := range r.order {
+			if it.watch == nil || !it.watch.seen || it.reread {
+				polled = append(polled, it)
+			}
+		}
+	}
+	r.rereadAll = false
+	for _, it := range polled {
+		it.reread = false
+	}
+	stale, err := r.read(ctx, polled, gi)
 	if err != nil {
 		return err
 	}
 	if len(stale) > 0 {
+		r.checkSoon()
 		// The program changed: open them, read the types again and read once more.
 		if r.full {
 			r.types, r.full = nil, false
@@ -221,14 +305,34 @@ func (r *runtime) cycle(ctx context.Context, gi bool) error {
 			return err
 		}
 	}
+	if err := r.subscribe(ctx); err != nil {
+		return err
+	}
+	if !r.polled {
+		// What a device may leave unanswered is asked before the connection is
+		// online, and so before it takes commands.
+		r.polled = true
+		r.watchAt = time.Time{}
+		if err := r.check(ctx, false); err != nil {
+			return err
+		}
+	}
 	r.report()
 	return nil
 }
 
 // report puts the counts of the runtime into the statistics.
 func (r *runtime) report() {
-	st := runtimeStats{State: r.state}
+	st := runtimeStats{State: r.state, RevisionSupported: !r.noRevision}
+	if r.revisionKnown {
+		st.Revision = r.revision.String()
+	}
 	for _, it := range r.order {
+		if it.watch != nil {
+			st.Subscribed++
+		} else if it.refused == "" {
+			st.Polled++
+		}
 		for _, b := range it.tags {
 			st.Tags++
 			p := r.problems[b.key]
@@ -280,6 +384,10 @@ func (r *runtime) sync(ctx context.Context) error {
 
 	var closing []*client.Handle
 	for _, it := range old {
+		if it.watch != nil {
+			_ = it.watch.sub.Unsubscribe(ctx)
+			it.watch = nil
+		}
 		if it.handle != nil {
 			closing = append(closing, it.handle)
 		}
@@ -352,6 +460,7 @@ func (r *runtime) openItems(ctx context.Context, part []*item) error {
 		case returnCode(o.Err) == adscodec.CodeBusy || returnCode(o.Err) == adscodec.CodeNotReady:
 			// the next poll tries again
 		default:
+			r.c.secReadRefused(r.s.e, it, returnCode(o.Err))
 			r.refuse(it, itemText(o.Err))
 		}
 	}
@@ -420,13 +529,24 @@ func (r *runtime) read(ctx context.Context, items []*item, gi bool) (stale []*it
 			symbols = append(symbols, it)
 		}
 	}
+	// A state received meanwhile can say that the runtime left Run: what it
+	// answers then is not current, and everything is read again when it is back.
 	for _, part := range batches(symbols, func(it *item) int { return int(it.sym.Size) }) {
+		if !r.running() {
+			return stale, nil
+		}
+		// draining the inbox after an earlier part can have dropped a handle
+		part = slices.DeleteFunc(slices.Clone(part), func(it *item) bool { return it.handle == nil })
+		if len(part) == 0 {
+			continue
+		}
 		handles := make([]*client.Handle, len(part))
 		for i, it := range part {
 			handles[i] = it.handle
 		}
 		seq := r.request()
 		res, err := r.d.SumReadHandles(ctx, handles)
+		r.drain(ctx) // what came before the answer is older than it
 		if err != nil {
 			if !isStale(err) {
 				return nil, r.groupError("reading", err)
@@ -438,6 +558,9 @@ func (r *runtime) read(ctx context.Context, items []*item, gi bool) (stale []*it
 			continue
 		}
 		r.grouped()
+		if !r.running() {
+			return stale, nil
+		}
 		for i, v := range res {
 			it := part[i]
 			switch {
@@ -448,26 +571,33 @@ func (r *runtime) read(ctx context.Context, items []*item, gi bool) (stale []*it
 			case v.Err() != nil:
 				r.failed(it, v.Code, gi, seq)
 			default:
-				r.publish(it, v.Data, gi, seq)
+				r.publish(it, v.Data, gi, seq, time.Time{})
 			}
 		}
 	}
 	for _, part := range batches(direct, func(it *item) int { return it.size }) {
+		if !r.running() {
+			return stale, nil
+		}
 		reqs := make([]adscodec.ReadRequest, len(part))
 		for i, it := range part {
 			reqs[i] = adscodec.ReadRequest{Group: it.addr.Group, Offset: it.addr.Offset, Length: uint32(it.size)}
 		}
 		seq := r.request()
 		res, err := r.d.SumRead(ctx, reqs)
+		r.drain(ctx)
 		if err != nil {
 			return nil, r.groupError("reading", err)
 		}
 		r.grouped()
+		if !r.running() {
+			return stale, nil
+		}
 		for i, v := range res {
 			if v.Err() != nil {
 				r.failed(part[i], v.Code, gi, seq)
 			} else {
-				r.publish(part[i], v.Data, gi, seq)
+				r.publish(part[i], v.Data, gi, seq, time.Time{})
 			}
 		}
 	}
@@ -480,16 +610,22 @@ func (r *runtime) request() uint64 {
 	return r.c.seq.Add(1)
 }
 
-// drop releases a handle that is of no use.
+// drop releases a subscription and a handle that are of no use.
 func (r *runtime) drop(ctx context.Context, it *item) {
-	_ = it.handle.Close(ctx)
-	it.handle = nil
+	if it.watch != nil {
+		_ = it.watch.sub.Unsubscribe(ctx)
+		it.watch = nil
+	}
+	if it.handle != nil {
+		_ = it.handle.Close(ctx)
+		it.handle = nil
+	}
 }
 
 // isStale reports a handle of a program that is no more.
 func isStale(err error) bool {
 	code := returnCode(err)
-	return code == adscodec.CodeSymbolVersionInvalid || code == adscodec.CodeSymbolNotFound
+	return code == adscodec.CodeSymbolVersionInvalid || code == adscodec.CodeSymbolNotFound || code == adscodec.CodeSymbolNotActive
 }
 
 // failed takes the code of a variable that was not read.
@@ -500,6 +636,7 @@ func (r *runtime) failed(it *item, code adscodec.ReturnCode, gi bool, seq uint64
 		return
 	}
 	r.c.countError(code, fmt.Sprintf("%s: %v", it.addr, code))
+	r.c.secReadRefused(r.s.e, it, code)
 	r.refuse(it, code.Error())
 }
 
@@ -517,12 +654,14 @@ func causeOf(gi bool) string {
 	return cotSpontaneous
 }
 
-// publish decodes the bytes of a variable for each of its tags.
-func (r *runtime) publish(it *item, raw []byte, gi bool, seq uint64) {
+// publish decodes the bytes of a variable for each of its tags; at is the
+// time of the PLC, when known.
+func (r *runtime) publish(it *item, raw []byte, gi bool, seq uint64, at time.Time) {
 	cot := causeOf(gi)
 	var v Value
 	if !it.addr.Direct() {
 		v = decodeSymbol(r.types, it.sym, raw)
+		it.composite = v.JSON != ""
 	}
 	for _, b := range it.tags {
 		asdu, val := b.Asdu, v
@@ -537,7 +676,7 @@ func (r *runtime) publish(it *item, raw []byte, gi bool, seq uint64) {
 			asdu = it.sym.Type
 		}
 		delete(r.problems, b.key)
-		r.c.pub.put(b, asdu, val, cot, gi, seq)
+		r.c.pub.putAt(b, asdu, val, cot, gi, seq, at)
 	}
 }
 

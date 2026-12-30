@@ -138,6 +138,11 @@ cd %SRCPATH%\bacnet-go
 go mod tidy
 go build -ldflags="-s -w" -o %BINPATH%\bacnet-client.exe .\cmd\bacnetclient
 
+rem Beckhoff ADS client driver (service adsclient).
+cd %SRCPATH%\ads-go
+go mod tidy
+go build -ldflags="-s -w" -o %BINPATH%\ads-client.exe .\cmd\adsclient
+
 rem Siemens S7 client driver (service s7client).
 cd %SRCPATH%\s7-go
 go mod tidy

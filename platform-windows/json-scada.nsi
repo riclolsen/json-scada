@@ -869,6 +869,7 @@ Section "Uninstall"
   ExecWait `"${SC}" stop "JSON_SCADA_sunspecclient"`
   ExecWait `"${SC}" stop "JSON_SCADA_bacnetclient"`
   ExecWait `"${SC}" stop "JSON_SCADA_s7client"`
+  ExecWait `"${SC}" stop "JSON_SCADA_adsclient"`
   ExecWait `"${SC}" stop "JSON_SCADA_mqttclient"`
   ExecWait `"${SC}" stop "JSON_SCADA_sparkplugbclient"`
   ExecWait `"${SC}" stop "JSON_SCADA_ftpsftpclient"`
@@ -879,6 +880,7 @@ Section "Uninstall"
   ExecWait `"${SC}" delete "JSON_SCADA_sunspecclient"`
   ExecWait `"${SC}" delete "JSON_SCADA_bacnetclient"`
   ExecWait `"${SC}" delete "JSON_SCADA_s7client"`
+  ExecWait `"${SC}" delete "JSON_SCADA_adsclient"`
   ExecWait `"${SC}" delete "JSON_SCADA_mqttclient"`
   ExecWait `"${SC}" delete "JSON_SCADA_sparkplugbclient"`
   ExecWait `"${SC}" delete "JSON_SCADA_ftpsftpclient"`

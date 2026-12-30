@@ -256,6 +256,16 @@
     },
     {
       "source": "node1",
+      "stream": "adsclient",
+      "config": {
+        "path": "/json-scada/log/adsclient.out.log",
+        "watcherOptions": {
+          "usePolling": true
+        }
+      }
+    },
+    {
+      "source": "node1",
       "stream": "mqttclient",
       "config": {
         "path": "/json-scada/log/mqttclient.out.log",

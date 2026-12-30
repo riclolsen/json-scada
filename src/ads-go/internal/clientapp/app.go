@@ -21,7 +21,9 @@ import (
 	"github.com/riclolsen/json-scada/src/go-common/jsmongo"
 	"github.com/riclolsen/json-scada/src/go-common/jsredundancy"
 	"github.com/riclolsen/json-scada/src/go-common/jsscan"
+	"github.com/riclolsen/json-scada/src/go-common/jssecevents"
 	"github.com/riclolsen/json-scada/src/go-common/jsstats"
+	"github.com/riclolsen/json-scada/src/go-common/jstags"
 
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
@@ -31,7 +33,7 @@ import (
 var App = drv.AppDefs{
 	Name:      "ADS",
 	EnvPrefix: "JS_ADS_",
-	Version:   "0.2.0",
+	Version:   "0.3.0",
 	Msg:       "{json:scada} - Beckhoff ADS Client Driver (Go)",
 }
 
@@ -39,13 +41,18 @@ var App = drv.AppDefs{
 const bindingsReloadPeriod = 60 * time.Second
 
 // newManagedConnection builds a connection on the MongoDB collections.
-func newManagedConnection(doc, inst bson.M, rt, cmds *mongo.Collection, active func() bool) *Connection {
+func newManagedConnection(doc, inst bson.M, rt, cmds *mongo.Collection, w *jssecevents.Writer,
+	origin jssecevents.Origin, active func() bool) *Connection {
 	cfg := Normalize(doc)
 	cfg.applyInstance(inst)
 	c := NewConnection(cfg, MongoSink{Coll: rt})
 	c.ConfigErr = cfg.Validate()
 	c.Commands = MongoCommands{Coll: cmds, Name: cfg.Name}
 	c.Active = active
+	c.Tags = MongoTags{Coll: rt, ConnNumber: cfg.ConnNumber, Keys: new(jstags.KeyAllocator)}
+	origin.ProtocolConnectionNumber, origin.ConnectionName = int(cfg.ConnNumber), cfg.Name
+	c.SetSecurity(w, origin, rt)
+	c.seedIdentity(jsmongo.GetDoc(jsmongo.GetDoc(doc, "stats"), "peerIdentity"))
 	c.LoadBindings = func(ctx context.Context) ([]bson.M, error) {
 		fctx, cancel := context.WithTimeout(ctx, 30*time.Second)
 		defer cancel()
@@ -126,6 +133,16 @@ func Main(argv []string) int {
 	var ctl *jsredundancy.Controller
 	active := func() bool { return ctl != nil && ctl.Active() }
 
+	// the events have their own context: they are still written on shutdown
+	secWriter := jssecevents.NewWriter(0)
+	secCtx, secStop := context.WithCancel(context.Background())
+	go secWriter.RunWith(secCtx, db.Collection(jssecevents.CollectionName))
+	defer func() {
+		secStop()
+		<-secWriter.Done()
+	}()
+	origin := jssecevents.Origin{ProtocolDriver: App.Name, ProtocolDriverInstanceNumber: s.Instance, NodeName: s.Config.NodeName}
+
 	var conns []*Connection
 	seen := map[float64]bool{}
 	for _, d := range docs {
@@ -134,7 +151,7 @@ func Main(argv []string) int {
 			continue
 		}
 		seen[n] = true
-		c := newManagedConnection(d, inst, rtColl, cmdColl, active)
+		c := newManagedConnection(d, inst, rtColl, cmdColl, secWriter, origin, active)
 		conns = append(conns, c)
 		jslog.Log(jslog.LevelNoLog, "Loaded connection %s %q", drv.JSNumberString(n), c.Cfg.Name)
 	}

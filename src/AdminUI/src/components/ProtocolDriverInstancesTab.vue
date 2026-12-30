@@ -451,6 +451,7 @@
     'SUNSPEC',
     'BACNET',
     'S7',
+    'ADS',
     'FTP_SFTP',
     'IEC61131',
     'MODBUS_SERVER',

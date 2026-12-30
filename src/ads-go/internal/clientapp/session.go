@@ -31,6 +31,9 @@ import (
 // 4096 unless told).
 const maxHandles = 200000
 
+// maxSubscriptions is the most of one session, over all its runtimes.
+const maxSubscriptions = 20000
+
 type session struct {
 	c  *Connection
 	e  Endpoint
@@ -93,13 +96,16 @@ func (s *session) dial(ctx context.Context) error {
 	opts := []client.Option{
 		client.WithLocalAddr(local),
 		client.WithRequestTimeout(cfg.Timeout),
-		client.WithLimits(client.Limits{Handles: maxHandles}),
+		client.WithLimits(client.Limits{Handles: maxHandles, Subscriptions: maxSubscriptions}),
 		client.WithDialer(dialer.DialContext),
 	}
 	s.single = !cfg.SumCommands || s.c.sumsOf(s.e).none
 	s.c.stat(func(st *Stats) { st.Single = s.single })
 	if s.single {
 		opts = append(opts, client.WithSingleRequests())
+	}
+	if cfg.Secure != nil {
+		opts = append(opts, client.WithTLS(*cfg.Secure))
 	}
 	if jslog.Level() >= jslog.LevelDebug {
 		h := slog.New(jslog.NewTextSlogger().Handler()).With("connection", cfg.Name)
