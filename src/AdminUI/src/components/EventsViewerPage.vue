@@ -72,7 +72,7 @@
     </div>
 
     <!-- Grid -->
-    <v-data-table-virtual :headers="headers" :items="visibleRows"
+    <ViewerGrid viewer="events" :headers="headers" :items="visibleRows"
       :no-data-text="failed ? $t('eventsViewer.serverFail') : $t('eventsViewer.noData')" density="compact" fixed-header
       :height="'100%'" :item-height="rowHeight" item-value="rowId" class="events-grid"
       :style="{ '--row-height': rowHeight + 'px' }" :row-props="rowProps" @click:row="onRowClick">
@@ -93,7 +93,7 @@
           <td><span class="qualif" :style="qualifPillStyle(item)">{{ item.qualifier }}</span></td>
         </tr>
       </template>
-    </v-data-table-virtual>
+    </ViewerGrid>
 
     <!-- Point Info + Command dialogs (shared component) -->
     <PointInfoDialog v-if="infoOpen" v-model="infoOpen" :point-key="infoKey" />
@@ -105,6 +105,7 @@
 </template>
 
 <script setup>
+import ViewerGrid from './ViewerGrid.vue'
 import ViewerToolbar from './ViewerToolbar.vue'
 import { ref, shallowRef, defineAsyncComponent, reactive, computed, onMounted, onUnmounted, watch } from 'vue'
 import { useI18n } from 'vue-i18n'

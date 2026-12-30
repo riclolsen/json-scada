@@ -48,6 +48,7 @@
     "secEventsViewer": "امنیتي پېښې"
   },
   "tabularViewer": {
+    "resizeColumn": "د پلنوالي بدلولو لپاره یې کش کړئ. د بېرته راګرځولو لپاره دوه ځله کلیک وکړئ.",
     "station": "سټیشن",
     "bay": "خلیج",
     "showCommandable": "د امر وړ",

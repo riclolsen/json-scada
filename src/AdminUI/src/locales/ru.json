@@ -48,6 +48,7 @@
     "secEventsViewer": "События безопасности"
   },
   "tabularViewer": {
+    "resizeColumn": "Перетащите для изменения ширины. Двойной щелчок для сброса.",
     "station": "Станция",
     "bay": "Ячейка",
     "showCommandable": "Управляемый",

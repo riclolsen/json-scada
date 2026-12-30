@@ -48,6 +48,7 @@
     "secEventsViewer": "Події безпеки"
   },
   "tabularViewer": {
+    "resizeColumn": "Перетягніть, щоб змінити ширину. Подвійне клацання для скидання.",
     "station": "Станція",
     "bay": "Комірка",
     "showCommandable": "Керований",

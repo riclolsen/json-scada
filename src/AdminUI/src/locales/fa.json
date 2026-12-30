@@ -48,6 +48,7 @@
     "secEventsViewer": "رویدادهای امنیتی"
   },
   "tabularViewer": {
+    "resizeColumn": "برای تغییر عرض بکشید. برای بازنشانی دوبار کلیک کنید.",
     "station": "ایستگاه",
     "bay": "خلیج",
     "showCommandable": "فرمان پذیر",

@@ -48,6 +48,7 @@
     "secEventsViewer": "Sicherheitsereignisse"
   },
   "tabularViewer": {
+    "resizeColumn": "Zum Ändern der Breite ziehen. Doppelklick zum Zurücksetzen.",
     "station": "Station",
     "bay": "Feld",
     "showCommandable": "Befehlsfähig",

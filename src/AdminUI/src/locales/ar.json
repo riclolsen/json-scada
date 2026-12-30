@@ -48,6 +48,7 @@
     "secEventsViewer": "أحداث الأمان"
   },
   "tabularViewer": {
+    "resizeColumn": "اسحب لتغيير العرض. انقر مرتين لإعادة الضبط.",
     "station": "محطة",
     "bay": "خليج",
     "showCommandable": "أمر",

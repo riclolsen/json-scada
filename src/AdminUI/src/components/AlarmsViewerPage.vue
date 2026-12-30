@@ -114,7 +114,7 @@
 
     <!-- Alarm list. In the Incidents mode: the alarms outside incidents and
          those of priority 0, above the cards -->
-    <v-data-table-virtual v-if="!showCards || visibleRows.length" :headers="headers" :items="visibleRows"
+    <ViewerGrid viewer="alarms" v-if="!showCards || visibleRows.length" :headers="headers" :items="visibleRows"
       :no-data-text="failed ? $t('tabularViewer.serverFail') : $t('tabularViewer.noData')" density="compact"
       fixed-header :height="'100%'" :item-height="rowHeight" item-value="rowId" class="alarms-grid"
       :style="gridStyle" :row-props="rowProps" @click:row="onRowClick">
@@ -141,7 +141,7 @@
           </td>
         </tr>
       </template>
-    </v-data-table-virtual>
+    </ViewerGrid>
 
     <AlarmIncidentCards v-if="showCards" class="alarms-cards" :cards="split.cards" :throttled="throttled" :cfg="cfg"
       :row-height="rowHeight + 4" :can-ack="userHasRight('ackAlarms')" :busy="ackingCard" :format-time="formatTime"
@@ -158,6 +158,7 @@
 </template>
 
 <script setup>
+import ViewerGrid from './ViewerGrid.vue'
 import ViewerToolbar from './ViewerToolbar.vue'
 // Alarms Viewer: Normal shows unacknowledged or active alarms. Aggregated
 // shows the latest of these per tag. Historical shows occurrences in a period.

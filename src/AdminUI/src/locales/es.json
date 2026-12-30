@@ -48,6 +48,7 @@
     "secEventsViewer": "Eventos de Seguridad"
   },
   "tabularViewer": {
+    "resizeColumn": "Arrastre para cambiar el ancho. Haga doble clic para restablecerlo.",
     "station": "Estación",
     "bay": "Bahía",
     "showCommandable": "Comandable",

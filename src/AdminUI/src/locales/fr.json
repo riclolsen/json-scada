@@ -48,6 +48,7 @@
     "secEventsViewer": "Événements de sécurité"
   },
   "tabularViewer": {
+    "resizeColumn": "Faites glisser pour redimensionner. Double-cliquez pour rétablir la largeur.",
     "station": "Poste",
     "bay": "Baie",
     "showCommandable": "Commandable",

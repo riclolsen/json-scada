@@ -48,6 +48,7 @@
     "secEventsViewer": "セキュリティイベント"
   },
   "tabularViewer": {
+    "resizeColumn": "ドラッグして列幅を変更します。ダブルクリックで元に戻します。",
     "station": "変電所",
     "bay": "ベイ",
     "showCommandable": "操作可能",

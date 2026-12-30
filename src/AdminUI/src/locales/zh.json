@@ -48,6 +48,7 @@
     "secEventsViewer": "安全事件"
   },
   "tabularViewer": {
+    "resizeColumn": "拖动调整列宽，双击恢复默认宽度。",
     "station": "厂站",
     "bay": "间隔",
     "showCommandable": "可控制",

@@ -8,7 +8,8 @@ const { chromium } = createRequire(import.meta.url)('playwright-core')
 const builds = process.argv.slice(2)
 if (!builds.length) builds.push('dist')
 export const origin = 'http://viewer.test'
-const runs = Number(process.env.RUNS || 5)
+const resize = process.env.RESIZE === '1'
+const runs = resize ? 1 : Number(process.env.RUNS || 5)
 export const stations = Array.from({ length: 30 }, (_, i) => 'Station ' + i)
 
 async function measure(browser, build, viewer, fixture) {
@@ -64,7 +65,9 @@ async function measure(browser, build, viewer, fixture) {
   const initialJs = jsBytes
   // Collect garbage only in a separate run so it cannot skew refresh timings.
   let metrics
-  if (process.env.HEAP_ONLY === '1') {
+  if (resize) {
+    await checkResize(page, grid, frame)
+  } else if (process.env.HEAP_ONLY === '1') {
     await cdp.send('HeapProfiler.collectGarbage')
     const { usedSize } = await cdp.send('Runtime.getHeapUsage')
     metrics = { heapMiB: usedSize / 1048576 }
@@ -74,6 +77,50 @@ async function measure(browser, build, viewer, fixture) {
   await page.close()
   assert.deepEqual(errors, [])
   return { firstFrameMs, firstLoadTaskMs, initialJs, ...metrics }
+}
+
+// RESIZE=1 exercises the same header on real virtual rows without timing a run.
+async function checkResize(page, grid, frame) {
+  const grip = grid.locator('.column-grip').first()
+  const header = grid.locator('thead th').first()
+  const width = async () => (await header.boundingBox()).width
+  const initial = await width()
+  const pos = await grip.boundingBox()
+  const x = pos.x + pos.width / 2
+  const y = pos.y + pos.height / 2
+  await page.mouse.move(x, y)
+  await page.mouse.down()
+  await page.mouse.move(x + 68, y + 45, { steps: 6 })
+  await page.mouse.up()
+  await frame()
+  const resized = Math.round(initial + 68)
+  assert.equal(await width(), resized)
+  assert.equal(await header.getAttribute('aria-sort'), null)
+  await grip.press('ArrowLeft')
+  assert.equal(await width(), resized - 10)
+
+  await page.reload()
+  await grid.locator('tbody tr.v-data-table__tr').first().waitFor()
+  await frame()
+  assert.equal(await width(), resized - 10)
+  await page.setViewportSize({ width: 430, height: 620 })
+  await frame()
+  await grid.evaluate((el) => { el.scrollTop = 900 })
+  await frame()
+  assert.equal(await width(), resized - 10)
+  assert.ok(await grid.evaluate((el) => {
+    const row = el.querySelector('tbody tr.v-data-table__tr')
+    return el.scrollWidth > el.clientWidth && el.scrollTop > 0 &&
+      row.cells[0].offsetWidth === el.querySelector('th').offsetWidth
+  }))
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await frame()
+  await grip.dblclick()
+  await frame()
+  assert.equal(await grid.locator('table[data-sized]').count(), 0)
+  await grip.press('ArrowRight')
+  await grip.press('Enter')
+  assert.equal(await grid.locator('table[data-sized]').count(), 0)
 }
 
 export async function scrollGrid(grid, frame, taskMs, first = 'Measurement -1') {
