@@ -70,146 +70,156 @@
         {{ $t('admin.mcpServer.notInstalledHint', { service: service.serviceName }) }}
       </v-alert>
 
-      <!-- settings -->
-      <v-form ref="formRef" class="mt-4" @submit.prevent="save(false)">
-        <div class="text-label-medium text-uppercase text-medium-emphasis mb-2">{{ $t('admin.mcpServer.connection') }}</div>
-        <div class="mcp-row">
-          <v-combobox
-            v-model="form.ipBind"
-            :items="bindItems"
-            :label="$t('admin.mcpServer.bindAddress')"
-            :hint="$t('admin.mcpServer.bindHint')"
-            :rules="[rules.bind]"
-            persistent-hint
-            variant="outlined"
-            density="comfortable"
-          ></v-combobox>
-          <v-text-field
-            v-model.number="form.httpPort"
-            type="number"
-            min="1"
-            max="65535"
-            :label="$t('admin.mcpServer.port')"
-            :rules="[rules.port]"
-            variant="outlined"
-            density="comfortable"
-            class="mcp-port"
-          ></v-text-field>
-        </div>
-        <v-combobox
-          v-model="form.allowedHosts"
-          :label="$t('admin.mcpServer.allowedHosts')"
-          :hint="$t('admin.mcpServer.allowedHostsHint')"
-          :rules="[rules.hosts]"
-          persistent-hint
-          multiple
-          chips
-          closable-chips
-          variant="outlined"
-          density="comfortable"
-          class="mt-3"
-        ></v-combobox>
-        <v-select
-          v-model="form.logLevel"
-          :items="logLevelItems"
-          :label="$t('admin.mcpServer.logLevel')"
-          variant="outlined"
-          density="comfortable"
-          class="mt-3"
-          hide-details
-        ></v-select>
-        <v-alert v-if="exposed" type="warning" variant="tonal" density="compact" class="mt-3">
-          {{ $t('admin.mcpServer.exposedWarning', { port: form.httpPort }) }}
-          <span v-if="!form.allowedHosts.length"> {{ $t('admin.mcpServer.noHostCheck') }}</span>
-        </v-alert>
+      <v-alert v-if="exposed" type="warning" variant="tonal" density="compact" class="mt-3">
+        {{ $t('admin.mcpServer.exposedWarning', { port: form.httpPort }) }}
+        <span v-if="!form.allowedHosts.length"> {{ $t('admin.mcpServer.noHostCheck') }}</span>
+      </v-alert>
+      <v-alert v-if="form.adminTools && userProblem" type="warning" variant="tonal" density="compact" class="mt-3">
+        {{ userProblem }}
+      </v-alert>
 
-        <v-divider class="my-4"></v-divider>
-        <div class="text-label-medium text-uppercase text-medium-emphasis mb-1">{{ $t('admin.mcpServer.tools') }}</div>
-        <div class="sys-setting">
-          <div>
-            <div class="text-body-medium font-weight-medium">{{ $t('admin.mcpServer.adminTools') }}</div>
-            <div class="text-body-small text-medium-emphasis">{{ $t('admin.mcpServer.adminToolsHint') }}</div>
-          </div>
-          <v-switch v-model="form.adminTools" inset color="primary" hide-details></v-switch>
-        </div>
-        <template v-if="form.adminTools">
-          <div class="mcp-row mt-2">
-            <v-combobox
-              v-model="form.adminUsername"
-              :items="userNames"
-              :label="$t('admin.mcpServer.adminUsername')"
-              prepend-inner-icon="mdi-account-key-outline"
-              variant="outlined"
-              density="comfortable"
-              hide-details="auto"
-            ></v-combobox>
-            <v-text-field
-              v-model="form.adminPassword"
-              :type="showPassword ? 'text' : 'password'"
-              :label="$t('admin.mcpServer.adminPassword')"
-              :placeholder="settings.adminPasswordSet ? $t('admin.mcpServer.passwordKeep') : ''"
-              :persistent-placeholder="settings.adminPasswordSet"
-              :append-inner-icon="showPassword ? 'mdi-eye-off' : 'mdi-eye'"
-              autocomplete="new-password"
-              variant="outlined"
-              density="comfortable"
-              hide-details="auto"
-              @click:append-inner="showPassword = !showPassword"
-            ></v-text-field>
-          </div>
-          <v-alert v-if="userProblem" type="warning" variant="tonal" density="compact" class="mt-3">{{ userProblem }}</v-alert>
-          <v-text-field
-            v-model="form.adminUrl"
-            :label="$t('admin.mcpServer.adminUrl')"
-            :hint="$t('admin.mcpServer.adminUrlHint')"
-            :rules="[rules.url]"
-            persistent-hint
-            variant="outlined"
-            density="comfortable"
-            class="mt-3"
-          ></v-text-field>
-          <div class="sys-setting mt-1">
-            <div>
-              <div class="text-body-medium font-weight-medium">{{ $t('admin.mcpServer.cimEmsTools') }}</div>
-              <div class="text-body-small text-medium-emphasis">{{ $t('admin.mcpServer.cimEmsToolsHint') }}</div>
-            </div>
-            <v-switch v-model="form.cimEmsTools" inset color="primary" hide-details></v-switch>
-          </div>
-        </template>
+      <v-expansion-panels variant="accordion" class="mt-4" multiple>
+        <v-expansion-panel eager>
+          <v-expansion-panel-title>
+            <v-icon size="18" class="me-2">mdi-tune</v-icon>
+            {{ $t('admin.mcpServer.connection') }} · {{ $t('admin.mcpServer.tools') }}
+            <v-chip v-if="dirty" class="ms-2" size="small" label color="warning">{{ $t('admin.mcpServer.unsaved') }}</v-chip>
+          </v-expansion-panel-title>
+          <v-expansion-panel-text>
+            <v-form ref="formRef" class="mt-4" @submit.prevent="save(false)">
+              <div class="text-label-medium text-uppercase text-medium-emphasis mb-2">{{ $t('admin.mcpServer.connection') }}</div>
+              <div class="mcp-row">
+                <v-combobox
+                  v-model="form.ipBind"
+                  :items="bindItems"
+                  :label="$t('admin.mcpServer.bindAddress')"
+                  :hint="$t('admin.mcpServer.bindHint')"
+                  :rules="[rules.bind]"
+                  persistent-hint
+                  variant="outlined"
+                  density="compact"
+                ></v-combobox>
+                <v-text-field
+                  v-model.number="form.httpPort"
+                  type="number"
+                  min="1"
+                  max="65535"
+                  :label="$t('admin.mcpServer.port')"
+                  :rules="[rules.port]"
+                  variant="outlined"
+                  density="compact"
+                  class="mcp-port"
+                ></v-text-field>
+              </div>
+              <v-combobox
+                v-model="form.allowedHosts"
+                :label="$t('admin.mcpServer.allowedHosts')"
+                :hint="$t('admin.mcpServer.allowedHostsHint')"
+                :rules="[rules.hosts]"
+                persistent-hint
+                multiple
+                chips
+                closable-chips
+                variant="outlined"
+                density="compact"
+                class="mt-3"
+              ></v-combobox>
+              <v-select
+                v-model="form.logLevel"
+                :items="logLevelItems"
+                :label="$t('admin.mcpServer.logLevel')"
+                variant="outlined"
+                density="compact"
+                class="mt-3"
+                hide-details
+              ></v-select>
 
-        <div class="text-body-small text-medium-emphasis mt-3 mcp-wrap">
-          <v-icon size="14" class="me-1">mdi-information-outline</v-icon>{{ $t('admin.mcpServer.appliesNote') }}
-        </div>
-        <div class="d-flex flex-wrap align-center ga-2 mt-3">
-          <v-chip v-if="dirty" size="small" label variant="tonal" color="warning">{{ $t('admin.mcpServer.unsaved') }}</v-chip>
-          <v-spacer></v-spacer>
-          <v-btn variant="text" :disabled="!dirty" @click="resetForm">{{ $t('common.cancel') }}</v-btn>
-          <v-btn
-            type="submit"
-            :color="isRunning ? undefined : 'primary'"
-            :variant="isRunning ? 'tonal' : 'flat'"
-            prepend-icon="mdi-content-save-outline"
-            :disabled="!dirty"
-            :loading="busy === 'save'"
-          >
-            {{ $t('common.save') }}
-          </v-btn>
-          <v-btn
-            v-if="isRunning && canControl"
-            color="primary"
-            variant="flat"
-            prepend-icon="mdi-content-save-move-outline"
-            :disabled="!dirty"
-            :loading="busy === 'saveRestart'"
-            @click="save(true)"
-          >
-            {{ $t('admin.mcpServer.saveRestart') }}
-          </v-btn>
-        </div>
-      </v-form>
 
-      <!-- client configuration snippet -->
-      <v-expansion-panels variant="accordion" class="mt-4">
+              <v-divider class="my-4"></v-divider>
+              <div class="text-label-medium text-uppercase text-medium-emphasis mb-1">{{ $t('admin.mcpServer.tools') }}</div>
+              <div class="sys-setting">
+                <div>
+                  <div class="text-body-medium font-weight-medium">{{ $t('admin.mcpServer.adminTools') }}</div>
+                  <div class="text-body-small text-medium-emphasis">{{ $t('admin.mcpServer.adminToolsHint') }}</div>
+                </div>
+                <v-switch v-model="form.adminTools" inset color="primary" hide-details></v-switch>
+              </div>
+              <template v-if="form.adminTools">
+                <div class="mcp-row mt-2">
+                  <v-combobox
+                    v-model="form.adminUsername"
+                    :items="userNames"
+                    :label="$t('admin.mcpServer.adminUsername')"
+                    prepend-inner-icon="mdi-account-key-outline"
+                    variant="outlined"
+                    density="compact"
+                    hide-details="auto"
+                  ></v-combobox>
+                  <v-text-field
+                    v-model="form.adminPassword"
+                    :type="showPassword ? 'text' : 'password'"
+                    :label="$t('admin.mcpServer.adminPassword')"
+                    :placeholder="settings.adminPasswordSet ? $t('admin.mcpServer.passwordKeep') : ''"
+                    :persistent-placeholder="settings.adminPasswordSet"
+                    :append-inner-icon="showPassword ? 'mdi-eye-off' : 'mdi-eye'"
+                    autocomplete="new-password"
+                    variant="outlined"
+                    density="compact"
+                    hide-details="auto"
+                    @click:append-inner="showPassword = !showPassword"
+                  ></v-text-field>
+                </div>
+
+                <v-text-field
+                  v-model="form.adminUrl"
+                  :label="$t('admin.mcpServer.adminUrl')"
+                  :hint="$t('admin.mcpServer.adminUrlHint')"
+                  :rules="[rules.url]"
+                  persistent-hint
+                  variant="outlined"
+                  density="compact"
+                  class="mt-3"
+                ></v-text-field>
+                <div class="sys-setting mt-1">
+                  <div>
+                    <div class="text-body-medium font-weight-medium">{{ $t('admin.mcpServer.cimEmsTools') }}</div>
+                    <div class="text-body-small text-medium-emphasis">{{ $t('admin.mcpServer.cimEmsToolsHint') }}</div>
+                  </div>
+                  <v-switch v-model="form.cimEmsTools" inset color="primary" hide-details></v-switch>
+                </div>
+              </template>
+
+              <div class="text-body-small text-medium-emphasis mt-3 mcp-wrap">
+                <v-icon size="14" class="me-1">mdi-information-outline</v-icon>{{ $t('admin.mcpServer.appliesNote') }}
+              </div>
+              <div class="d-flex flex-wrap align-center ga-2 mt-3">
+                <v-spacer></v-spacer>
+                <v-btn variant="text" :disabled="!dirty" @click="resetForm">{{ $t('common.cancel') }}</v-btn>
+                <v-btn
+                  type="submit"
+                  :color="isRunning ? undefined : 'primary'"
+                  :variant="isRunning ? 'tonal' : 'flat'"
+                  prepend-icon="mdi-content-save-outline"
+                  :disabled="!dirty"
+                  :loading="busy === 'save'"
+                >
+                  {{ $t('common.save') }}
+                </v-btn>
+                <v-btn
+                  v-if="isRunning && canControl"
+                  color="primary"
+                  variant="flat"
+                  prepend-icon="mdi-content-save-move-outline"
+                  :disabled="!dirty"
+                  :loading="busy === 'saveRestart'"
+                  @click="save(true)"
+                >
+                  {{ $t('admin.mcpServer.saveRestart') }}
+                </v-btn>
+              </div>
+            </v-form>
+          </v-expansion-panel-text>
+        </v-expansion-panel>
         <v-expansion-panel>
           <v-expansion-panel-title>
             <v-icon size="18" class="me-2">mdi-code-json</v-icon>{{ $t('admin.mcpServer.clientConfig') }}

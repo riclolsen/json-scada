@@ -15,6 +15,10 @@ const fixtures = {
   listGroup1: [],
   listDisplays: [],
   listNodes: [],
+  getSystemSettings: { processManagementEnabled: true, localNode: 'demo' },
+  getSettings: { settings: { filesRetentionDays: 30, filesMaxTotalMB: 5120 } },
+  getLdapSettings: { settings: { attributes: {}, groups: [] } },
+  pruneConfiguration: { dryRun: true, warnings: [] },
   getCimEmsService: { environment: { state: 'ready', packages: [{ name: 'numpy', installed: '2' }] } },
   previewTelegrafConnection: { id: 'preview' },
   getTelegrafPreview: {
@@ -229,8 +233,64 @@ try {
     console.log(selector, 'passed')
   }
   await page.goto(origin + '/#/admin?tab=system')
-  await page.locator('#sys-integrations').click()
+  const panel = page.locator('.sys-content .v-window-item:visible')
+  await page.locator('#panel-services:visible').waitFor()
+  assert.equal(await panel.locator('.sys-counts dd').count(), 6)
+  assert.equal(await page.locator('.cim-packages').count(), 0)
+  const selectSystem = async (key) => {
+    await page.locator('#sys-' + key).click()
+    await page.locator('#panel-' + key + ':visible').waitFor()
+    assert.equal(await panel.count(), 1)
+  }
+  await selectSystem('backup')
+  const project = panel.locator('input[type=text]').first()
+  await project.fill('test-project')
+  await selectSystem('retention')
+  const days = panel.locator('input[type=number]').first()
+  await days.fill('45')
+  await selectSystem('files')
+  await selectSystem('cleanup')
+  const execute = panel.locator('.mdi-delete-sweep-outline').locator('xpath=ancestor::button')
+  assert.ok(await execute.isDisabled())
+  const [preview] = await Promise.all([
+    page.waitForRequest('**/pruneConfiguration'), panel.locator('.mdi-eye-outline').click(),
+  ])
+  assert.equal(preview.postDataJSON().confirm, false)
+  await execute.click()
+  assert.ok(await page.locator('.v-dialog .v-card-actions button').last().isDisabled())
+  await page.keyboard.press('Escape')
+  await page.locator('.v-dialog').waitFor({ state: 'hidden' })
+  await selectSystem('backup')
+  assert.equal(await project.inputValue(), 'test-project')
+  await selectSystem('retention')
+  assert.equal(await days.inputValue(), '45')
+  await selectSystem('restarts')
+  await panel.locator('button').first().click()
+  await page.locator('.v-dialog .v-card-actions button').first().click()
+  await selectSystem('mcp')
+  const settingsHeader = panel.locator('.v-expansion-panel-title').first()
+  await settingsHeader.click()
+  const port = panel.locator('input[type=number]').first()
+  await port.fill('6101')
+  await settingsHeader.click()
+  await selectSystem('ldap')
+  await settingsHeader.click()
+  const hours = panel.locator('input[type=number]').first()
+  await hours.fill('12')
+  await selectSystem('mcp')
+  await settingsHeader.click()
+  assert.equal(await port.inputValue(), '6101')
+  await selectSystem('ldap')
+  assert.equal(await hours.inputValue(), '12')
+  await selectSystem('cim')
   await checkBody('.cim-packages')
+  await page.setViewportSize({ width: 390, height: 700 })
+  const picker = page.locator('.sys-picker .v-field')
+  await picker.click()
+  await page.getByRole('option').first().click()
+  await page.locator('#panel-services:visible').waitFor()
+  assert.ok(await page.locator('.sys-nav').isHidden())
+  await page.setViewportSize({ width: 1440, height: 900 })
   await page.goto(origin + '/#/admin?tab=tags')
   await grid.locator('.mdi-pencil-outline').click()
   const tagEditor = page.locator('.tag-editor')

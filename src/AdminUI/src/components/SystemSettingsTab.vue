@@ -1,32 +1,22 @@
 <template>
   <div class="system-tab">
-    <AdminSummary :tiles="overviewTiles" />
+    <div class="sys-layout">
+      <nav class="sys-nav" :aria-label="$t('admin.tabs.systemSettings')">
+        <template v-for="item in sections" :key="item.value">
+          <v-divider v-if="item.divider" class="my-2" />
+          <button :id="'sys-' + item.value" type="button" class="sys-link"
+            :aria-current="section === item.value ? 'page' : undefined"
+            :aria-controls="'panel-' + item.value" @click="section = item.value">
+            <v-icon size="19">{{ item.icon }}</v-icon>
+            <span>{{ item.title }}</span>
+          </button>
+        </template>
+      </nav>
+      <v-select v-model="section" class="sys-picker" :items="sections" :label="$t('admin.tabs.systemSettings')"
+        variant="outlined" density="compact" hide-details />
 
-    <v-tabs
-      v-model="section"
-      :aria-label="$t('admin.tabs.systemSettings')"
-      color="primary"
-      density="compact"
-      show-arrows
-      class="sys-tabs mb-4"
-    >
-      <v-tab id="sys-services" value="services" aria-controls="panel-services" prepend-icon="mdi-cog-sync-outline">
-        {{ $t('admin.systemSettings.servicesTab') }}
-      </v-tab>
-      <v-tab id="sys-data" value="data" aria-controls="panel-data" prepend-icon="mdi-database-outline">
-        {{ $t('admin.systemSettings.dataTab') }}
-      </v-tab>
-      <v-tab id="sys-integrations" value="integrations" aria-controls="panel-integrations" prepend-icon="mdi-puzzle-outline">
-        {{ $t('admin.systemSettings.integrationsTab') }}
-      </v-tab>
-      <v-tab id="sys-ldap" value="ldap" aria-controls="panel-ldap" prepend-icon="mdi-account-key-outline">
-        LDAP / AD
-      </v-tab>
-    </v-tabs>
-
-    <v-tabs-window v-model="section">
-      <v-tabs-window-item id="panel-services" value="services" role="tabpanel" aria-labelledby="sys-services">
-        <div class="sys-grid">
+      <v-window v-model="section" class="sys-content" :touch="false">
+        <v-window-item id="panel-services" value="services" :transition="false" :reverse-transition="false">
           <!-- OS service management -->
           <v-card variant="outlined" class="sys-card">
             <v-card-item prepend-icon="mdi-cog-sync-outline">
@@ -47,6 +37,8 @@
                   <div class="text-body-small text-medium-emphasis">{{ $t('admin.systemSettings.autoManageServicesHint') }}</div>
                 </div>
                 <v-switch
+                  density="compact"
+                  :aria-label="$t('admin.systemSettings.autoManageServices')"
                   v-model="settings.autoManageServices"
                   inset
                   color="primary"
@@ -62,6 +54,8 @@
                   <div class="text-body-small text-medium-emphasis">{{ $t('admin.systemSettings.autoRestartHint') }}</div>
                 </div>
                 <v-switch
+                  density="compact"
+                  :aria-label="$t('admin.systemSettings.autoRestartOnConnectionChange')"
                   v-model="settings.autoRestartOnConnectionChange"
                   inset
                   color="primary"
@@ -75,8 +69,17 @@
                 {{ $t('admin.systemSettings.localNode') }}: <span class="admin-mono">{{ localNode }}</span>
               </div>
             </v-card-text>
+            <v-divider />
+            <dl class="sys-counts">
+              <div v-for="item in overviewCounts" :key="item.key">
+                <dt class="text-body-small text-medium-emphasis">{{ item.label }}</dt>
+                <dd class="text-title-medium">{{ item.value }}</dd>
+              </div>
+            </dl>
           </v-card>
+        </v-window-item>
 
+        <v-window-item id="panel-restarts" value="restarts" :transition="false" :reverse-transition="false">
           <!-- restarts -->
           <v-card variant="outlined" class="sys-card">
             <v-card-item prepend-icon="mdi-restart">
@@ -94,11 +97,9 @@
               </div>
             </v-card-text>
           </v-card>
-        </div>
-      </v-tabs-window-item>
+        </v-window-item>
 
-      <v-tabs-window-item id="panel-data" value="data" role="tabpanel" aria-labelledby="sys-data">
-        <div class="sys-grid">
+        <v-window-item id="panel-backup" value="backup" :transition="false" :reverse-transition="false">
           <!-- project backup: export and import -->
           <v-card variant="outlined" class="sys-card">
             <v-card-item prepend-icon="mdi-archive-arrow-down-outline">
@@ -184,7 +185,9 @@
               </div>
             </v-card-text>
           </v-card>
+        </v-window-item>
 
+        <v-window-item id="panel-retention" value="retention" :transition="false" :reverse-transition="false">
           <!-- data retention: soeData, alarmsData, secEvents and hist, cleaned once a day by cs_data_processor -->
           <v-card variant="outlined" class="sys-card">
             <v-card-item prepend-icon="mdi-database-clock-outline">
@@ -192,7 +195,7 @@
               <v-card-subtitle class="sys-wrap">{{ $t('admin.systemSettings.retentionHint') }}</v-card-subtitle>
             </v-card-item>
             <v-card-text>
-              <v-form ref="retentionForm" @submit.prevent="saveRetention">
+              <v-form ref="retentionForm" class="sys-retention" @submit.prevent="saveRetention">
                 <v-text-field
                   v-for="f in retentionFieldList"
                   :key="f.key"
@@ -206,10 +209,10 @@
                   :prepend-inner-icon="f.icon"
                   :rules="[rules.retention]"
                   variant="outlined"
-                  density="comfortable"
-                  class="mb-1"
+                  density="compact"
+                  hide-details="auto"
                 ></v-text-field>
-                <div class="d-flex">
+                <div class="d-flex sys-save">
                   <v-spacer></v-spacer>
                   <v-btn
                     type="submit"
@@ -225,9 +228,13 @@
               </v-form>
             </v-card-text>
           </v-card>
+        </v-window-item>
 
+        <v-window-item id="panel-files" value="files" :transition="false" :reverse-transition="false">
           <FileRetentionCard />
+        </v-window-item>
 
+        <v-window-item id="panel-cleanup" value="cleanup" :transition="false" :reverse-transition="false">
           <!-- configuration clean-up (pruneConfiguration) -->
           <v-card variant="outlined" class="sys-card sys-danger">
             <v-card-item prepend-icon="mdi-broom">
@@ -282,19 +289,21 @@
               </div>
             </v-card-text>
           </v-card>
-        </div>
-      </v-tabs-window-item>
+        </v-window-item>
 
-      <v-tabs-window-item id="panel-integrations" value="integrations" role="tabpanel" aria-labelledby="sys-integrations">
-        <div class="sys-grid">
-          <McpServerCard :active="active && section === 'integrations'" />
-          <CimEmsServiceCard :active="active && section === 'integrations'" />
-        </div>
-      </v-tabs-window-item>
-      <v-tabs-window-item id="panel-ldap" value="ldap" role="tabpanel" aria-labelledby="sys-ldap">
-        <LdapSettingsCard />
-      </v-tabs-window-item>
-    </v-tabs-window>
+        <v-window-item id="panel-mcp" value="mcp" :transition="false" :reverse-transition="false">
+          <McpServerCard :active="active && section === 'mcp'" />
+        </v-window-item>
+
+        <v-window-item id="panel-cim" value="cim" :transition="false" :reverse-transition="false">
+          <CimEmsServiceCard :active="active && section === 'cim'" />
+        </v-window-item>
+
+        <v-window-item id="panel-ldap" value="ldap" :transition="false" :reverse-transition="false">
+          <LdapSettingsCard />
+        </v-window-item>
+      </v-window>
+    </div>
 
     <!-- confirm a restart -->
     <v-dialog :model-value="!!confirmAction" max-width="460" @update:model-value="(v) => !v && (confirmAction = null)">
@@ -367,7 +376,6 @@
 <script setup>
   import { ref, computed, onMounted } from 'vue'
   import { useI18n } from 'vue-i18n'
-  import AdminSummary from './AdminSummary.vue'
   import LdapSettingsCard from './LdapSettingsCard.vue'
   import McpServerCard from './McpServerCard.vue'
   import CimEmsServiceCard from './CimEmsServiceCard.vue'
@@ -377,6 +385,17 @@
   const { t } = useI18n()
   defineProps({ active: { type: Boolean, default: true } })
   const section = ref('services')
+  const sections = computed(() => [
+    { value: 'services', icon: 'mdi-cog-sync-outline', title: t('admin.systemSettings.processManagement') },
+    { value: 'restarts', icon: 'mdi-restart', title: t('admin.systemSettings.maintenanceTitle') },
+    { value: 'backup', icon: 'mdi-archive-arrow-down-outline', title: t('admin.systemSettings.backupTitle'), divider: true },
+    { value: 'retention', icon: 'mdi-database-clock-outline', title: t('admin.systemSettings.retentionTitle') },
+    { value: 'files', icon: 'mdi-folder-clock-outline', title: t('files.settings.retentionTitle') },
+    { value: 'cleanup', icon: 'mdi-broom', title: t('admin.systemSettings.pruneTitle') },
+    { value: 'mcp', icon: 'mdi-robot-outline', title: t('admin.mcpServer.title'), divider: true },
+    { value: 'cim', icon: 'mdi-transmission-tower', title: t('admin.cimEmsService.title') },
+    { value: 'ldap', icon: 'mdi-account-key-outline', title: 'LDAP / AD' },
+  ])
 
   const snackbar = ref({ show: false, text: '', color: undefined })
   function notify(text, color) {
@@ -386,16 +405,16 @@
 
   // ---- overview ----
   const counts = ref({})
-  const overviewTiles = computed(() => {
+  const overviewCounts = computed(() => {
     const c = counts.value
     const v = (k) => (c[k] === undefined ? '—' : Number(c[k]).toLocaleString())
     return [
-      { key: 'tags', icon: 'mdi-tag-multiple-outline', color: 'primary', value: v('tags'), label: t('admin.tabs.tags') },
-      { key: 'connections', icon: 'mdi-lan', color: 'primary', value: v('connections'), label: t('admin.tabs.protocolConnections') },
-      { key: 'drivers', icon: 'mdi-cpu-64-bit', color: 'primary', value: v('drivers'), label: t('admin.tabs.protocolDriverInstances') },
-      { key: 'users', icon: 'mdi-account-multiple-outline', color: 'primary', value: v('users'), label: t('admin.tabs.userManagement') },
-      { key: 'roles', icon: 'mdi-shield-account-outline', color: 'primary', value: v('roles'), label: t('admin.tabs.rolesManagement') },
-      { key: 'displays', icon: 'mdi-monitor-dashboard', color: 'primary', value: v('displays'), label: t('admin.rolesManagement.headers.displays') },
+      { key: 'tags', value: v('tags'), label: t('admin.tabs.tags') },
+      { key: 'connections', value: v('connections'), label: t('admin.tabs.protocolConnections') },
+      { key: 'drivers', value: v('drivers'), label: t('admin.tabs.protocolDriverInstances') },
+      { key: 'users', value: v('users'), label: t('admin.tabs.userManagement') },
+      { key: 'roles', value: v('roles'), label: t('admin.tabs.rolesManagement') },
+      { key: 'displays', value: v('displays'), label: t('admin.rolesManagement.headers.displays') },
     ]
   })
   async function fetchCounts() {
@@ -750,18 +769,86 @@
 </script>
 
 <style scoped>
-  .sys-tabs {
-    border-bottom: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
-  }
-  .sys-tabs :deep(.v-tab) {
-    text-transform: none;
-    letter-spacing: normal;
-  }
-  .sys-grid {
+  .sys-layout {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 440px), 1fr));
-    gap: 16px;
+    grid-template-columns: minmax(210px, 23%) minmax(0, 1fr);
+    gap: 24px;
+    max-width: 1220px;
     align-items: start;
+    margin-inline: auto;
+  }
+  .sys-nav {
+    display: grid;
+    gap: 3px;
+  }
+  .sys-link {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 12px;
+    border-radius: 8px;
+    font-size: .9rem;
+    line-height: 1.4;
+    text-align: start;
+    overflow-wrap: anywhere;
+  }
+  .sys-link:hover {
+    background: rgba(var(--v-theme-on-surface), .05);
+  }
+  .sys-link[aria-current] {
+    color: rgb(var(--v-theme-primary));
+    background: rgba(var(--v-theme-primary), .1);
+    font-weight: 600;
+  }
+  .sys-picker {
+    display: none;
+  }
+  .sys-counts {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 12px;
+    padding: 16px;
+    background: rgba(var(--v-theme-on-surface), .025);
+  }
+  .sys-counts > div {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    overflow-wrap: anywhere;
+  }
+  .sys-counts dd {
+    margin: 0;
+    font-variant-numeric: tabular-nums;
+  }
+  .sys-retention {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+    gap: 18px 16px;
+    padding-top: 6px;
+  }
+  .sys-save {
+    grid-column: 1 / -1;
+  }
+  .sys-content :deep(.v-card-title) {
+    font-size: 1.075rem;
+    white-space: normal;
+  }
+  @container (max-width: 1050px) {
+    .sys-counts {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
+  @container (max-width: 840px) {
+    .sys-layout {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 14px;
+    }
+    .sys-nav {
+      display: none;
+    }
+    .sys-picker {
+      display: grid;
+    }
   }
   .sys-card {
     border-color: rgba(var(--v-border-color), var(--v-border-opacity));
@@ -826,14 +913,24 @@
   }
   .prune-parts {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
   }
   .prune-report {
     border: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
     border-radius: 8px;
     padding: 8px 12px;
   }
-  @media (max-width: 600px) {
+  @container (max-width: 600px) {
+    .sys-setting:has(.v-btn) {
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .sys-setting:has(.v-btn) .v-btn {
+      margin-inline-start: auto;
+    }
+    .prune-report .admin-kv {
+      grid-template-columns: minmax(0, 1fr);
+    }
     .sys-row {
       flex-direction: column;
       align-items: stretch;
