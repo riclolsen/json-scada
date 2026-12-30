@@ -314,414 +314,135 @@
     </v-card>
   </v-dialog>
 
-  <v-dialog scrollable v-model="dialogEditTag" max-width="750px">
-    <v-card>
-      <v-card-title>
-        <span class="headline">{{
-          isNewTag ? $t('admin.tags.newTag') : $t('admin.tags.editTag')
-        }}</span>
+  <v-dialog scrollable v-model="dialogEditTag" max-width="912" height="min(592px, 92dvh)"
+    :persistent="savingTag" class="tag-dialog">
+    <v-card class="tag-editor" rounded="lg">
+      <v-card-title class="d-flex align-center ga-2">
+        <v-icon color="primary" size="22">mdi-tag-outline</v-icon>
+        <span class="text-title-medium flex-shrink-0">{{ isNewTag ? $t('admin.tags.newTag') : $t('admin.tags.editTag') }}</span>
+        <v-chip v-if="!isNewTag" size="small" label class="admin-mono" :title="$t('admin.tags.headers.id')"
+          @click="copyName(String(editedTag._id))">#{{ editedTag._id }}</v-chip>
+        <button v-if="editedTag.tag" type="button" class="tag-title text-truncate text-body-medium"
+          :title="$t('admin.common.copyName') + ' · ' + editedTag.tag" @click="copyName(editedTag.tag)">
+          {{ editedTag.tag }}
+        </button>
+        <v-spacer />
+        <v-btn icon="mdi-close" size="small" variant="text" :aria-label="$t('common.close')"
+          :disabled="savingTag" @click="closeEditTag" />
       </v-card-title>
+      <v-tabs v-model="editSection" color="primary" density="comfortable" show-arrows>
+        <v-tab value="description" prepend-icon="mdi-text-box-outline">{{ $t('admin.tags.sectionDescription') }}</v-tab>
+        <v-tab v-if="editedTag.origin === 'calculated'" value="formula" prepend-icon="mdi-function-variant">
+          {{ $t('admin.tags.calc.formula') }}
+        </v-tab>
+        <v-tab value="protocol" prepend-icon="mdi-lan-connect">{{ $t('admin.tags.sectionProtocol') }}</v-tab>
+        <v-tab value="settings" prepend-icon="mdi-tune">{{ $t('admin.tags.sectionOtherSettings') }}</v-tab>
+      </v-tabs>
+      <v-divider />
+      <v-card-text :key="editSection" class="tag-body">
+        <v-defaults-provider :defaults="tagFieldDefaults">
+          <div v-if="editSection === 'description'" class="tag-fields">
+            <v-text-field v-model="editedTag.tag" :class="{ 'tag-wide': !isNewTag }" clearable
+              :label="$t('admin.tags.editName')" />
+            <v-text-field v-if="isNewTag" v-model="editedTag._id" type="number" min="1"
+              :label="$t('admin.tags.editId')" />
+            <v-select v-model="editedTag.origin" :items="originItems" :label="$t('admin.tags.editOrigin')" />
+            <v-select v-model="editedTag.type" :items="typeItems" :label="$t('admin.tags.editType')" />
+            <v-text-field v-model="editedTag.description" clearable :label="$t('admin.tags.editDescription')" />
+            <v-text-field v-model="editedTag.ungroupedDescription" clearable :label="$t('admin.tags.editUngroupedDescription')" />
+            <div class="tag-wide tag-groups">
+              <v-text-field v-for="n in 3" :key="n" v-model="editedTag['group' + n]" clearable
+                :label="$t('admin.tags.editGroup' + n)" />
+            </div>
+            <template v-if="editedTag.type === 'digital'">
+              <v-text-field v-model="editedTag.stateTextFalse" clearable :label="$t('admin.tags.editStateTextFalse')" />
+              <v-text-field v-model="editedTag.stateTextTrue" clearable :label="$t('admin.tags.editStateTextTrue')" />
+              <v-text-field v-model="editedTag.eventTextFalse" clearable :label="$t('admin.tags.editEventTextFalse')" />
+              <v-text-field v-model="editedTag.eventTextTrue" clearable :label="$t('admin.tags.editEventTextTrue')" />
+            </template>
+            <v-text-field v-if="editedTag.type === 'analog'" v-model="editedTag.unit" clearable :label="$t('admin.tags.editUnit')" />
+          </div>
 
-      <v-card-text>
-        <v-text-field
-          type="number"
-          variant="outlined"
-          v-model="editedTag._id"
-          :label="$t('admin.tags.editId')"
-          :disabled="!isNewTag"
-          min="1"
-        ></v-text-field>
+          <CalculatedPointEditor v-else-if="editSection === 'formula' && editedTag.origin === 'calculated'"
+            v-model:formula="editedTag.formula" v-model:parcels="editedTag.parcels" :self-key="editedTag._id" />
 
-        <v-text-field
-          clearable
-          type="text"
-          variant="outlined"
-          v-model="editedTag.tag"
-          :label="$t('admin.tags.editName')"
-        ></v-text-field>
-
-        <v-select
-          variant="outlined"
-          :items="['supervised', 'command', 'calculated', 'manual']"
-          :label="$t('admin.tags.editOrigin')"
-          v-model="editedTag.origin"
-          class="ma-0"
-        ></v-select>
-
-        <v-select
-          variant="outlined"
-          :items="['digital', 'analog', 'string', 'json']"
-          :label="$t('admin.tags.editType')"
-          v-model="editedTag.type"
-          class="ma-0"
-        ></v-select>
-
-        <v-expansion-panels variant="inset">
-          <v-expansion-panel :title="$t('admin.tags.editDescription')">
-            <v-expansion-panel-text>
-              <v-text-field
-                variant="outlined"
-                clearable
-                v-model="editedTag.description"
-                :label="$t('admin.tags.editDescription')"
-              ></v-text-field>
-              <v-text-field
-                variant="outlined"
-                clearable
-                v-model="editedTag.ungroupedDescription"
-                :label="$t('admin.tags.editUngroupedDescription')"
-              ></v-text-field>
-              <v-text-field
-                variant="outlined"
-                clearable
-                v-model="editedTag.group1"
-                :label="$t('admin.tags.editGroup1')"
-              ></v-text-field>
-              <v-text-field
-                variant="outlined"
-                clearable
-                v-model="editedTag.group2"
-                :label="$t('admin.tags.editGroup2')"
-              ></v-text-field>
-              <v-text-field
-                variant="outlined"
-                clearable
-                v-model="editedTag.group3"
-                :label="$t('admin.tags.editGroup3')"
-              ></v-text-field>
-
-              <v-text-field
-                variant="outlined"
-                clearable
-                v-if="editedTag.type == 'digital'"
-                v-model="editedTag.stateTextFalse"
-                :label="$t('admin.tags.editStateTextFalse')"
-              ></v-text-field>
-              <v-text-field
-                variant="outlined"
-                clearable
-                v-if="editedTag.type == 'digital'"
-                v-model="editedTag.stateTextTrue"
-                :label="$t('admin.tags.editStateTextTrue')"
-              ></v-text-field>
-              <v-text-field
-                variant="outlined"
-                clearable
-                v-if="editedTag.type == 'digital'"
-                v-model="editedTag.eventTextFalse"
-                :label="$t('admin.tags.editEventTextFalse')"
-              ></v-text-field>
-              <v-text-field
-                variant="outlined"
-                clearable
-                v-if="editedTag.type == 'digital'"
-                v-model="editedTag.eventTextTrue"
-                :label="$t('admin.tags.editEventTextTrue')"
-              ></v-text-field>
-              <v-text-field
-                variant="outlined"
-                clearable
-                v-if="editedTag.type == 'analog'"
-                v-model="editedTag.unit"
-                :label="$t('admin.tags.editUnit')"
-              ></v-text-field>
-
-              <CalculatedPointEditor
-                v-if="editedTag.origin === 'calculated'"
-                v-model:formula="editedTag.formula"
-                v-model:parcels="editedTag.parcels"
-                :self-key="editedTag._id"
-              />
-            </v-expansion-panel-text>
-          </v-expansion-panel>
-          <v-expansion-panel :title="$t('admin.tags.sectionProtocol')">
-            <v-expansion-panel-text>
-              <v-select
-                variant="outlined"
-                :items="protocolConnections"
-                :label="$t('admin.tags.editProtocolSourceConnectionNumber')"
-                :item-title="
-                  (item) => `${item.protocolConnectionNumber} | ${item.name}`
-                "
-                :item-value="(item) => item.protocolConnectionNumber"
-                v-if="['supervised', 'command'].includes(editedTag.origin)"
-                v-model="editedTag.protocolSourceConnectionNumber"
-                class="ma-0"
-              ></v-select>
-
-              <v-text-field
-                variant="outlined"
-                v-if="['supervised', 'command'].includes(editedTag.origin)"
-                v-model="editedTag.protocolSourceASDU"
-                :label="$t('admin.tags.editProtocolSourceASDU')"
-              ></v-text-field>
-              <v-text-field
-                variant="outlined"
-                v-if="['supervised', 'command'].includes(editedTag.origin)"
-                v-model="editedTag.protocolSourceCommonAddress"
-                :label="$t('admin.tags.editProtocolSourceCommonAddress')"
-              ></v-text-field>
-              <v-text-field
-                variant="outlined"
-                v-if="['supervised', 'command'].includes(editedTag.origin)"
-                v-model="editedTag.protocolSourceObjectAddress"
-                :label="$t('admin.tags.editProtocolSourceObjectAddress')"
-              ></v-text-field>
-              <v-text-field
-                variant="outlined"
-                type="number"
-                v-if="['supervised'].includes(editedTag.origin)"
-                v-model="editedTag.protocolSourcePublishingInterval"
-                :label="$t('admin.tags.editProtocolSourcePublishingInterval')"
-              ></v-text-field>
-              <v-text-field
-                variant="outlined"
-                type="number"
-                v-if="['supervised'].includes(editedTag.origin)"
-                v-model="editedTag.protocolSourceSamplingInterval"
-                :label="$t('admin.tags.editProtocolSourceSamplingInterval')"
-              ></v-text-field>
-              <v-text-field
-                variant="outlined"
-                type="number"
-                v-if="['supervised'].includes(editedTag.origin)"
-                v-model="editedTag.protocolSourceQueueSize"
-                :label="$t('admin.tags.editProtocolSourceQueueSize')"
-              ></v-text-field>
-              <v-switch
-                v-if="['supervised'].includes(editedTag.origin)"
-                v-model="editedTag.protocolSourceDiscardOldest"
-                inset
-                color="primary"
-                :label="`${$t('admin.tags.editProtocolSourceDiscardOldest')}${
-                  editedTag.protocolSourceDiscardOldest
-                    ? $t('common.true')
-                    : $t('common.false')
-                }`"
-                class="mt-0"
-              ></v-switch>
-
-              <v-text-field
-                variant="outlined"
-                type="number"
-                v-if="['command'].includes(editedTag.origin)"
-                min="0"
-                v-model="editedTag.protocolSourceCommandDuration"
-                :label="$t('admin.tags.editProtocolSourceCommandDuration')"
-              ></v-text-field>
-
-              <v-switch
-                v-if="
-                  ['command'].includes(editedTag.origin) &&
-                  [
-                    '45',
-                    '46',
-                    '47',
-                    '58',
-                    '59',
-                    '60',
-                    '0',
-                    '1',
-                    '2',
-                    '3',
-                    '4',
-                  ].includes('' + editedTag.protocolSourceASDU)
-                "
-                v-model="editedTag.protocolSourceCommandUseSBO"
-                inset
-                color="primary"
-                :label="`${$t('admin.tags.editProtocolSourceCommandUseSBO')}${
-                  editedTag.protocolSourceCommandUseSBO
-                    ? $t('admin.tags.editProtocolSourceCommandUseSBOTrue')
-                    : $t('admin.tags.editProtocolSourceCommandUseSBOFalse')
-                }`"
-                class="mt-0"
-              ></v-switch>
-
-              <v-text-field
-                variant="outlined"
-                type="number"
-                v-if="['supervised', 'command'].includes(editedTag.origin)"
-                v-model="editedTag.kconv1"
-                :label="$t('admin.tags.editKconv1')"
-              ></v-text-field>
-              <v-text-field
-                variant="outlined"
-                type="number"
-                v-if="['supervised', 'command'].includes(editedTag.origin)"
-                v-model="editedTag.kconv2"
-                :label="$t('admin.tags.editKconv2')"
-              ></v-text-field>
-
-              <v-row>
-                <v-col>
-                  <v-select
-                    variant="outlined"
-                    v-model="editedTag.protocolDestinations"
-                    :items="editedTag.protocolDestinations"
-                    :item-title="
-                      (item) => `
-                            CN:${item.protocolDestinationConnectionNumber} | 
-                            OA:${item.protocolDestinationObjectAddress} |
-                            CA:${item.protocolDestinationCommonAddress} | 
-                            AS:${item.protocolDestinationASDU} 
-                            `
-                    "
-                    :item-value="(item) => item"
-                    chips
-                    small-chips
-                    closable-chips
-                    :label="$t('admin.tags.protocolDestinations')"
-                    multiple
-                  ></v-select>
-                </v-col>
-                <v-col>
-                  <v-btn
-                    color="blue darken-1"
-                    text
-                    variant="tonal"
-                    @click="dialogAddProtocolDestination = true"
-                  >
-                    <v-icon dark> mdi-plus </v-icon>
-                    {{ $t('admin.tags.protocolDestinationAddNew') }}
-                  </v-btn>
-                </v-col>
-              </v-row>
-            </v-expansion-panel-text>
-          </v-expansion-panel>
-
-          <v-expansion-panel :title="$t('admin.tags.sectionOtherSettings')">
-            <v-expansion-panel-text>
-              <v-text-field
-                variant="outlined"
-                type="number"
-                v-model="editedTag.priority"
-                min="0"
-                max="3"
-                :label="$t('admin.tags.editPriority')"
-              ></v-text-field>
-
-              <v-select
-                variant="outlined"
-                v-if="editedTag.type == 'digital'"
-                :items="alarmStateItems"
-                item-title="name"
-                item-value="value"
-                :label="$t('admin.tags.editAlarmState')"
-                v-model="editedTag.alarmState"
-                class="ma-0"
-              ></v-select>
-
-              <v-switch
-                v-if="['supervised'].includes(editedTag.origin)"
-                v-model="editedTag.isEvent"
-                inset
-                color="primary"
-                :label="`${$t('admin.tags.editIsEvent')}${
-                  editedTag.isEvent
-                    ? $t('admin.tags.editIsEventTrue')
-                    : $t('admin.tags.editIsEventFalse')
-                }`"
-                class="mt-0"
-              ></v-switch>
-
-              <v-text-field
-                variant="outlined"
-                type="number"
-                v-if="['supervised'].includes(editedTag.origin)"
-                v-model="editedTag.commandOfSupervised"
-                :label="$t('admin.tags.editCommandOfSupervised')"
-              ></v-text-field>
-
-              <v-text-field
-                variant="outlined"
-                type="number"
-                v-if="['command'].includes(editedTag.origin)"
-                v-model="editedTag.supervisedOfCommand"
-                :label="$t('admin.tags.editSupervisedOfCommand')"
-              ></v-text-field>
-
-              <v-text-field
-                variant="outlined"
-                type="number"
-                v-if="['supervised'].includes(editedTag.origin)"
-                v-model="editedTag.invalidDetectTimeout"
-                :label="$t('admin.tags.editInvalidDetectTimeout')"
-              ></v-text-field>
-
-              <v-text-field
-                variant="outlined"
-                type="number"
-                v-if="editedTag.type === 'analog'"
-                v-model="editedTag.frozenDetectTimeout"
-                :label="$t('admin.tags.editFrozenDetectTimeout')"
-              ></v-text-field>
-
-              <!-- out-of-range alarm limits (empty = no limit) -->
-              <template v-if="editedTag.type === 'analog' && editedTag.origin !== 'command'">
-                <v-row dense>
-                  <v-col v-for="k in limitFieldsShown" :key="k" cols="6">
-                    <v-text-field
-                      variant="outlined"
-                      type="number"
-                      clearable
-                      v-model="editedTag[k]"
-                      :label="$t('admin.tags.edit' + k.charAt(0).toUpperCase() + k.slice(1))"
-                    ></v-text-field>
-                  </v-col>
-                </v-row>
-                <v-text-field
-                  variant="outlined"
-                  type="number"
-                  min="0"
-                  v-model="editedTag.hysteresis"
-                  :label="$t('admin.tags.editHysteresis')"
-                ></v-text-field>
+          <div v-else-if="editSection === 'protocol'" class="tag-fields">
+            <template v-if="['supervised', 'command'].includes(editedTag.origin)">
+              <v-autocomplete v-model="editedTag.protocolSourceConnectionNumber" :items="protocolConnections"
+                :label="$t('admin.tags.editProtocolSourceConnectionNumber')" item-value="protocolConnectionNumber"
+                :item-title="(item) => item.protocolConnectionNumber + ' | ' + item.name" />
+              <v-text-field v-model="editedTag.protocolSourceASDU" :label="$t('admin.tags.editProtocolSourceASDU')" />
+              <v-text-field v-model="editedTag.protocolSourceCommonAddress" :label="$t('admin.tags.editProtocolSourceCommonAddress')" />
+              <v-text-field v-model="editedTag.protocolSourceObjectAddress" :label="$t('admin.tags.editProtocolSourceObjectAddress')" />
+              <template v-if="editedTag.origin === 'supervised'">
+                <v-text-field v-model="editedTag.protocolSourcePublishingInterval" type="number"
+                  :label="$t('admin.tags.editProtocolSourcePublishingInterval')" />
+                <v-text-field v-model="editedTag.protocolSourceSamplingInterval" type="number"
+                  :label="$t('admin.tags.editProtocolSourceSamplingInterval')" />
+                <v-text-field v-model="editedTag.protocolSourceQueueSize" type="number"
+                  :label="$t('admin.tags.editProtocolSourceQueueSize')" />
+                <v-switch v-model="editedTag.protocolSourceDiscardOldest"
+                  :label="$t('admin.tags.editProtocolSourceDiscardOldest') + $t(editedTag.protocolSourceDiscardOldest ? 'common.true' : 'common.false')" />
               </template>
+              <template v-else>
+                <v-text-field v-model="editedTag.protocolSourceCommandDuration" type="number" min="0"
+                  :label="$t('admin.tags.editProtocolSourceCommandDuration')" />
+                <v-switch v-if="['45', '46', '47', '58', '59', '60', '0', '1', '2', '3', '4'].includes(String(editedTag.protocolSourceASDU))"
+                  v-model="editedTag.protocolSourceCommandUseSBO"
+                  :label="$t('admin.tags.editProtocolSourceCommandUseSBO') + $t(editedTag.protocolSourceCommandUseSBO ? 'admin.tags.editProtocolSourceCommandUseSBOTrue' : 'admin.tags.editProtocolSourceCommandUseSBOFalse')" />
+              </template>
+              <v-divider class="tag-wide" />
+              <v-text-field v-model="editedTag.kconv1" type="number" :label="$t('admin.tags.editKconv1')" />
+              <v-text-field v-model="editedTag.kconv2" type="number" :label="$t('admin.tags.editKconv2')" />
+            </template>
+            <div class="tag-wide d-flex align-center flex-wrap ga-2">
+              <span class="text-title-small">{{ $t('admin.tags.protocolDestinations') }}</span>
+              <v-spacer />
+              <v-btn variant="tonal" color="primary" prepend-icon="mdi-plus" @click="openDestination">
+                {{ $t('admin.tags.protocolDestinationAddNew') }}
+              </v-btn>
+            </div>
+            <div v-if="editedTag.protocolDestinations?.length" class="tag-wide tag-destinations d-flex flex-wrap ga-2">
+              <v-chip v-for="(dest, i) in editedTag.protocolDestinations" :key="i" closable
+                @click:close="editedTag.protocolDestinations.splice(i, 1)">
+                CN:{{ dest.protocolDestinationConnectionNumber }} | OA:{{ dest.protocolDestinationObjectAddress }}
+                | CA:{{ dest.protocolDestinationCommonAddress }} | AS:{{ dest.protocolDestinationASDU }}
+              </v-chip>
+            </div>
+          </div>
 
-              <v-text-field
-                variant="outlined"
-                type="number"
-                v-if="
-                  editedTag.origin !== 'command' && editedTag.type === 'analog'
-                "
-                min="0"
-                v-model="editedTag.historianDeadBand"
-                :label="$t('admin.tags.editHistorianDeadBand')"
-              ></v-text-field>
-
-              <v-text-field
-                variant="outlined"
-                type="number"
-                v-if="editedTag.origin !== 'command'"
-                min="0"
-                v-model="editedTag.historianPeriod"
-                :label="$t('admin.tags.editHistorianPeriod')"
-              ></v-text-field>
-            </v-expansion-panel-text>
-          </v-expansion-panel>
-        </v-expansion-panels>
+          <div v-else class="tag-fields">
+            <v-text-field v-model="editedTag.priority" type="number" min="0" max="3" :label="$t('admin.tags.editPriority')" />
+            <v-select v-if="editedTag.type === 'digital'" v-model="editedTag.alarmState" :items="alarmStateItems"
+              item-title="name" item-value="value" :label="$t('admin.tags.editAlarmState')" />
+            <template v-if="editedTag.origin === 'supervised'">
+              <v-switch v-model="editedTag.isEvent"
+                :label="$t('admin.tags.editIsEvent') + $t(editedTag.isEvent ? 'admin.tags.editIsEventTrue' : 'admin.tags.editIsEventFalse')" />
+              <v-text-field v-model="editedTag.commandOfSupervised" type="number" :label="$t('admin.tags.editCommandOfSupervised')" />
+              <v-text-field v-model="editedTag.invalidDetectTimeout" type="number" :label="$t('admin.tags.editInvalidDetectTimeout')" />
+            </template>
+            <v-text-field v-if="editedTag.origin === 'command'" v-model="editedTag.supervisedOfCommand"
+              type="number" :label="$t('admin.tags.editSupervisedOfCommand')" />
+            <v-text-field v-if="editedTag.type === 'analog'" v-model="editedTag.frozenDetectTimeout"
+              type="number" :label="$t('admin.tags.editFrozenDetectTimeout')" />
+            <template v-if="editedTag.type === 'analog' && editedTag.origin !== 'command'">
+              <v-divider class="tag-wide" />
+              <v-text-field v-for="k in limitFieldsShown" :key="k" v-model="editedTag[k]" type="number" clearable
+                :label="$t('admin.tags.edit' + k.charAt(0).toUpperCase() + k.slice(1))" />
+              <v-text-field v-model="editedTag.hysteresis" type="number" min="0" :label="$t('admin.tags.editHysteresis')" />
+              <v-text-field v-model="editedTag.historianDeadBand" type="number" min="0" :label="$t('admin.tags.editHistorianDeadBand')" />
+            </template>
+            <v-text-field v-if="editedTag.origin !== 'command'" v-model="editedTag.historianPeriod"
+              type="number" min="0" :label="$t('admin.tags.editHistorianPeriod')" />
+          </div>
+        </v-defaults-provider>
       </v-card-text>
-
-      <v-card-actions>
-        <v-chip v-if="error" color="red darken-1">{{
-          $t('common.error')
-        }}</v-chip>
-        <v-spacer></v-spacer>
-        <v-btn
-          color="orange darken-1"
-          text
-          variant="tonal"
-          @click="closeEditTag"
-        >
-          {{ $t('common.cancel') }}
-        </v-btn>
-        <v-btn
-          color="blue darken-1"
-          text
-          variant="tonal"
-          @click="updateOrCreateTag"
-        >
+      <v-divider />
+      <v-card-actions class="px-4">
+        <span v-if="error" role="alert" class="text-error">{{ $t('common.error') }}</span>
+        <v-spacer />
+        <v-btn variant="text" :disabled="savingTag" @click="closeEditTag">{{ $t('common.cancel') }}</v-btn>
+        <v-btn variant="flat" color="primary" prepend-icon="mdi-check" :loading="savingTag" @click="updateOrCreateTag">
           {{ $t('common.save') }}
         </v-btn>
       </v-card-actions>
@@ -897,6 +618,13 @@
   })
   const editedTag = ref({ ...defaultTagValue.value })
   const dialogEditTag = ref(false)
+  const editSection = ref('description')
+  const savingTag = ref(false)
+  const field = { density: 'compact', variant: 'outlined', hideDetails: 'auto' }
+  const tagFieldDefaults = {
+    VTextField: field, VSelect: field, VAutocomplete: field,
+    VSwitch: { density: 'compact', inset: true, color: 'primary', hideDetails: true },
+  }
   const dialogDeleteTag = ref(false)
   const isNewTag = ref(false)
   const tags = ref([])
@@ -912,7 +640,7 @@
   const sortBy = ref([])
   const dialogAddProtocolDestination = ref(false)
   const error = ref(false)
-  const newProtocolDestination = ref({
+  const destinationDefaults = {
     protocolDestinationConnectionNumber: 0,
     protocolDestinationCommonAddress: 0,
     protocolDestinationObjectAddress: 0,
@@ -923,7 +651,12 @@
     protocolDestinationKConv2: 0,
     protocolDestinationGroup: 0,
     protocolDestinationHoursShift: 0,
-  })
+  }
+  const newProtocolDestination = ref({})
+  function openDestination() {
+    newProtocolDestination.value = { ...destinationDefaults }
+    dialogAddProtocolDestination.value = true
+  }
 
   const alarmStateItems = ref([
     {
@@ -1127,10 +860,7 @@
     copy.value = 0
     copy.valueString = ''
     copy.invalid = true
-    isNewTag.value = true
-    editedTag.value = { ...defaultTagValue.value, ...copy, _id: 0 }
-    await fetchProtocolConnections()
-    dialogEditTag.value = true
+    await openTagEditor({ ...defaultTagValue.value, ...copy, _id: 0 }, true)
   }
 
   // CSV of every tag that matches the filters, in the visible columns
@@ -1205,16 +935,14 @@
     fetchTags()
   }
 
-  const newTagOpenDialog = async () => {
-    isNewTag.value = true
-    editedTag.value = Object.assign({}, defaultTagValue.value)
-    await fetchProtocolConnections()
-    dialogEditTag.value = true
-  }
+  const newTagOpenDialog = () => openTagEditor(defaultTagValue.value, true)
+  const editTagOpenDialog = (item) => openTagEditor(item, false)
 
-  const editTagOpenDialog = async (item) => {
-    isNewTag.value = false
-    editedTag.value = Object.assign({}, item)
+  async function openTagEditor(item, isNew) {
+    isNewTag.value = isNew
+    editSection.value = 'description'
+    editedTag.value = { ...item }
+    if (item.protocolDestinations) editedTag.value.protocolDestinations = [...item.protocolDestinations]
     await fetchProtocolConnections()
     dialogEditTag.value = true
   }
@@ -1251,7 +979,6 @@
 
   const closeEditTag = () => {
     dialogEditTag.value = false
-    fetchTags()
   }
 
   const closeDeleteTag = () => {
@@ -1279,10 +1006,13 @@
   }
 
   const updateOrCreateTag = async () => {
-    if (isNewTag.value) {
-      await createTag()
-    } else {
-      await updateTag()
+    if (savingTag.value) return
+    savingTag.value = true
+    try {
+      if (isNewTag.value) await createTag()
+      else await updateTag()
+    } finally {
+      savingTag.value = false
     }
   }
 
@@ -1404,6 +1134,7 @@
     if (!isNaN(parseInt(newProtocolDestination.value.protocolDestinationGroup))) {
       newProtocolDestination.value.protocolDestinationGroup = parseInt(newProtocolDestination.value.protocolDestinationGroup)
     }
+    editedTag.value.protocolDestinations ??= []
     editedTag.value.protocolDestinations.push(newProtocolDestination.value)
     dialogAddProtocolDestination.value = false
   }
@@ -1421,6 +1152,48 @@
 </script>
 
 <style scoped>
+  .tag-title {
+    min-width: 0;
+    color: rgb(var(--v-theme-primary));
+    cursor: copy;
+  }
+  .tag-editor .tag-body {
+    padding: 24px;
+    overflow-y: auto;
+    scrollbar-gutter: stable;
+  }
+  .tag-fields, .tag-groups {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 18px 16px;
+  }
+  .tag-groups {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .tag-wide {
+    grid-column: 1 / -1;
+  }
+  .tag-destinations :deep(.v-chip__content) {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .tag-destinations .v-chip {
+    height: auto;
+    min-height: 32px;
+  }
+  .tag-fields :deep(.v-input) {
+    min-width: 0;
+  }
+  @media (max-width: 700px) {
+    .tag-fields, .tag-groups {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 16px;
+    }
+    .tag-editor .tag-body {
+      padding: 18px 14px;
+      scrollbar-gutter: auto;
+    }
+  }
   .tag-value {
     white-space: nowrap;
   }
