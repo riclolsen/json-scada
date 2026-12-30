@@ -85,7 +85,7 @@
     </ResizableGrid>
 
     <!-- Event detail -->
-    <v-dialog v-model="dialog" max-width="760" scrollable>
+    <v-dialog v-model="dialog" max-width="760" opacity="0.16" scrollable>
       <v-card v-if="selected">
         <v-card-title class="d-flex align-center">
           <span :class="['sev-chip', 'sev-' + selected.severity, 'mr-2']">{{ severityName(selected.severityLevel) }}</span>

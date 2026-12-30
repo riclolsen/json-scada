@@ -1,5 +1,5 @@
 <template>
-  <v-dialog v-model="open" max-width="460">
+  <v-dialog v-model="open" max-width="460" opacity="0.16">
     <v-card>
       <v-card-title class="text-body-large">{{ $t('suppression.suppressPoint') }}</v-card-title>
       <v-card-subtitle>{{ tag }}</v-card-subtitle>

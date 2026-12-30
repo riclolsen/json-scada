@@ -349,6 +349,10 @@ html {
   border: 1px solid var(--ui-line);
   border-radius: 16px;
 }
+/* Long dialog bodies must not squeeze the tab bar and clip the tab marker. */
+.v-dialog .v-card > .v-tabs {
+  flex: none;
+}
 .v-application :is(button, a):focus-visible,
 .v-overlay-container :is(button, a):focus-visible {
   outline: 2px solid rgb(var(--v-theme-primary));

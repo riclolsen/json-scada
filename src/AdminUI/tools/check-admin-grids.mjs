@@ -75,6 +75,19 @@ try {
     assert.ok(box.y + box.height <= page.viewportSize().height)
     assert.deepEqual(errors, [])
   }
+  // The marker is at the bottom of the tab: a squeezed tab bar hides it.
+  async function checkTabs(dialog) {
+    for (const tab of await dialog.getByRole('tab').all()) {
+      await tab.click()
+      const label = await tab.innerText()
+      assert.ok(await tab.evaluate((el) => {
+        const bar = el.closest('.v-tabs').getBoundingClientRect()
+        const slider = el.querySelector('.v-tab__slider').getBoundingClientRect()
+        return slider.height > 0 && slider.bottom <= bar.bottom + 0.5
+      }), 'clipped marker: ' + label)
+    }
+    await dialog.getByRole('tab').first().click()
+  }
   async function saveEditor(route) {
     const [req] = await Promise.all([page.waitForRequest('**/' + route), saveButton.click()])
     await editor.waitFor({ state: 'hidden' })
@@ -97,6 +110,7 @@ try {
       assert.equal(user.isLDAPUser, true)
       assert.ok(!('password' in user))
     } else {
+      await checkTabs(editor)
       const allowed = await editor.locator('.role-right input').nth(2).isChecked()
       await editor.locator('.role-right input').nth(2).press('Space')
       await editor.getByRole('tab').last().click()
@@ -294,6 +308,7 @@ try {
   await page.goto(origin + '/#/admin?tab=tags')
   await grid.locator('.mdi-pencil-outline').click()
   const tagEditor = page.locator('.tag-editor')
+  await checkTabs(tagEditor)
   const name = tagEditor.locator('.tag-body input').first()
   await name.fill('DEMO_EDIT')
   await tagEditor.locator('.mdi-function-variant').click()
@@ -309,6 +324,7 @@ try {
   await page.goto(origin + '/#/admin?tab=connections')
   await page.reload()
   await openEditor()
+  await checkTabs(editor)
   const connectionName = editor.locator('.connection-general input').first()
   await connectionName.fill('Edited')
   await editor.getByRole('tab').nth(1).click()

@@ -1,7 +1,7 @@
 <template>
   <div>
     <!-- Handle Escape inside each overlay before the viewer's global shortcuts. -->
-    <v-dialog v-if="!commandOnly" v-model="open" max-width="540" scrollable
+    <v-dialog v-if="!commandOnly" v-model="open" max-width="540" opacity="0.16" scrollable
       :aria-label="info.point?.tag" :content-class="cornerClass"
       :persistent="anchor !== null" no-click-animation @keydown.esc.stop="closeInfo" @click:outside="open = false">
       <v-card v-if="info.point" class="point-card">
@@ -83,7 +83,7 @@
     <SuppressPointDialog v-if="suppressOpen" v-model="suppressOpen" :point-key="Number(info.point.key)" :tag="info.point.tag"
       @saved="onSuppressed" />
 
-    <v-dialog :model-value="command.open" max-width="460" scrollable :content-class="cmdContentClass"
+    <v-dialog :model-value="command.open" max-width="460" opacity="0.16" scrollable :content-class="cornerClass"
       :aria-label="$t('tabularViewer.cmd.title') + ' ' + command.cmdTag"
       :persistent="anchor !== null" no-click-animation @keydown.esc.stop="closeCommand" @update:model-value="closeCommand" @click:outside="closeCommand">
       <v-card v-if="info.point" class="point-card">
@@ -154,32 +154,15 @@ const cornerClass = computed(() => {
   return 'pi-anchored pi-' + vert + horz
 })
 
-// When anchored (display viewer), pin the command dialog to the vertical half
-// OPPOSITE the info dialog's corner — i.e. above or below it, whichever has more
-// room — on the same horizontal side. (Info dialog sits opposite the click.)
-const cmdContentClass = computed(() => {
-  const a = props.anchor
-  if (!a) return ''
-  const w = window.innerWidth || 1
-  const h = window.innerHeight || 1
-  const infoVert = a.y < h / 2 ? 'b' : 't' // info dialog's vertical corner
-  const infoHorz = a.x < w / 2 ? 'r' : 'l'
-  const cmdVert = infoVert === 'b' ? 't' : 'b' // command goes to the roomier half
-  return 'pi-anchored pi-' + cmdVert + infoHorz
-})
-
 const { t } = useI18n()
 const cfg = () => getViewersConfig()
 let infoTimer = null
 let logCnt = 0
 
-// Ignore an outside click bubbling through from the command overlay. Explicit
-// Cancel, Escape and a successful save must still work immediately after it.
-let cmdActiveUntil = 0
 const open = computed({
   get: () => props.modelValue,
   set: (v) => {
-    if (!v && Date.now() >= cmdActiveUntil) closeInfo()
+    if (!v) closeInfo()
   },
 })
 function closeInfo() {
@@ -290,7 +273,6 @@ watch(
       info.point = null
     })
     saving.value = saveFailed.value = false
-    cmdActiveUntil = 0
     commandLoadFailed.value = false
     commandOnly.value = props.directCommand
     loadPoint(key, () => stale).catch(() => {
@@ -411,14 +393,15 @@ async function openCommand(cmdKey) {
   command.stateTextFalse = c.stateTextFalse || 'OFF'
   command.value = c.type === 'digital' ? undefined : c.valueRaw
   command.status = ''
+  // The command dialog replaces the point details; closing it ends both.
+  commandOnly.value = true
   command.open = true
 }
 
 function closeCommand() {
   if (!command.open) return
-  cmdActiveUntil = Date.now() + 600
   stopCommand()
-  if (commandOnly.value) emit('update:modelValue', false)
+  emit('update:modelValue', false)
 }
 
 async function executeCommand() {

@@ -65,7 +65,7 @@
       </template>
     </v-data-table-virtual>
 
-    <v-dialog v-model="dialog" max-width="720">
+    <v-dialog v-model="dialog" max-width="720" opacity="0.16">
       <v-card v-if="selected" :title="$t('sensorHealth.kinds.' + selected.kind) + (selected.tag ? ' — ' + selected.tag : '')"
         :subtitle="selected.description">
         <v-card-text>

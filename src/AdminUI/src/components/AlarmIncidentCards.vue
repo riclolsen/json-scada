@@ -84,7 +84,7 @@
       </template>
     </section>
 
-    <v-dialog :model-value="!!removing" max-width="480" @update:model-value="removing = null">
+    <v-dialog :model-value="!!removing" max-width="480" opacity="0.16" @update:model-value="removing = null">
       <v-card v-if="removing">
         <v-card-text>{{ $t('alarmsViewer.incidents.removeAsk', { tag: removing.tag }) }}</v-card-text>
         <v-card-actions>
