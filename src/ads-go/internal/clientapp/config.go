@@ -9,10 +9,14 @@
 package clientapp
 
 import (
+	"crypto/tls"
+	"crypto/x509"
+	"encoding/pem"
 	"errors"
 	"fmt"
 	"math"
 	"net"
+	"os"
 	"strconv"
 	"strings"
 	"time"
@@ -20,6 +24,7 @@ import (
 	"ads-go/internal/drv"
 
 	"github.com/otfabric/go-ads/ams"
+	"github.com/otfabric/go-ads/secure"
 	"github.com/riclolsen/json-scada/src/go-common/jslog"
 	"github.com/riclolsen/json-scada/src/go-common/jsmodel"
 
@@ -29,6 +34,8 @@ import (
 const (
 	// DefaultPort is the TCP port of an AMS router.
 	DefaultPort = 48898
+	// DefaultSecurePort is that of Secure ADS.
+	DefaultSecurePort = 8016
 	// defaultAmsPort is the first PLC runtime of TwinCAT 3.
 	defaultAmsPort = 851
 	// defaultLocalAmsPort is our AMS port unless configured.
@@ -61,6 +68,20 @@ type Config struct {
 	// CommandsEnabled lets the commands of this connection write to the PLC.
 	CommandsEnabled bool
 
+	// Notifications subscribes variables instead of polling them.
+	Notifications        bool
+	NotificationCycle    time.Duration
+	NotificationMaxDelay time.Duration
+	MaxNotifications     int // subscriptions of a runtime
+
+	AutoCreateTags        bool
+	AutoCreateCommandTags bool
+	Topics                []string // symbol filters of automatic tags
+	PeerIdentification    bool
+
+	// Secure has who is trusted with Secure ADS; nil: plain ADS.
+	Secure *secure.Client
+
 	KeepProtocolRunningWhileInactive bool
 
 	errs []error // of the keys that have no safe default
@@ -86,6 +107,16 @@ func Normalize(doc bson.M) Config {
 		GiInterval:      time.Duration(clamp(drv.Num(doc, "giInterval", 300), 5, 86400)) * time.Second,
 		SumCommands:     drv.Bool(doc, "useSumCommands", true),
 		CommandsEnabled: drv.Bool(doc, "commandsEnabled", false),
+
+		Notifications:        drv.Bool(doc, "useNotifications", false),
+		NotificationCycle:    msDur(clamp(drv.Num(doc, "notificationCycle", 100), 10, 60000)),
+		NotificationMaxDelay: msDur(clamp(drv.Num(doc, "notificationMaxDelay", 0), 0, 10000)),
+		MaxNotifications:     int(clamp(drv.Num(doc, "maxNotifications", 500), 0, 1000)),
+
+		AutoCreateTags:        drv.Bool(doc, "autoCreateTags", false),
+		AutoCreateCommandTags: drv.Bool(doc, "autoCreateCommandTags", false),
+		Topics:                drv.StrArr(doc, "topics"),
+		PeerIdentification:    drv.Bool(doc, "peerIdentification", true),
 	}
 	c.Name = strings.TrimSpace(drv.Str(doc, "name", ""))
 	if c.Name == "" {
@@ -107,17 +138,27 @@ func Normalize(doc bson.M) Config {
 	c.NetID = netID("amsNetId")
 	c.LocalNetID = netID("localAmsNetId")
 	// Never talk in clear to a connection that asks for security.
-	if drv.Bool(doc, "useSecurity", false) {
-		c.errs = append(c.errs, errors.New("useSecurity: Secure ADS is not implemented yet"))
+	useSecurity := drv.Bool(doc, "useSecurity", false)
+	port := DefaultPort
+	if useSecurity {
+		port = DefaultSecurePort
+		s, err := loadSecurity(doc)
+		if err != nil {
+			c.errs = append(c.errs, fmt.Errorf("useSecurity: %w", err))
+		}
+		c.Secure = s
 	}
 	for _, s := range drv.StrArr(doc, "ipAddresses") {
 		if strings.TrimSpace(s) == "" {
 			continue
 		}
-		e, err := ParseEndpoint(s)
+		e, err := parseEndpoint(s, port)
 		if err != nil {
 			jslog.Log(jslog.LevelNoLog, "%s: ipAddresses entry ignored: %v", c.Name, err)
 			continue
+		}
+		if useSecurity && e.Port == DefaultPort || !useSecurity && e.Port == DefaultSecurePort {
+			jslog.Log(jslog.LevelNoLog, "%s: warning: useSecurity is %v with an address on port %d", c.Name, useSecurity, e.Port)
 		}
 		c.Endpoints = append(c.Endpoints, e)
 	}
@@ -171,9 +212,75 @@ func markSharedRouters(conns []*Connection) {
 	}
 }
 
+// loadSecurity reads our certificate and the trust in that of the router: its
+// fingerprint, or the CA that signed it.
+func loadSecurity(doc bson.M) (*secure.Client, error) {
+	str := func(key string) string { return strings.TrimSpace(drv.Str(doc, key, "")) }
+	cert, key, root := str("localCertFilePath"), str("privateKeyFilePath"), str("rootCertFilePath")
+	var peers []string
+	for _, p := range drv.StrArr(doc, "peerCertFilesPaths") {
+		if p = strings.TrimSpace(p); p != "" {
+			peers = append(peers, p)
+		}
+	}
+	if cert == "" || key == "" {
+		return nil, errors.New("localCertFilePath and privateKeyFilePath are required")
+	}
+	if (len(peers) == 0) == (root == "") {
+		return nil, errors.New("set peerCertFilesPaths or rootCertFilePath, one of the two")
+	}
+	pair, err := tls.LoadX509KeyPair(cert, key)
+	if err != nil {
+		return nil, fmt.Errorf("our certificate: %w", err)
+	}
+	s := &secure.Client{Certificate: pair}
+	for _, p := range peers {
+		certs, err := readCerts(p)
+		if err != nil {
+			return nil, err
+		}
+		s.Fingerprints = append(s.Fingerprints, secure.FingerprintOf(certs[0]))
+	}
+	if root != "" {
+		certs, err := readCerts(root)
+		if err != nil {
+			return nil, err
+		}
+		s.Roots = x509.NewCertPool()
+		for _, c := range certs {
+			s.Roots.AddCert(c)
+		}
+	}
+	return s, nil
+}
+
+// readCerts reads the certificates of a PEM or a DER file.
+func readCerts(path string) ([]*x509.Certificate, error) {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return nil, err
+	}
+	var der []byte
+	for block, rest := pem.Decode(data); block != nil; block, rest = pem.Decode(rest) {
+		if block.Type == "CERTIFICATE" {
+			der = append(der, block.Bytes...)
+		}
+	}
+	if der == nil {
+		der = data
+	}
+	certs, err := x509.ParseCertificates(der)
+	if err != nil || len(certs) == 0 {
+		return nil, fmt.Errorf("%s: no certificate: %v", path, err)
+	}
+	return certs, nil
+}
+
 // ParseEndpoint reads "host[:port]"; an IPv6 address with a port goes in
 // brackets.
-func ParseEndpoint(s string) (Endpoint, error) {
+func ParseEndpoint(s string) (Endpoint, error) { return parseEndpoint(s, DefaultPort) }
+
+func parseEndpoint(s string, defPort int) (Endpoint, error) {
 	s = strings.TrimSpace(s)
 	host, port := s, ""
 	if strings.HasPrefix(s, "[") || strings.Count(s, ":") == 1 {
@@ -184,7 +291,7 @@ func ParseEndpoint(s string) (Endpoint, error) {
 			return Endpoint{}, fmt.Errorf("%q: %w", s, err)
 		}
 	}
-	e := Endpoint{Host: strings.TrimSpace(host), Port: DefaultPort}
+	e := Endpoint{Host: strings.TrimSpace(host), Port: defPort}
 	if port != "" {
 		n, err := strconv.ParseUint(port, 10, 16)
 		if err != nil || n == 0 {

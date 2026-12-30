@@ -54,6 +54,7 @@ var supervisedDrivers = bson.A{
 	"SUNSPEC",
 	"BACNET",
 	"S7",
+	"ADS",
 	"FTP_SFTP",
 	"IEC61131",
 	"IEC61850",

@@ -46,7 +46,10 @@ type Stats struct {
 	Overruns   int64 // polls longer than pollingInterval
 	CommandsOk,
 	CommandsFailed int64
-	LastError string
+	Samples        int64 // notifications published
+	SamplesLost    int64
+	ProgramChanges int64
+	LastError      string
 }
 
 // runtimeStats is what stats.runtimes has for one AMS port.
@@ -55,6 +58,10 @@ type runtimeStats struct {
 	Tags    int
 	Refused int
 	Reasons []string // of the refused tags, the first ones
+
+	Subscribed, Polled int // variables
+	Revision           string
+	RevisionSupported  bool
 }
 
 // binding is one supervised tag.
@@ -75,6 +82,11 @@ type Connection struct {
 
 	// LoadBindings reads the connection's tags.
 	LoadBindings func(ctx context.Context) ([]bson.M, error)
+
+	// Tags is where automatic tags are made; nil: none are.
+	Tags  TagStore
+	tagMu sync.Mutex // one runtime creates tags at a time
+	sec   clientSec
 
 	// Commands is where commands come from; nil: none are watched.
 	Commands CommandStore
@@ -103,6 +115,7 @@ type Connection struct {
 
 	sumMu sync.Mutex
 	sums  map[Endpoint]sums
+	mutes map[Endpoint]mute
 
 	statsMu  sync.Mutex
 	stats    Stats
@@ -116,7 +129,7 @@ type Connection struct {
 // NewConnection prepares a connection; Start runs it.
 func NewConnection(cfg Config, sink Sink) *Connection {
 	c := &Connection{Cfg: cfg, log: drv.ConnLogger{Prefix: cfg.Name}, pub: newPublisher(cfg, sink),
-		wake: make(chan struct{}), runtimes: map[uint16]runtimeStats{}, sums: map[Endpoint]sums{},
+		wake: make(chan struct{}), runtimes: map[uint16]runtimeStats{}, sums: map[Endpoint]sums{}, mutes: map[Endpoint]mute{},
 		cmdTypes: map[uint16]cachedTypes{}, scales: map[string]scale{}}
 	c.pub.rebind = c.rebind
 	c.stats.Status = "stopped"
@@ -131,6 +144,7 @@ func (c *Connection) stat(f func(s *Stats)) {
 
 // StatsDoc is the statistics document, and whether the PLC is connected.
 func (c *Connection) StatsDoc() (bson.M, bool) {
+	identity := c.peerIdentity()
 	c.mu.Lock()
 	tags := len(c.bindings)
 	c.mu.Unlock()
@@ -139,19 +153,25 @@ func (c *Connection) StatsDoc() (bson.M, bool) {
 	s := c.stats
 	runtimes, refused, reasons := bson.M{}, 0, []string{}
 	for port, r := range c.runtimes {
-		runtimes[fmt.Sprint(port)] = bson.M{"state": r.State, "tags": r.Tags, "tagsRefused": r.Refused}
+		runtimes[fmt.Sprint(port)] = bson.M{"state": r.State, "tags": r.Tags, "tagsRefused": r.Refused,
+			"subscribed": r.Subscribed, "polled": r.Polled, "revision": r.Revision, "revisionSupported": r.RevisionSupported}
 		refused += r.Refused
 		reasons = append(reasons, r.Reasons...)
 	}
 	slices.Sort(reasons)
-	return bson.M{
+	doc := bson.M{
 		"status": s.Status, "endpoint": s.Endpoint, "amsNetId": s.NetID, "localAmsNetId": s.LocalNetID,
 		"singleRequests": s.Single,
 		"runtimes":       runtimes, "tags": tags, "tagsRefused": refused, "refusedReasons": reasons[:min(len(reasons), 20)],
 		"sessions": s.Sessions, "reads": s.Reads, "errors": s.Errors, "timeouts": s.Timeouts, "giCount": s.GiCount,
 		"pollMs": s.PollMs, "pollOverruns": s.Overruns, "lastError": s.LastError,
 		"commandsOk": s.CommandsOk, "commandsFailed": s.CommandsFailed,
-	}, s.Status == "connected"
+		"samples": s.Samples, "samplesLost": s.SamplesLost, "programChanges": s.ProgramChanges,
+	}
+	if identity != nil {
+		doc["peerIdentity"] = identity
+	}
+	return doc, s.Status == "connected"
 }
 
 // countError counts a failure and shows it in lastError.
@@ -467,7 +487,7 @@ func (c *Connection) run(ctx context.Context) {
 		if ctx.Err() != nil {
 			return
 		}
-		if errors.Is(err, errSingle) {
+		if errors.Is(err, errSingle) || errors.Is(err, errMute) {
 			// The same endpoint. A router can leave a connection made right
 			// after another one unanswered.
 			sleepCtx(ctx, backoffMin)
@@ -485,6 +505,7 @@ func (c *Connection) run(ctx context.Context) {
 			text += " - sessions keep ending: another ADS program on this host may use the same router"
 		}
 		c.countError(err, text)
+		c.secSessionError(e, err)
 		c.invalidate()
 		level := jslog.LevelDetailed
 		if up || backoff == backoffMin {

@@ -555,6 +555,7 @@ exports.updateProtocolConnection = async (req, res) => {
       'SUNSPEC',
       'BACNET',
       'S7',
+      'ADS',
       'MODBUS_SERVER',
       'FTP_SFTP',
     ].includes(req?.body?.protocolDriver)
@@ -892,6 +893,7 @@ exports.updateProtocolConnection = async (req, res) => {
       'SUNSPEC',
       'BACNET',
       'S7',
+      'ADS',
     ].includes(req?.body?.protocolDriver)
   ) {
     if (!('giInterval' in req.body)) {
@@ -1221,7 +1223,7 @@ exports.updateProtocolConnection = async (req, res) => {
   // the schema's shared one (10000): a connection that becomes one of these has
   // not chosen it, so it is dropped and the driver's default set below
   if (
-    ['MODBUS', 'SUNSPEC', 'BACNET', 'S7'].includes(
+    ['MODBUS', 'SUNSPEC', 'BACNET', 'S7', 'ADS'].includes(
       req?.body?.protocolDriver
     ) &&
     Number(req.body.timeoutMs) === 10000
@@ -1336,6 +1338,51 @@ exports.updateProtocolConnection = async (req, res) => {
     if (!('autoCreateUnimplemented' in req.body)) {
       req.body.autoCreateUnimplemented = false
     }
+  }
+
+  // ADS specific (the driver's defaults and ranges)
+  if (req?.body?.protocolDriver === 'ADS') {
+    const text = (k) => {
+      req.body[k] = String(req.body[k] ?? '').trim()
+    }
+    const number = (k, def, min, max) => {
+      const v = req.body[k]
+      const n =
+        v === undefined || v === null || v === '' ? NaN : Math.floor(Number(v))
+      req.body[k] = Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : def
+    }
+    const list = (k) => {
+      const v = req.body[k]
+      const a = Array.isArray(v) ? v : v === undefined || v === null ? [] : [v]
+      return [...new Set(a.map((e) => String(e).trim()).filter((e) => e !== ''))]
+    }
+    const flag = (k, def) => {
+      if (!(k in req.body)) {
+        req.body[k] = def
+      }
+    }
+    text('ipAddressLocalBind')
+    // empty: the PLC is asked for its NetID on UDP
+    text('amsNetId')
+    // empty: made of the local IP address
+    text('localAmsNetId')
+    req.body.ipAddresses = list('ipAddresses')
+    req.body.topics = list('topics')
+    req.body.peerCertFilesPaths = list('peerCertFilesPaths')
+    number('amsPort', 851.0, 1, 65535)
+    number('localAmsPort', 33000.0, 1, 65535)
+    number('timeoutMs', 3000.0, 100, 60000)
+    number('pollingInterval', 1000.0, 50, 86400000)
+    number('giInterval', 300.0, 5, 86400)
+    number('notificationCycle', 100.0, 10, 60000)
+    number('notificationMaxDelay', 0.0, 0, 10000)
+    number('maxNotifications', 500.0, 0, 1000)
+    flag('useNotifications', false)
+    flag('useSumCommands', true)
+    flag('autoCreateTags', false)
+    flag('autoCreateCommandTags', false)
+    flag('peerIdentification', true)
+    flag('useSecurity', false)
   }
 
   // BACNET and S7 specific (the drivers' defaults and ranges)

@@ -2,7 +2,11 @@
 // Run: node --test app/services/command-default.test.js
 const { test } = require('node:test')
 const assert = require('node:assert/strict')
-const { commandDefault, COMMANDS_OFF } = require('./command-default')
+const {
+  commandDefault,
+  COMMANDS_OFF,
+  AUTOTAGS_OFF,
+} = require('./command-default')
 
 const enabled = (protocolDriver, stored) =>
   commandDefault({ protocolDriver, commandsEnabled: true }, stored)
@@ -35,6 +39,16 @@ test('a connection that becomes SPARKPLUG-B or MQTT validates certificates', () 
   assert.equal(chain('MQTT', 'MQTT'), false)
   assert.equal(chain('S7', ''), false)
 })
+
+for (const driver of AUTOTAGS_OFF) {
+  test(`a connection that becomes ${driver} starts without automatic tags`, () => {
+    const tags = (stored) =>
+      commandDefault({ protocolDriver: driver, autoCreateTags: true }, stored)
+        .autoCreateTags
+    assert.equal(tags('IEC60870-5-104'), false)
+    assert.equal(tags(driver), true) // the user enabled it
+  })
+}
 
 test('other drivers are not touched', () => {
   assert.equal(enabled('MODBUS', 'S7'), true)

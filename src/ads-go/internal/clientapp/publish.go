@@ -125,6 +125,11 @@ func (p *publisher) enabled() bool {
 // put queues a value acquired at seq when it differs from the last one, or
 // always with force. A value older than the last one is dropped.
 func (p *publisher) put(b *binding, asdu string, v Value, cot string, force bool, seq uint64) {
+	p.putAt(b, asdu, v, cot, force, seq, time.Time{})
+}
+
+// putAt is put with the time of the value at the source, when known.
+func (p *publisher) putAt(b *binding, asdu string, v Value, cot string, force bool, seq uint64, at time.Time) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	if !p.on || p.obsolete(b.key) {
@@ -140,7 +145,7 @@ func (p *publisher) put(b *binding, asdu string, v Value, cot string, force bool
 	}
 	lost := v.noData
 	if lost {
-		v = Value{Num: l.v.Num, Str: l.v.Str, JSON: l.v.JSON, Invalid: true}
+		v = Value{Num: l.v.Num, Str: l.v.Str, JSON: l.v.JSON, Invalid: true, NotTopical: v.NotTopical}
 	}
 	if l.set && l.v == v && l.asdu == asdu && !force {
 		l.seq = seq
@@ -154,10 +159,14 @@ func (p *publisher) put(b *binding, asdu string, v Value, cot string, force bool
 		CauseOfTransmissionAtSource: cot,
 		TimeTag:                     jsmongo.Now(),
 		InvalidAtSource:             v.Invalid,
+		NotTopicalAtSource:          v.NotTopical,
 		Extra:                       bson.M{"transientAtSource": false, "originator": p.originator},
 	}
 	if v.JSON != "" {
 		sdu.Extra["valueJsonAtSource"] = v.JSON
+	}
+	if !at.IsZero() {
+		sdu.TimeTagAtSource, sdu.TimeTagAtSourceOk = at, true
 	}
 	op, key := Op{ID: b.ID, Set: bson.M{"sourceDataUpdate": sdu.BSON()}, key: b.key}, drv.AnyString(b.ID)
 	if lost {

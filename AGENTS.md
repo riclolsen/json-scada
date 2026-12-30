@@ -94,7 +94,7 @@ All protocol drivers, web UI, data processors, and tools. Contains its own child
 - [src/modbus-go/](src/modbus-go/AGENTS.md) — SunSpec client and Modbus client/server (Go, drop-in replacement; the services run it)
 - [src/bacnet-go/](src/bacnet-go/AGENTS.md) — BACnet/IP client (Go)
 - [src/s7-go/](src/s7-go/AGENTS.md) — Siemens S7 client (Go)
-- [src/ads-go/](src/ads-go/AGENTS.md) — Beckhoff ADS (TwinCAT) client, polling and commands, not yet packaged (Go)
+- [src/ads-go/](src/ads-go/AGENTS.md) — Beckhoff ADS (TwinCAT) client, experimental (Go)
 - [src/mqtt-go/](src/mqtt-go/AGENTS.md) — MQTT client without Sparkplug B: values, JSONPath, scripts, OPC UA PubSub, files, published tags, commands (Go)
 - [src/sparkplugb-go/](src/sparkplugb-go/AGENTS.md) — Sparkplug B primary host, application and edge node (Go)
 - [src/ftp-sftp-go/](src/ftp-sftp-go/AGENTS.md) — FTP/FTPS/SFTP file transfer client (Go)

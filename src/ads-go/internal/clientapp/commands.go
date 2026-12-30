@@ -41,6 +41,7 @@ const (
 const (
 	noConfirmation = "no confirmation from the PLC, the command may have been executed"
 	noConnection   = "no connection to the PLC"
+	expiredCommand = "command expired"
 )
 
 // scale is the conversion of a command tag.
@@ -87,6 +88,7 @@ func (c *Connection) HandleCommand(ctx context.Context, doc bson.M) {
 		return
 	}
 	text := commandText(err)
+	c.secCommandFailed(doc, err)
 	var r refusal
 	if errors.As(err, &r) {
 		c.stat(func(s *Stats) { s.CommandsFailed++ })
@@ -217,12 +219,13 @@ func (c *Connection) execute(ctx context.Context, doc bson.M, owns func() bool) 
 	deadline := drv.CommandDeadline(ts, time.Now())
 	expired := func() bool { return !time.Now().Before(deadline) }
 	if expired() {
-		return "", refusal("command expired")
+		return "", refusal(expiredCommand)
 	}
 	w, err := c.parseCommand(doc)
 	if err != nil {
 		return "", err
 	}
+	c.secCommand(doc, w.number)
 	s := c.current()
 	if s == nil {
 		return "", refusal(noConnection)
@@ -242,7 +245,7 @@ func (c *Connection) execute(ctx context.Context, doc bson.M, owns func() bool) 
 		case !owns():
 			return refusal("this node is no longer the active one")
 		case expired():
-			return refusal("command expired")
+			return refusal(expiredCommand)
 		case c.current() != s:
 			return refusal(noConnection)
 		}
@@ -273,8 +276,9 @@ func (c *Connection) writeDirect(ctx context.Context, d *client.Device, w comman
 	if err != nil || len(raw) != len(data) {
 		return "OK - the value could not be read back", nil
 	}
+	current := stillRuns(ctx, d)
 	for _, b := range c.boundTo(w) {
-		if b.size <= len(raw) {
+		if current && b.size <= len(raw) {
 			c.pub.put(b, b.Asdu, decodeDirect(b.Asdu, raw[:b.size]), cotSpontaneous, false, seq)
 		}
 	}
@@ -322,12 +326,20 @@ func (c *Connection) writeSymbol(ctx context.Context, s *session, d *client.Devi
 		return "OK - the value could not be read back", nil
 	}
 	v := decodeSymbol(types, sym, raw)
+	current := stillRuns(ctx, d)
 	for _, b := range c.boundTo(w) {
-		if checkSymbol(types, sym, b.Asdu) == nil {
+		if current && checkSymbol(types, sym, b.Asdu) == nil {
 			c.pub.put(b, sym.Type, v, cotSpontaneous, false, seq)
 		}
 	}
 	return readBackNote(decodeSymbol(types, sym, data), v), nil
+}
+
+// stillRuns reports, after a read back, that its value is current: a runtime
+// stopped since the write has its tags marked, and they stay so.
+func stillRuns(ctx context.Context, d *client.Device) bool {
+	st, err := d.State(ctx)
+	return err == nil && st.ADS == adscodec.StateRun
 }
 
 // readBackNote tells when the PLC has another value than the one written. The

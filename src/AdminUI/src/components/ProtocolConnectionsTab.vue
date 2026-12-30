@@ -279,6 +279,7 @@
             'N8N',
             'CIM-EMS',
             'IEC61131',
+            'ADS',
           ].includes(editedConnection.protocolDriver) ||
           (editedConnection.protocolDriver === 'SPARKPLUG-B' &&
             sparkplugRole !== 'EDGE_NODE')
@@ -303,6 +304,7 @@
               'SUNSPEC',
               'BACNET',
               'S7',
+              'ADS',
               'MODBUS_SERVER',
               'IEC60870-5-104',
               'IEC60870-5-104_SERVER',
@@ -1119,6 +1121,7 @@
                   'SUNSPEC',
                   'BACNET',
                   'S7',
+                  'ADS',
                 ].includes(editedConnection.protocolDriver)
               "
             >
@@ -1168,6 +1171,7 @@
                   'SUNSPEC',
                   'BACNET',
                   'S7',
+                  'ADS',
                 ].includes(editedConnection.protocolDriver)
               "
             >
@@ -2116,6 +2120,7 @@
               class="ma-0"
               v-if="
                 [
+                  'ADS',
                   'OPC-UA',
                   'MQTT-SPARKPLUG-B',
                   'SPARKPLUG-B',
@@ -2327,6 +2332,7 @@
             <v-list-item
               v-if="
                 [
+                  'ADS',
                   'IEC60870-5-104',
                   'IEC60870-5-104_SERVER',
                   'IEC61850',
@@ -2527,6 +2533,7 @@
             <v-list-item
               v-if="
                 [
+                  'ADS',
                   'DNP3',
                   'DNP3_SERVER',
                   'MQTT-SPARKPLUG-B',
@@ -2666,6 +2673,7 @@
             <v-list-item
               v-if="
                 [
+                  'ADS',
                   'IEC60870-5-104_SERVER',
                   'IEC60870-5-104',
                   'IEC61850',
@@ -2754,6 +2762,7 @@
             <v-list-item
               v-if="
                 [
+                  'ADS',
                   'IEC60870-5-104',
                   'IEC60870-5-104_SERVER',
                   'MQTT-SPARKPLUG-B',
@@ -3802,6 +3811,80 @@
               <v-row>
                 <v-col>
                   <v-text-field
+                    :type="f.max === undefined ? 'text' : 'number'"
+                    :min="f.min"
+                    :max="f.max"
+                    :label="$t(`admin.protocolConnections.${f.label}`)"
+                    hide-details="auto"
+                    :model-value="editedConnection[f.key] ?? f.def"
+                    @update:model-value="editedConnection[f.key] = $event"
+                  ></v-text-field>
+                </v-col>
+                <v-col>
+                  <v-list-item-title>
+                    {{ $t(`admin.protocolConnections.${f.label}`) }}
+                  </v-list-item-title>
+                  <v-list-item-subtitle>
+                    {{ $t(`admin.protocolConnections.${f.hint}`) }}
+                  </v-list-item-subtitle>
+                </v-col>
+              </v-row>
+            </v-list-item>
+          </v-list>
+        </v-card>
+
+        <v-card v-if="connectionTabs.ads" v-show="connectionSection === 'ads'" variant="flat">
+          <v-card-subtitle class="text-wrap">
+            {{ $t('admin.protocolConnections.adsCommandsHint') }}
+          </v-card-subtitle>
+
+          <v-list flat density="compact" shaped>
+            <v-list-item>
+              <v-row>
+                <v-col>
+                  <v-combobox
+                    :label="$t('admin.protocolConnections.adsAddresses')"
+                    hide-details="auto"
+                    v-model="editedConnection.ipAddresses"
+                    multiple
+                    chips
+                    closable-chips
+                  ></v-combobox>
+                </v-col>
+                <v-col>
+                  <v-list-item-title>
+                    {{ $t('admin.protocolConnections.adsAddresses') }}
+                  </v-list-item-title>
+                  <v-list-item-subtitle>
+                    {{ $t('admin.protocolConnections.adsAddressesHint') }}
+                  </v-list-item-subtitle>
+                </v-col>
+              </v-row>
+            </v-list-item>
+            <v-list-item v-for="f in adsFields" :key="f.key">
+              <v-row>
+                <v-col>
+                  <v-switch
+                    v-if="f.toggle"
+                    color="primary"
+                    inset
+                    hide-details
+                    :label="$t(`admin.protocolConnections.${f.label}`)"
+                    :model-value="editedConnection[f.key] ?? f.def"
+                    @update:model-value="editedConnection[f.key] = !!$event"
+                  ></v-switch>
+                  <v-combobox
+                    v-else-if="f.list"
+                    :label="$t(`admin.protocolConnections.${f.label}`)"
+                    hide-details="auto"
+                    :model-value="editedConnection[f.key] ?? []"
+                    @update:model-value="editedConnection[f.key] = $event"
+                    multiple
+                    chips
+                    closable-chips
+                  ></v-combobox>
+                  <v-text-field
+                    v-else
                     :type="f.max === undefined ? 'text' : 'number'"
                     :min="f.min"
                     :max="f.max"
@@ -5441,7 +5524,7 @@
 
     const hasSecuritySwitch = iec61850 || [
       'MQTT-SPARKPLUG-B', 'SPARKPLUG-B', 'MQTT', 'MQTT-UNS', 'OPC-UA_SERVER',
-      'OPC-UA', 'OPC-DA', 'ICCP', 'ICCP_SERVER',
+      'OPC-UA', 'OPC-DA', 'ICCP', 'ICCP_SERVER', 'ADS',
     ].includes(driver)
     if (iec104 || (hasSecuritySwitch && useSecurity) || (dnp3 && mode?.startsWith('TLS')) ||
       (modbus && mode?.includes('TLS')))
@@ -5458,6 +5541,7 @@
     if (driver === 'MQTT') tabs.uaPubSub = label('uaPubSubCard')
     if (driver === 'SPARKPLUG-B') tabs.sparkplug = label('sparkplugParameters')
     if (driver === 'S7') tabs.s7 = label('s7Parameters')
+    if (driver === 'ADS') tabs.ads = label('adsParameters')
     if (driver === 'BACNET') tabs.bacnet = label('bacnetParameters')
     if (modbus) tabs.modbus = label(driver === 'SUNSPEC' ? 'sunspecParameters' : 'modbusParameters')
     if (serial || (selectableTransport && mode === 'Serial')) tabs.serial = label('serialParameters')
@@ -5667,6 +5751,7 @@
     'SUNSPEC',
     'BACNET',
     'S7',
+    'ADS',
     'MODBUS_SERVER',
     'FTP_SFTP',
     'IEC61131',
@@ -5702,6 +5787,23 @@
     { key: 'pollingInterval', label: 'pollingInterval', hint: 'pollingIntervalHint', min: 50, max: 86400000, def: 1000 },
     { key: 'maxAddressGap', label: 'maxAddressGap', hint: 'maxAddressGapHint', min: 0, max: 400, def: 8 },
     { key: 'maxPduSize', label: 's7MaxPdu', hint: 's7MaxPduHint', min: 240, max: 960, def: 480 },
+  ]
+
+  // Beckhoff ADS (driver: src/ads-go, defaults: its Normalize)
+  const adsFields = [
+    { key: 'amsNetId', label: 'adsNetId', hint: 'adsNetIdHint', def: '' },
+    { key: 'amsPort', label: 'adsPort', hint: 'adsPortHint', min: 1, max: 65535, def: 851 },
+    { key: 'localAmsNetId', label: 'adsLocalNetId', hint: 'adsLocalNetIdHint', def: '' },
+    { key: 'localAmsPort', label: 'adsLocalPort', hint: 'adsLocalPortHint', min: 1, max: 65535, def: 33000 },
+    { key: 'ipAddressLocalBind', label: 'adsLocalBind', hint: 'adsLocalBindHint', def: '' },
+    { key: 'pollingInterval', label: 'pollingInterval', hint: 'pollingIntervalHint', min: 50, max: 86400000, def: 1000 },
+    { key: 'useSumCommands', label: 'adsSumCommands', hint: 'adsSumCommandsHint', toggle: true, def: true },
+    { key: 'useNotifications', label: 'adsNotifications', hint: 'adsNotificationsHint', toggle: true, def: false },
+    { key: 'notificationCycle', label: 'adsNotificationCycle', hint: 'adsNotificationCycleHint', min: 10, max: 60000, def: 100 },
+    { key: 'notificationMaxDelay', label: 'adsMaxDelay', hint: 'adsMaxDelayHint', min: 0, max: 10000, def: 0 },
+    { key: 'maxNotifications', label: 'adsMaxNotifications', hint: 'adsMaxNotificationsHint', min: 0, max: 1000, def: 500 },
+    { key: 'autoCreateCommandTags', label: 'autoCreateCommandTags', hint: 'adsCommandTagsHint', toggle: true, def: false },
+    { key: 'topics', label: 'topics', hint: 'adsTopicsHint', list: true },
   ]
 
   // OPC UA PubSub of MQTT (driver: src/mqtt-go, defaults: updateProtocolConnection).

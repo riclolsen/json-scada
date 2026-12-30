@@ -9,6 +9,8 @@ A generic PLC client driver for JSON-SCADA. Based on the Apache PLC4X/PLC4J proj
 
 This driver is built on **Apache PLC4X 1.0.0** and supports the protocols provided by that release: Modbus (TCP/RTU/ASCII), S7 (including s7-light), ADS, OPC UA, KNXnet/IP, EtherNet/IP (and Logix), Allen-Bradley Ethernet (`ab-eth`), Mitsubishi SLMP (`slmp`), Schneider UMAS (`umas`) and the PLC4X proxy protocol (`plc4x`), plus the `simulated` driver for testing. The PLC4J drivers for S7 and EtherNet/IP are more mature than their Go counterparts. Only Modbus TCP was tested with real equipment. Any help with testing other protocols is welcome.
 
+For Beckhoff TwinCAT PLCs prefer the native [ADS driver](../ads-go/README.md). Do not run both against one PLC from one host: the AMS router keeps a single TCP connection for each remote address, so each one breaks the other.
+
 Note: BACnet/IP and C-Bus are **not** available here. Those two drivers were last published for PLC4X 0.13.1 and are absent from the whole 1.x line (including the 1.1.0 development builds), and 0.13.1 artifacts cannot be mixed into a 1.x build because the SPI was restructured. They can be re-enabled in `pom.xml` if a later release ships them again. For BACnet/IP use the [BACNET driver](../bacnet-go/README.md).
 
 Discovery and Subscription features are currently not supported by this driver.

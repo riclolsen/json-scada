@@ -101,6 +101,11 @@ cd ../bacnet-go
 go mod tidy
 go build -ldflags="-s -w" -o ../../bin/bacnet-client ./cmd/bacnetclient
 
+# Beckhoff ADS client driver (service adsclient).
+cd ../ads-go
+go mod tidy
+go build -ldflags="-s -w" -o ../../bin/ads-client ./cmd/adsclient
+
 # Siemens S7 client driver (service s7client).
 cd ../s7-go
 go mod tidy

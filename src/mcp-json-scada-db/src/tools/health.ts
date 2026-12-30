@@ -60,6 +60,7 @@ const DRIVER_SERVICE: Record<string, string> = {
   SUNSPEC: 'sunspecclient',
   BACNET: 'bacnetclient',
   S7: 's7client',
+  ADS: 'adsclient',
   FTP_SFTP: 'ftpsftpclient',
   IEC61131: 'iec61131runtime',
   MODBUS_SERVER: 'modbusserver',

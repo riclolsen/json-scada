@@ -91,7 +91,8 @@ func TestInterop(t *testing.T) {
 	db := newFakeDB(docs...)
 	c := newDriver(t, db, bson.M{"ipAddresses": bson.A{host}, "amsNetId": "192.0.2.10.1.1", "amsPort": 25000.0,
 		"localAmsNetId": os.Getenv("ADS_INTEROP_LOCAL_NETID"), "timeoutMs": 5000.0, "commandsEnabled": true,
-		"useSumCommands": os.Getenv("ADS_INTEROP_MODE") != "single"})
+		// subscriptions for all that a server takes them for; the rest is polled
+		"useNotifications": true, "useSumCommands": os.Getenv("ADS_INTEROP_MODE") != "single"})
 	store := newFakeStore()
 	c.Commands = store
 	c.Start()
@@ -190,6 +191,8 @@ func TestInterop(t *testing.T) {
 			})
 		}
 	}
+
+	t.Logf("subscriptions: runtimes %v, samples %v, lastError %q", stat(c, "runtimes"), stat(c, "samples"), stat(c, "lastError"))
 
 	// A value that another client writes reaches the tag.
 	writer := os.Getenv("ADS_INTEROP_WRITE")
