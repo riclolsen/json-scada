@@ -14,11 +14,12 @@ export const stations = Array.from({ length: 30 }, (_, i) => 'Station ' + i)
 
 async function measure(browser, build, viewer, fixture) {
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 } })
+  const { respond, exercise, query = '', firstText = 'Measurement 0', rowSelector = '.qualif', routeName = viewer } = fixture()
   const errors = []
   page.on('pageerror', (e) => errors.push(e.message))
   await page.context().addCookies([{
     url: origin, name: 'json-scada-user',
-    value: encodeURIComponent(JSON.stringify({ username: 'test', rights: { ackEvents: true, ackAlarms: true } })),
+    value: encodeURIComponent(JSON.stringify({ username: 'test', rights: { ackEvents: true, ackAlarms: true, viewSecEvents: true } })),
   }])
   const cdp = await page.context().newCDPSession(page)
   await cdp.send('Performance.enable')
@@ -27,7 +28,6 @@ async function measure(browser, build, viewer, fixture) {
     return metrics.find((m) => m.name === 'TaskDuration').value * 1000
   }
   let jsBytes = 0
-  const { respond, exercise, query = '', firstText = 'Measurement 0' } = fixture()
   await page.route('**/*', async (route) => {
     const req = route.request()
     const url = new URL(req.url())
@@ -46,17 +46,17 @@ async function measure(browser, build, viewer, fixture) {
     requestAnimationFrame(() => requestAnimationFrame(() => done(performance.now())))))
   // Timestamp the first populated grid inside Chromium, independent of how
   // often the test runner polls. Allow a paint between the two callbacks.
-  await page.addInitScript((viewer) => {
+  await page.addInitScript(({ viewer, rowSelector }) => {
     const observer = new MutationObserver(() => {
-      if (!document.querySelector('.' + viewer + '-grid tbody .qualif')) return
+      if (!document.querySelector('.' + viewer + '-grid tbody ' + rowSelector)) return
       observer.disconnect()
       requestAnimationFrame(() => requestAnimationFrame(() => {
         window.firstGridFrame = performance.now()
       }))
     })
     observer.observe(document, { childList: true, subtree: true })
-  }, viewer)
-  await page.goto(origin + '/#/' + viewer + '-viewer' + query)
+  }, { viewer, rowSelector })
+  await page.goto(origin + '/#/' + routeName + '-viewer' + query)
   const grid = page.locator('.' + viewer + '-grid .v-table__wrapper')
   await page.waitForFunction(() => window.firstGridFrame)
   const firstFrameMs = await page.evaluate(() => window.firstGridFrame)
