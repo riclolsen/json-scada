@@ -3,7 +3,7 @@
     <AdminSummary v-model="tileFilter" :tiles="summaryTiles" />
 
     <div class="admin-toolbar">
-      <v-btn color="primary" variant="flat" prepend-icon="mdi-plus" @click="openAddProtocolDriverInstanceDialog">
+      <v-btn color="primary" variant="flat" prepend-icon="mdi-plus" @click="openInstanceEditor(editedInstanceDefault)">
         {{ $t('admin.protocolDriverInstances.addProtocolDriverInstance') }}
       </v-btn>
       <v-text-field
@@ -208,7 +208,7 @@
             variant="text"
             size="x-small"
             :title="$t('admin.protocolDriverInstances.editInstance')"
-            @click="openEditProtocolDriverInstanceDialog(item)"
+            @click="openInstanceEditor(item)"
           >
             <v-icon size="18">mdi-pencil-outline</v-icon>
           </v-btn>
@@ -266,112 +266,66 @@
     </ResizableGrid>
 
     <!-- add / edit instance -->
-    <v-dialog v-model="dialogEditInstance" scrollable max-width="600px">
-      <v-card>
-        <v-card-title class="d-flex align-center ga-2">
-          <v-icon>mdi-cpu-64-bit</v-icon>
-          {{ editedInstance._id ? $t('admin.protocolDriverInstances.editInstance') : $t('admin.protocolDriverInstances.addNewProtocolDriverInstance') }}
+    <v-dialog v-model="dialogEditInstance" scrollable max-width="720" :persistent="saving">
+      <v-card class="instance-editor" rounded="lg">
+        <v-card-title class="d-flex align-center ga-3">
+          <v-icon color="primary" size="24">mdi-cpu-64-bit</v-icon>
+          <span class="text-title-medium text-wrap">
+            {{ editedInstance._id ? $t('admin.protocolDriverInstances.editInstance') : $t('admin.protocolDriverInstances.addNewProtocolDriverInstance') }}
+          </span>
+          <v-spacer />
+          <v-btn icon="mdi-close" variant="text" size="small" :aria-label="$t('common.close')"
+            :disabled="saving" @click="dialogEditInstance = false" />
         </v-card-title>
-        <v-divider></v-divider>
-        <v-card-text>
-          <div class="admin-dialog-section">{{ $t('admin.rolesManagement.sectionGeneral') }}</div>
-          <div class="inst-general">
-            <v-autocomplete
-              v-model="editedInstance.protocolDriver"
-              :items="driverNameItems"
-              variant="outlined"
-              density="comfortable"
-              prepend-inner-icon="mdi-cpu-64-bit"
-              :label="$t('admin.protocolDriverInstances.headers.protocolDriver')"
-              @update:model-value="onDriverNameChange"
-            ></v-autocomplete>
-            <v-text-field
-              v-model="editedInstance.protocolDriverInstanceNumber"
-              variant="outlined"
-              density="comfortable"
-              :label="$t('admin.protocolDriverInstances.headers.protocolDriverInstanceNumber')"
-              type="number"
-              disabled
-            ></v-text-field>
-          </div>
-          <div class="inst-general">
-            <v-select
-              v-model="editedInstance.logLevel"
-              :items="logLevelItems"
-              item-title="text"
-              item-value="value"
-              :label="$t('admin.protocolDriverInstances.headers.logLevel')"
-              prepend-inner-icon="mdi-text-box-outline"
-              variant="outlined"
-              density="comfortable"
-            ></v-select>
-            <v-switch
-              v-model="editedInstance.enabled"
-              inset
-              color="primary"
-              :label="$t('admin.protocolDriverInstances.headers.enabled')"
-              class="mt-1"
-            ></v-switch>
-          </div>
+        <v-divider />
+        <v-card-text class="instance-body">
+          <v-defaults-provider :defaults="editorDefaults">
+            <div class="instance-fields">
+              <v-autocomplete v-model="editedInstance.protocolDriver" :items="driverNameItems"
+                :label="$t('admin.protocolDriverInstances.headers.protocolDriver')"
+                @update:model-value="onDriverNameChange" />
+              <v-text-field v-model="editedInstance.protocolDriverInstanceNumber" readonly
+                prepend-inner-icon="mdi-pound" :label="$t('admin.protocolDriverInstances.headers.protocolDriverInstanceNumber')" />
+              <v-select v-model="editedInstance.logLevel" :items="logLevelItems" item-title="text" item-value="value"
+                prepend-inner-icon="mdi-text-box-outline" :label="$t('admin.protocolDriverInstances.headers.logLevel')" />
+              <v-switch v-model="editedInstance.enabled" :label="$t('admin.protocolDriverInstances.headers.enabled')" />
+              <v-combobox v-model="editedInstance.nodeNames" class="instance-nodes" :items="nodeNames"
+                :label="$t('admin.protocolDriverInstances.headers.allowedNodesList')"
+                :hint="$t('admin.protocolDriverInstances.nodesHint')" persistent-hint
+                prepend-inner-icon="mdi-server-network" chips closable-chips multiple />
+            </div>
 
-          <div class="admin-dialog-section mt-2">{{ $t('admin.protocolDriverInstances.headers.allowedNodesList') }}</div>
-          <v-combobox
-            v-model="editedInstance.nodeNames"
-            :items="nodeNames"
-            :label="$t('admin.protocolDriverInstances.allowedNodesList')"
-            :hint="$t('admin.protocolDriverInstances.nodesHint')"
-            persistent-hint
-            prepend-inner-icon="mdi-server-network"
-            variant="outlined"
-            density="comfortable"
-            chips
-            closable-chips
-            multiple
-          ></v-combobox>
-
-          <div class="admin-dialog-section mt-4">{{ $t('admin.protocolDriverInstances.serviceManagement') }}</div>
-          <v-switch
-            v-model="editedInstance.processManagement.managed"
-            inset
-            color="primary"
-            hide-details
-            :label="$t('admin.protocolDriverInstances.managedService')"
-          ></v-switch>
-          <v-select
-            v-model="editedInstance.processManagement.startMode"
-            :items="[
-              { text: $t('admin.protocolDriverInstances.startModes.auto'), value: 'auto' },
-              { text: $t('admin.protocolDriverInstances.startModes.manual'), value: 'manual' },
-            ]"
-            item-title="text"
-            item-value="value"
-            variant="outlined"
-            density="comfortable"
-            class="mt-2"
-            :disabled="!editedInstance.processManagement.managed"
-            :label="$t('admin.protocolDriverInstances.startMode')"
-          ></v-select>
-          <v-switch
-            v-model="editedInstance.processManagement.autoRestartOnConfigChange"
-            inset
-            color="primary"
-            hide-details
-            :disabled="!editedInstance.processManagement.managed"
-            :label="$t('admin.protocolDriverInstances.autoRestartOnConfigChange')"
-          ></v-switch>
-          <v-alert v-if="dialogError" type="error" variant="tonal" density="compact" class="mt-4">{{ dialogError }}</v-alert>
+            <section class="instance-service">
+              <h3 class="text-title-small d-flex align-center ga-2">
+                <v-icon size="18" color="primary">mdi-cog-outline</v-icon>
+                {{ $t('admin.protocolDriverInstances.serviceManagement') }}
+              </h3>
+              <v-switch v-model="editedInstance.processManagement.managed"
+                :label="$t('admin.protocolDriverInstances.managedService')" />
+              <div class="instance-start">
+                <v-select v-model="editedInstance.processManagement.startMode"
+                  :items="[
+                    { title: $t('admin.protocolDriverInstances.startModes.auto'), value: 'auto' },
+                    { title: $t('admin.protocolDriverInstances.startModes.manual'), value: 'manual' },
+                  ]"
+                  :disabled="saving || !editedInstance.processManagement.managed"
+                  :label="$t('admin.protocolDriverInstances.startMode')" />
+                <v-switch v-model="editedInstance.processManagement.autoRestartOnConfigChange"
+                  :disabled="saving || !editedInstance.processManagement.managed"
+                  :label="$t('admin.protocolDriverInstances.autoRestartOnConfigChange')" />
+              </div>
+            </section>
+          </v-defaults-provider>
         </v-card-text>
-        <v-divider></v-divider>
-        <v-card-actions>
-          <v-spacer></v-spacer>
-          <v-btn variant="text" @click="dialogEditInstance = false">{{ $t('common.cancel') }}</v-btn>
-          <v-btn
-            color="primary"
-            variant="flat"
-            :loading="saving"
-            :disabled="!editedInstance.protocolDriver"
-            @click="updateOrCreateProtocolDriverInstance"
-          >
+        <v-divider />
+        <v-alert v-if="dialogError" type="error" variant="tonal" density="compact" role="alert" class="mx-4 mt-3">
+          {{ dialogError }}
+        </v-alert>
+        <v-card-actions class="px-4">
+          <v-spacer />
+          <v-btn variant="text" :disabled="saving" @click="dialogEditInstance = false">{{ $t('common.cancel') }}</v-btn>
+          <v-btn color="primary" variant="flat" prepend-icon="mdi-check" :loading="saving"
+            :disabled="!editedInstance.protocolDriver" @click="updateOrCreateProtocolDriverInstance">
             {{ $t('common.save') }}
           </v-btn>
         </v-card-actions>
@@ -521,6 +475,13 @@
   const driverInstances = ref([])
   const loading = ref(false)
   const saving = ref(false)
+  const editorDefaults = computed(() => {
+    const field = { density: 'compact', variant: 'outlined', hideDetails: 'auto', disabled: saving.value }
+    return {
+      VAutocomplete: field, VTextField: field, VSelect: field, VCombobox: field,
+      VSwitch: { density: 'compact', inset: true, color: 'primary', hideDetails: true, disabled: saving.value },
+    }
+  })
   const dialogError = ref('')
   const expanded = ref([])
   const itemsPerPage = ref(loadPref('drivers-page-size', 25))
@@ -904,7 +865,7 @@
   }
 
   async function updateOrCreateProtocolDriverInstance() {
-    if (!editedInstance.value.protocolDriver) return
+    if (saving.value || !editedInstance.value.protocolDriver) return
     saving.value = true
     dialogError.value = ''
     try {
@@ -940,18 +901,12 @@
     return inst
   }
 
-  const openAddProtocolDriverInstanceDialog = async () => {
+  function openInstanceEditor(item) {
     dialogError.value = ''
-    await fetchNodes()
-    editedInstance.value = normalizeProcessManagement(JSON.parse(JSON.stringify(editedInstanceDefault)))
-    dialogEditInstance.value = true
-  }
-
-  const openEditProtocolDriverInstanceDialog = async (item) => {
-    dialogError.value = ''
-    await fetchNodes()
     editedInstance.value = normalizeProcessManagement(JSON.parse(JSON.stringify(item)))
     dialogEditInstance.value = true
+    // Show the cached node suggestions while refreshing them.
+    fetchNodes()
   }
 
   const openDeleteProtocolDriverInstanceDialog = (item) => {
@@ -988,14 +943,43 @@
     flex: 0 1 180px;
     min-width: 140px;
   }
-  .inst-general {
-    display: grid;
-    grid-template-columns: 2fr 1fr;
-    gap: 12px;
+  .instance-editor .instance-body {
+    padding: 24px;
   }
-  @media (max-width: 600px) {
-    .inst-general {
-      grid-template-columns: 1fr;
+  .instance-fields, .instance-start {
+    display: grid;
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+    align-items: center;
+    gap: 16px;
+  }
+  .instance-nodes {
+    grid-column: 1 / -1;
+  }
+  .instance-service {
+    margin-top: 20px;
+    padding: 14px 16px 16px;
+    border: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
+    background: rgba(var(--v-theme-on-surface), 0.025);
+    border-radius: 10px;
+  }
+  .instance-start {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    margin-top: 10px;
+  }
+  .instance-body :deep(.v-input) {
+    min-width: 0;
+  }
+  .instance-body :deep(.v-switch .v-label) {
+    white-space: normal;
+    line-height: 1.3;
+  }
+  @media (max-width: 620px) {
+    .instance-editor .instance-body {
+      padding: 18px 14px;
+    }
+    .instance-fields, .instance-start {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 14px;
     }
   }
 </style>

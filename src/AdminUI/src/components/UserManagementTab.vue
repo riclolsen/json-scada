@@ -150,96 +150,84 @@
     </ResizableGrid>
 
     <!-- add / edit user -->
-    <v-dialog v-model="userDialog" scrollable max-width="560px">
-      <v-card>
-        <v-card-title class="d-flex align-center ga-2">
-          <v-icon>{{ isNewUser ? 'mdi-account-plus-outline' : 'mdi-account-edit-outline' }}</v-icon>
-          {{ isNewUser ? $t('admin.userManagement.addNewUser') : $t('admin.userManagement.editUser') }}
-        </v-card-title>
-        <v-divider></v-divider>
-        <v-card-text>
-          <v-form ref="userForm" @submit.prevent="saveUser">
-            <div class="admin-dialog-section">{{ $t('admin.userManagement.sectionAccount') }}</div>
-            <v-text-field
-              v-model="editedUser.username"
-              :label="$t('admin.userManagement.username')"
-              :rules="[rules.required]"
-              :disabled="!isNewUser && originalUsername === 'admin'"
-              prepend-inner-icon="mdi-account-outline"
-              variant="outlined"
-              density="comfortable"
-              autofocus
-            ></v-text-field>
-            <v-text-field
-              v-model="editedUser.email"
-              :label="$t('admin.userManagement.email')"
-              :rules="[rules.email]"
-              prepend-inner-icon="mdi-email-outline"
-              variant="outlined"
-              density="comfortable"
-              type="email"
-            ></v-text-field>
-            <v-text-field
-              v-if="!editedUser.isLDAPUser"
-              v-model="editedUser.password"
-              :label="$t('admin.userManagement.password')"
-              :rules="[rules.password]"
-              :hint="isNewUser ? $t('admin.userManagement.passwordMin', { n: MIN_PASSWORD_LENGTH }) : $t('admin.userManagement.passwordKeep')"
-              persistent-hint
-              prepend-inner-icon="mdi-lock-outline"
-              :append-inner-icon="showPassword ? 'mdi-eye-off-outline' : 'mdi-eye-outline'"
-              :type="showPassword ? 'text' : 'password'"
-              autocomplete="new-password"
-              variant="outlined"
-              density="comfortable"
-              class="mb-2"
-              @click:append-inner="showPassword = !showPassword"
-            ></v-text-field>
+    <AdminEditDialog v-model="userDialog" :width="700"
+      :icon="isNewUser ? 'mdi-account-plus-outline' : 'mdi-account-edit-outline'"
+      :title="isNewUser ? $t('admin.userManagement.addNewUser') : $t('admin.userManagement.editUser')"
+      :context="originalUsername" :saving="saving" :error="dialogError" @save="saveUser">
+      <v-form ref="userForm" class="user-fields" @submit.prevent="saveUser">
+        <v-text-field
+          v-model="editedUser.username"
+          :label="$t('admin.userManagement.username')"
+          :rules="[rules.required]"
+          :disabled="!isNewUser && originalUsername === 'admin'"
+          prepend-inner-icon="mdi-account-outline"
+          variant="outlined"
+          density="compact"
+          hide-details="auto"
+          autofocus
+        ></v-text-field>
+        <v-text-field
+          v-model="editedUser.email"
+          :label="$t('admin.userManagement.email')"
+          :rules="[rules.email]"
+          prepend-inner-icon="mdi-email-outline"
+          variant="outlined"
+          density="compact"
+          hide-details="auto"
+          type="email"
+        ></v-text-field>
+        <v-text-field
+          v-if="!editedUser.isLDAPUser"
+          :class="{ 'user-wide': editedUser.username === 'admin' }"
+          v-model="editedUser.password"
+          :label="$t('admin.userManagement.password')"
+          :rules="[rules.password]"
+          :hint="isNewUser ? $t('admin.userManagement.passwordMin', { n: MIN_PASSWORD_LENGTH }) : $t('admin.userManagement.passwordKeep')"
+          persistent-hint
+          prepend-inner-icon="mdi-lock-outline"
+          :append-inner-icon="showPassword ? 'mdi-eye-off-outline' : 'mdi-eye-outline'"
+          :type="showPassword ? 'text' : 'password'"
+          autocomplete="new-password"
+          variant="outlined"
+          density="compact"
+          hide-details="auto"
+          @click:append-inner="showPassword = !showPassword"
+        ></v-text-field>
 
-            <div class="admin-dialog-section mt-4">{{ $t('admin.userManagement.roles') }}</div>
-            <v-autocomplete
-              v-model="editedUser.roleNames"
-              :items="roles"
-              item-title="name"
-              item-value="name"
-              :label="$t('admin.userManagement.roles')"
-              :hint="$t('admin.userManagement.rolesHint')"
-              persistent-hint
-              prepend-inner-icon="mdi-shield-account-outline"
-              variant="outlined"
-              density="comfortable"
-              chips
-              closable-chips
-              multiple
-            ></v-autocomplete>
-
-            <template v-if="editedUser.username !== 'admin'">
-              <v-switch
-                v-model="editedUser.isLDAPUser"
-                color="primary"
-                inset
-                hide-details
-                class="mt-2"
-                :label="$t('admin.userManagement.ldapUser')"
-              ></v-switch>
-              <dl v-if="editedUser.isLDAPUser && !isNewUser" class="admin-kv mt-1">
-                <dt>{{ $t('admin.userManagement.ldapDN') }}</dt>
-                <dd class="admin-mono">{{ editedUser.ldapDN || '—' }}</dd>
-                <dt>{{ $t('admin.userManagement.lastLDAPSync') }}</dt>
-                <dd>{{ editedUser.lastLDAPSync ? new Date(editedUser.lastLDAPSync).toLocaleString() : '—' }}</dd>
-              </dl>
-            </template>
-          </v-form>
-          <v-alert v-if="dialogError" type="error" variant="tonal" density="compact" class="mt-4">{{ dialogError }}</v-alert>
-        </v-card-text>
-        <v-divider></v-divider>
-        <v-card-actions>
-          <v-spacer></v-spacer>
-          <v-btn variant="text" @click="userDialog = false">{{ $t('common.cancel') }}</v-btn>
-          <v-btn color="primary" variant="flat" :loading="saving" @click="saveUser">{{ $t('common.save') }}</v-btn>
-        </v-card-actions>
-      </v-card>
-    </v-dialog>
+        <template v-if="editedUser.username !== 'admin'">
+          <v-switch
+            v-model="editedUser.isLDAPUser"
+            color="primary"
+            inset
+            hide-details
+            density="compact"
+            :label="$t('admin.userManagement.ldapUser')"
+          ></v-switch>
+          <dl v-if="editedUser.isLDAPUser && !isNewUser" class="admin-kv user-directory">
+            <dt>{{ $t('admin.userManagement.ldapDN') }}</dt>
+            <dd class="admin-mono">{{ editedUser.ldapDN || '—' }}</dd>
+            <dt>{{ $t('admin.userManagement.lastLDAPSync') }}</dt>
+            <dd>{{ editedUser.lastLDAPSync ? new Date(editedUser.lastLDAPSync).toLocaleString() : '—' }}</dd>
+          </dl>
+        </template>
+        <v-autocomplete class="user-roles"
+          v-model="editedUser.roleNames"
+          :items="roles"
+          item-title="name"
+          item-value="name"
+          :label="$t('admin.userManagement.roles')"
+          :hint="$t('admin.userManagement.rolesHint')"
+          persistent-hint
+          prepend-inner-icon="mdi-shield-account-outline"
+          variant="outlined"
+          density="compact"
+          hide-details="auto"
+          chips
+          closable-chips
+          multiple
+        ></v-autocomplete>
+      </v-form>
+    </AdminEditDialog>
 
     <!-- delete user -->
     <v-dialog v-model="deleteConfirmDialog" max-width="420px">
@@ -268,6 +256,7 @@
 </template>
 
 <script setup>
+  import AdminEditDialog from './AdminEditDialog.vue'
   import ResizableGrid from './ResizableGrid.vue'
   import { ref, computed, watch, onMounted } from 'vue'
   import { useI18n } from 'vue-i18n'
@@ -435,8 +424,9 @@
   }
 
   async function saveUser() {
+    if (saving.value) return
     const { valid } = (await userForm.value?.validate()) || { valid: true }
-    if (!valid) return
+    if (!valid || saving.value) return
     const u = editedUser.value
     // LDAP users authenticate on the directory: no local password
     const password = u.isLDAPUser ? '' : u.password
@@ -514,6 +504,28 @@
 </script>
 
 <style scoped>
+  .user-fields {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 20px 16px;
+  }
+  .user-fields > * {
+    min-width: 0;
+  }
+  .user-roles, .user-directory, .user-wide {
+    grid-column: 1 / -1;
+  }
+  .user-directory {
+    padding: 12px;
+    border-radius: 8px;
+    background: rgba(var(--v-theme-on-surface), .04);
+  }
+  @media (max-width: 640px) {
+    .user-fields, .user-directory {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 14px;
+    }
+  }
   .user-mail {
     color: inherit;
     opacity: 0.85;

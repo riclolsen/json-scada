@@ -151,115 +151,113 @@
     </ResizableGrid>
 
     <!-- add / edit role -->
-    <v-dialog v-model="roleDialog" scrollable max-width="760px">
-      <v-card>
-        <v-card-title class="d-flex align-center ga-2">
-          <v-icon>{{ isNewRole ? 'mdi-shield-plus-outline' : 'mdi-shield-edit-outline' }}</v-icon>
-          {{ isNewRole ? $t('admin.rolesManagement.addRole') : $t('admin.rolesManagement.editRole') }}
-        </v-card-title>
-        <v-divider></v-divider>
-        <v-card-text>
-          <v-form ref="roleForm" @submit.prevent="saveRole">
-            <div class="admin-dialog-section">{{ $t('admin.rolesManagement.sectionGeneral') }}</div>
-            <div class="role-general">
-              <v-text-field
-                v-model="editedRole.name"
-                :label="$t('admin.rolesManagement.roleName')"
-                :rules="[rules.required]"
-                :disabled="!isNewRole && originalName === 'admin'"
-                prepend-inner-icon="mdi-shield-outline"
-                variant="outlined"
-                density="comfortable"
-              ></v-text-field>
-              <v-text-field
-                v-model.number="editedRole.maxSessionDays"
-                type="number"
-                min="0"
-                max="9999"
-                :label="$t('admin.rolesManagement.maxSessionDays')"
-                :hint="$t('admin.rolesManagement.maxSessionDaysHint')"
-                persistent-hint
-                prepend-inner-icon="mdi-timer-outline"
-                variant="outlined"
-                density="comfortable"
-              ></v-text-field>
-            </div>
+    <AdminEditDialog v-model="roleDialog" :width="904" height="min(700px, 92dvh)" :section="roleSection"
+      :icon="isNewRole ? 'mdi-shield-plus-outline' : 'mdi-shield-edit-outline'"
+      :title="isNewRole ? $t('admin.rolesManagement.addRole') : $t('admin.rolesManagement.editRole')"
+      :context="originalName" :saving="saving" :error="dialogError" @save="saveRole">
+      <template #tabs>
+        <v-tabs v-model="roleSection" color="primary" density="comfortable" show-arrows>
+          <v-tab value="permissions" prepend-icon="mdi-shield-check-outline">
+            {{ $t('admin.rolesManagement.sectionPermissions') }}
+            <span class="ms-2">{{ ROLE_RIGHTS.filter((r) => editedRole[r.key]).length }}/{{ ROLE_RIGHTS.length }}</span>
+          </v-tab>
+          <v-tab value="scope" prepend-icon="mdi-eye-outline">{{ $t('admin.rolesManagement.sectionScope') }}</v-tab>
+        </v-tabs>
+      </template>
+      <v-form ref="roleForm" @submit.prevent="saveRole">
+        <div class="role-general">
+          <v-text-field
+            v-model="editedRole.name"
+            :label="$t('admin.rolesManagement.roleName')"
+            :rules="[rules.required]"
+            :disabled="!isNewRole && originalName === 'admin'"
+            prepend-inner-icon="mdi-shield-outline"
+            variant="outlined"
+            density="compact"
+            hide-details="auto"
+          ></v-text-field>
+          <v-text-field
+            v-model.number="editedRole.maxSessionDays"
+            type="number"
+            min="0"
+            max="9999"
+            :label="$t('admin.rolesManagement.maxSessionDays')"
+            :hint="$t('admin.rolesManagement.maxSessionDaysHint')"
+            persistent-hint
+            prepend-inner-icon="mdi-timer-outline"
+            variant="outlined"
+            density="compact"
+            hide-details="auto"
+          ></v-text-field>
+        </div>
 
-            <div class="admin-dialog-section mt-4">{{ $t('admin.rolesManagement.sectionPermissions') }}</div>
-            <div class="role-rights">
-              <label
-                v-for="r in ROLE_RIGHTS"
-                :key="r.key"
-                class="role-right"
-                :class="{ 'role-right-on': editedRole[r.key], 'role-right-locked': rightLocked(r.key) }"
-              >
-                <v-checkbox-btn
-                  v-model="editedRole[r.key]"
-                  color="primary"
-                  density="compact"
-                  :disabled="rightLocked(r.key)"
-                ></v-checkbox-btn>
-                <v-icon size="18" class="mx-1">{{ r.icon }}</v-icon>
-                <span>
-                  <span class="d-block text-body-medium font-weight-medium">{{ $t('admin.rolesManagement.' + r.label) }}</span>
-                  <span class="d-block text-body-small text-medium-emphasis">{{ $t('admin.rolesManagement.' + r.label + 'Hint') }}</span>
-                </span>
-              </label>
-            </div>
+        <div v-show="roleSection === 'permissions'" class="role-rights">
+          <label
+            v-for="r in ROLE_RIGHTS"
+            :key="r.key"
+            class="role-right"
+            :class="{ 'role-right-on': editedRole[r.key], 'role-right-locked': rightLocked(r.key) }"
+          >
+            <v-checkbox-btn
+              v-model="editedRole[r.key]"
+              color="primary"
+              density="compact"
+              :disabled="rightLocked(r.key)"
+            ></v-checkbox-btn>
+            <v-icon size="18" class="mx-1">{{ r.icon }}</v-icon>
+            <span>
+              <span class="d-block text-body-medium font-weight-medium">{{ $t('admin.rolesManagement.' + r.label) }}</span>
+              <span class="d-block text-body-small text-medium-emphasis">{{ $t('admin.rolesManagement.' + r.label + 'Hint') }}</span>
+            </span>
+          </label>
+        </div>
 
-            <div class="admin-dialog-section mt-4">{{ $t('admin.rolesManagement.sectionScope') }}</div>
-            <v-combobox
-              v-model="editedRole.group1List"
-              :items="group1ListAll"
-              :label="$t('admin.rolesManagement.canViewGroup1List')"
-              :hint="$t('admin.rolesManagement.scopeEmptyHint')"
-              persistent-hint
-              prepend-inner-icon="mdi-eye-outline"
-              variant="outlined"
-              density="comfortable"
-              chips
-              closable-chips
-              multiple
-              class="mb-2"
-            ></v-combobox>
-            <v-combobox
-              v-model="editedRole.group1CommandList"
-              :items="['$$', ...group1ListAll]"
-              :label="$t('admin.rolesManagement.canCommandGroup1List')"
-              :hint="$t('admin.rolesManagement.scopeCommandHint')"
-              persistent-hint
-              prepend-inner-icon="mdi-gesture-tap-button"
-              variant="outlined"
-              density="comfortable"
-              chips
-              closable-chips
-              multiple
-              class="mb-2"
-            ></v-combobox>
-            <v-combobox
-              v-model="editedRole.displayList"
-              :items="displayListAll"
-              :label="$t('admin.rolesManagement.canAccessDisplayList')"
-              :hint="$t('admin.rolesManagement.scopeEmptyHint')"
-              persistent-hint
-              prepend-inner-icon="mdi-monitor-dashboard"
-              variant="outlined"
-              density="comfortable"
-              chips
-              closable-chips
-              multiple
-            ></v-combobox>
-          </v-form>
-          <v-alert v-if="dialogError" type="error" variant="tonal" density="compact" class="mt-4">{{ dialogError }}</v-alert>
-        </v-card-text>
-        <v-divider></v-divider>
-        <v-card-actions>
-          <v-spacer></v-spacer>
-          <v-btn variant="text" @click="roleDialog = false">{{ $t('common.cancel') }}</v-btn>
-          <v-btn color="primary" variant="flat" :loading="saving" @click="saveRole">{{ $t('common.save') }}</v-btn>
-        </v-card-actions>
-      </v-card>
-    </v-dialog>
+        <div v-show="roleSection === 'scope'" class="role-scope">
+          <v-combobox
+            v-model="editedRole.group1List"
+            :items="group1ListAll"
+            :label="$t('admin.rolesManagement.canViewGroup1List')"
+            :hint="$t('admin.rolesManagement.scopeEmptyHint')"
+            persistent-hint
+            prepend-inner-icon="mdi-eye-outline"
+            variant="outlined"
+            density="compact"
+            hide-details="auto"
+            chips
+            closable-chips
+            multiple
+          ></v-combobox>
+          <v-combobox
+            v-model="editedRole.group1CommandList"
+            :items="['$$', ...group1ListAll]"
+            :label="$t('admin.rolesManagement.canCommandGroup1List')"
+            :hint="$t('admin.rolesManagement.scopeCommandHint')"
+            persistent-hint
+            prepend-inner-icon="mdi-gesture-tap-button"
+            variant="outlined"
+            density="compact"
+            hide-details="auto"
+            chips
+            closable-chips
+            multiple
+          ></v-combobox>
+          <v-combobox
+            v-model="editedRole.displayList"
+            :items="displayListAll"
+            :label="$t('admin.rolesManagement.canAccessDisplayList')"
+            :hint="$t('admin.rolesManagement.scopeEmptyHint')"
+            persistent-hint
+            prepend-inner-icon="mdi-monitor-dashboard"
+            variant="outlined"
+            density="compact"
+            hide-details="auto"
+            chips
+            closable-chips
+            multiple
+          ></v-combobox>
+        </div>
+      </v-form>
+    </AdminEditDialog>
 
     <!-- delete role -->
     <v-dialog v-model="deleteRoleDialog" max-width="420px">
@@ -288,6 +286,7 @@
 </template>
 
 <script setup>
+  import AdminEditDialog from './AdminEditDialog.vue'
   import ResizableGrid from './ResizableGrid.vue'
   import { ref, computed, watch, onMounted } from 'vue'
   import { useI18n } from 'vue-i18n'
@@ -454,6 +453,7 @@
   }
 
   // ---- add / edit dialog ----
+  const roleSection = ref('permissions')
   const roleDialog = ref(false)
   const deleteRoleDialog = ref(false)
   const isNewRole = ref(false)
@@ -503,6 +503,7 @@
   }
 
   function openDialog(role, isNew) {
+    roleSection.value = 'permissions'
     isNewRole.value = isNew
     dialogError.value = ''
     fetchDisplayList()
@@ -524,8 +525,9 @@
   }
 
   async function saveRole() {
+    if (saving.value) return
     const { valid } = (await roleForm.value?.validate()) || { valid: true }
-    if (!valid) return
+    if (!valid || saving.value) return
     saving.value = true
     dialogError.value = ''
     const body = copyOf(editedRole.value)
@@ -590,12 +592,18 @@
   }
   .role-general {
     display: grid;
-    grid-template-columns: 2fr 1fr;
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+    margin-bottom: 18px;
     gap: 12px;
+  }
+  .role-scope {
+    display: grid;
+    gap: 18px;
+    grid-template-columns: minmax(0, 1fr);
   }
   .role-rights {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr));
     gap: 6px;
   }
   .role-right {
@@ -605,6 +613,9 @@
     border: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
     border-radius: 8px;
     cursor: pointer;
+  }
+  .role-right :deep(.v-checkbox-btn) {
+    flex: none;
   }
   .role-right-on {
     border-color: rgba(var(--v-theme-primary), 0.6);
