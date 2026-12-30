@@ -52,6 +52,7 @@ All source code for the JSON-SCADA platform: protocol drivers, web UI, data proc
 - [modbus-go](modbus-go/AGENTS.md) — SunSpec client and Modbus client/server on go-modbus (Go, drop-in replacement; the services run it)
 - [bacnet-go](bacnet-go/AGENTS.md) — BACnet/IP client driver on go-bacnet (Go)
 - [s7-go](s7-go/AGENTS.md) — Siemens S7 client driver on go-s7comm (Go)
+- [ads-go](ads-go/AGENTS.md) — Beckhoff ADS (TwinCAT) client driver on go-ads (Go)
 - [mqtt-go](mqtt-go/AGENTS.md) — MQTT driver without Sparkplug B: values with JSONPath and scripts, OPC UA PubSub, files, published tags, commands (Go)
 - [sparkplugb-go](sparkplugb-go/AGENTS.md) — Sparkplug B driver on go-sparkplugb: primary host application, application or edge node (Go)
 - [ftp-sftp-go](ftp-sftp-go/AGENTS.md) — FTP, FTPS and SFTP file transfer client (Go)
