@@ -7,27 +7,6 @@
       <v-card v-if="info.point" class="point-card">
         <v-card-text>
           <PointDialogHeader :point="info.point" @close="closeInfo" />
-          <div class="tools">
-            <v-btn v-if="info.point.commandKey" color="primary" variant="tonal"
-              :prepend-icon="commandBlocked ? 'mdi-lock-outline' : 'mdi-flash-outline'"
-              :loading="loadingCommand" :disabled="saving || !userHasRight('sendCommands') || commandBlocked"
-              @click="openCommand(info.point.commandKey)">
-              {{ $t('tabularViewer.dlg.command') }}
-            </v-btn>
-            <v-btn variant="text" prepend-icon="mdi-chart-line" @click="openTrend(info.point)">
-              {{ $t('tabularViewer.dlg.trend') }}
-            </v-btn>
-            <v-btn variant="text" prepend-icon="mdi-chart-timeline-variant" @click="openCurves(info.point)">
-              {{ $t('tabularViewer.dlg.curves') }}
-            </v-btn>
-            <v-btn v-if="canSuppressPoint" :disabled="saving" variant="text" prepend-icon="mdi-bell-sleep-outline"
-              @click="suppressOpen = true">{{ $t('suppression.shelve') }}</v-btn>
-          </div>
-          <div v-if="commandBlocked || commandLoadFailed" role="alert" class="notice text-error">
-            <v-icon icon="mdi-alert-outline" size="18" />
-            {{ $t(commandBlocked ? 'tabularViewer.dlg.blockedByAnnotation' : 'tabularViewer.serverFail') }}
-          </div>
-
           <div class="fields notes">
             <v-textarea v-model="info.annotation" :label="$t('tabularViewer.dlg.annotation')"
               rows="2" density="compact" variant="outlined" hide-details
@@ -69,6 +48,28 @@
             {{ $t('tabularViewer.dlg.limitsOrder') }}
           </div>
         </v-card-text>
+        <div class="tools-bar">
+          <div v-if="commandBlocked || commandLoadFailed" role="alert" class="notice text-error">
+            <v-icon icon="mdi-alert-outline" size="18" />
+            {{ $t(commandBlocked ? 'tabularViewer.dlg.blockedByAnnotation' : 'tabularViewer.serverFail') }}
+          </div>
+          <div class="tools">
+            <v-btn v-if="info.point.commandKey" color="primary" variant="tonal"
+              :prepend-icon="commandBlocked ? 'mdi-lock-outline' : 'mdi-flash-outline'"
+              :loading="loadingCommand" :disabled="saving || !userHasRight('sendCommands') || commandBlocked"
+              @click="openCommand(info.point.commandKey)">
+              {{ $t('tabularViewer.dlg.command') }}
+            </v-btn>
+            <v-btn variant="text" prepend-icon="mdi-chart-line" @click="openTrend(info.point)">
+              {{ $t('tabularViewer.dlg.trend') }}
+            </v-btn>
+            <v-btn variant="text" prepend-icon="mdi-chart-timeline-variant" @click="openCurves(info.point)">
+              {{ $t('tabularViewer.dlg.curves') }}
+            </v-btn>
+            <v-btn v-if="canSuppressPoint" :disabled="saving" variant="text" prepend-icon="mdi-bell-sleep-outline"
+              @click="suppressOpen = true">{{ $t('suppression.shelve') }}</v-btn>
+          </div>
+        </div>
         <v-card-actions>
           <span v-if="saveFailed" role="alert" class="text-error text-body-small me-auto">
             {{ $t('tabularViewer.dlg.saveFailed') }}
@@ -494,11 +495,18 @@ defineExpose({ commandOpen, closeCommand })
   padding: 10px 18px;
   gap: 8px;
 }
+.tools-bar {
+  flex: none;
+  border-top: 1px solid var(--ui-line);
+  padding: 8px 18px;
+}
+.tools-bar .notice {
+  margin: 0 0 8px;
+}
 .tools {
   display: flex;
   flex-wrap: wrap;
   gap: 4px;
-  margin-top: 10px;
 }
 .tools .v-btn {
   flex: 1 0 auto;
@@ -559,6 +567,9 @@ defineExpose({ commandOpen, closeCommand })
 @media (max-width: 520px) {
   .point-card .v-card-text {
     padding: 12px;
+  }
+  .tools-bar {
+    padding-inline: 12px;
   }
   .notes {
     grid-template-columns: minmax(0, 1fr);
