@@ -114,6 +114,7 @@
       "trend": "منحنى",
       "curves": "منحنيات",
       "tabular": "مجدول",
+      "saveFailed": "تعذر حفظ التغييرات",
       "blockedByAnnotation": "تم حظر الأمر بواسطة التعليق التوضيحي"
     },
     "cmd": {
@@ -121,6 +122,7 @@
       "currentState": "الوضع الحالي",
       "execute": "تنفيذ",
       "value": "قيمة",
+      "pending": "قيد الانتظار",
       "ackStatus": "حالة التأكيد",
       "ok": "تم!",
       "rejected": "مرفوض!",

@@ -158,33 +158,74 @@ async function checkShortcuts(page) {
   })
   const writes = []
   let blocked = false
+  let digital = false
+  let ackReads = 0
+  let saveAttempts = 0
   await page.route('**/Invoke/', async (route) => {
     const { Body } = route.request().postDataJSON()
     const json = readResponse(Body)
     if (Body.NodesToWrite) {
       writes.push(...Body.NodesToWrite)
       json.ServiceId = 674
-      json.Body.ResponseHeader.ServiceResult = 0x00a50000
+      if (Body.NodesToWrite[0].NodeId.Id === 98765) {
+        json.Body.Results = [0]
+        json.Body._CommandHandles = [321]
+      } else if (Body.NodesToWrite[0].Value._Properties) {
+        json.Body.Results = [saveAttempts++ ? 0 : 0x80000000]
+      } else json.Body.ResponseHeader.ServiceResult = 0x00a50000
+    } else if (Body.NodesToRead?.[0]?.ClientHandle === 321) {
+      json.ServiceId = 809
+      json.Body.MonitoredItems = [{ Value: { StatusCode: ackReads++ ? 0 : 0x80b20000 } }]
+    } else if (Body.NodesToRead?.[0]?.NodeId.Id === 98765) {
+      json.Body.Results[0].NodeId.Id = 'TK101.CONTROL'
+      if (digital) Object.assign(json.Body.Results[0]._Properties, {
+        type: 'digital', stateTextTrue: 'Start', stateTextFalse: 'Stop',
+      })
     } else if (Body.NodesToRead?.[0]?.NodeId.Id === key) {
+      json.Body.Results[0].NodeId.Id = 'TK101.LEVEL'
       Object.assign(json.Body.Results[0]._Properties, {
-        commandOfSupervised: 98765, annotation: blocked ? 'Maintenance' : '',
+        commandOfSupervised: 98765, origin: 'supervised', annotation: blocked ? 'Maintenance' : '',
       })
     }
     await route.fulfill({ json })
   })
   const click = (modifiers = {}) => page.locator('#rect164').dispatchEvent('click', modifiers)
   const dialog = page.locator('.v-dialog:visible')
+  // Capture copies without touching the operator's clipboard.
+  await page.evaluate(() => {
+    window.copies = []
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: { writeText: async (text) => { window.copies.push(text) } },
+    })
+  })
   const close = async () => {
     await page.keyboard.press('Escape')
     await dialog.waitFor({ state: 'hidden' })
   }
   await click({ ctrlKey: true })
-  await dialog.getByText('98765', { exact: true }).waitFor()
+  await dialog.getByText('TK101.CONTROL', { exact: true }).waitFor()
+  await dialog.getByText('#98765', { exact: true }).waitFor()
   assert.equal(await dialog.count(), 1)
+  await dialog.getByRole('button', { name: '#98765' }).click()
+  await dialog.getByRole('button', { name: 'TK101.CONTROL' }).click()
+  await dialog.getByRole('button', { name: 'TK101.LEVEL' }).click()
+  assert.deepEqual(await page.evaluate(() => window.copies), ['98765', 'TK101.CONTROL', 'TK101.LEVEL'])
+  await dialog.getByText('42.000', { exact: true }).waitFor()
+  const execute = dialog.getByRole('button', { name: 'Execute' })
+  const input = dialog.getByRole('spinbutton')
+  await input.fill('')
+  assert.ok(await execute.isDisabled())
+  await input.fill('0')
+  assert.ok(await execute.isEnabled())
   assert.equal(writes.length, 0)
   await close()
   await click()
   await dialog.getByRole('button', { name: 'Command' }).waitFor()
+  await dialog.getByRole('button', { name: '#' + key }).click()
+  await dialog.getByRole('button', { name: 'TK101.LEVEL' }).press('Enter')
+  assert.deepEqual(await page.evaluate(() => window.copies.slice(-2)), [String(key), 'TK101.LEVEL'])
+  assert.equal(writes.length, 0)
   await close()
   blocked = true
   await click({ ctrlKey: true })
@@ -204,6 +245,61 @@ async function checkShortcuts(page) {
   assert.equal(await dialog.count(), 0)
   await page.evaluate(() => { window.engine.timeMachine = false })
   blocked = false
+
+  // The nested command stays separate from the point form, even on a phone.
+  digital = true
+  await page.setViewportSize({ width: 360, height: 600 })
+  await click()
+  const pointCommand = dialog.getByRole('button', { name: 'Command' })
+  await pointCommand.click()
+  await execute.waitFor()
+  await dialog.filter({ hasText: 'TK101.CONTROL' }).getByText('#98765', { exact: true }).waitFor()
+  assert.ok(await execute.isDisabled())
+  await dialog.getByRole('radio', { name: 'Stop' }).check()
+  assert.ok(await execute.isEnabled())
+  assert.equal(writes.length, 1)
+  await execute.click()
+  await dialog.getByText('Pending', { exact: true }).waitFor()
+  assert.ok(await execute.isDisabled())
+  await dialog.getByRole('radio', { name: 'Start' }).check()
+  await dialog.getByText('Ok!', { exact: true }).waitFor()
+  assert.match(await dialog.getByRole('status').textContent(), /Stop/)
+  assert.equal(writes.length, 2)
+  assert.equal(writes[1].NodeId.Id, 98765)
+  assert.equal(writes[1].Value.Body, 0)
+  assert.ok(await dialog.locator('.v-card-text').evaluateAll((panels) =>
+    panels.length === 2 && panels.every((p) => p.scrollWidth <= p.clientWidth)))
+  await page.keyboard.press('Escape')
+  await execute.waitFor({ state: 'hidden' })
+  await pointCommand.waitFor()
+
+  const annotation = dialog.getByRole('textbox', { name: 'Blocking Annotation' })
+  await annotation.fill('Maintenance')
+  assert.ok(await pointCommand.isDisabled())
+  const save = dialog.getByRole('button', { name: 'Save' })
+  const hi = dialog.getByRole('spinbutton', { name: 'High Limit (HI)', exact: true })
+  await hi.fill('5')
+  await dialog.getByRole('spinbutton', { name: 'Low Limit (LO)', exact: true }).fill('10')
+  assert.ok(await save.isDisabled())
+  await hi.fill('15')
+  assert.ok(await save.isEnabled())
+  await dialog.getByRole('checkbox', { name: 'Substitute value' }).check()
+  assert.ok(await save.isDisabled())
+  await dialog.getByRole('spinbutton', { name: 'Substitute with' }).fill('0')
+  await save.click()
+  await dialog.getByText('Could not save changes').waitFor()
+  assert.equal(await annotation.inputValue(), 'Maintenance')
+  await save.click()
+  await dialog.waitFor({ state: 'hidden' })
+  assert.equal(writes.length, 4)
+  const properties = writes[3].Value._Properties
+  assert.equal(properties.hiLimit, 15)
+  assert.equal(properties.loLimit, 10)
+  assert.equal(properties.newValue, 0)
+  assert.equal(properties.substituted, true)
+  assert.equal(properties.annotation, 'Maintenance')
+  assert.ok(!('alarmDisabled' in properties))
+
   await page.context().addCookies([{
     url: origin, name: 'json-scada-user',
     value: encodeURIComponent(JSON.stringify({ username: 'test', rights: {} })),
@@ -213,7 +309,8 @@ async function checkShortcuts(page) {
   const command = dialog.getByRole('button', { name: 'Command' })
   await command.waitFor()
   assert.ok(await command.isDisabled())
-  assert.equal(writes.length, 1)
+  assert.equal(await dialog.getByRole('button', { name: 'Save' }).count(), 0)
+  assert.equal(writes.length, 4)
   await close()
 }
 
@@ -224,7 +321,9 @@ async function measure(build, screen) {
   await page.context().addCookies([{
     url: origin,
     name: 'json-scada-user',
-    value: encodeURIComponent(JSON.stringify({ username: 'test', rights: { isAdmin: true, sendCommands: true, ackAlarms: true } })),
+    value: encodeURIComponent(JSON.stringify({ username: 'test', rights: {
+      isAdmin: true, sendCommands: true, ackAlarms: true, enterAnnotations: true, enterLimits: true, substituteValues: true,
+    } })),
   }])
   let jsBytes = 0
   await page.route('**/*', async (route) => {

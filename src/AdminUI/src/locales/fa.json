@@ -114,6 +114,7 @@
       "trend": "روند",
       "curves": "منحنی‌ها",
       "tabular": "جدولی",
+      "saveFailed": "ذخیره تغییرات ممکن نشد",
       "blockedByAnnotation": "دستور مسدود شده توسط حاشیه نویسی"
     },
     "cmd": {
@@ -121,6 +122,7 @@
       "currentState": "وضعیت فعلی",
       "execute": "اجرا",
       "value": "ارزش",
+      "pending": "در انتظار",
       "ackStatus": "وضعیت تایید",
       "ok": "باشه!",
       "rejected": "رد شد!",

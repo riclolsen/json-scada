@@ -114,6 +114,7 @@
       "trend": "趋势",
       "curves": "曲线",
       "tabular": "表格",
+      "saveFailed": "无法保存更改",
       "blockedByAnnotation": "命令被注释阻止"
     },
     "cmd": {
@@ -121,6 +122,7 @@
       "currentState": "当前状态",
       "execute": "执行",
       "value": "值",
+      "pending": "等待中",
       "ackStatus": "确认状态",
       "ok": "好的！",
       "rejected": "被拒绝了！",

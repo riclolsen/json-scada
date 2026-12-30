@@ -114,6 +114,7 @@
       "trend": "トレンド",
       "curves": "曲線",
       "tabular": "表形式",
+      "saveFailed": "変更を保存できませんでした",
       "blockedByAnnotation": "コマンドは注釈によってブロックされています"
     },
     "cmd": {
@@ -121,6 +122,7 @@
       "currentState": "現在の状態",
       "execute": "実行する",
       "value": "値",
+      "pending": "応答待ち",
       "ackStatus": "確認ステータス",
       "ok": "OK!",
       "rejected": "却下されました！",

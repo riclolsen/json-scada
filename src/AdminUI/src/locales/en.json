@@ -114,6 +114,7 @@
       "trend": "Trend",
       "curves": "Curves",
       "tabular": "Tabular",
+      "saveFailed": "Could not save changes",
       "blockedByAnnotation": "Command blocked by annotation"
     },
     "cmd": {
@@ -121,6 +122,7 @@
       "currentState": "Current state",
       "execute": "Execute",
       "value": "Value",
+      "pending": "Pending",
       "ackStatus": "Ack status",
       "ok": "Ok!",
       "rejected": "Rejected!",

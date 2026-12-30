@@ -114,6 +114,7 @@
       "trend": "رجحان",
       "curves": "منحني",
       "tabular": "جدول",
+      "saveFailed": "بدلونونه خوندي نه شول",
       "blockedByAnnotation": "قومانده د تشریح له مخې بنده شوې"
     },
     "cmd": {
@@ -121,6 +122,7 @@
       "currentState": "اوسنی حالت",
       "execute": "اجرا کول",
       "value": "ارزښت",
+      "pending": "په تمه",
       "ackStatus": "د اک حالت",
       "ok": "سمه ده!",
       "rejected": "رد شوی!",
