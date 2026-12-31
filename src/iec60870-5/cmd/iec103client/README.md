@@ -144,7 +144,7 @@ Parameters needed only for TLS-encrypted TCP connections:
 - _**passphrase**_ [String] - Password for the local `*.pfx` certificate file. **Optional parameter**.
 - _**peerCertFilesPaths**_ [Array of Strings] - Certificate files used to verify the peer when _allowOnlySpecificCertificates=true_. **Optional parameter**.
 - _**rootCertFilePath**_ [String] - CA certificate file to validate the peer chain when _chainValidation=true_. Without _rootCertFilePath_ the system root certificates are used. **Optional parameter**.
-- _**allowOnlySpecificCertificates**_ [Boolean] - Accept only the certificates listed in _peerCertFilesPaths_. Default: false. **Optional parameter**.
+- _**allowOnlySpecificCertificates**_ [Boolean] - Accept only the certificates listed in _peerCertFilesPaths_. With _chainValidation=true_ they must also pass the chain validation. Default: false. **Optional parameter**.
 - _**chainValidation**_ [Boolean] - Perform X.509 chain validation against the CA certificate. Default: false. **Optional parameter**.
 
 ## Addressing convention (FUN / INF)

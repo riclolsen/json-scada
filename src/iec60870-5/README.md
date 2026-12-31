@@ -126,6 +126,9 @@ Notable mappings and current limitations:
   peer chain is verified against `rootCertFilePath`, or against the system
   roots when no root file is set; a server checks the client certificate for
   the clientAuth usage, a client the server certificate for serverAuth.
+  With `allowOnlySpecificCertificates` the peer certificate must be one of the
+  listed ones, and with `chainValidation` as well it must also pass that
+  verification: a self-signed certificate then has to be in `rootCertFilePath`.
 - **101/103 serial** (`portName`, `baudRate`, `parity`, `stopBits`) maps to the
   go-iecp5 serial config. Serial `handshake` other than `none` is not applied.
   `timeoutForACK`/`timeoutRepeat` (ms) are converted to whole-second T1/T2.

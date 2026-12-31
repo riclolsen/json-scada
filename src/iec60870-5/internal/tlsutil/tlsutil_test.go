@@ -153,6 +153,59 @@ func TestAllowOnlySpecificCertificates(t *testing.T) {
 	}
 }
 
+// expiredCert is a certificate of ca that stopped being valid an hour ago.
+func expiredCert(t *testing.T, ca *testCert, usage x509.ExtKeyUsage) *testCert {
+	t.Helper()
+	c := newCert(t, "expired", ca, false, []x509.ExtKeyUsage{usage})
+	tmpl := *c.cert
+	tmpl.NotBefore, tmpl.NotAfter = time.Now().Add(-48*time.Hour), time.Now().Add(-time.Hour)
+	der, err := x509.CreateCertificate(rand.Reader, &tmpl, ca.cert, &c.key.PublicKey, ca.key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return &testCert{cert: &tmpl, key: c.key, der: der}
+}
+
+// With both settings on, a peer certificate must be listed and pass the chain
+// validation, on a server and on a client.
+func TestListedCertificateStillValidatesChain(t *testing.T) {
+	ca := newCert(t, "ca", nil, true, nil)
+	own := newCert(t, "own", ca, false, nil)
+	for _, isServer := range []bool{true, false} {
+		usage := x509.ExtKeyUsageServerAuth
+		if isServer {
+			usage = x509.ExtKeyUsageClientAuth
+		}
+		valid := newCert(t, "valid", ca, false, []x509.ExtKeyUsage{usage})
+		unlisted := newCert(t, "unlisted", ca, false, []x509.ExtKeyUsage{usage})
+		expired := expiredCert(t, ca, usage)
+		foreign := newCert(t, "foreign", newCert(t, "otherca", nil, true, nil), false, []x509.ExtKeyUsage{usage})
+		for _, chain := range []bool{true, false} {
+			tc, err := BuildTLSConfig(&model.ConnCfg{
+				LocalCertFilePath: writePEM(t, own, true),
+				RootCertFilePath:  writePEM(t, ca, false),
+				PeerCertFilesPaths: []string{
+					writePEM(t, valid, false), writePEM(t, expired, false), writePEM(t, foreign, false),
+				},
+				ChainValidation:               chain,
+				AllowOnlySpecificCertificates: true,
+			}, isServer)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, c := range []struct {
+				cert     *testCert
+				accepted bool
+			}{{valid, true}, {unlisted, false}, {expired, !chain}, {foreign, !chain}} {
+				err := tc.VerifyPeerCertificate([][]byte{c.cert.der}, nil)
+				if (err == nil) != c.accepted {
+					t.Errorf("server=%v chainValidation=%v %s: %v", isServer, chain, c.cert.cert.Subject.CommonName, err)
+				}
+			}
+		}
+	}
+}
+
 // The single-certificate setting documented in the READMEs (peerCertFilePath)
 // pins a peer like the list setting does.
 func TestPeerCertFilePathPinsPeer(t *testing.T) {

@@ -30,6 +30,7 @@ import (
 	"encoding/pem"
 	"fmt"
 	"os"
+	"slices"
 	"strings"
 
 	pkcs12 "software.sslmate.com/src/go-pkcs12"
@@ -154,12 +155,11 @@ func BuildTLSConfig(cfg *model.ConnCfg, isServer bool) (*tls.Config, error) {
 			return fmt.Errorf("no peer certificate")
 		}
 		if cfg.AllowOnlySpecificCertificates {
-			for _, der := range allowedDER {
-				if bytes.Equal(der, rawCerts[0]) {
-					return nil
-				}
+			// being listed is a requirement, not a way around the chain
+			// validation below
+			if !slices.ContainsFunc(allowedDER, func(der []byte) bool { return bytes.Equal(der, rawCerts[0]) }) {
+				return fmt.Errorf("peer certificate not in the allowed list")
 			}
-			return fmt.Errorf("peer certificate not in the allowed list")
 		}
 		if cfg.ChainValidation {
 			cert, err := x509.ParseCertificate(rawCerts[0])
