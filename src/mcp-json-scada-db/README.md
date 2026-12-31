@@ -40,6 +40,7 @@ Built on the MCP TypeScript SDK v2 (`@modelcontextprotocol/server`). It implemen
 
 On both transports, MCP clients using protocol revision **2026-07-28** can discover `io.modelcontextprotocol/skills` in `server/discover`. Use `skills/list` to get the catalog or `skills/get` with a skill's `SKILL.md` URI to get its YAML frontmatter and file manifest. Each manifest carries the SHA-256 digest and byte size of every published file. Fetch files with `resources/read` and list directory children with `resources/directory/read`. [MCP Skills extension specification](https://modelcontextprotocol.io/extensions/skills/overview)
 
+- `skill://ads-configuration/SKILL.md` covers configuring and troubleshooting Beckhoff TwinCAT PLCs on the `ADS` driver: route, connection, tags, symbol import, commands and Secure ADS. It uses `ads_check_configuration` and `diagnose_connection`.
 - `skill://graphql-api-apps/SKILL.md` covers integrations with the JSON-SCADA GraphQL API.
 - `skill://high-performance-hmi/SKILL.md` covers designing, building and auditing operator displays to ANSI/ISA-101 and High Performance HMI practice. Its `references/` hold the palette and text standard, display hierarchy, alarm presentation, svg-scada widget patterns and a review checklist; `assets/hp-l2-template.svg` is a Level 2 display template. It uses `search_points`, `get_point` and `save_display` (with `dryRun`).
 - `skill://iec61131-programming/SKILL.md` covers soft-PLC programming, configuration, deployment, rollback and runtime verification through MCP, the CLI or PLC Programs.
@@ -254,6 +255,12 @@ Registered with the admin tools. They use only the `iec61131/*` routes of `serve
 - `iec61131_check`: compiles a saved or given project without saving it; returns the diagnostics (source, line) and the global variables.
 - `iec61131_save_project`: saves a new version (`create: true` for a new name), even with errors; it never changes what the PLCs run.
 - `iec61131_deploy`: deploys the saved version, or `rollbackVersion`. A dry run unless `confirm: true`: it reports the version, the changes against the deployed copy, the affected connections and the diagnostics. A deployment needs `confirm: true` and `version` set to the version the dry run reported; a project saved again since then is refused. A project with errors is never deployed.
+
+### Beckhoff ADS Tools
+
+- `ads_check_configuration` (always available, read-only): checks a stored or draft `ADS` connection and its tag addresses without contacting the PLC: NetIDs, router addresses, Secure ADS certificate settings, symbol filters, two connections to one PLC, direct address syntax and type sizes. Variable names and types are verified only by the PLC.
+
+`diagnose_connection` adds the same checks and the meaning of the driver's status, runtime states, refused tags and last error for these connections. Connections and tags are written with the configuration tools.
 
 ### Telegraf Tools
 

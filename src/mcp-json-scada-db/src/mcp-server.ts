@@ -56,6 +56,7 @@ import { registerSkillTools } from "./tools/skills.js";
 import { loadSkillCatalog } from "./skill-catalog.js";
 import type { SkillCatalog } from "@modelcontextprotocol/server/ext/skills";
 import { registerHealthTools } from "./tools/health.js";
+import { registerAdsTools } from "./tools/ads.js";
 import { registerOperatorTools } from "./tools/operator.js";
 import { registerUserTools } from "./tools/users.js";
 import { registerProjectTools } from "./tools/project.js";
@@ -127,6 +128,7 @@ function buildServer(skills: SkillCatalog, postgres: PgConnection): McpServer {
   registerSkillTools(server);
   skills.attach(server);
   registerHealthTools(server, mgr);
+  registerAdsTools(server, mgr);
   registerCalculationsReadTools(server, mgr);
   registerSystemTagTools(server, mgr);
   registerCustomDevTools(server, mgr);

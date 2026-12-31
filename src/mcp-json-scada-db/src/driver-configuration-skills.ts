@@ -153,6 +153,7 @@ const SETUP: Record<ProtocolDriverName, DriverSetup> = {
     focus: 'Beckhoff TwinCAT PLC access over ADS: the AMS route, variables by name, polling and notifications',
     checks: [
       'Set ipAddresses (the AMS router of the PLC) and amsNetId; amsPort is 851 for the first TwinCAT 3 runtime. Add a route on the PLC for the NetID of the driver host (localAmsNetId, or its IP address followed by .1.1) and use one connection per PLC: the router keeps a single TCP connection for each remote address.',
+      'Follow the ads-configuration skill (skill://ads-configuration/SKILL.md) for the whole procedure, and check a draft with ads_check_configuration before saving it.',
       'Use the variable name as the object address, such as MAIN.fbTank.fLevel, or a direct address such as %MW10 with the type in protocolSourceASDU. The common address is the AMS port of the runtime, or empty. Check lastError and tagsRefused in the connection stats. Commands are off on a new connection: enable commandsEnabled only when writing to the PLC is wanted. Select variables with topics before enabling autoCreateTags.',
     ],
   },

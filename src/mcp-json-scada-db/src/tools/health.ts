@@ -25,6 +25,7 @@ import { ConnectionManager } from '../jsonscada/connection-manager.js'
 import { aliveInfo, isFresh } from './status.js'
 import { isRotatedLog, listLogFiles, logBaseName, logDir, logFileHint, scanLog } from './logs.js'
 import { TELEGRAF, telegrafFindings, telegrafRevisions } from '../jsonscada/telegraf.js'
+import { ADS, adsConnectionProblems, adsStatsFindings, adsTagProblems } from '../jsonscada/ads.js'
 import { errorResult, jsonResult, notConnectedResult, redactSensitive } from './util.js'
 
 // Service (and log file) base name of each managed driver, instance 1; other
@@ -447,6 +448,24 @@ export function registerHealthTools(server: McpServer, mgr: ConnectionManager) {
 
         const isTelegraf = conn.protocolDriver === TELEGRAF
         if (isTelegraf) findings.push(...telegrafFindings(drv, conn, driver?.['alive'] === true))
+
+        if (conn.protocolDriver === ADS) {
+          const others = await mgr.getProtocolConnectionsCollection().find({ protocolDriver: ADS } as any).toArray()
+          const { errors, warnings } = adsConnectionProblems(conn, others as any[])
+          findings.push(...errors, ...warnings, ...adsStatsFindings(conn, driver?.['alive'] === true))
+          const tags = await mgr
+            .getRealtimeDataCollection()
+            .find(
+              { protocolSourceConnectionNumber: connectionNumber } as any,
+              { projection: { tag: 1, origin: 1, invalidDetectTimeout: 1, protocolSourceCommonAddress: 1, protocolSourceObjectAddress: 1, protocolSourceASDU: 1 } }
+            )
+            .limit(20000)
+            .toArray()
+          const checked = adsTagProblems(conn, tags, 5)
+          findings.push(...checked.warnings)
+          if (checked.invalidCount)
+            findings.push(`${checked.invalidCount} tags have an address the driver skips, e.g. ${checked.invalid.map((t) => `${t.tag}: ${t.problem}`).join('; ')}`)
+        }
 
         const rtd = mgr.getRealtimeDataCollection()
         const ps: any = (await pointStatsByConnection(mgr, { protocolSourceConnectionNumber: connectionNumber }))[0]

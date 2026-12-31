@@ -152,6 +152,7 @@ Requirements and recommendations:
 Notes for version 0.82:
 
 * New Beckhoff ADS client driver (ADS, Go), for TwinCAT PLCs: reads and commands variables by name, or memory by index group and offset, with optional notifications, automatic tags and experimental Secure ADS. The PLC needs a route for the driver. It was not tried with a real TwinCAT system. Commands are off on a new connection until enabled, and the service is not started by default.
+* MCP server: a new ads-configuration skill and an ads_check_configuration tool help AI assistants set up ADS connections and tags, and diagnose_connection explains ADS errors.
 * Admin: reorganized editors for tags, users, roles, driver instances and connections, and System settings grouped in task panels. The tag editor keeps the changes as a draft until they are saved. Grid columns can be resized, and the Driver Instances grid no longer shows the log level.
 * Viewers: grid columns can be resized, with the widths remembered for each user. Improved point and command dialogs: keys and tags are copied with a click, the tool buttons of the point dialog stay visible above Cancel and Save, the command dialog replaces the point dialog, and the backdrop is lighter.
 * Security Events page: improved layout, scrolling and refresh.

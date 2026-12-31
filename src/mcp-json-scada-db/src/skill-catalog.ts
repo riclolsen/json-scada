@@ -28,6 +28,7 @@ import { readSvgSkillFile } from './tools/skills.js'
 // Publish only the shipped Agent Skill files. The installation may also hold
 // local skills or working files in the same directories.
 const SHIPPED_FILES = [
+  'ads-configuration/SKILL.md',
   'graphql-api-apps/SKILL.md',
   'high-performance-hmi/SKILL.md',
   'high-performance-hmi/assets/hp-l2-template.svg',

@@ -60,6 +60,9 @@ security events and Secure ADS. Experimental: not tried on TwinCAT.
 - `TestReadmeDocumentsEveryConfigKey`: every key `config.go` reads and every statistic must be in
   `README.md`. New keys later also go into the Admin UI, all locales, and the connection model and
   `updateProtocolConnection` of `src/server_realtime_auth`.
+- The MCP server mirrors the configuration rules, address grammar, statistics and troubleshooting
+  texts in `src/mcp-json-scada-db/src/jsonscada/ads.ts` and `.agents/skills/ads-configuration`: keep
+  them in step.
 
 ## Work Guidance
 
