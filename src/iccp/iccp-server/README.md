@@ -90,6 +90,8 @@ db.protocolConnections.insert({
     privateKeyFilePath: "",
     rootCertFilePath: "",
     chainValidation: false,
+    peerCertFilesPaths: [],
+    allowOnlySpecificCertificates: false,
     peerIdentification: true,
     stats: {}
 });
@@ -115,6 +117,8 @@ db.protocolConnections.insert({
 - **privateKeyFilePath** [String] - Server private key (PEM), required for TLS. **Optional**.
 - **rootCertFilePath** [String] - CA certificate (PEM) to verify client certificates. **Optional**.
 - **chainValidation** [Boolean] - Require and verify client certificates (mutual TLS) against the CA. Default: false. **Optional**.
+- **peerCertFilesPaths** [Array of Strings] - Client certificates (PEM or DER) accepted with `allowOnlySpecificCertificates`. **Optional**.
+- **allowOnlySpecificCertificates** [Boolean] - Require a client certificate that is one of `peerCertFilesPaths`. Its chain is checked only with `chainValidation`. Without a certificate in the list the connection does not listen and logs `TLS setup failed`. Default: false. **Optional**.
 - **password** [String] - ACSE authentication password. Empty = no auth. **Optional**.
 - **peerIdentification** [Boolean] - Keep the identity of the connected clients in `stats.peerIdentity` and report a change of it for the same address (see [Security Events](#security-events)). Default: true. **Optional**.
 - **stats** [Object] - Protocol statistics, written by the driver every 10 s (see [Statistics](#statistics)). **Mandatory**.

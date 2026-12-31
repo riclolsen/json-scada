@@ -453,15 +453,13 @@ func runICCPConnection(rt *connRuntime, sec *connSec, collectionRtData *mongo.Co
 
 		// Secure ICCP (IEC 62351-3): TLS wraps the whole association.
 		if conn.UseSecurity {
-			if err := ep.EnableTLS(conn.LocalCertFilePath, conn.PrivateKeyFilePath, conn.RootCertFilePath, false); err != nil {
+			if err := setupTLS(ep, conn); err != nil {
 				LogMsg(LogLevelMin, "ICCP %s - TLS setup failed: %v", conn.Name, err)
 				time.Sleep(30 * time.Second)
 				continue
 			}
-			if conn.AutoAcceptUntrusted || !conn.ChainValidation {
-				ep.SetTLSInsecureSkipVerify(true)
-			}
-			LogMsg(LogLevelNormal, "ICCP %s - TLS enabled (chain validation: %v)", conn.Name, conn.ChainValidation && !conn.AutoAcceptUntrusted)
+			LogMsg(LogLevelNormal, "ICCP %s - TLS enabled (chain validation: %v, only specific certificates: %v)",
+				conn.Name, conn.verifiesChain(), conn.AllowOnlySpecificCertificates)
 		}
 
 		// Security events: the connection's state is shared by its

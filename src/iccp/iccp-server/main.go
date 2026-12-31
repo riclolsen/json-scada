@@ -335,12 +335,12 @@ func main() {
 				// chainValidation=true additionally requires and verifies
 				// client certificates (mutual TLS) against rootCertFilePath.
 				if conn.UseSecurity {
-					if err := endpoint.EnableTLS(conn.LocalCertFilePath, conn.PrivateKeyFilePath,
-						conn.RootCertFilePath, conn.ChainValidation); err != nil {
+					if err := setupTLS(endpoint, conn); err != nil {
 						LogMsg(LogLevelMin, "ICCP - Connection %q: TLS setup failed, not listening: %v", conn.Name, err)
 						continue
 					}
-					LogMsg(LogLevelMin, "ICCP - Connection %q: TLS enabled (mutual: %v)", conn.Name, conn.ChainValidation)
+					LogMsg(LogLevelMin, "ICCP - Connection %q: TLS enabled (mutual: %v, only specific certificates: %v)", conn.Name,
+						conn.ChainValidation || conn.AllowOnlySpecificCertificates, conn.AllowOnlySpecificCertificates)
 				}
 
 				if err := endpoint.Listen(port); err != nil {

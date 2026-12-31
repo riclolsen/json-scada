@@ -70,30 +70,32 @@ type protocolDriverInstance struct {
 
 // protocolConnection mirrors the protocolConnections collection document.
 type protocolConnection struct {
-	ID                           bson.ObjectID `bson:"_id"`
-	ProtocolDriver               string        `bson:"protocolDriver"`
-	ProtocolDriverInstanceNumber int           `bson:"protocolDriverInstanceNumber"`
-	ProtocolConnectionNumber     int           `bson:"protocolConnectionNumber"`
-	Name                         string        `bson:"name"`
-	Description                  string        `bson:"description"`
-	Enabled                      bool          `bson:"enabled"`
-	CommandsEnabled              bool          `bson:"commandsEnabled"`
-	IPAddressLocalBind           string        `bson:"ipAddressLocalBind"`
-	IPAddresses                  []string      `bson:"ipAddresses"`
-	Topics                       []string      `bson:"topics"`
-	TimeoutMs                    float64       `bson:"timeoutMs"`
-	LocalApTitle                 string        `bson:"localApTitle"`
-	LocalAeQualifier             int           `bson:"localAeQualifier"`
-	RemoteApTitle                string        `bson:"remoteApTitle"`
-	RemoteAeQualifier            int           `bson:"remoteAeQualifier"`
-	UseSecurity                  bool          `bson:"useSecurity"`
-	LocalCertFilePath            string        `bson:"localCertFilePath"`
-	PrivateKeyFilePath           string        `bson:"privateKeyFilePath"`
-	RootCertFilePath             string        `bson:"rootCertFilePath"`
-	ChainValidation              bool          `bson:"chainValidation"`
-	Password                     string        `bson:"password"`
-	PeerIdentification           *bool         `bson:"peerIdentification"`
-	Stats                        storedStats   `bson:"stats"`
+	ID                            bson.ObjectID `bson:"_id"`
+	ProtocolDriver                string        `bson:"protocolDriver"`
+	ProtocolDriverInstanceNumber  int           `bson:"protocolDriverInstanceNumber"`
+	ProtocolConnectionNumber      int           `bson:"protocolConnectionNumber"`
+	Name                          string        `bson:"name"`
+	Description                   string        `bson:"description"`
+	Enabled                       bool          `bson:"enabled"`
+	CommandsEnabled               bool          `bson:"commandsEnabled"`
+	IPAddressLocalBind            string        `bson:"ipAddressLocalBind"`
+	IPAddresses                   []string      `bson:"ipAddresses"`
+	Topics                        []string      `bson:"topics"`
+	TimeoutMs                     float64       `bson:"timeoutMs"`
+	LocalApTitle                  string        `bson:"localApTitle"`
+	LocalAeQualifier              int           `bson:"localAeQualifier"`
+	RemoteApTitle                 string        `bson:"remoteApTitle"`
+	RemoteAeQualifier             int           `bson:"remoteAeQualifier"`
+	UseSecurity                   bool          `bson:"useSecurity"`
+	LocalCertFilePath             string        `bson:"localCertFilePath"`
+	PrivateKeyFilePath            string        `bson:"privateKeyFilePath"`
+	RootCertFilePath              string        `bson:"rootCertFilePath"`
+	ChainValidation               bool          `bson:"chainValidation"`
+	PeerCertFilesPaths            []string      `bson:"peerCertFilesPaths"`
+	AllowOnlySpecificCertificates bool          `bson:"allowOnlySpecificCertificates"`
+	Password                      string        `bson:"password"`
+	PeerIdentification            *bool         `bson:"peerIdentification"`
+	Stats                         storedStats   `bson:"stats"`
 }
 
 // storedStats is the part of protocolConnections.stats read back at

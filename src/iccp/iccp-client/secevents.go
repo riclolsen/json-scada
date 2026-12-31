@@ -76,6 +76,7 @@ type connSec struct {
 	name     string
 	origin   jssecevents.Origin
 	ident    bool          // peerIdentification
+	pinned   bool          // allowOnlySpecificCertificates
 	security *iso.Security // shared by the connection's successive endpoints
 
 	changes jssecevents.Tracker // identity keys
@@ -99,6 +100,7 @@ func newConnSec(conn protocolConnection) *connSec {
 			ProtocolConnectionNumber:     conn.ProtocolConnectionNumber,
 			ConnectionName:               conn.Name, NodeName: secNodeName},
 		ident:    conn.peerIdentificationOn(),
+		pinned:   conn.AllowOnlySpecificCertificates,
 		flood:    jssecevents.RateLimit{Max: commandFloodMax, Window: commandFloodWindow},
 		dials:    jssecevents.Throttle{Every: dialFailedEvery},
 		reported: map[string]bool{},
@@ -175,6 +177,10 @@ func (s *connSec) libraryEvent(e secevent.Event) {
 		return
 	}
 	if e.Severity == secevent.SeverityInfo && kindInfo(e.Kind).Severity == secevent.SeverityInfo {
+		return
+	}
+	// With pinning the driver verifies the certificate itself.
+	if s.pinned && e.Kind == secevent.KindTLSWeakParams && e.Reason == "skip_verify" {
 		return
 	}
 	if e.Kind == secevent.KindConnDialFailed {
