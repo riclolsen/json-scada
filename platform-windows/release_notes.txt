@@ -165,6 +165,7 @@ Notes for version 0.82:
 * A "rootCertFilePath" file with several CA certificates is now fully trusted by the MQTT, Sparkplug B, FTP/FTPS and IEC 61850 drivers; before, only the first certificate was used. A damaged certificate anywhere in the file is now an error.
 * FTP/FTPS/SFTP driver: a cancelled operation returns at once when the link is dead, and an FTP session that does not answer within 10 s is replaced.
 * MCP server: creating a connection keeps the driver's defaults in the settings that were not asked for.
+* Project import: fixed the failures caused by running drivers recreating their tags during the import. On Windows, the tags could be left partly restored; behind nginx, the request could time out and leave the Admin with an unreadable answer. Tags are now imported in small parts, the system tags first, and the Admin shows the HTTP status of a failed import. Installations that keep their own nginx configuration should set "proxy_read_timeout 600s;" in it.
 
 -------------------------------------------------------------------
 
