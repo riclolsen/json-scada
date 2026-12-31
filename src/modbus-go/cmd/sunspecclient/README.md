@@ -86,7 +86,10 @@ These keys mean what they mean for the [MODBUS client](../modbusclient/README.md
 - timing: `timeoutMs`, `maxRetries` (retries of a read that timed out; writes are not
   retried), `pollingInterval`, `giInterval`, `interRequestDelayMs`;
 - TLS: `localCertFilePath`, `privateKeyFilePath`, `privateKeyPassphrase`, `peerCertFilePath`,
-  `chainValidation`, `allowOnlySpecificCertificates`, `cipherList`, `allowTLSv12`, `allowTLSv13`;
+  `chainValidation`, `allowOnlySpecificCertificates`, `cipherList`, `allowTLSv12`, `allowTLSv13`.
+  With `allowOnlySpecificCertificates: true` and an empty `peerCertFilePath` the driver does
+  not connect. A connection that becomes `SUNSPEC` in the Admin UI is saved with
+  `chainValidation: true`, whatever it is sent: turn it off in a later save;
 - `autoCreateTags` (default `false`): create the tags of the discovered points, see
   [Automatic tag creation](#automatic-tag-creation).
 

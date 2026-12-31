@@ -154,8 +154,8 @@ Used in `TLS Active` and `RTU over TLS`.
 | `privateKeyFilePath` | empty | Private key of that certificate (PEM: PKCS#1, PKCS#8 or EC). When empty, the key is read from the certificate file. |
 | `privateKeyPassphrase` | empty | Passphrase of an encrypted key. |
 | `peerCertFilePath` | empty | CA certificates that verify the server, or with `allowOnlySpecificCertificates` the server certificates that are accepted. Empty uses the system roots. |
-| `chainValidation` | `true` | Verify the server certificate and its host name. When `false`, any server certificate is accepted. |
-| `allowOnlySpecificCertificates` | `false` | Accept only a server whose certificate is one of those in `peerCertFilePath`. The host name is not checked, and the chain is checked only when `chainValidation` is `true`. |
+| `chainValidation` | `true` | Verify the server certificate and its host name. When `false`, any server certificate is accepted. A connection that becomes `MODBUS` in the Admin UI is saved with `true`, whatever it is sent: turn it off in a later save. |
+| `allowOnlySpecificCertificates` | `false` | Accept only a server whose certificate is one of those in `peerCertFilePath`. The host name is not checked, and the chain is checked only when `chainValidation` is `true`. With an empty `peerCertFilePath` the driver does not connect and logs `connect failed`. |
 | `cipherList` | empty | OpenSSL-style list of TLS 1.2 cipher suites, separated by `:` or `,`. Empty uses the Go defaults. TLS 1.3 suites cannot be restricted. |
 | `allowTLSv12` | `true` | Allow TLS 1.2. |
 | `allowTLSv13` | `true` | Allow TLS 1.3. With both `false` the connection fails. |
