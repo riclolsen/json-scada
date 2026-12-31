@@ -58,6 +58,10 @@ func EncodeRTU(unit byte, pdu []byte) []byte {
 	return AppendCRC(b)
 }
 
+// maxRTURequest is the longest request whose length can be predicted (unit,
+// 6 bytes, 255 of data, CRC). The serial line specification stops at 256.
+const maxRTURequest = 264
+
 // RTUFrame is one decoded RTU frame.
 type RTUFrame struct {
 	Unit byte
@@ -89,11 +93,21 @@ func (d *RTURequestDecoder) TakeDropped() int {
 // Buffered reports how many bytes wait for a frame boundary.
 func (d *RTURequestDecoder) Buffered() int { return len(d.buf) }
 
-// Push appends received bytes and returns every complete request.
+// Push appends received bytes and returns every complete request. What stays
+// buffered never exceeds maxRTURequest: a sender that leaves no idle gap must
+// not make it grow, and a longer PDU would not fit where it is forwarded.
 func (d *RTURequestDecoder) Push(chunk []byte) []RTUFrame {
 	d.buf = append(d.buf, chunk...)
 	var out []RTUFrame
 	for d.tryOne(&out) {
+	}
+	// no frame is this long: drop the oldest bytes, counting one bad frame
+	if n := len(d.buf) - maxRTURequest; n > 0 {
+		if !d.resyncing {
+			d.dropped++
+			d.resyncing = true
+		}
+		d.buf = append(d.buf[:0], d.buf[n:]...)
 	}
 	return out
 }

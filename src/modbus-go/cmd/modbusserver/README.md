@@ -368,7 +368,7 @@ connections itself:
 | `ctrl.setting_edit` | A write stored in a supervised point (`allowWritesToSupervised`). |
 | `flood.controls` | More than 10 commands relayed from one IP within 10 seconds. |
 | `cmd.unnecessary` | An ON/OFF command to the state its supervised point already was in (a value last updated before the command arrived; a later one may be the command's own result). Checked in the background; the command is still relayed. |
-| `proto.bad_frame` | RTU frames dropped for a bad CRC. |
+| `proto.bad_frame` | RTU frames dropped for a bad CRC, or for being longer than any request (264 bytes). |
 
 A repeating condition of one master (the same unit, addresses or function code) is reported
 once every 10 minutes, with the number of occurrences in `count`. Modbus has no sequence
