@@ -109,7 +109,7 @@
 
     <AlarmPoliciesTab v-else ref="policiesTab" class="sup-grid" @service="service = $event" />
 
-    <v-dialog :model-value="!!releasing" max-width="420" @update:model-value="releasing = null">
+    <v-dialog :model-value="!!releasing" max-width="420" opacity="0.16" @update:model-value="releasing = null">
       <v-card v-if="releasing">
         <v-card-text>{{ $t('suppression.releaseAsk', { tag: releasing.tag }) }}</v-card-text>
         <v-card-actions>

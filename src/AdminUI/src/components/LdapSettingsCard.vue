@@ -14,163 +14,187 @@
     </v-card-item>
     <v-card-text>
       <v-form v-if="form" :disabled="!!busy" @submit.prevent>
-        <div class="d-flex flex-wrap align-center ga-4 mb-3">
-          <v-switch
-            v-model="form.enabled"
-            color="primary"
-            hide-details
-            :label="$t('admin.ldap.enable')"
-          />
-          <v-btn
-            size="small"
-            variant="tonal"
-            :disabled="!!busy"
-            @click="preset(false)"
-            >LDAP · uid</v-btn
-          >
-          <v-btn
-            size="small"
-            variant="tonal"
-            :disabled="!!busy"
-            @click="preset(true)"
-            >AD · sAMAccountName</v-btn
-          >
-        </div>
-        <v-alert
-          v-if="form.url?.startsWith('ldap:') || !form.rejectUnauthorized"
-          type="warning"
-          variant="tonal"
-          density="compact"
-          class="mb-4"
-        >
-          {{ $t('admin.ldap.warning') }}
-        </v-alert>
-        <div class="fields">
-          <v-text-field
-            v-model.trim="form.url"
-            label="LDAP URL"
-            placeholder="ldaps://dc.example.org:636"
-          />
-          <v-checkbox
-            v-model="form.rejectUnauthorized"
-            :label="$t('admin.ldap.verify')"
-            :disabled="!!busy || !form.url?.startsWith('ldaps:')"
-          />
-          <v-text-field
-            v-model.trim="form.bindDN"
-            label="Bind DN"
-            autocomplete="off"
-          />
-          <v-text-field
-            v-model="form.bindCredentials"
-            type="password"
-            autocomplete="new-password"
-            :label="'Bind · ' + $t('login.password')"
-            :hint="
-              form.passwordSet ? $t('admin.userManagement.passwordKeep') : ''
-            "
-            persistent-hint
-          />
-          <v-text-field
-            v-model.trim="form.searchBase"
-            :label="$t('admin.ldap.base')"
-            placeholder="DC=example,DC=org"
-          />
-          <v-text-field
-            v-model.trim="form.searchFilter"
-            :label="$t('admin.ldap.filter')"
-            :hint="placeholder"
-            persistent-hint
-          />
-          <v-text-field
-            v-model.trim="form.attributes.username"
-            :label="$t('admin.ldap.attribute') + ' · ' + $t('login.username')"
-          />
-          <v-text-field
-            v-model.trim="form.attributes.email"
-            :label="$t('admin.ldap.attribute') + ' · Email'"
-          />
-          <v-text-field
-            v-model.trim="form.attributes.displayName"
-            :label="$t('admin.ldap.attribute') + ' · displayName'"
-          />
-          <v-text-field
-            v-model.number="form.maxSessionHours"
-            type="number"
-            min="0"
-            step="any"
-            :label="$t('admin.ldap.hours')"
-          />
-          <v-select
-            v-model="form.defaultRole"
-            :items="roles"
-            :label="$t('admin.ldap.defaultRole')"
-          />
-          <v-text-field
-            v-model.trim="form.groupSearchBase"
-            :placeholder="form.searchBase"
-            :label="$t('admin.ldap.groupBase')"
-          />
-        </div>
-        <div v-for="(group, index) in form.groups" :key="index" class="fields">
-          <v-text-field v-model.trim="group.dn" label="Group DN" />
-          <div class="d-flex align-start">
-            <v-select
-              v-model="group.role"
-              :items="roles"
-              :label="$t('admin.tabs.rolesManagement')"
+        <v-defaults-provider :defaults="fieldDefaults">
+          <div class="d-flex flex-wrap align-center ga-4 mb-3">
+            <v-switch
+              v-model="form.enabled"
+              color="primary"
+              hide-details
+              :label="$t('admin.ldap.enable')"
             />
             <v-btn
-              icon="mdi-delete-outline"
-              variant="text"
-              :aria-label="$t('common.delete')"
+              size="small"
+              variant="tonal"
               :disabled="!!busy"
-              @click="form.groups.splice(index, 1)"
+              @click="preset(false)"
+              >LDAP · uid</v-btn
+            >
+            <v-btn
+              size="small"
+              variant="tonal"
+              :disabled="!!busy"
+              @click="preset(true)"
+              >AD · sAMAccountName</v-btn
+            >
+          </div>
+          <v-alert
+            v-if="form.url?.startsWith('ldap:') || !form.rejectUnauthorized"
+            type="warning"
+            variant="tonal"
+            density="compact"
+            class="mb-4"
+          >
+            {{ $t('admin.ldap.warning') }}
+          </v-alert>
+          <div class="fields">
+            <v-text-field
+              v-model.trim="form.url"
+              label="LDAP URL"
+              placeholder="ldaps://dc.example.org:636"
+            />
+            <v-checkbox
+              v-model="form.rejectUnauthorized"
+              :label="$t('admin.ldap.verify')"
+              :disabled="!!busy || !form.url?.startsWith('ldaps:')"
+            />
+            <v-text-field
+              v-model.trim="form.bindDN"
+              label="Bind DN"
+              autocomplete="off"
+            />
+            <v-text-field
+              v-model="form.bindCredentials"
+              type="password"
+              autocomplete="new-password"
+              :label="'Bind · ' + $t('login.password')"
+              :hint="
+                form.passwordSet ? $t('admin.userManagement.passwordKeep') : ''
+              "
+              persistent-hint
+            />
+            <v-text-field
+              v-model.trim="form.searchBase"
+              :label="$t('admin.ldap.base')"
+              placeholder="DC=example,DC=org"
+            />
+            <v-text-field
+              v-model.trim="form.searchFilter"
+              :label="$t('admin.ldap.filter')"
+              :hint="placeholder"
+              persistent-hint
             />
           </div>
-        </div>
-        <v-btn
-          variant="text"
-          prepend-icon="mdi-plus"
-          :disabled="!!busy"
-          @click="form.groups.push({ dn: '', role: '' })"
-          >{{ $t('admin.ldap.map') }}</v-btn
-        >
-        <v-divider class="my-4" />
-        <p class="mb-4">{{ $t('admin.ldap.help') }}</p>
-        <div class="fields">
-          <v-text-field
-            v-model.trim="testUsername"
-            :label="$t('login.username')"
-            autocomplete="off"
-          />
-          <v-text-field
-            v-model="testPassword"
-            type="password"
-            autocomplete="new-password"
-            :label="$t('login.password')"
-          />
-        </div>
-        <div class="d-flex flex-wrap ga-3">
-          <v-btn
-            variant="tonal"
-            color="primary"
-            prepend-icon="mdi-connection"
-            :loading="busy === 'test'"
-            :disabled="!!busy"
-            @click="submit('test')"
-            >{{ $t('admin.ldap.test') }}</v-btn
-          >
-          <v-btn
-            color="primary"
-            variant="flat"
-            prepend-icon="mdi-content-save-outline"
-            :loading="busy === 'update'"
-            :disabled="!!busy"
-            @click="submit('update')"
-            >{{ $t('common.save') }}</v-btn
-          >
-        </div>
+          <v-expansion-panels multiple variant="accordion" class="my-3">
+            <v-expansion-panel>
+              <v-expansion-panel-title>
+                <v-icon size="18" class="me-2">mdi-account-details-outline</v-icon>
+                {{ $t('admin.ldap.attribute') }} · {{ $t('admin.ldap.hours') }}
+              </v-expansion-panel-title>
+              <v-expansion-panel-text>
+                <div class="fields pt-2">
+                  <v-text-field
+                    v-model.trim="form.attributes.username"
+                    :label="$t('admin.ldap.attribute') + ' · ' + $t('login.username')"
+                  />
+                  <v-text-field
+                    v-model.trim="form.attributes.email"
+                    :label="$t('admin.ldap.attribute') + ' · Email'"
+                  />
+                  <v-text-field
+                    v-model.trim="form.attributes.displayName"
+                    :label="$t('admin.ldap.attribute') + ' · displayName'"
+                  />
+                  <v-text-field
+                    v-model.number="form.maxSessionHours"
+                    type="number"
+                    min="0"
+                    step="any"
+                    :label="$t('admin.ldap.hours')"
+                  />
+                </div>
+              </v-expansion-panel-text>
+            </v-expansion-panel>
+            <v-expansion-panel>
+              <v-expansion-panel-title>
+                <v-icon size="18" class="me-2">mdi-shield-account-outline</v-icon>
+                {{ $t('admin.tabs.rolesManagement') }} · {{ $t('admin.ldap.map') }}
+              </v-expansion-panel-title>
+              <v-expansion-panel-text>
+                <div class="fields pt-2">
+                  <v-select
+                    v-model="form.defaultRole"
+                    :items="roles"
+                    :label="$t('admin.ldap.defaultRole')"
+                  />
+                  <v-text-field
+                    v-model.trim="form.groupSearchBase"
+                    :placeholder="form.searchBase"
+                    :label="$t('admin.ldap.groupBase')"
+                  />
+                </div>
+                <div v-for="(group, index) in form.groups" :key="index" class="fields">
+                  <v-text-field v-model.trim="group.dn" label="Group DN" />
+                  <div class="d-flex align-start">
+                    <v-select
+                      v-model="group.role"
+                      :items="roles"
+                      :label="$t('admin.tabs.rolesManagement')"
+                    />
+                    <v-btn
+                      icon="mdi-delete-outline"
+                      variant="text"
+                      :aria-label="$t('common.delete')"
+                      :disabled="!!busy"
+                      @click="form.groups.splice(index, 1)"
+                    />
+                  </div>
+                </div>
+                <v-btn
+                  variant="text"
+                  prepend-icon="mdi-plus"
+                  :disabled="!!busy"
+                  @click="form.groups.push({ dn: '', role: '' })"
+                  >{{ $t('admin.ldap.map') }}</v-btn
+                >
+              </v-expansion-panel-text>
+            </v-expansion-panel>
+          </v-expansion-panels>
+          <v-divider class="my-4" />
+          <p class="mb-4">{{ $t('admin.ldap.help') }}</p>
+          <div class="fields">
+            <v-text-field
+              v-model.trim="testUsername"
+              :label="$t('login.username')"
+              autocomplete="off"
+            />
+            <v-text-field
+              v-model="testPassword"
+              type="password"
+              autocomplete="new-password"
+              :label="$t('login.password')"
+            />
+          </div>
+          <div class="d-flex flex-wrap ga-3">
+            <v-btn
+              variant="tonal"
+              color="primary"
+              prepend-icon="mdi-connection"
+              :loading="busy === 'test'"
+              :disabled="!!busy"
+              @click="submit('test')"
+              >{{ $t('admin.ldap.test') }}</v-btn
+            >
+            <v-btn
+              color="primary"
+              variant="flat"
+              prepend-icon="mdi-content-save-outline"
+              :loading="busy === 'update'"
+              :disabled="!!busy"
+              @click="submit('update')"
+              >{{ $t('common.save') }}</v-btn
+            >
+          </div>
+        </v-defaults-provider>
       </v-form>
       <v-alert
         v-if="message"
@@ -197,6 +221,8 @@
   const busy = ref('')
   const message = ref('')
   const error = ref(false)
+  const field = { variant: 'outlined', density: 'compact', hideDetails: 'auto' }
+  const fieldDefaults = { VTextField: field, VSelect: field, VCheckbox: { density: 'compact', hideDetails: true } }
   const placeholder = '{{username}}'
 
   watch(
@@ -274,7 +300,8 @@
   .fields {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
-    gap: 0 16px;
+    gap: 16px;
+    margin-bottom: 16px;
   }
   .fields > * {
     min-width: 0;

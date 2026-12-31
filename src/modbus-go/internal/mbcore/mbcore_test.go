@@ -7,6 +7,7 @@
 package mbcore
 
 import (
+	"bytes"
 	"math"
 	"reflect"
 	"testing"
@@ -281,6 +282,55 @@ func TestJSNumberString(t *testing.T) {
 	}
 	if JSNumberFromString(" 12 ") != 12 || JSNumberFromString("") != 0 || !math.IsNaN(JSNumberFromString("abc")) || JSNumberFromString("0x10") != 16 {
 		t.Error("JSNumberFromString")
+	}
+}
+
+func TestRTUDecoderBoundsItsBuffer(t *testing.T) {
+	var d RTURequestDecoder
+	// an unknown function code and no idle gap
+	chunk := bytes.Repeat([]byte{0x2b}, 512)
+	for range 100 {
+		if out := d.Push(chunk); len(out) != 0 {
+			t.Fatalf("decoded %+v", out)
+		}
+		if d.Buffered() > maxRTURequest {
+			t.Fatalf("%d bytes buffered", d.Buffered())
+		}
+	}
+	if n := d.TakeDropped(); n != 1 {
+		t.Errorf("%d bad frames counted, want 1", n)
+	}
+	if out := d.OnIdle(); len(out) != 0 {
+		t.Fatalf("decoded at idle %+v", out)
+	}
+	// the next request is read as usual
+	if out := d.Push(EncodeRTU(1, []byte{3, 0, 0, 0, 2})); len(out) != 1 {
+		t.Fatalf("after the garbage: %+v", out)
+	}
+
+	// too long to forward, although its CRC is right
+	long := make([]byte, 65537)
+	long[0] = 0x2b
+	frame := EncodeRTU(1, long)
+	var out []RTUFrame
+	for len(frame) > 0 {
+		n := min(len(frame), 512)
+		out = append(out, d.Push(frame[:n])...)
+		frame = frame[n:]
+	}
+	if out = append(out, d.OnIdle()...); len(out) != 0 {
+		t.Fatalf("oversized frame decoded: %d frames", len(out))
+	}
+
+	// the longest request still gets through, in pieces
+	pdu := append([]byte{FCWriteMultipleRegisters, 0, 0, 0, 127, 255}, make([]byte, 255)...)
+	frame = EncodeRTU(1, pdu)
+	if len(frame) != maxRTURequest {
+		t.Fatalf("frame of %d bytes", len(frame))
+	}
+	out = append(d.Push(frame[:200]), d.Push(frame[200:])...)
+	if len(out) != 1 || len(out[0].PDU) != len(pdu) {
+		t.Fatalf("longest request: %+v", out)
 	}
 }
 

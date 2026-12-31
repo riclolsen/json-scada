@@ -149,6 +149,26 @@ Requirements and recommendations:
 
 -------------------------------------------------------------------
 
+Notes for version 0.82:
+
+* New Beckhoff ADS client driver (ADS, Go), for TwinCAT PLCs: reads and commands variables by name, or memory by index group and offset, with optional notifications, automatic tags and experimental Secure ADS. The PLC needs a route for the driver. It was not tried with a real TwinCAT system. Commands are off on a new connection until enabled, and the service is not started by default.
+* MCP server: a new ads-configuration skill and an ads_check_configuration tool help AI assistants set up ADS connections and tags, and diagnose_connection explains ADS errors.
+* Admin: reorganized editors for tags, users, roles, driver instances and connections, and System settings grouped in task panels. The tag editor keeps the changes as a draft until they are saved. Grid columns can be resized, and the Driver Instances grid no longer shows the log level.
+* Viewers: grid columns can be resized, with the widths remembered for each user. Improved point and command dialogs: keys and tags are copied with a click, the tool buttons of the point dialog stay visible above Cancel and Save, the command dialog replaces the point dialog, and the backdrop is lighter.
+* Security Events page: improved layout, scrolling and refresh.
+* Security: certificate pinning is now enforced by the ICCP client and server. Before, "allowOnlySpecificCertificates" and "peerCertFilesPaths" were not applied. With pinning on, list the certificates of the peers in "peerCertFilesPaths"; without any, the connection is not started.
+* Security: Modbus and SunSpec connections with "allowOnlySpecificCertificates" and an empty "peerCertFilePath" are now refused; before, any peer was accepted. A pinning Modbus server also accepts clients with certificates issued by a CA.
+* Security: the IEC 60870-5 drivers, with both "chainValidation" and "allowOnlySpecificCertificates", now require a certificate to be listed and to pass the chain validation. Peers that connect today may be refused: expired certificates, self-signed listed certificates that are not in "rootCertFilePath", and certificates with an unsuitable extended key usage.
+* Security: fixed the Modbus server in the RTU modes buffering without limit the data of a client that leaves no idle gap, which could exhaust the memory.
+* New MODBUS, SUNSPEC and MODBUS_SERVER connections are saved with certificate chain validation on, and new ICCP connections with the acceptance of untrusted certificates off. Existing connections are not changed: review the ones that use TLS.
+* The connection form now shows the certificate settings for the Modbus and SunSpec drivers and the acceptance of untrusted certificates for ICCP. It no longer shows the pinning setting for MQTT-SPARKPLUG-B, which does not apply it and now logs a warning.
+* A "rootCertFilePath" file with several CA certificates is now fully trusted by the MQTT, Sparkplug B, FTP/FTPS and IEC 61850 drivers; before, only the first certificate was used. A damaged certificate anywhere in the file is now an error.
+* FTP/FTPS/SFTP driver: a cancelled operation returns at once when the link is dead, and an FTP session that does not answer within 10 s is replaced.
+* MCP server: creating a connection keeps the driver's defaults in the settings that were not asked for.
+* Project import: fixed the failures caused by running drivers recreating their tags during the import. On Windows, the tags could be left partly restored; behind nginx, the request could time out and leave the Admin with an unreadable answer. Tags are now imported in small parts, the system tags first, and the Admin shows the HTTP status of a failed import. Installations that keep their own nginx configuration should set "proxy_read_timeout 600s;" in it.
+
+-------------------------------------------------------------------
+
 Notes for version 0.81:
 
 * File transfer (first part): the IEC 61850 client can list, retrieve, delete and send files of a device, on request or automatically, and stores them in MongoDB. New Files page with download and export, and a COMTRADE viewer for stored or local records. New role rights to retrieve, delete and send files. On upgrade they are granted to the role named "admin" only; grant them to other roles in Admin / Roles. File transfer is off until enabled in each connection.

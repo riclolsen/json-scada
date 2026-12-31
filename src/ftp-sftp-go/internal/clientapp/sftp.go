@@ -121,7 +121,7 @@ func dialSFTP(ctx context.Context, cfg Config, address string) (client, error) {
 }
 
 func (c *sftpClient) ping() error {
-	_ = c.conn.SetDeadline(time.Now().Add(dialTimeout))
+	_ = c.conn.SetDeadline(time.Now().Add(pingTimeout))
 	defer c.conn.SetDeadline(time.Time{})
 	_, err := c.sc.Getwd()
 	return err

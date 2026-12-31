@@ -59,6 +59,7 @@ export type ProtocolDriverName =
   | 'IEC61850_SERVER'
   | 'CIP-ETHERNET/IP'
   | 'S7'
+  | 'ADS'
   | 'SPA-BUS'
   | 'BACNET'
   | 'FTP_SFTP'

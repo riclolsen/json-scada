@@ -1,94 +1,97 @@
 <template>
   <v-container fluid class="pa-1 sec-root">
-    <!-- Query -->
     <div class="viewer-query bg-surface mb-1 px-2">
-      <v-icon class="mr-2" color="primary">mdi-shield-alert-outline</v-icon>
-      <span class="text-title-medium mr-4">{{ $t('secEvents.title') }}</span>
-      <v-btn class="sec-filters-toggle mr-2" variant="tonal" size="small" prepend-icon="mdi-filter-variant"
+      <div class="sec-heading">
+        <v-icon color="primary" size="20">mdi-shield-alert-outline</v-icon>
+        <span class="text-title-medium text-truncate" :title="$t('secEvents.title')">{{ $t('secEvents.title') }}</span>
+      </div>
+      <v-btn class="sec-filters-toggle" variant="tonal" size="small" prepend-icon="mdi-filter-variant"
         :aria-expanded="filtersOpen" aria-controls="sec-filters" @click="filtersOpen = !filtersOpen">
-        {{ $t('admin.common.filters') }}
+        {{ $t('admin.common.filters') }}{{ categories.length ? ' (' + categories.length + ')' : '' }}
       </v-btn>
       <div id="sec-filters" class="sec-filters" :class="{ 'is-open': filtersOpen }">
-        <v-text-field :label="$t('secEvents.from')" v-model="from" type="datetime-local" step="1" density="compact" variant="outlined" hide-details
-          class="mr-2" style="max-width: 270px"></v-text-field>
-        <v-text-field :label="$t('secEvents.to')" v-model="to" type="datetime-local" step="1" density="compact" variant="outlined" hide-details
-          class="mr-2" style="max-width: 270px" :placeholder="$t('secEvents.now')"></v-text-field>
+        <v-text-field :label="$t('secEvents.from')" v-model="from" type="datetime-local" step="1"
+          density="compact" variant="outlined" hide-details />
+        <v-text-field :label="$t('secEvents.to')" v-model="to" type="datetime-local" step="1"
+          density="compact" variant="outlined" hide-details :placeholder="$t('secEvents.now')" />
         <v-select v-model="minSeverity" :items="severityItems" density="compact" variant="outlined" hide-details
-          class="mr-2" style="max-width: 170px" :label="$t('secEvents.minSeverity')"></v-select>
-        <v-select v-model="categories" :items="categoryItems" multiple chips closable-chips density="compact"
-          variant="outlined" hide-details class="mr-2" style="max-width: 260px"
-          :label="$t('secEvents.category')"></v-select>
-        <v-text-field v-model="text" density="compact" variant="outlined" hide-details clearable class="mr-2"
-          style="max-width: 220px" :placeholder="$t('secEvents.filterHint')" @keydown.enter="search"></v-text-field>
+          :label="$t('secEvents.minSeverity')" />
+        <v-select v-model="categories" :items="categoryItems" multiple density="compact" variant="outlined"
+          hide-details clearable :label="$t('secEvents.category')">
+          <template #selection="{ item, index }">
+            <span v-if="index === 0" class="text-truncate" :title="categories.join(', ')">
+              {{ item.title }}{{ categories.length > 1 ? ' +' + (categories.length - 1) : '' }}
+            </span>
+          </template>
+        </v-select>
       </div>
-      <v-btn size="small" color="primary" variant="tonal" class="mr-2" :loading="loading" @click="search">
-        {{ $t('secEvents.find') }}
-      </v-btn>
+      <div class="sec-search">
+        <v-text-field v-model="text" density="compact" variant="outlined" hide-details clearable
+          :placeholder="$t('secEvents.filterHint')" :aria-label="$t('secEvents.filterHint')" @keydown.enter="search" />
+        <v-btn size="small" color="primary" variant="tonal" :loading="loading" @click="search">
+          {{ $t('secEvents.find') }}
+        </v-btn>
+      </div>
       <v-checkbox v-model="autoRefresh" :label="$t('secEvents.autoRefresh')" density="compact" hide-details
-        class="flex-grow-0 mr-2"></v-checkbox>
-      <v-btn icon size="small" variant="text" :title="$t('secEvents.exportCsv')" :disabled="!rows.length"
-        @click="exportCsv">
+        class="sec-auto flex-grow-0" :title="$t('secEvents.autoRefresh')" />
+      <v-btn class="sec-auto-toggle" :icon="autoRefresh ? 'mdi-sync' : 'mdi-sync-off'" size="small"
+        :variant="autoRefresh ? 'tonal' : 'text'" :color="autoRefresh ? 'primary' : undefined"
+        :title="$t('secEvents.autoRefresh')" :aria-label="$t('secEvents.autoRefresh')"
+        :aria-pressed="autoRefresh" @click="autoRefresh = !autoRefresh" />
+      <v-btn icon size="small" variant="text" :title="$t('secEvents.exportCsv')" :aria-label="$t('secEvents.exportCsv')"
+        :disabled="!rows.length" @click="exportCsv">
         <v-icon>mdi-download</v-icon>
       </v-btn>
     </div>
 
-    <!-- Counts per severity (of everything matching the query) -->
     <div class="sev-bar mb-1 px-2">
-      <span v-for="(s, i) in SEVERITIES" :key="s" :class="['sev-chip', 'sev-' + s]"
-        :style="{ opacity: i < minSeverity ? 0.35 : 1 }" :title="$t('secEvents.showFrom', { s: severityName(i) })"
-        @click="setMin(i)">
-        {{ severityName(i) }} <b>{{ bySeverity[s] || 0 }}</b>
-      </span>
-      <v-spacer></v-spacer>
+      <div class="sec-levels">
+        <button v-for="(s, i) in SEVERITIES" :key="s" type="button" :class="['sev-chip', 'sev-' + s]"
+          :aria-pressed="i === minSeverity" :style="{ opacity: i < minSeverity ? 0.45 : 1 }"
+          :title="$t('secEvents.showFrom', { s: severityName(i) })" @click="setMin(i)">
+          {{ severityName(i) }} <b>{{ bySeverity[s] || 0 }}</b>
+        </button>
+      </div>
       <span class="text-body-small">
         <b>{{ rows.length }}</b> / {{ total }}{{ totalCapped ? '+' : '' }} {{ $t('secEvents.events') }}
         <template v-if="lastUpdate"> — {{ lastUpdate }}</template>
       </span>
-      <span v-if="truncated" class="text-body-small text-warning ml-2">
+      <span v-if="truncated" class="text-body-small text-warning">
         {{ $t('secEvents.limited', { n: rows.length }) }}
       </span>
     </div>
 
     <v-alert v-if="errorText" type="error" density="compact" variant="tonal" class="mb-1">{{ errorText }}</v-alert>
 
-    <v-data-table-virtual :headers="headers" :items="rows" density="compact" fixed-header height="100%"
-      item-value="_id" class="sec-grid" :no-data-text="$t('secEvents.noData')" @click:row="openRow">
-      <template #[`item.timeTag`]="{ item }">
-        <span class="text-no-wrap">{{ fmtTime(item.timeTag) }}</span>
+    <ResizableGrid viewer="security" :headers="headers" :items="rows" density="compact" fixed-header height="100%"
+      item-value="_id" :item-height="36" class="sec-grid" :no-data-text="$t('secEvents.noData')" @click:row="openRow">
+      <!-- Match the column order and let Vuetify measure the visible rows. -->
+      <template #item="{ item, itemRef, props: row }">
+        <tr :ref="itemRef" class="v-data-table__tr v-data-table__tr--clickable" @click="row.onClick">
+          <td>{{ fmtDate(item.timeTag) }} <span class="sec-time">{{ fmtTime(item.timeTag) }}</span></td>
+          <td><span :class="['sev-chip', 'small', 'sev-' + item.severity]">{{ severityName(item.severityLevel) }}</span></td>
+          <td :title="kindTitle(item)">{{ item.kind }}</td>
+          <td :title="item.protocolDriver + ' ' + item.protocolDriverInstanceNumber">
+            {{ item.protocolConnectionNumber }} {{ item.connectionName }}
+          </td>
+          <td>{{ item.peerAddress || item.peerIp }} <span v-if="item.peerMac" class="text-medium-emphasis">{{ item.peerMac }}</span></td>
+          <td>{{ item.objectRef }}</td>
+          <td>{{ item.action }}</td>
+          <td :title="detailText(item)">{{ detailText(item) }}</td>
+          <td>{{ item.source }}</td>
+          <td>{{ item.count > 1 ? '×' + item.count : '' }}</td>
+        </tr>
       </template>
-      <template #[`item.severity`]="{ item }">
-        <span :class="['sev-chip', 'small', 'sev-' + item.severity]">{{ severityName(item.severityLevel) }}</span>
-      </template>
-      <template #[`item.kind`]="{ item }">
-        <span class="text-no-wrap" :title="kindTitle(item)">{{ item.kind }}</span>
-      </template>
-      <template #[`item.connection`]="{ item }">
-        <span class="text-no-wrap" :title="item.protocolDriver + ' ' + item.protocolDriverInstanceNumber">
-          {{ item.protocolConnectionNumber }} {{ item.connectionName }}
-        </span>
-      </template>
-      <template #[`item.peer`]="{ item }">
-        <span class="text-no-wrap">{{ item.peerAddress || item.peerIp }}</span>
-        <span v-if="item.peerMac" class="text-medium-emphasis text-no-wrap"> {{ item.peerMac }}</span>
-      </template>
-      <template #[`item.detail`]="{ item }">
-        <span class="d-inline-block text-truncate" style="max-width: 460px" :title="detailText(item)">
-          {{ detailText(item) }}
-        </span>
-      </template>
-      <template #[`item.count`]="{ item }">
-        <span v-if="item.count > 1">×{{ item.count }}</span>
-      </template>
-    </v-data-table-virtual>
+    </ResizableGrid>
 
     <!-- Event detail -->
-    <v-dialog v-model="dialog" max-width="760" scrollable>
+    <v-dialog v-model="dialog" max-width="760" opacity="0.16" scrollable>
       <v-card v-if="selected">
         <v-card-title class="d-flex align-center">
           <span :class="['sev-chip', 'sev-' + selected.severity, 'mr-2']">{{ severityName(selected.severityLevel) }}</span>
-          {{ selected.kind }}
+          <span class="text-wrap text-break">{{ selected.kind }}</span>
           <v-spacer></v-spacer>
-          <v-btn icon variant="text" size="small" @click="dialog = false"><v-icon>mdi-close</v-icon></v-btn>
+          <v-btn icon variant="text" size="small" :aria-label="$t('common.close')" @click="dialog = false"><v-icon>mdi-close</v-icon></v-btn>
         </v-card-title>
         <v-card-text>
           <pre class="sec-json">{{ JSON.stringify(selected, null, 2) }}</pre>
@@ -105,7 +108,8 @@
  * viewSecEvents right; the menu entry is shown only to those users).
  * {json:scada} - Copyright (c) 2020-2026 - Ricardo L. Olsen
  */
-import { ref, computed, onMounted, onBeforeUnmount, watch } from 'vue'
+import ResizableGrid from './ResizableGrid.vue'
+import { ref, shallowRef, computed, onMounted, onBeforeUnmount, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { getUserSetting, setUserSetting } from '../lib/viewerHelpers'
 
@@ -149,7 +153,7 @@ const categories = ref([])
 const text = ref('')
 const autoRefresh = ref(true)
 
-const rows = ref([])
+const rows = shallowRef([])
 const total = ref(0)
 const totalCapped = ref(false)
 const truncated = ref(false)
@@ -158,8 +162,9 @@ const loading = ref(false)
 const errorText = ref('')
 const lastUpdate = ref('')
 const dialog = ref(false)
-const selected = ref(null)
+const selected = shallowRef(null)
 let timer = null
+let pending
 
 try {
   const s = JSON.parse(getUserSetting(SETTINGS_KEY) || '{}')
@@ -194,9 +199,15 @@ const headers = computed(() => [
   { title: '#', key: 'count', width: 50 },
 ])
 
+const dateFormat = new Intl.DateTimeFormat()
+const timeFormat = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit', second: '2-digit' })
+function fmtDate(v) {
+  const date = new Date(v)
+  return isNaN(date.getTime()) ? '' : dateFormat.format(date)
+}
 function fmtTime(v) {
-  const d = new Date(v)
-  return isNaN(d.getTime()) ? '' : d.toLocaleString()
+  const date = new Date(v)
+  return isNaN(date.getTime()) ? '' : timeFormat.format(date)
 }
 function detailText(e) {
   return [e.detail, e.value && 'value: ' + e.value, e.error && 'error: ' + e.error].filter(Boolean).join(' — ')
@@ -210,6 +221,9 @@ function setMin(i) {
 }
 
 async function search() {
+  pending?.abort()
+  const request = new AbortController()
+  pending = request
   loading.value = true
   try {
     const body = { minSeverity: minSeverity.value, categories: categories.value, limit: 5000 }
@@ -222,10 +236,12 @@ async function search() {
     if (text.value) body.text = text.value
     const resp = await fetch('/Invoke/auth/listSecEvents', {
       method: 'POST',
+      signal: request.signal,
       headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
       body: JSON.stringify(body),
     })
     const json = await resp.json().catch(() => null)
+    if (request.signal.aborted) return
     if (resp.status === 403) throw new Error(t('secEvents.noRight'))
     if (!json || json.error) throw new Error(json?.unavailable ? t('secEvents.unavailable') : json?.error || 'invalid answer')
     rows.value = json.events || []
@@ -236,9 +252,12 @@ async function search() {
     errorText.value = ''
     lastUpdate.value = new Date().toLocaleTimeString()
   } catch (err) {
-    errorText.value = err.message
+    if (!request.signal.aborted) errorText.value = err.message
   } finally {
-    loading.value = false
+    if (pending === request) {
+      loading.value = false
+      pending = null
+    }
   }
 }
 
@@ -246,7 +265,7 @@ function schedule() {
   clearInterval(timer)
   timer = null
   // auto refresh only follows the present: a closed period does not change
-  if (autoRefresh.value) timer = setInterval(() => !to.value && !loading.value && search(), REFRESH_MS)
+  if (autoRefresh.value) timer = setInterval(() => !document.hidden && !to.value && !loading.value && search(), REFRESH_MS)
 }
 
 function openRow(_, { item }) {
@@ -272,7 +291,10 @@ onMounted(() => {
   search()
   schedule()
 })
-onBeforeUnmount(() => clearInterval(timer))
+onBeforeUnmount(() => {
+  clearInterval(timer)
+  pending?.abort()
+})
 </script>
 
 <style scoped>
@@ -282,36 +304,54 @@ onBeforeUnmount(() => clearInterval(timer))
   display: flex;
   flex-direction: column;
 }
-.sec-filters-toggle {
+.sec-root .viewer-query {
+  gap: 8px;
+  padding-block: 9px;
+  max-height: 46dvh;
+}
+.sec-heading, .sec-search, .sec-levels {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.sec-heading {
+  margin-inline-end: auto;
+}
+.sec-search {
+  flex: 1 1 230px;
+}
+.sec-filters-toggle, .sec-auto-toggle {
   display: none;
 }
 .sec-filters {
-  display: contents;
+  display: grid;
+  flex: 1 1 900px;
+  grid-template-columns: 1.25fr 1.25fr .8fr 1fr;
+  gap: 8px;
 }
-@container (max-width: 700px) {
-  .sec-filters-toggle {
-    display: inline-flex;
-  }
-  .sec-filters {
-    display: none;
-  }
-  .sec-filters.is-open {
-    display: flex;
-    flex-wrap: wrap;
-    flex-basis: 100%;
-    row-gap: 6px;
-    padding-block: 6px;
-    max-height: 30dvh;
-    overflow: auto;
-  }
-  .viewer-query {
-    max-height: 55dvh;
-  }
+.sec-filters > * {
+  min-width: 0;
 }
 .sec-grid {
   flex: 1 1 auto;
   min-height: 0;
   cursor: pointer;
+}
+.sec-grid :deep(th), .sec-grid td {
+  padding-inline: 8px !important;
+}
+.sec-grid td {
+  height: 36px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sec-grid :deep(table:not([data-sized]) tbody td) {
+  max-width: 280px;
+}
+.sec-grid :deep(table:not([data-sized]) tbody td:nth-child(8)) {
+  max-width: 460px;
 }
 .sev-bar {
   flex: none;
@@ -320,7 +360,106 @@ onBeforeUnmount(() => clearInterval(timer))
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 4px 12px;
+}
+.sec-levels {
+  flex-wrap: wrap;
+  margin-inline-end: auto;
+}
+.sec-levels button {
+  min-height: 25px;
+}
+.sec-levels button[aria-pressed="true"] {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+@container (max-width: 1599px) {
+  .sec-filters {
+    order: 1;
+    flex-basis: 100%;
+  }
+  .sec-search {
+    max-width: 480px;
+  }
+}
+@container (max-width: 999px) {
+  .sec-filters-toggle {
+    display: inline-flex;
+  }
+  .sec-filters {
+    display: none;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    padding-block: 4px;
+  }
+  .sec-filters.is-open {
+    display: grid;
+  }
+}
+@container (max-width: 760px) {
+  .sec-heading {
+    flex: 1 1 100px;
+  }
+  .sec-search {
+    flex-basis: 180px;
+  }
+  .sec-heading .v-icon, .sec-auto {
+    display: none;
+  }
+  .sec-auto-toggle {
+    display: inline-flex;
+  }
+  .sec-root .viewer-query {
+    padding-block: 5px;
+    gap: 4px;
+  }
+}
+@container (max-width: 569px) {
+  .sec-filters {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .sec-levels {
+    gap: 4px;
+  }
+  .sec-levels button {
+    padding-inline: 5px;
+    font-size: .72rem;
+  }
+  .sec-grid :deep(th), .sec-grid td {
+    padding-inline: 5px !important;
+  }
+  .sec-grid td:first-child {
+    line-height: 1.15;
+    font-size: .76rem;
+  }
+  .sec-time {
+    display: block;
+  }
+  .sec-grid :deep(table:not([data-sized]) th:first-child) {
+    width: 100px !important;
+  }
+}
+@container (max-width: 499px) {
+  .sec-search {
+    order: 1;
+    flex-basis: 100%;
+    max-width: none;
+  }
+  .sec-filters {
+    order: 2;
+  }
+  .sec-levels {
+    width: 100%;
+  }
+  .sec-levels button {
+    flex: 1 1 auto;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    padding: 3px;
+    line-height: 1.3;
+  }
+  .sec-levels b {
+    display: block;
+  }
 }
 .sev-chip {
   display: inline-block;

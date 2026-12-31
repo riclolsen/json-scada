@@ -40,6 +40,11 @@ type TLSOptions struct {
 	AllowTLSv13                   bool
 }
 
+// errPinningWithoutCertificates refuses a pinning with nothing to pin to:
+// dropping it would leave only chainValidation, and with that off any peer
+// would be accepted.
+var errPinningWithoutCertificates = errors.New("TLS: allowOnlySpecificCertificates is set but peerCertFilePath is empty")
+
 // versionWindow is the Node.js rule: TLS 1.0/1.1 are never offered.
 func versionWindow(o TLSOptions) (uint16, uint16, error) {
 	minV, maxV := uint16(tls.VersionTLS13), uint16(tls.VersionTLS12)
@@ -199,7 +204,8 @@ func parseDERKey(der []byte) (crypto.PrivateKey, error) {
 //   - peerCertFilePath is the trust anchor; without it the system roots are used;
 //   - chainValidation false accepts any server certificate;
 //   - allowOnlySpecificCertificates pins the certificates of peerCertFilePath
-//     (exact match of the server's leaf) and skips the host name check.
+//     (exact match of the server's leaf) and skips the host name check; without
+//     peerCertFilePath the configuration is refused.
 func ClientTLSConfig(o TLSOptions, serverName string) (*tls.Config, error) {
 	minV, maxV, err := versionWindow(o)
 	if err != nil {
@@ -232,7 +238,9 @@ func ClientTLSConfig(o TLSOptions, serverName string) (*tls.Config, error) {
 		cfg.RootCAs = roots
 	}
 	switch {
-	case o.AllowOnlySpecificCertificates && len(peers) > 0:
+	case o.AllowOnlySpecificCertificates && len(peers) == 0:
+		return nil, errPinningWithoutCertificates
+	case o.AllowOnlySpecificCertificates:
 		cfg.InsecureSkipVerify = true // verification is done by the pinning callback
 		cfg.VerifyPeerCertificate = jstls.PeerVerifier(peers, o.ChainValidation, roots,
 			"TLS peer sent no certificate", "TLS peer certificate is not one of the allowed certificates")
@@ -245,7 +253,8 @@ func ClientTLSConfig(o TLSOptions, serverName string) (*tls.Config, error) {
 // ServerTLSConfig builds the server side, as the Node.js driver did:
 // chainValidation true requires and verifies a client certificate against
 // peerCertFilePath (or the system roots); false requests none.
-// allowOnlySpecificCertificates additionally pins the client certificates.
+// allowOnlySpecificCertificates additionally pins the client certificates;
+// without peerCertFilePath the configuration is refused.
 func ServerTLSConfig(o TLSOptions) (*tls.Config, error) {
 	minV, maxV, err := versionWindow(o)
 	if err != nil {
@@ -275,15 +284,20 @@ func ServerTLSConfig(o TLSOptions) (*tls.Config, error) {
 		for _, c := range peers {
 			roots.AddCert(c)
 		}
-		cfg.ClientCAs = roots
 	}
 	switch {
-	case o.AllowOnlySpecificCertificates && len(peers) > 0:
+	case o.AllowOnlySpecificCertificates && len(peers) == 0:
+		return nil, errPinningWithoutCertificates
+	case o.AllowOnlySpecificCertificates:
+		// ClientCAs stays unset: it would announce the pinned certificates as the
+		// accepted issuers, and a master whose certificate a CA issued (a Go
+		// client, for one) would then send none.
 		cfg.ClientAuth = tls.RequireAnyClientCert
 		cfg.VerifyPeerCertificate = jstls.PeerVerifier(peers, o.ChainValidation, roots,
 			"no client certificate received", "client certificate is not one of the allowed certificates")
 	case o.ChainValidation:
 		cfg.ClientAuth = tls.RequireAndVerifyClientCert
+		cfg.ClientCAs = roots
 	}
 	return cfg, nil
 }

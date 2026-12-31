@@ -20,9 +20,16 @@ import (
 // files of a listing whose time is asked one by one, where the listing has none
 const maxTimeQueries = 500
 
+// dialContext opens the control and data connections.
+var dialContext = (&net.Dialer{Timeout: dialTimeout}).DialContext
+
 type ftpClient struct {
 	c     *ftp.ServerConn
 	files jsfiles.Settings
+
+	// life ends on abort, which gives up a connection attempt
+	life context.Context
+	end  context.CancelFunc
 
 	mu      sync.Mutex
 	conns   []net.Conn // control and data connections, closed by abort
@@ -98,9 +105,10 @@ func dialFTP(ctx context.Context, cfg Config, address string) (client, error) {
 	}
 
 	f := &ftpClient{files: cfg.Files}
+	f.life, f.end = context.WithCancel(context.Background())
 	control := true // the library dials the control connection first
 	dial := func(network, addr string) (net.Conn, error) {
-		raw, err := (&net.Dialer{Timeout: dialTimeout}).Dial(network, addr)
+		raw, err := dialContext(f.life, network, addr)
 		if err != nil {
 			return nil, err
 		}
@@ -164,12 +172,21 @@ func (f *ftpClient) abort() {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.aborted = true
+	f.end()
 	for _, c := range f.conns {
 		c.Close()
 	}
 }
 
-func (f *ftpClient) ping() error { return f.c.NoOp() }
+// ping gives up with abort: idleConn sets its own deadlines.
+func (f *ftpClient) ping() error {
+	t := time.AfterFunc(pingTimeout, f.abort)
+	err := f.c.NoOp()
+	if !t.Stop() {
+		return errors.Join(err, errors.New("no answer to NOOP"))
+	}
+	return err
+}
 
 func (f *ftpClient) close() {
 	_ = f.c.Quit()

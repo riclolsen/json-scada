@@ -82,15 +82,9 @@
         <dt>{{ $t('admin.cimEmsService.pythonVersion') }}</dt>
         <dd>{{ env.python || '—' }}</dd>
       </dl>
-      <v-table v-if="env.packages && env.packages.length" density="compact" class="cim-packages mt-2">
-        <thead>
-          <tr>
-            <th>{{ $t('admin.cimEmsService.package') }}</th>
-            <th>{{ $t('admin.cimEmsService.required') }}</th>
-            <th>{{ $t('admin.cimEmsService.installed') }}</th>
-          </tr>
-        </thead>
-        <tbody>
+      <ResizableGrid v-if="env.packages && env.packages.length" density="compact" class="cim-packages mt-2"
+        admin="cim-packages" :headers="packageHeaders">
+        <template #body>
           <tr v-for="p in env.packages" :key="p.name">
             <td class="admin-mono">{{ p.name }}</td>
             <td class="admin-mono">{{ p.required || $t('admin.cimEmsService.anyVersion') }}</td>
@@ -103,8 +97,8 @@
               </span>
             </td>
           </tr>
-        </tbody>
-      </v-table>
+        </template>
+      </ResizableGrid>
       <v-alert v-if="envAlert" :type="envAlert.type" variant="tonal" density="compact" class="mt-3">{{ envAlert.text }}</v-alert>
       <v-alert v-if="installBlocked" type="info" variant="tonal" density="compact" class="mt-3">
         {{ $t('admin.cimEmsService.stopFirst', { service: runningNames.join(', ') }) }}
@@ -167,6 +161,7 @@
 </template>
 
 <script setup>
+  import ResizableGrid from './ResizableGrid.vue'
   import { ref, computed, watch, nextTick, onMounted, onUnmounted } from 'vue'
   import { useI18n } from 'vue-i18n'
   import { postJson } from '../lib/adminList'
@@ -178,6 +173,9 @@
   const props = defineProps({ active: { type: Boolean, default: true } })
 
   const { t } = useI18n()
+  const packageHeaders = computed(() => ['package', 'required', 'installed'].map((key) => ({
+    key, title: t('admin.cimEmsService.' + key),
+  })))
   const snackbar = ref({ show: false, text: '', color: undefined })
   const notify = (text, color) => (snackbar.value = { show: true, text, color })
   const errText = (e) => (typeof e === 'string' ? e : e?.error || e?.message || String(e))

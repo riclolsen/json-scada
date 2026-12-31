@@ -73,11 +73,11 @@ await benchmark('alarms', () => {
     await grid.getByText('Measurement -1', { exact: true }).waitFor()
     const scrollMs = await scrollGrid(grid, frame, taskMs)
     const before = await taskMs()
-    await modes.nth(1).click()
+    await modes.filter({ hasText: 'Aggregated' }).click()
     await count(1000)
     await frame()
     const aggregateMs = await taskMs() - before
-    await modes.nth(2).click()
+    await modes.filter({ hasText: 'Historical' }).click()
     await frame()
     const start = await taskMs()
     await page.locator('.viewer-query button.v-btn').click()

@@ -152,7 +152,7 @@ const ProtocolConnection = mongoose.model(
     // IEC60870-5-104, IEC60870-5-104_SERVER, IEC61850, IEC61850_SERVER, ICCP_SERVER, ICCP, MODBUS, MODBUS_SERVER
     allowOnlySpecificCertificates: { type: Boolean, default: false },
 
-    // OPC-UA
+    // OPC-UA, ICCP (saved false when a connection becomes ICCP)
     autoAcceptUntrustedCertificates: { type: Boolean, default: true },
     securityMode: { type: String, default: 'None' },
     securityPolicy: { type: String, default: 'None' },
@@ -267,7 +267,18 @@ const ProtocolConnection = mongoose.model(
     remoteTsap: { type: String },
     maxPduSize: { type: Double, min: 240, max: 960 },
 
-    // MODBUS - polling and request shaping (pollingInterval: also SUNSPEC, BACNET and S7; maxAddressGap: also S7)
+    // ADS (no schema defaults: set for ADS connections only, see updateProtocolConnection)
+    amsNetId: { type: String },
+    amsPort: { type: Double, min: 1, max: 65535 },
+    localAmsNetId: { type: String },
+    localAmsPort: { type: Double, min: 1, max: 65535 },
+    useNotifications: Boolean,
+    notificationCycle: { type: Double, min: 10, max: 60000 },
+    notificationMaxDelay: { type: Double, min: 0, max: 10000 },
+    maxNotifications: { type: Double, min: 0, max: 1000 },
+    useSumCommands: Boolean,
+
+    // MODBUS - polling and request shaping (pollingInterval: also SUNSPEC, BACNET, S7 and ADS; maxAddressGap: also S7)
     pollingInterval: { type: Double, min: 0, default: 1000.0 },
     maxRetries: { type: Double, min: 0, default: 2.0 },
     interRequestDelayMs: { type: Double, min: 0, default: 0.0 },

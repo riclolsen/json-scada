@@ -151,8 +151,8 @@ Used in `TLS Passive` and `RTU over TLS Passive`.
 | `privateKeyFilePath` | empty | Private key of that certificate (PEM: PKCS#1, PKCS#8 or EC). When empty, the key is read from the certificate file. |
 | `privateKeyPassphrase` | empty | Passphrase of an encrypted key. |
 | `peerCertFilePath` | empty | CA certificates that verify the masters, or with `allowOnlySpecificCertificates` the master certificates that are accepted. Empty uses the system roots. |
-| `chainValidation` | `true` | Require a client certificate and verify it. When `false`, no client certificate is requested. |
-| `allowOnlySpecificCertificates` | `false` | Require a client certificate that is one of those in `peerCertFilePath`. Its chain is checked only when `chainValidation` is `true`. |
+| `chainValidation` | `true` | Require a client certificate and verify it. When `false`, no client certificate is requested. A connection that becomes `MODBUS_SERVER` in the Admin UI is saved with `true`, whatever it is sent: turn it off in a later save. |
+| `allowOnlySpecificCertificates` | `false` | Require a client certificate that is one of those in `peerCertFilePath`. Its chain is checked only when `chainValidation` is `true`. With an empty `peerCertFilePath` the listener fails, is logged as `listen failed`, and is retried every 5 seconds. |
 | `cipherList` | empty | OpenSSL-style list of TLS 1.2 cipher suites, separated by `:` or `,`. Empty uses the Go defaults. TLS 1.3 suites cannot be restricted. |
 | `allowTLSv12` | `true` | Allow TLS 1.2. |
 | `allowTLSv13` | `true` | Allow TLS 1.3. With both `false` the listener fails, is logged as `listen failed`, and is retried every 5 seconds. |
@@ -368,7 +368,7 @@ connections itself:
 | `ctrl.setting_edit` | A write stored in a supervised point (`allowWritesToSupervised`). |
 | `flood.controls` | More than 10 commands relayed from one IP within 10 seconds. |
 | `cmd.unnecessary` | An ON/OFF command to the state its supervised point already was in (a value last updated before the command arrived; a later one may be the command's own result). Checked in the background; the command is still relayed. |
-| `proto.bad_frame` | RTU frames dropped for a bad CRC. |
+| `proto.bad_frame` | RTU frames dropped for a bad CRC, or for being longer than any request (264 bytes). |
 
 A repeating condition of one master (the same unit, addresses or function code) is reported
 once every 10 minutes, with the number of occurrences in `count`. Modbus has no sequence

@@ -51,6 +51,7 @@ func LoadCert(path string) (*x509.Certificate, error) {
 }
 
 // LoadCerts reads every certificate in a PEM bundle, or a single DER file.
+// Blocks that are not certificates, such as keys, are skipped.
 func LoadCerts(path string) ([]*x509.Certificate, error) {
 	data, err := os.ReadFile(path)
 	if err != nil {
@@ -64,7 +65,8 @@ func LoadCerts(path string) ([]*x509.Certificate, error) {
 		if block == nil {
 			break
 		}
-		if block.Type != "CERTIFICATE" {
+		// "X509 CERTIFICATE" is the old label of the same content
+		if block.Type != "CERTIFICATE" && block.Type != "X509 CERTIFICATE" {
 			continue
 		}
 		c, err := x509.ParseCertificate(block.Bytes)
@@ -83,14 +85,17 @@ func LoadCerts(path string) ([]*x509.Certificate, error) {
 	return out, nil
 }
 
-// CertPool builds a pool from one CA certificate file.
+// CertPool builds a pool from a CA file, which may hold several certificates,
+// as during a change of CA. All of them are trusted.
 func CertPool(path string) (*x509.CertPool, error) {
-	ca, err := LoadCert(path)
+	cas, err := LoadCerts(path)
 	if err != nil {
 		return nil, err
 	}
 	pool := x509.NewCertPool()
-	pool.AddCert(ca)
+	for _, ca := range cas {
+		pool.AddCert(ca)
+	}
 	return pool, nil
 }
 

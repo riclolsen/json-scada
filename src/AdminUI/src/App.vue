@@ -61,7 +61,7 @@ import AppSidebar from './components/AppSidebar.vue'
 
 const THEME_STORAGE_KEY = 'user-theme'
 
-const version = ref('v0.81-alpha')
+const version = ref('v0.82-alpha')
 const router = useRouter()
 const route = useRoute()
 const vuetifyTheme = useTheme()
@@ -348,6 +348,10 @@ html {
 .v-dialog .v-card {
   border: 1px solid var(--ui-line);
   border-radius: 16px;
+}
+/* Long dialog bodies must not squeeze the tab bar and clip the tab marker. */
+.v-dialog .v-card > .v-tabs {
+  flex: none;
 }
 .v-application :is(button, a):focus-visible,
 .v-overlay-container :is(button, a):focus-visible {

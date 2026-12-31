@@ -78,7 +78,7 @@ Parameters for communication with IEC61850 servers.
 - _**useSecurity**_ [Boolean] - Use (true) or not (false) secure encrypted connection. **Mandatory parameter**.
 - _**localCertFilePath**_ [String], _**privateKeyFilePath**_ [String] - Client certificate and its private key (PEM or DER), presented to the IED when _useSecurity_ is true. **Optional parameter**.
 - _**password**_ [String] - MMS authentication password sent to the server in the association request (not a private key passphrase). **Optional parameter**.
-- _**rootCertFilePath**_ [String] - CA certificate file used to verify the IED certificate. **Optional parameter**.
+- _**rootCertFilePath**_ [String] - CA certificate file used to verify the IED certificate. It may hold several CAs, all trusted. **Optional parameter**.
 - _**peerCertFilesPaths**_ [Array of Strings], _**chainValidation**_ [Boolean], _**allowOnlySpecificCertificates**_ [Boolean] - Certificate pinning and chain verification, see the TLS notes below. **Optional parameters**.
 - _**allowTLSv10**_, _**allowTLSv11**_, _**allowTLSv12**_, _**allowTLSv13**_ [Boolean] - TLS versions allowed (defaults false, false, true, true). **Optional parameters**.
 - _**cipherList**_ [String] - TLS cipher suite list (OpenSSL style names; unknown names are ignored, empty uses the Go defaults). **Optional parameter**.

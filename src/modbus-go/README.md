@@ -194,7 +194,8 @@ Configuration and behaviour match the former Node.js drivers except for the foll
    FC22, because the register cannot be read back.
 4. **Certificate pinning.** `allowOnlySpecificCertificates` accepts only the certificates in
    `peerCertFilePath`; the Node.js driver only skipped the host name check. It also applies on
-   the server, to client certificates.
+   the server, to client certificates. With an empty `peerCertFilePath` the configuration is
+   refused: the client does not connect and the server does not listen.
 5. **Log format.** Timestamps follow the format of the other Go drivers. At level 3 the client
    traces request and response PDUs; the MBAP header and RTU CRC are not shown.
 6. **`interFrameDelayMs` on the client** is not used: the library derives the RTU timing from

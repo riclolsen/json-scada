@@ -106,7 +106,7 @@ Parameters needed only for TLS encrypted connections (when there are redundant s
 - _**peerCertFilePath**_ [String] - Path to certificate file used to verify the client (\*.cer). Not required when _allowOnlySpecificCertificates=false_. **Optional parameter**.
 - _**peerCertFilesPaths**_ [Array of Strings] - Path to certificate files used to verify additional clients (\*.cer). Not required when _allowOnlySpecificCertificates=false_. **Optional parameter**.
 - _**rootCertFilePath**_ [String] - Path to CA certificate file to check the certificates - not required when _chainValidation=false_. Without _rootCertFilePath_ the system root certificates are used. **Optional parameter**.
-- _**allowOnlySpecificCertificates**_ [bool] - Indicates whether the driver allows only specific certificates. Default: false. **Optional parameter**.
+- _**allowOnlySpecificCertificates**_ [bool] - Indicates whether the driver allows only specific certificates. With _chainValidation=true_ they must also pass the chain validation. Default: false. **Optional parameter**.
 - _**chainValidation**_ [bool] - Indicates whether the drivers performs a X509 chain validation against the registered CA certificates. Default: false. **Optional parameter**.
 
 ## Configure tags for distribution

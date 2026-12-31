@@ -71,7 +71,7 @@
       </v-card-actions>
     </v-card>
 
-    <v-dialog v-model="dialog" max-width="640" scrollable>
+    <v-dialog v-model="dialog" max-width="640" opacity="0.16" scrollable>
       <v-card>
         <v-card-title class="text-body-large">{{ form.name || $t('suppression.policies.add') }}</v-card-title>
         <v-card-text>
@@ -113,7 +113,7 @@
       </v-card>
     </v-dialog>
 
-    <v-dialog :model-value="!!deleting" max-width="420" @update:model-value="deleting = null">
+    <v-dialog :model-value="!!deleting" max-width="420" opacity="0.16" @update:model-value="deleting = null">
       <v-card v-if="deleting">
         <v-card-text>{{ $t('suppression.policies.deleteAsk', { name: deleting.name }) }}</v-card-text>
         <v-card-actions>

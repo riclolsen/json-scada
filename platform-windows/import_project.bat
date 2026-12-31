@@ -5,7 +5,7 @@ set MONGOBIN=%JSPATH%\platform-windows\mongodb-runtime\bin
 set JAVAPATH=%JSPATH%\platform-windows\jdk-runtime\bin
 set TARPATH=%JSPATH%\platform-windows
 set SVGPATH=%JSPATH%\svg
-set mongoConnectionString=mongodb://127.0.0.1/json_scada?tls=false&directConnection=true
+set "mongoConnectionString=mongodb://127.0.0.1/json_scada?tls=false&directConnection=true"
 set database=json_scada
 set tlsCaPemFile=
 set tlsClientPemFile=
@@ -60,10 +60,11 @@ set FLAGS=--mode=upsert
 
 %MONGOBIN%\mongoimport.exe --uri "%mongoConnectionString%" --db %database% --collection roles  %FLAGS% --file roles.json || exit /b 1
 %MONGOBIN%\mongoimport.exe --uri "%mongoConnectionString%" --db %database% --collection users %FLAGS% --file users.json || exit /b 1
-%MONGOBIN%\mongoimport.exe --uri "%mongoConnectionString%" --db %database% --collection processInstances %FLAGS% --file processInstances.json || exit /b 1
+rem running processes recreate records of these two collections: see reimport.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0reimport.ps1" -MongoImport "%MONGOBIN%\mongoimport.exe" -Uri "%mongoConnectionString%" -Database "%database%" -Collection processInstances -File processInstances.json -Keys "processName,processInstanceNumber" || exit /b 1
 %MONGOBIN%\mongoimport.exe --uri "%mongoConnectionString%" --db %database% --collection protocolDriverInstances %FLAGS% --file protocolDriverInstances.json || exit /b 1
 %MONGOBIN%\mongoimport.exe --uri "%mongoConnectionString%" --db %database% --collection protocolConnections %FLAGS% --file protocolConnections.json || exit /b 1
-%MONGOBIN%\mongoimport.exe --uri "%mongoConnectionString%" --db %database% --collection realtimeData %FLAGS% --file realtimeData.json || exit /b 1
+powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0reimport.ps1" -MongoImport "%MONGOBIN%\mongoimport.exe" -Uri "%mongoConnectionString%" -Database "%database%" -Collection realtimeData -File realtimeData.json -Keys tag || exit /b 1
 rem optional historical data
 rem %MONGOBIN%\mongoimport.exe --uri "%mongoConnectionString%" --db %database% --collection hist --file hist.json %FLAGS%
 rem %MONGOBIN%\mongoimport.exe --uri "%mongoConnectionString%" --db %database% --collection backfillData --file backfillData.json %FLAGS%

@@ -190,16 +190,29 @@ export function registerConnectionTools(server: McpServer, api: AdminApiClient) 
         let r: any
         try {
           r = await api.call('updateProtocolConnection', doc)
-          // The server saves a new connection of these drivers read-only:
-          // commands asked for here take a second save.
+          // A connection that gets its driver is saved with the driver's
+          // defaults in these fields: what was asked here takes a second save,
+          // over what was saved.
           const asked: any = { ...cleanSettings(settings), ...common }
+          const saved = await findConnection(
+            api,
+            Math.trunc(Number(created?.protocolConnectionNumber))
+          )
           if (
-            ['S7', 'SPARKPLUG-B', 'MQTT'].includes(protocolDriver) &&
-            asked.commandsEnabled === true
+            saved &&
+            [
+              'commandsEnabled',
+              'autoCreateTags',
+              'chainValidation',
+              'autoAcceptUntrustedCertificates',
+            ].some((k) => asked[k] !== undefined && asked[k] !== saved[k])
           )
             r = await api.call('updateProtocolConnection', {
-              ...doc,
-              commandsEnabled: true,
+              ...stripProtected(saved),
+              ...asked,
+              _id,
+              protocolDriver,
+              protocolDriverInstanceNumber,
             })
         } catch (e) {
           // do not leave an empty placeholder connection behind

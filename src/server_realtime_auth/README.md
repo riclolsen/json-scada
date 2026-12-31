@@ -34,6 +34,7 @@ This module also provides user authentication and role-based access control (RBA
         proxy_set_header   X-Forwarded-For $remote_addr;
         proxy_set_header   Host $http_host;
         proxy_pass         http://127.0.0.1:8080/Invoke/;
+        proxy_read_timeout 600s; # a project import or export can take minutes
     }
 
     # Grafana server

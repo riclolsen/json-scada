@@ -24,8 +24,8 @@ RequestExecutionLevel admin
 
 ;--------------------------------
 
-!define VERSION "v.0.81"
-!define VERSION_ "0.81.0.0"
+!define VERSION "v.0.82"
+!define VERSION_ "0.82.0.0"
 
 ; PostgreSQL major version bundled in postgresql-runtime (PGBIN_1), read from pg_ctl.exe at compile time.
 ; Upgrades over data of another major keep the old runtime (see upgrade.ps1).
@@ -869,6 +869,7 @@ Section "Uninstall"
   ExecWait `"${SC}" stop "JSON_SCADA_sunspecclient"`
   ExecWait `"${SC}" stop "JSON_SCADA_bacnetclient"`
   ExecWait `"${SC}" stop "JSON_SCADA_s7client"`
+  ExecWait `"${SC}" stop "JSON_SCADA_adsclient"`
   ExecWait `"${SC}" stop "JSON_SCADA_mqttclient"`
   ExecWait `"${SC}" stop "JSON_SCADA_sparkplugbclient"`
   ExecWait `"${SC}" stop "JSON_SCADA_ftpsftpclient"`
@@ -879,6 +880,7 @@ Section "Uninstall"
   ExecWait `"${SC}" delete "JSON_SCADA_sunspecclient"`
   ExecWait `"${SC}" delete "JSON_SCADA_bacnetclient"`
   ExecWait `"${SC}" delete "JSON_SCADA_s7client"`
+  ExecWait `"${SC}" delete "JSON_SCADA_adsclient"`
   ExecWait `"${SC}" delete "JSON_SCADA_mqttclient"`
   ExecWait `"${SC}" delete "JSON_SCADA_sparkplugbclient"`
   ExecWait `"${SC}" delete "JSON_SCADA_ftpsftpclient"`

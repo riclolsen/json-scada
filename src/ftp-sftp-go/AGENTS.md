@@ -22,6 +22,8 @@ It has no tags and no commands.
 - **Paths** stay inside the configured folders: `steps` checks every level, and symbolic links are
   neither listed nor followed. `RealPath` of an SFTP server does not resolve links, do not rely on it
 - **Plain FTP** and `legacyAlgorithms` are opt-in and logged
+- **Cancellation** covers every step that waits on the device: connecting, the session checks
+  and the operation itself
 
 ## Verification
 

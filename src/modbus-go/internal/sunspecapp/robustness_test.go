@@ -9,9 +9,12 @@ package sunspecapp
 import (
 	"context"
 	"fmt"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"modbus-go/internal/clientapp"
 
 	"github.com/otfabric/go-modbus"
 	"github.com/otfabric/go-sunspec"
@@ -261,5 +264,16 @@ func TestReloadAfterRevokeTakesTheStoredValue(t *testing.T) {
 	c.SetBindings(doc(7))
 	if got := c.bindings[0].last.Num; got != 7 {
 		t.Errorf("after Revoke: last = %v, want the stored 7", got)
+	}
+}
+
+// allowOnlySpecificCertificates without peerCertFilePath is refused before the
+// device is dialed: nothing would be verified with chainValidation off.
+func TestPinningWithoutCertificatesIsRefused(t *testing.T) {
+	c := NewConnection(Normalize(bson.M{"protocolConnectionNumber": 3.0, "connectionMode": clientapp.ModeTLS,
+		"ipAddresses": bson.A{"127.0.0.1:1"}, "allowOnlySpecificCertificates": true, "chainValidation": false}), &memSink{})
+	_, _, _, err := c.open(context.Background())
+	if err == nil || !strings.Contains(err.Error(), "allowOnlySpecificCertificates is set but peerCertFilePath is empty") {
+		t.Fatalf("err = %v, want the pinning refused", err)
 	}
 }

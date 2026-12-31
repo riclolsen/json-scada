@@ -120,7 +120,9 @@ db.protocolConnections.insert({
     privateKeyFilePath: "",
     rootCertFilePath: "",
     chainValidation: false,
-    autoAcceptUntrustedCertificates: true,
+    peerCertFilesPaths: [],
+    allowOnlySpecificCertificates: false,
+    autoAcceptUntrustedCertificates: false,
     peerIdentification: true,
     stats: {}
 });
@@ -147,7 +149,9 @@ db.protocolConnections.insert({
 - **privateKeyFilePath** [String] - Client private key (PEM) for mutual TLS. **Optional**.
 - **rootCertFilePath** [String] - CA certificate (PEM) to verify the server. **Optional**.
 - **chainValidation** [Boolean] - Verify the server certificate chain. **Optional**.
-- **autoAcceptUntrustedCertificates** [Boolean] - Accept untrusted server certificates (overrides chain validation). **Optional**.
+- **peerCertFilesPaths** [Array of Strings] - Server certificates (PEM or DER) accepted with `allowOnlySpecificCertificates`. **Optional**.
+- **allowOnlySpecificCertificates** [Boolean] - Accept only a server whose certificate is one of `peerCertFilesPaths`, also with `autoAcceptUntrustedCertificates`. The host name is not checked, and the chain is checked only when `chainValidation` applies. Without a certificate in the list the driver does not connect and logs `TLS setup failed`. Default: false. **Optional**.
+- **autoAcceptUntrustedCertificates** [Boolean] - Accept untrusted server certificates (overrides chain validation). A connection that becomes `ICCP` in the Admin UI is saved with `false`, whatever it is sent: turn it on in a later save. Default: false. **Optional**.
 - **peerIdentification** [Boolean] - Identify the server on every association into `stats.peerIdentity` and report a change of its identity (see [Security Events](#security-events)). When false, no identification request (MMS Identify or the VMD and TASE.2 objects) is sent. Default: true. **Optional**.
 - **stats** [Object] - Protocol statistics (updated by driver): `nodeName`, `timeTag`, `isConnected`, those of the [suppressed points](#suppressed-points) and, with `peerIdentification`, `peerIdentity`. **Mandatory**.
 

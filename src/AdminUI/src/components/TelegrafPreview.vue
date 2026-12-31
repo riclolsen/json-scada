@@ -33,16 +33,9 @@
         {{ $t('admin.telegraf.preview.unseen', { count: result.unseenCount }) }}
         <code v-for="a in result.unseen" :key="a" class="d-block">{{ a }}</code>
       </div>
-      <v-table v-if="result.rows.length" density="compact" class="mt-2">
-        <thead>
-          <tr>
-            <th>{{ $t('admin.telegraf.preview.field') }}</th>
-            <th>{{ $t('admin.telegraf.preview.outcome') }}</th>
-            <th>{{ $t('admin.telegraf.preview.point') }}</th>
-            <th>{{ $t('admin.telegraf.preview.value') }}</th>
-          </tr>
-        </thead>
-        <tbody>
+      <ResizableGrid v-if="result.rows.length" density="compact" class="mt-2"
+        admin="telegraf-fields" :headers="fieldHeaders">
+        <template #body>
           <tr v-for="(row, i) in result.rows" :key="i">
             <td>
               <div>{{ row.measurement }}.{{ row.field }}</div>
@@ -65,18 +58,13 @@
               </div>
             </td>
           </tr>
-        </tbody>
-      </v-table>
+        </template>
+      </ResizableGrid>
       <v-btn v-if="canMap && result.rows.some((r) => r.type)" variant="tonal" size="small" class="mt-2"
         @click="$emit('rules', result.rows)">{{ $t('admin.telegraf.plugins.useRules') }}</v-btn>
-      <v-table v-if="result.tags?.length" density="compact" class="mt-2">
-        <thead>
-          <tr>
-            <th>{{ $t('admin.telegraf.preview.point') }} ({{ result.tagCount }})</th>
-            <th>{{ $t('admin.telegraf.preview.value') }}</th>
-          </tr>
-        </thead>
-        <tbody>
+      <ResizableGrid v-if="result.tags?.length" density="compact" class="mt-2"
+        admin="telegraf-tags" :headers="tagHeaders">
+        <template #body>
           <tr v-for="v in result.tags" :key="v.tag">
             <td>
               <div>{{ v.tag }}</div>
@@ -91,14 +79,15 @@
               </div>
             </td>
           </tr>
-        </tbody>
-      </v-table>
+        </template>
+      </ResizableGrid>
       <div v-if="result.truncated" class="text-body-small mt-1">{{ $t('admin.telegraf.preview.truncated') }}</div>
     </template>
   </div>
 </template>
 
 <script setup>
+  import ResizableGrid from './ResizableGrid.vue'
   import { ref, computed, watch, onUnmounted } from 'vue'
   import { useI18n } from 'vue-i18n'
   import { postJson } from '../lib/adminList'
@@ -110,6 +99,13 @@
   })
   defineEmits(['rules'])
   const { t } = useI18n()
+  const fieldHeaders = computed(() => ['field', 'outcome', 'point', 'value'].map((key) => ({
+    key, title: t('admin.telegraf.preview.' + key),
+  })))
+  const tagHeaders = computed(() => [
+    { key: 'point', title: t('admin.telegraf.preview.point') + ' (' + result.value.tagCount + ')' },
+    { key: 'value', title: t('admin.telegraf.preview.value') },
+  ])
   const COLORS = { existing: 'blue', new: 'green', conflict: 'red', ignored: 'grey' }
 
   const job = ref(null) // id of the job that runs

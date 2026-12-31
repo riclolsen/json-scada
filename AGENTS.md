@@ -94,6 +94,7 @@ All protocol drivers, web UI, data processors, and tools. Contains its own child
 - [src/modbus-go/](src/modbus-go/AGENTS.md) — SunSpec client and Modbus client/server (Go, drop-in replacement; the services run it)
 - [src/bacnet-go/](src/bacnet-go/AGENTS.md) — BACnet/IP client (Go)
 - [src/s7-go/](src/s7-go/AGENTS.md) — Siemens S7 client (Go)
+- [src/ads-go/](src/ads-go/AGENTS.md) — Beckhoff ADS (TwinCAT) client, experimental (Go)
 - [src/mqtt-go/](src/mqtt-go/AGENTS.md) — MQTT client without Sparkplug B: values, JSONPath, scripts, OPC UA PubSub, files, published tags, commands (Go)
 - [src/sparkplugb-go/](src/sparkplugb-go/AGENTS.md) — Sparkplug B primary host, application and edge node (Go)
 - [src/ftp-sftp-go/](src/ftp-sftp-go/AGENTS.md) — FTP/FTPS/SFTP file transfer client (Go)
@@ -169,6 +170,7 @@ Docker Compose setup for full JSON-SCADA demo stack.
 - `.idx/` — IDX development environment config
 - `.agents/skills/` — agent skills; `svg-scada` has an identical copy under `svg/.agents/skills/` (see [svg/AGENTS.md](svg/AGENTS.md))
 - Generated Gortex skills live under `.agents/skills/`, `.claude/skills/generated/`, and `.opencode/skills/`. After regeneration, keep the GCX1 format note as plain text wherever Gortex links it to the absent local `wire-format.md`.
+- `.agents/skills/ads-configuration/SKILL.md` — configuring and troubleshooting the Beckhoff ADS driver, also published through MCP. The [driver README](src/ads-go/README.md) owns the settings and behavior.
 - `.agents/skills/iec61131-programming/SKILL.md` — soft-PLC programming and deployment workflow, also published through MCP. The [driver README](src/iec61131-go/README.md) owns the project format and runtime configuration.
 - `.agents/skills/json-scada-data-modelling/SKILL.md` — discover equipment bindings and generate quality-aware PostgreSQL/TimescaleDB views; also published through MCP with its `assets/` (examples and the `assets/library/` equipment model templates), whose PostgreSQL tools it uses. Keep examples aligned with [historian DDL](sql/create_tables.sql) and outside the SQL loader queue.
 - `.agents/skills/high-performance-hmi/SKILL.md` — ANSI/ISA-101 High Performance HMI display design, build and audit; also published through MCP with its `references/` and `assets/hp-l2-template.svg`. It decides what to draw; the `svg-scada` skill owns the markup. Keep its engine facts and widget patterns in step with `src/AdminUI/src/lib/sage/sageEngine.js`.

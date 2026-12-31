@@ -149,6 +149,7 @@ from its own connection loop; a commands-only driver supplies neither.
 | `modbus-go` server | — | yes (callbacks) | `serverapp/app.go`; the only server that arbitrates, as its Node.js original did |
 | `bacnet-go` | yes | yes (callbacks) | `clientapp/commands.go`, `clientapp/app.go` |
 | `s7-go` | yes | yes (callbacks) | `clientapp/commands.go`, `clientapp/app.go` |
+| `ads-go` | yes | yes (callbacks) | `clientapp/commands.go`, `clientapp/app.go` |
 | `mqtt-go` | yes | yes (callbacks) | `clientapp/commands.go`, `clientapp/app.go` |
 | `sparkplugb-go` | yes | yes (callbacks) | `clientapp/commands.go`, `clientapp/app.go` |
 | `iec60870-5` clients | yes | yes (polled in `supervise`) | `cliapp/engine.go` (`RunCommandsStream`), `cmd/iec104client/main.go` (`supervise`) |
