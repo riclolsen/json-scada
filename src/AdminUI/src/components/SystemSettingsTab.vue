@@ -629,7 +629,9 @@
       formData.append('equipment', String(includeEquipment.value))
       formData.append('grafana', String(includeGrafana.value))
       const resp = await fetch('/Invoke/auth/importProject', { method: 'POST', body: formData })
-      const json = await resp.json()
+      // a proxy in front of the server answers its own errors in HTML
+      const json = await resp.json().catch(() => null)
+      if (!json) throw new Error('HTTP ' + resp.status + ' ' + resp.statusText)
       if (json.error) throw json
       importSuccessful.value = true
       file.value = null

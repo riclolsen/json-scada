@@ -22,6 +22,20 @@ for f in roles users processInstances protocolDriverInstances protocolConnection
   fi
 done
 
+# The tags are imported in small files (see reimport below), the system tags
+# (the ones the running processes recreate) apart from the others.
+CHUNKS=$TMPPATH/import_chunks
+rm -rf "$CHUNKS"
+mkdir "$CHUNKS" || exit 1
+trap 'rm -rf "$CHUNKS"' EXIT
+SYSTAG='"tag":"_System\.'
+LC_ALL=C grep "$SYSTAG" realtimeData.json > "$CHUNKS/system"
+[ $? -le 1 ] || exit 1
+LC_ALL=C grep -v "$SYSTAG" realtimeData.json > "$CHUNKS/others"
+[ $? -le 1 ] || exit 1
+split -a 4 -l 20 "$CHUNKS/system" "$CHUNKS/tags.0." || exit 1
+split -a 4 -l 500 "$CHUNKS/others" "$CHUNKS/tags.1." || exit 1
+
 mongosh --quiet --eval "db.realtimeData.deleteMany({})" "$mongoConnectionString" || exit 1
 mongosh --quiet --eval "db.processInstances.deleteMany({})" "$mongoConnectionString" || exit 1
 mongosh --quiet --eval "db.protocolConnections.deleteMany({})" "$mongoConnectionString" || exit 1
@@ -42,6 +56,8 @@ import() {
 # while starting). The upsert import can be repeated safely, so try again
 # (delete, import) up to 30 times before giving up; if all fail, the collection
 # is left partly imported and the script exits non-zero.
+# Keep the files short: a long one takes seconds to import, enough for some
+# process to recreate a tag every time.
 # reimport COLLECTION FILE KEY[,KEY]
 reimport() {
   n=0
@@ -58,7 +74,9 @@ import users users.json
 reimport processInstances processInstances.json processName,processInstanceNumber
 import protocolDriverInstances protocolDriverInstances.json
 import protocolConnections protocolConnections.json
-reimport realtimeData realtimeData.json tag
+for f in "$CHUNKS"/tags.*; do
+  if [ -s "$f" ]; then reimport realtimeData "$f" tag; fi
+done
 # optional historical data
 # mongoimport --uri "$mongoConnectionString" --db $database --collection hist --file hist.json $FLAGS
 # mongoimport --uri "$mongoConnectionString" --db $database --collection backfillData --file backfillData.json $FLAGS
