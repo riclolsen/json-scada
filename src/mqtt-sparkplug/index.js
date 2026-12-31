@@ -1188,6 +1188,13 @@ function getSparkplugConfig(connection) {
   // used without useSecurity)
   let secOpts = { minVersion: minVersion, maxVersion: maxVersion }
   if (connection.useSecurity) {
+    // older AdminUI versions offered this setting for this driver
+    if (connection.allowOnlySpecificCertificates)
+      Log.log(
+        'Sparkplug - WARNING: allowOnlySpecificCertificates is not supported and is ignored on connection ' +
+          connection.name +
+          '. Use chainValidation with rootCertFilePath.'
+      )
     let certOpts = {}
     if (
       connection.pfxFilePath !== '' &&
