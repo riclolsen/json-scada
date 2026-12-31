@@ -20,7 +20,7 @@ Create the connection in the Admin UI, driver `FTP_SFTP`, and enable file transf
 | `username`, `password` | Sign-in. FTP without a user name signs in as `anonymous` |
 | `privateKeyFilePath` | SSH sign-in key (SFTP), or the key of the TLS client certificate |
 | `privateKeyPassphrase` | Passphrase of the SSH key. The key of a TLS client certificate must not have one |
-| `rootCertFilePath` | FTPS: authority of the server certificate. Without it, those of the system |
+| `rootCertFilePath` | FTPS: authority of the server certificate; the file may hold several. Without it, those of the system |
 | `peerCertFilePath`, `peerCertFilesPaths` | FTPS: when given, only these server certificates are accepted |
 | `localCertFilePath` | FTPS: client certificate, when the server asks for one |
 | `chainValidation` | FTPS: also validate the chain of a given server certificate |

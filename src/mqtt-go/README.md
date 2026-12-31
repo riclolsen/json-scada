@@ -92,7 +92,7 @@ TLS, with the keys of the other drivers:
 | Key | Default | Meaning |
 |---|---|---|
 | `useSecurity` | `false` | Use TLS also with the plain schemes of `endpointURLs`. The keys below also count for `mqtts`, `ssl`, `tls` and `wss` without it. |
-| `rootCertFilePath` | `""` | PEM file of the CA of the broker. Empty uses those of the system. |
+| `rootCertFilePath` | `""` | PEM file of the CA of the broker. It may hold several CAs, all trusted. Empty uses those of the system. |
 | `localCertFilePath`, `privateKeyFilePath` | `""` | PEM certificate and key of the driver, for a broker that asks for one. |
 | `pfxFilePath`, `passphrase` | `""` | The same in one PKCS#12 file, used instead when set. The passphrase opens this file only: an encrypted PEM key is not supported. |
 | `chainValidation` | `true` | With `false` any certificate of the broker is accepted: the connection is encrypted, but not to a known broker. A connection that becomes `MQTT` in the Admin UI is saved with `true`, whatever it is sent: turn it off in a later save. |
