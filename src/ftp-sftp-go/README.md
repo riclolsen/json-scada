@@ -41,7 +41,7 @@ No credentials are sent until the fingerprint of the server is accepted. Leave i
 * Only the configured folders are used. Symbolic links are not listed or followed. FTP has no call to check a link, so this relies on what the listing of the server shows.
 * Files are sent under a temporary name (`.jstmp`) and renamed, so a partial file never takes the final name.
 * FTP listings without precise times are completed with `MDTM` when the server has it. Otherwise no time is given.
-* A connection is opened when needed, closed after 30 s without use and abandoned after 60 s without progress.
+* A connection is opened when needed, closed after 30 s without use and abandoned after 60 s without progress. An open connection that does not answer a check within 10 s is replaced. A cancelled operation gives up at once, also while the connection is being checked or opened.
 * There is no option to accept any server certificate or host key.
 * Plain FTP sends the password and the files unencrypted.
 

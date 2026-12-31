@@ -32,6 +32,8 @@ var (
 	idleTimeout = 30 * time.Second
 	// an operation that moves nothing for this long is given up
 	stallTimeout = 60 * time.Second
+	// a session that does not answer a check in this time is given up
+	pingTimeout = 10 * time.Second
 )
 
 // Session is the file service of one connection: it connects when there is
@@ -120,8 +122,16 @@ func (s *Session) do(ctx context.Context, f func(c client, progress func()) erro
 			err = ctx.Err()
 		}
 	}()
-	if s.cli != nil && s.cli.ping() != nil {
-		s.drop()
+	if s.cli != nil {
+		// the check of an open session is cancelled like the operation
+		stop := context.AfterFunc(ctx, s.cli.abort)
+		pingErr := s.cli.ping()
+		if !stop() || pingErr != nil {
+			s.drop()
+		}
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
 	}
 	if s.cli == nil {
 		if s.cli, err = s.dial(ctx); err != nil {
@@ -132,9 +142,11 @@ func (s *Session) do(ctx context.Context, f func(c client, progress func()) erro
 	stop := context.AfterFunc(ctx, cli.abort)
 	stall := time.AfterFunc(stallTimeout, cli.abort)
 	err = f(cli, func() { stall.Reset(stallTimeout) })
+	// after an error, is the session still usable? Cancelled like the operation
+	lost := err != nil && cli.ping() != nil
 	aborted := !stall.Stop()
 	aborted = !stop() || aborted
-	if aborted || (err != nil && cli.ping() != nil) {
+	if aborted || lost {
 		if aborted && ctx.Err() == nil && err != nil {
 			err = fmt.Errorf("no data for %s: %w", stallTimeout, err)
 		}
