@@ -16,7 +16,8 @@ function create() {
           return doc ? [structuredClone(doc)] : []
         case 'createProtocolConnection':
           doc = { _id: 'a', protocolConnectionNumber: 1, protocolDriver: 'UNDEFINED',
-            commandsEnabled: true, autoCreateTags: true, chainValidation: false }
+            commandsEnabled: true, autoCreateTags: true, chainValidation: false,
+            autoAcceptUntrustedCertificates: true }
           return { _id: 'a' }
         case 'updateProtocolConnection':
           doc = server.commandDefault(structuredClone(body), doc.protocolDriver)
@@ -49,4 +50,9 @@ test('a new connection has the driver defaults and what was asked', async () => 
   }
   assert.equal((await run('MQTT', { commandsEnabled: true })).chainValidation, true)
   assert.equal((await run('MQTT', { chainValidation: false })).chainValidation, false)
+  assert.equal((await run('MODBUS_SERVER', {})).chainValidation, true)
+  assert.equal((await run('MODBUS_SERVER', { chainValidation: false })).chainValidation, false)
+  const accept = async (settings) => (await run('ICCP', settings)).autoAcceptUntrustedCertificates
+  assert.equal(await accept({}), false)
+  assert.equal(await accept({ autoAcceptUntrustedCertificates: true }), true)
 })

@@ -44,7 +44,7 @@ const TelegrafController = require('./telegraf.controller')
 const SystemSettings = require('../services/system-settings')
 const Prune = require('../services/configuration-prune')
 const { iecConnectionSettings } = require('../services/iec-connection-settings')
-const { commandDefault, COMMANDS_OFF } = require('../services/command-default')
+const { commandDefault, hasDriverDefaults } = require('../services/command-default')
 const ProjectArchive = require('../services/project-archive')
 const { grantAdminFileRights } = require('../services/file-setup')
 const { normalizeFileTransfer } = require('../services/file-settings')
@@ -1240,9 +1240,9 @@ exports.updateProtocolConnection = async (req, res) => {
     }
   }
 
-  // Drivers whose commands are off until enabled on a connection that already
-  // is of that driver
-  if (COMMANDS_OFF.includes(req?.body?.protocolDriver)) {
+  // Drivers with defaults (such as commands off or certificate validation on) that only a
+  // connection already of that driver can change
+  if (hasDriverDefaults(req?.body?.protocolDriver)) {
     const id = scalarId(req.body._id)
     const stored =
       id === null

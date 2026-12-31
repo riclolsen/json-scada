@@ -200,9 +200,12 @@ export function registerConnectionTools(server: McpServer, api: AdminApiClient) 
           )
           if (
             saved &&
-            ['commandsEnabled', 'autoCreateTags', 'chainValidation'].some(
-              (k) => asked[k] !== undefined && asked[k] !== saved[k]
-            )
+            [
+              'commandsEnabled',
+              'autoCreateTags',
+              'chainValidation',
+              'autoAcceptUntrustedCertificates',
+            ].some((k) => asked[k] !== undefined && asked[k] !== saved[k])
           )
             r = await api.call('updateProtocolConnection', {
               ...stripProtected(saved),

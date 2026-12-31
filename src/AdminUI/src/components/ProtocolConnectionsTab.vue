@@ -2980,11 +2980,13 @@
                 [
                   'IEC60870-5-104',
                   'IEC60870-5-104_SERVER',
-                  'MQTT-SPARKPLUG-B',
                   'IEC61850',
                   'IEC61850_SERVER',
                   'ICCP',
                   'ICCP_SERVER',
+                  'MODBUS',
+                  'SUNSPEC',
+                  'MODBUS_SERVER',
                 ].includes(editedConnection.protocolDriver)
               "
             >
@@ -3014,6 +3016,9 @@
                   'IEC61850_SERVER',
                   'ICCP',
                   'ICCP_SERVER',
+                  'MODBUS',
+                  'SUNSPEC',
+                  'MODBUS_SERVER',
                 ].includes(editedConnection.protocolDriver)
               "
             >
@@ -3036,6 +3041,7 @@
               v-if="
                 [
                   'OPC-UA',
+                  'ICCP',
                 ].includes(editedConnection.protocolDriver)
               "
             >

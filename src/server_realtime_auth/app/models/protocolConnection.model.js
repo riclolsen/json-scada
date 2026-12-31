@@ -152,7 +152,7 @@ const ProtocolConnection = mongoose.model(
     // IEC60870-5-104, IEC60870-5-104_SERVER, IEC61850, IEC61850_SERVER, ICCP_SERVER, ICCP, MODBUS, MODBUS_SERVER
     allowOnlySpecificCertificates: { type: Boolean, default: false },
 
-    // OPC-UA
+    // OPC-UA, ICCP (saved false when a connection becomes ICCP)
     autoAcceptUntrustedCertificates: { type: Boolean, default: true },
     securityMode: { type: String, default: 'None' },
     securityPolicy: { type: String, default: 'None' },
