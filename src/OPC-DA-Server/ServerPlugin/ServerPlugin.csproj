@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <Project ToolsVersion="15.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
-
   <PropertyGroup>
     <Configuration Condition=" '$(Configuration)' == '' ">Debug</Configuration>
     <Platform Condition=" '$(Platform)' == '' ">x86</Platform>
@@ -18,7 +17,6 @@
     <Prefer32Bit>false</Prefer32Bit>
     <NuGetPackageImportStamp />
   </PropertyGroup>
-
   <!-- ===== x86 Debug ===== -->
   <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Debug|x86' ">
     <DebugSymbols>true</DebugSymbols>
@@ -29,7 +27,6 @@
     <ErrorReport>prompt</ErrorReport>
     <Optimize>false</Optimize>
   </PropertyGroup>
-
   <!-- ===== x86 Release ===== -->
   <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Release|x86' ">
     <OutputPath>bin\x86\Release\net\</OutputPath>
@@ -41,7 +38,6 @@
     <ErrorReport>prompt</ErrorReport>
     <DocumentationFile>bin\x86\Release\net\ServerPlugin.xml</DocumentationFile>
   </PropertyGroup>
-
   <!-- ===== x64 Debug ===== -->
   <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Debug|x64' ">
     <DebugSymbols>true</DebugSymbols>
@@ -52,7 +48,6 @@
     <ErrorReport>prompt</ErrorReport>
     <Optimize>false</Optimize>
   </PropertyGroup>
-
   <!-- ===== x64 Release ===== -->
   <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Release|x64' ">
     <OutputPath>bin\x64\Release\net\</OutputPath>
@@ -64,21 +59,44 @@
     <ErrorReport>prompt</ErrorReport>
     <DocumentationFile>bin\x64\Release\net\ServerPlugin.xml</DocumentationFile>
   </PropertyGroup>
-
   <!-- ===== Framework References ===== -->
   <ItemGroup>
+    <Reference Include="Snappier, Version=1.3.1.0, Culture=neutral, PublicKeyToken=a1b25124e6e13a3a">
+      <HintPath>..\packages\Snappier.1.3.1\lib\net472\Snappier.dll</HintPath>
+      <Private>True</Private>
+    </Reference>
     <Reference Include="System" />
+    <Reference Include="System.Buffers, Version=4.0.5.0, Culture=neutral, PublicKeyToken=cc7b13ffcd2ddd51">
+      <HintPath>..\packages\System.Buffers.4.6.1\lib\net462\System.Buffers.dll</HintPath>
+      <Private>True</Private>
+    </Reference>
+    <Reference Include="System.Memory, Version=4.0.5.0, Culture=neutral, PublicKeyToken=cc7b13ffcd2ddd51">
+      <HintPath>..\packages\System.Memory.4.6.3\lib\net462\System.Memory.dll</HintPath>
+      <Private>True</Private>
+    </Reference>
+    <Reference Include="System.Numerics.Vectors, Version=4.1.6.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a">
+      <HintPath>..\packages\System.Numerics.Vectors.4.6.1\lib\net462\System.Numerics.Vectors.dll</HintPath>
+      <Private>True</Private>
+    </Reference>
+    <Reference Include="System.Runtime.CompilerServices.Unsafe, Version=6.0.3.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a">
+      <HintPath>..\packages\System.Runtime.CompilerServices.Unsafe.6.1.2\lib\net462\System.Runtime.CompilerServices.Unsafe.dll</HintPath>
+      <Private>True</Private>
+    </Reference>
+    <Reference Include="System.Threading.Tasks.Extensions, Version=4.2.4.0, Culture=neutral, PublicKeyToken=cc7b13ffcd2ddd51">
+      <HintPath>..\packages\System.Threading.Tasks.Extensions.4.6.3\lib\net462\System.Threading.Tasks.Extensions.dll</HintPath>
+      <Private>True</Private>
+    </Reference>
     <Reference Include="System.Xml" />
     <Reference Include="System.Net.Http" />
+    <Reference Include="ZstdSharp, Version=0.9.1.0, Culture=neutral, PublicKeyToken=8d151af33a4ad5cf">
+      <HintPath>..\packages\ZstdSharp.Port.0.9.1\lib\net462\ZstdSharp.dll</HintPath>
+      <Private>True</Private>
+    </Reference>
   </ItemGroup>
-
   <!-- ===== NuGet References ===== -->
   <ItemGroup>
     <Reference Include="Microsoft.Extensions.Logging.Abstractions">
       <HintPath>..\packages\Microsoft.Extensions.Logging.Abstractions.2.0.0\lib\netstandard2.0\Microsoft.Extensions.Logging.Abstractions.dll</HintPath>
-    </Reference>
-    <Reference Include="System.Runtime.CompilerServices.Unsafe">
-      <HintPath>..\packages\System.Runtime.CompilerServices.Unsafe.4.5.3\lib\net461\System.Runtime.CompilerServices.Unsafe.dll</HintPath>
     </Reference>
     <Reference Include="MongoDB.Bson">
       <HintPath>..\packages\MongoDB.Bson.2.23.1\lib\netstandard2.0\MongoDB.Bson.dll</HintPath>
@@ -98,14 +116,7 @@
     <Reference Include="SharpCompress">
       <HintPath>..\packages\SharpCompress.0.34.2\lib\netstandard2.0\SharpCompress.dll</HintPath>
     </Reference>
-    <Reference Include="Snappier">
-      <HintPath>..\packages\Snappier.1.1.0\lib\netstandard2.0\Snappier.dll</HintPath>
-    </Reference>
-    <Reference Include="ZstdSharp">
-      <HintPath>..\packages\ZstdSharp.Port.0.7.1\lib\netstandard2.0\ZstdSharp.dll</HintPath>
-    </Reference>
   </ItemGroup>
-
   <!-- ===== Source Files ===== -->
   <ItemGroup>
     <Compile Include="AssemblyInfo.cs" />
@@ -114,16 +125,13 @@
     <Compile Include="MongoConfig.cs" />
     <Compile Include="MongoChangeStream.cs" />
   </ItemGroup>
-
   <!-- ===== Content ===== -->
   <ItemGroup>
     <None Include="packages.config" />
     <None Include="app.config" />
     <Content Include="..\README.md" />
   </ItemGroup>
-
   <Import Project="$(MSBuildBinPath)\Microsoft.CSharp.targets" />
-
   <!--
     Post-Build:
     Copy compiled ServerPlugin.dll next to OpcNetDaServer*.exe in the bin\ folder.
@@ -139,7 +147,6 @@
     <GenericServerPlatform Condition=" '$(Platform)' == 'x86' ">Win32</GenericServerPlatform>
     <GenericServerExe Condition=" '$(GenericServerExe)' == '' ">$(MSBuildProjectDirectory)\..\..\ClassicServerSolutions\src\Technosoftware\Server\ClassicServer\net\$(GenericServerPlatform)\$(Configuration)\OpcNetDaAeServer.exe</GenericServerExe>
   </PropertyGroup>
-
   <PropertyGroup>
     <PostBuildEvent>
       ECHO [PostBuild] Platform: $(Platform)
@@ -162,5 +169,4 @@
       EXIT 0
     </PostBuildEvent>
   </PropertyGroup>
-
 </Project>
